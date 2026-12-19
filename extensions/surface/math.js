@@ -133,7 +133,12 @@
             lo--;
             hi++;
         }
-        const valid = (z) => Number.isFinite(z) && z >= lo && z <= hi;
+        // A section can reach a smooth extremum between mesh vertices. Allow
+        // a second-order sampling error only on sides that were not clipped.
+        const margin = (hi - lo) / (n * n);
+        const lower = lo === q(0) ? lo - margin : lo,
+            upper = hi === q(1) ? hi + margin : hi;
+        const valid = (z) => Number.isFinite(z) && z >= lower && z <= upper;
         function connected(p, q) {
             if (!valid(p[2]) || !valid(q[2])) return false;
             const mid = f((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);

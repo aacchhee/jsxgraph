@@ -332,6 +332,55 @@
             ctx.restore();
             return hidden.length > 0;
         }
+        // Section samples are ordered by signed distance t. Follow only the
+        // connected piece at P, even if the rest of the curve comes back into view.
+        function directionArrow(ctx, path, marker, color) {
+            let origin = -1;
+            for (let i = 0; i < path.length; i++) {
+                if (path[i] && (origin < 0 || Math.abs(path[i][3]) < Math.abs(path[origin][3]))) origin = i;
+            }
+            if (origin < 0) return;
+            const target = Math.max(30, Math.min(44, width * 0.08));
+            // At a domain boundary the arrow can instead approach P from
+            // negative t. In both cases its tip points towards increasing t.
+            for (const side of [1, -1]) {
+                let a = project(normalize(path[origin])),
+                    head;
+                for (let i = origin + side; path[i]; i += side) {
+                    const b = project(normalize(path[i]));
+                    const dx = b[0] - a[0],
+                        dy = b[1] - a[1];
+                    const distance = Math.hypot(b[0] - marker[0], b[1] - marker[1]);
+                    if (distance >= 15 && Math.hypot(dx, dy) > 1e-6) {
+                        const faint = behind(b);
+                        if (!head || !faint || head.faint) {
+                            head = { at: b, angle: Math.atan2(side * dy, side * dx), faint };
+                        }
+                        if (distance >= target) break;
+                    }
+                    a = b;
+                }
+                if (!head) continue;
+                ctx.save();
+                ctx.translate(head.at[0], head.at[1]);
+                ctx.rotate(head.angle);
+                ctx.globalAlpha = head.faint ? 0.5 : 1;
+                ctx.beginPath();
+                ctx.moveTo(8, 0);
+                ctx.lineTo(-6, -6);
+                ctx.lineTo(-3, 0);
+                ctx.lineTo(-6, 6);
+                ctx.closePath();
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'white';
+                ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.restore();
+                return head.at;
+            }
+        }
         function overlay(data) {
             items = data;
             if (!width || !grid) return;
@@ -351,7 +400,10 @@
                 const p = data.point;
                 const [a, b] = marker;
                 if (!obscured) line(ctx, [p, [p[0], p[1], grid.lo]], '#334158', 1.3, [4, 4]);
-                else ctx.globalAlpha = 0.55;
+                const section = data.lines?.find((item) => item.directed);
+                const tip = section && directionArrow(ctx, section.path, marker, section.color);
+                const labelX = tip && Math.hypot(tip[0] - a - 14, tip[1] - b + 12) < 18 ? a - 20 : a + 9;
+                if (obscured) ctx.globalAlpha = 0.55;
                 ctx.beginPath();
                 ctx.arc(a, b, 6.5, 0, 7);
                 ctx.fillStyle = '#db285d';
@@ -367,9 +419,9 @@
                 }
                 ctx.font = 'bold 15px system-ui';
                 ctx.lineWidth = 3;
-                ctx.strokeText('P', a + 9, b - 7);
+                ctx.strokeText('P', labelX, b - 7);
                 ctx.fillStyle = '#9b1044';
-                ctx.fillText('P', a + 9, b - 7);
+                ctx.fillText('P', labelX, b - 7);
                 ctx.restore();
             }
         }

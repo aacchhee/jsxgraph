@@ -25,8 +25,11 @@ const graph = SurfaceExplorer.mount('#figure', {
 Click the surface or drag in the map. Drag the surface to orbit. With the
 surface focused, the arrow keys rotate and + and − zoom. The reset button only
 changes the camera. Use Enter in either coordinate field to set both. Angle
-is in degrees counterclockwise from the positive x axis. The arrow shows
-orientation. Near a boundary the handle can be on the opposite end, labelled −u.
+is in degrees counterclockwise from the positive x axis. The arrow on the
+solid red section follows increasing signed distance t.
+It can point downhill. Near a boundary it can approach P from negative t, and
+the map handle can be on the opposite end, labelled −u. If the projection is
+too short for an arrow, rotate the view.
 The unit vector is printed numerically. Curve tangents are dashed. The gradient
 arrow shows direction with a fixed display length and a numerical vector readout.
 
@@ -51,7 +54,9 @@ from a restricted grammar. The formula preview spells out products.
   the mesh at the current height, and `slider.angle: true` controls the section.
 - `labels` maps English strings to translations. Use `locale`, `precision`,
   `units`, `formulaLabel`, and `describe({p,z,gradient,u,parameter,fmt})` for
-  formatting and live descriptions. Use the examples in `presets.js` as a guide.
+  formatting and live descriptions. A fixed formula label can be plain text or
+  a function returning a fresh DOM node, as in the MathML hemisphere.
+  Use the examples in `presets.js` as a guide.
 - `graph.answer()` returns a fresh JSON-compatible object. `graph.restore({point:[x,y]})`
   validates coordinates. `graph.clear()` clears the answer. `graph.onChange(fn)`
   returns an unsubscribe function. `graph.destroy()` releases the observers,

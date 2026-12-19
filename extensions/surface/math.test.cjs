@@ -46,6 +46,21 @@ test('saddle sections and the fixed slope preset', () => {
     close(g[0], -Math.cos(-2));
     close(g[1], 2 * Math.cos(-2));
 });
+test('opposite sine sections stay connected through the minimum between mesh samples', () => {
+    const f = fn('sin(x*y)');
+    const grid = sample(f, [
+        [-3, 3],
+        [-3, 3]
+    ]);
+    const trace = (angle) => section(f, grid, [2, -1], unit(angle), [-1, 1]);
+    const forward = trace(45),
+        reverse = trace(225).reverse();
+    for (const [i, p] of forward.entries()) {
+        assert.ok(p && reverse[i]);
+        for (let j = 0; j < 3; j++) close(p[j], reverse[i][j]);
+        close(p[3], -reverse[i][3]);
+    }
+});
 test('hemisphere slope per parameter differs from the unit slope', () => {
     const { gradient: g } = at(fn('sqrt(9-x^2-y^2)'), [2, 2]);
     close(dot(g, [1, 1]), -4);

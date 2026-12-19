@@ -53,7 +53,13 @@
         plane: {
             ...fixed,
             expression: 'sqrt(9-x^2-y^2)',
-            formulaLabel: '√(9 − x² − y²)',
+            formulaLabel() {
+                const label = document.createElement('template');
+                label.innerHTML = `<math><msqrt><mspace height="0.85em"></mspace><mn>9</mn><mo>−</mo>
+                    <msup><mi>x</mi><mn>2</mn></msup><mo>−</mo>
+                    <msup><mi>y</mi><mn>2</mn></msup></msqrt></math>`;
+                return label.content;
+            },
             domain: [
                 [-3, 3],
                 [-3, 3]

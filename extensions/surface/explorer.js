@@ -201,7 +201,10 @@
             if (input) {
                 input.value = source;
                 $('.sx-interpreted span:last-child').textContent = parsed.text;
-            } else $('.sx-fixed').textContent = options.formulaLabel || source;
+            } else {
+                const label = options.formulaLabel || source;
+                $('.sx-fixed').replaceChildren(typeof label === 'function' ? label() : label);
+            }
             $('.sx-scale span:nth-child(2)').textContent = fmt(grid.lo);
             $('.sx-scale span:last-child').textContent = fmt(grid.hi);
             view.load(grid);
@@ -298,7 +301,7 @@
                     if (!has(key)) continue;
                     const isDir = key === 'direction';
                     const section = M.section(f, grid, p, dir, profile ? profileRange : null);
-                    lines.push({ path: section, color });
+                    lines.push({ path: section, color, directed: isDir });
                     const slope = g ? M.dot(g, dir) : null;
                     if (isDir) {
                         mapData.u = u;
