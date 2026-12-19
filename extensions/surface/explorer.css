@@ -1,0 +1,367 @@
+.sx,
+.sx * {
+    box-sizing: border-box;
+}
+.sx {
+    --ink: #192e45;
+    --teal: #076e72;
+    --line: #d9e2e9;
+    --muted: #54697d;
+    color: var(--ink);
+    font:
+        15px/1.45 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    container-type: inline-size;
+    min-width: 0;
+}
+.sx button svg,
+.sx h3 svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+.sx input,
+.sx select,
+.sx button {
+    color: inherit;
+    font: inherit;
+    border-radius: 8px;
+    background: #fff;
+    min-height: 38px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #cbd7e0;
+}
+.sx :focus-visible {
+    outline: 3px solid #208cea;
+    outline-offset: 2px;
+}
+.sx button,
+.sx select {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 550;
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+}
+.sx button:hover,
+.sx select:hover {
+    background: #eff8fa;
+}
+.sx .sx-go {
+    background: var(--teal);
+    color: white;
+    border-color: transparent;
+    padding-inline: 16px;
+}
+.sx .sx-go:hover {
+    background: #045558;
+}
+.sx-head,
+.sx-form,
+.sx-scale,
+.sx-checks,
+.sx-point,
+.sx-coords,
+.sx label,
+.sx h3,
+.sx-slide {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.sx-form {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 240px;
+}
+.sx-f {
+    font:
+        italic 21px Georgia,
+        serif;
+}
+.sx-form input {
+    font:
+        16px/1.3 ui-monospace,
+        monospace;
+    flex: 1;
+    width: 0;
+}
+.sx-interpreted,
+.sx-error {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+.sx-interpreted span + span {
+    color: #345269;
+    letter-spacing: 0.03em;
+}
+.sx-error {
+    color: #ad233a;
+}
+.sx-error:empty,
+.sx-live:empty,
+.sx [hidden],
+.sx-point:empty {
+    display: none;
+}
+.sx-fixed {
+    font: 20px Georgia;
+    overflow-wrap: anywhere;
+}
+.sx-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+}
+.sx section {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 3px #172b4005;
+    padding: 0;
+    margin: 0;
+}
+.sx h3 {
+    margin: 0;
+    padding: 16px 18px 0;
+    border: 0;
+    font: 650 17px/1.35 system-ui;
+    letter-spacing: -0.025em;
+    gap: 7px;
+}
+.sx h3 svg {
+    color: var(--teal);
+}
+.sx small {
+    margin-left: auto;
+    color: var(--muted);
+    font: 400 12px/1.4 system-ui;
+    letter-spacing: normal;
+}
+.sx-view,
+.sx-map {
+    width: 100%;
+    position: relative;
+    aspect-ratio: 1.16;
+    touch-action: none;
+    user-select: none;
+    overflow: hidden;
+    border-radius: 14px;
+    cursor: grab;
+}
+.sx-view:active {
+    cursor: grabbing;
+}
+.sx-map {
+    max-width: 86.2069%;
+    margin: auto;
+    aspect-ratio: 1;
+    cursor: crosshair;
+}
+.sx-view canvas,
+.sx-map > div {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+.sx-map canvas {
+    position: absolute;
+    inset: 7.438% auto auto 9.917%;
+    width: 82.645%;
+    height: 82.645%;
+}
+.sx-scale {
+    justify-content: center;
+    font-size: 13px;
+    color: var(--muted);
+    margin: 14px auto;
+}
+.sx-scale span:first-child {
+    font-weight: 600;
+}
+.sx-scale i {
+    height: 9px;
+    width: clamp(80px, 26%, 260px);
+    border-radius: 8px;
+}
+.sx-controls {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 18px;
+}
+.sx-coords,
+.sx-point {
+    gap: 16px;
+}
+.sx label {
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.sx-coords label {
+    font: italic 18px Georgia;
+}
+.sx input[type='number'] {
+    font: 15px system-ui;
+    font-variant-numeric: tabular-nums;
+    width: 6.5em;
+    padding-inline: 7px;
+    appearance: textfield;
+}
+.sx input::-webkit-inner-spin-button {
+    appearance: none;
+}
+.sx-z {
+    font-weight: 600;
+    color: var(--teal);
+    font-size: 16px;
+    white-space: pre-wrap;
+}
+.sx-checks {
+    margin-top: 13px;
+    border-top: 1px solid #e4ebee;
+    padding-top: 10px;
+    gap: 4px 24px;
+}
+.sx-checks label {
+    cursor: pointer;
+    min-height: 32px;
+}
+.sx input[type='checkbox'],
+.sx input[type='range'] {
+    margin: 0;
+    accent-color: var(--teal);
+    cursor: pointer;
+    padding: 0;
+}
+.sx input[type='checkbox'] {
+    width: 17px;
+    height: 17px;
+    min-height: 17px;
+}
+.sx label.sx-slide {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 6em;
+    gap: 14px;
+}
+.sx-slide input {
+    width: 100%;
+}
+.sx-slide output {
+    text-align: right;
+}
+.sx-angle,
+.sx-live {
+    margin-top: 10px;
+}
+.sx-live {
+    white-space: pre-wrap;
+    color: #28445c;
+    overflow-wrap: anywhere;
+}
+@container (max-width:810px) {
+    .sx h3 {
+        padding: 12px 12px 0;
+        font-size: 16px;
+    }
+    .sx small {
+        width: 100%;
+        margin: -3px 0 0 25px;
+    }
+    .sx-pair {
+        gap: 10px;
+    }
+    .sx-checks {
+        gap: 2px 14px;
+    }
+    .sx-controls {
+        padding: 12px;
+    }
+}
+@container (max-width:620px) {
+    .sx-head,
+    .sx-point,
+    .sx-coords {
+        gap: 8px;
+    }
+    .sx-form {
+        flex-basis: 100%;
+        gap: 6px;
+        min-width: 0;
+    }
+    .sx-f {
+        font-size: 17px;
+    }
+    .sx .sx-go {
+        padding-inline: 10px;
+    }
+    .sx button,
+    .sx select {
+        font-size: 13px;
+        padding: 5px 8px;
+    }
+    .sx-reset {
+        margin-left: auto;
+    }
+    .sx-pair {
+        grid-template-columns: 1fr;
+        margin-top: 10px;
+    }
+    .sx .sx-go svg {
+        display: none;
+    }
+    .sx input[type='number'] {
+        width: 5em;
+    }
+    .sx-coords {
+        justify-content: space-between;
+        width: 100%;
+    }
+    .sx-checks label {
+        min-width: 42%;
+        min-height: 36px;
+    }
+    .sx-scale {
+        gap: 6px;
+        margin: 10px 0;
+    }
+    .sx-view {
+        aspect-ratio: 1.2;
+    }
+    .sx-map {
+        max-width: 95%;
+    }
+    .sx-head select {
+        max-width: 46%;
+    }
+    .sx-interpreted {
+        font-size: 12px;
+    }
+}
+.sx-view:focus-visible {
+    outline-offset: -4px;
+}
+.sx input[type='range']:focus-visible {
+    outline-offset: 1px;
+}
+.sx .sx-map > div {
+    pointer-events: none;
+}
+.sx-checks label:has(:checked) {
+    color: var(--teal);
+}
+.sx .sx-z {
+    min-width: 8em;
+}

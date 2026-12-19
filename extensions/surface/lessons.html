@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked lessons</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<link rel="stylesheet" href="explorer.css">
+<style>body{font:16px system-ui;color:#163249;background:#f4f7f9;width:94%;max-width:980px;margin:2em auto}a{color:#006764}select{font:inherit;padding:.4em}</style>
+<a href="index.html">← Surface explorer</a>
+<h1>Linked lessons</h1>
+<label>Lesson <select id="examples"><option>road</option><option>slope</option><option>level</option><option>plane</option><option>saddle</option><option>horizontal</option></select></label>
+<a href="time.html">Time plots</a>
+<p id="prompt"></p>
+<div id="lesson"></div>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="boards.js"></script>
+<script src="math.js"></script>
+<script src="surface.js"></script>
+<script src="map.js"></script>
+<script src="explorer.js"></script>
+<script src="presets.js"></script>
+<script>
+const chooser=document.querySelector('select');
+chooser.onchange=()=>{
+    document.querySelector('p').textContent=chooser.value==='horizontal'?
+        'Velg et punkt på flaten der tangentplanet er vannrett. Du kan velge punktet på flaten eller i nivåkurvekartet.':'';
+    mountSurfaceLesson(document.querySelector('#lesson'),chooser.value);
+};
+chooser.onchange();
+</script>
+</html>

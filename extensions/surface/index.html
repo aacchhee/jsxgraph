@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Surface explorer · JSXGraph</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<link rel="stylesheet" href="explorer.css">
+<style>
+body{background:#f4f7f9;margin:0;color:#162b42;font-family:system-ui,sans-serif}
+main{max-width:1100px;width:94%;margin:clamp(16px,3vw,36px) auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+header svg{width:39px}
+h1{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;font-weight:680}
+header a{margin-left:auto;color:#52697b;font-size:13px;text-decoration:none}
+</style>
+<main>
+<header>
+<svg viewBox="0 0 40 40" fill="none" stroke="#077479" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+<path d="M2 24Q11 23 15 9Q23 6 37 16Q30 17 25 31Q13 33 2 24Z M5 20Q14 21 20 7M10 17Q17 19 25 9M15 24Q19 19 30 12M20 28Q26 17 34 14M7 22Q20 31 28 26M11 17Q23 26 31 21M13 13Q24 20 34 18"/>
+</svg>
+<h1>Surface explorer</h1><a href="lessons.html">Lessons →</a>
+</header>
+<div id="figure"></div>
+</main>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="boards.js"></script>
+<script src="math.js"></script>
+<script src="surface.js"></script>
+<script src="map.js"></script>
+<script src="explorer.js"></script>
+<script>
+const figure = SurfaceExplorer.mount('#figure', {
+    expression: '7xy/e^(x^2+y^2)', domain: [[-2,2],[-2,2]],
+    point: [0.5,0.25], overlays: []
+});
+</script>
+</html>
