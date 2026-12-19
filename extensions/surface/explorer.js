@@ -102,7 +102,7 @@
           <div class="sx-error" role="alert"></div>
           ${editable ? '<div class="sx-interpreted">' + label('Interpreted as') + ' <span></span></div>' : ''}
           <div class="sx-pair">
-            <section><h3>${icon('surface')}${label('Surface')}<small>${label(movable ? 'Drag to rotate · Tap to select' : 'Drag to rotate')}</small></h3>
+            <section><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
               <div class="sx-view" role="img" tabindex="0"><canvas></canvas><canvas></canvas><canvas></canvas></div>
             </section>
             <section><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
@@ -131,9 +131,20 @@
         $('.sx-view').ariaLabel = tr('Surface. Arrow keys rotate. Plus and minus zoom.');
         $('.sx-scale i').style.background =
             'linear-gradient(90deg,' + SurfaceView.colors.map((c) => 'rgb(' + c + ')').join(',') + ')';
+        const rotate = $('.sx-rotate');
+        const hint = tr(movable ? 'Drag to rotate · Tap to select' : 'Drag to rotate');
+        rotate.textContent = hint;
+        function visibility(hidden, obscured) {
+            const text = obscured
+                ? tr('P is hidden · Drag to rotate')
+                : hidden
+                  ? tr('Drag to rotate · Hidden parts fade')
+                  : hint;
+            if (rotate.textContent !== text) rotate.textContent = text;
+        }
         let view;
         try {
-            view = SurfaceView.view($('.sx-view'), select, fmt, movable);
+            view = SurfaceView.view($('.sx-view'), select, fmt, movable, options.camera, visibility);
         } catch (error) {
             $('.sx-view').textContent = tr(error.message);
             $('.sx-reset').disabled = true;

@@ -92,7 +92,53 @@
         };
     }
 
-    function view(container, select, format, move) {
+    // Sharing the picking test keeps curve visibility consistent with clicks.
+    // Bin the projected triangles once per camera position, so each test only
+    // needs the triangles covering a small neighbourhood of the sample.
+    function depthIndex(grid, projected, width, height) {
+        const size = 12,
+            cols = Math.ceil(width / size),
+            rows = Math.ceil(height / size),
+            bins = Array.from({ length: rows * cols }, () => []);
+        for (const tri of grid.triangles) {
+            const a = projected[tri[0]],
+                b = projected[tri[1]],
+                c = projected[tri[2]];
+            const left = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) / size)),
+                right = Math.min(cols - 1, Math.floor(Math.max(a[0], b[0], c[0]) / size)),
+                top = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) / size)),
+                bottom = Math.min(rows - 1, Math.floor(Math.max(a[1], b[1], c[1]) / size));
+            for (let y = top; y <= bottom; y++)
+                for (let x = left; x <= right; x++) bins[y * cols + x].push(tri);
+        }
+        return (x, y, pick = false) => {
+            if (x < 0 || y < 0 || x >= width || y >= height) return pick ? null : -Infinity;
+            const candidates = bins[Math.floor(y / size) * cols + Math.floor(x / size)];
+            let depth = -Infinity,
+                hit;
+            for (const [i, j, k] of candidates) {
+                const a = projected[i],
+                    b = projected[j],
+                    c = projected[k];
+                const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+                if (Math.abs(det) < 1e-10) continue;
+                const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
+                const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
+                const w = 1 - u - v;
+                if (Math.min(u, v, w) < 0) continue;
+                const z = u * a[2] + v * b[2] + w * c[2];
+                if (z > depth) {
+                    depth = z;
+                    if (!pick) continue;
+                    const p = grid.vertices;
+                    hit = [0, 1].map((m) => u * p[i][m] + v * p[j][m] + w * p[k][m]);
+                }
+            }
+            return pick ? hit : depth;
+        };
+    }
+
+    function view(container, select, format, move, camera = {}, visibility) {
         const controller = new AbortController();
         const on = (event, fn) => container.addEventListener(event, fn, { signal: controller.signal });
         const [base, canvas, front] = container.querySelectorAll('canvas');
@@ -103,13 +149,14 @@
             normalize,
             mesh,
             rows,
+            index,
             items = {},
             az,
             el,
             zoom;
         function reset() {
-            az = -0.55;
-            el = 0.52;
+            az = camera.azimuth ?? -0.55;
+            el = camera.elevation ?? 0.52;
             zoom = 1;
             draw();
         }
@@ -201,6 +248,90 @@
             label([x[ix], (y[0] + y[1]) / 2, lo], 'y', rows.eye[0] > 0 ? 16 : -16, 22, true);
             label([X, y[iy], hi], 'z', 0, -11, true);
         }
+        function frontAt(x, y, pick) {
+            index ??= depthIndex(grid, mesh.map(project), width, height);
+            return index(x, y, pick);
+        }
+        // A small tolerance in normalized coordinates accommodates differences
+        // between an analytic section and the piecewise linear surface.
+        function behind([x, y, depth]) {
+            return frontAt(x, y) > depth + 0.006;
+        }
+        function trace({ path, color, dash = [] }, visible, hidden) {
+            // Stroke all the disconnected pieces of a contour together to
+            // avoid white outlines at the boundaries of mesh triangles.
+            const solids = new Map();
+            let a,
+                distance = 0,
+                layer,
+                stroke;
+            for (const point of path) {
+                if (!point) {
+                    a = layer = null;
+                    distance = 0;
+                    continue;
+                }
+                const b = project(normalize(point));
+                if (a) {
+                    const dx = b[0] - a[0],
+                        dy = b[1] - a[1],
+                        dz = b[2] - a[2];
+                    const length = Math.hypot(dx, dy);
+                    // Even a two-endpoint tangent can cross several folds.
+                    const steps = Math.ceil(length);
+                    for (let i = 0; i < steps; i++) {
+                        const t = (i + 0.5) / steps;
+                        const next = behind([a[0] + dx * t, a[1] + dy * t, a[2] + dz * t])
+                            ? hidden
+                            : visible;
+                        if (layer !== next) {
+                            layer = next;
+                            stroke = solids.get(layer);
+                            if (!stroke) {
+                                stroke = new Path2D();
+                                // Each dashed run resumes at its distance along
+                                // the unbroken path, including obscured spans.
+                                layer.push({
+                                    stroke,
+                                    color,
+                                    dash,
+                                    offset: distance + (length * i) / steps
+                                });
+                                if (!dash.length) solids.set(layer, stroke);
+                            }
+                            stroke.moveTo(a[0] + (dx * i) / steps, a[1] + (dy * i) / steps);
+                        }
+                        stroke.lineTo(a[0] + (dx * (i + 1)) / steps, a[1] + (dy * (i + 1)) / steps);
+                    }
+                    distance += length;
+                }
+                a = b;
+            }
+        }
+        function curves(ctx, lines) {
+            const visible = [],
+                hidden = [];
+            for (const item of lines) trace(item, visible, hidden);
+            ctx.save();
+            ctx.lineJoin = 'round';
+            for (const layer of [hidden, visible]) {
+                const faint = layer === hidden;
+                ctx.globalAlpha = faint ? 0.38 : 1;
+                for (const { color, dash, offset, stroke } of layer) {
+                    ctx.lineCap = dash.length ? 'butt' : 'round';
+                    ctx.setLineDash(dash);
+                    ctx.lineDashOffset = offset;
+                    ctx.strokeStyle = '#ffffffcc';
+                    ctx.lineWidth = faint ? 3 : 4.5;
+                    ctx.stroke(stroke);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = faint ? 1.4 : 2.7;
+                    ctx.stroke(stroke);
+                }
+            }
+            ctx.restore();
+            return hidden.length > 0;
+        }
         function overlay(data) {
             items = data;
             if (!width || !grid) return;
@@ -211,26 +342,35 @@
                 ctx.fillStyle = 'rgba(89,87,196,.26)';
                 ctx.fill();
             }
-            for (const { path, color, dash } of data.lines || []) {
-                line(ctx, path, '#ffffffcc', 4.5, dash);
-                line(ctx, path, color, 2.7, dash);
-            }
-            if (data.point) {
+            const hidden = curves(ctx, data.lines || []);
+            const marker = data.point && project(normalize(data.point));
+            const obscured = marker && behind(marker);
+            visibility?.(hidden, obscured);
+            if (marker) {
+                ctx.save();
                 const p = data.point;
-                line(ctx, [p, [p[0], p[1], grid.lo]], '#334158', 1.3, [4, 4]);
-                const [a, b] = project(normalize(p));
+                const [a, b] = marker;
+                if (!obscured) line(ctx, [p, [p[0], p[1], grid.lo]], '#334158', 1.3, [4, 4]);
+                else ctx.globalAlpha = 0.55;
                 ctx.beginPath();
                 ctx.arc(a, b, 6.5, 0, 7);
                 ctx.fillStyle = '#db285d';
-                ctx.fill();
+                if (!obscured) ctx.fill();
                 ctx.strokeStyle = 'white';
                 ctx.lineWidth = 2.5;
                 ctx.stroke();
+                if (obscured) {
+                    ctx.strokeStyle = '#db285d';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.strokeStyle = 'white';
+                }
                 ctx.font = 'bold 15px system-ui';
                 ctx.lineWidth = 3;
                 ctx.strokeText('P', a + 9, b - 7);
                 ctx.fillStyle = '#9b1044';
                 ctx.fillText('P', a + 9, b - 7);
+                ctx.restore();
             }
         }
         function draw() {
@@ -245,33 +385,10 @@
                 up: [-s * v, c * v, h].map((x) => (2 * x * scale) / height),
                 eye: [s * h, -c * h, v]
             };
+            index = null;
             gpu.draw(rows);
             axes();
             overlay(items);
-        }
-        // Interpolate domain coordinates on the frontmost covering triangle.
-        function pick(x, y) {
-            const projected = mesh.map(project);
-            let depth = -Infinity,
-                hit;
-            for (const [i, j, k] of grid.triangles) {
-                const a = projected[i],
-                    b = projected[j],
-                    c = projected[k];
-                const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-                if (Math.abs(det) < 1e-10) continue;
-                const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det;
-                const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det;
-                const w = 1 - u - v;
-                if (Math.min(u, v, w) < 0) continue;
-                const z = u * a[2] + v * b[2] + w * c[2];
-                if (z > depth) {
-                    depth = z;
-                    const p = grid.vertices;
-                    hit = [0, 1].map((m) => u * p[i][m] + v * p[j][m] + w * p[k][m]);
-                }
-            }
-            if (hit) select(hit);
         }
         let start, frame;
         on('pointerdown', (e) => {
@@ -307,8 +424,10 @@
                 !start.drag &&
                 e.isPrimary &&
                 Math.hypot(start.x - e.clientX, start.y - e.clientY) <= 5
-            )
-                pick(e.clientX - r.left, e.clientY - r.top);
+            ) {
+                const hit = frontAt(e.clientX - r.left, e.clientY - r.top, true);
+                if (hit) select(hit);
+            }
             start = null;
         });
         on('keydown', (e) => {

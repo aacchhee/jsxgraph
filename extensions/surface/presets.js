@@ -34,6 +34,7 @@
                 [-3, 3]
             ],
             point: [2, -1],
+            camera: { azimuth: 1.2, elevation: 0.8 },
             slider: { ...angle, value: 45 },
             overlays: ['direction'],
             linked: 'profile',
@@ -101,6 +102,7 @@
                 'Contour map': 'Nivåkurvekart',
                 'Point P': 'Punkt P',
                 'Drag to rotate · Tap to select': 'Dra for å rotere · Trykk for å velge',
+                'P is hidden · Drag to rotate': 'P er skjult · Dra for å rotere',
                 'Drag or tap to select': 'Dra eller trykk for å velge'
             }
         }

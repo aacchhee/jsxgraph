@@ -72,9 +72,12 @@ distance alone does not resolve visibility.
 
 The surface uses WebGL 2 depth testing. Clicks interpolate the frontmost triangle
 in the same orthographic projection. The state then evaluates the exact function
-at that point. Axes and annotation strokes use separate 2D layers. Curves, the
-selected point and plane remain visible through occluding parts of the surface
-as teaching annotations. With WebGL 2 disabled the map and inputs remain usable.
+at that point. Axes and annotation strokes use separate 2D layers. Curves and tangents
+are sampled at most one CSS pixel apart and compared with the frontmost triangle.
+Occluded spans are thin and faded, and an occluded P is hollow. A small depth
+tolerance accommodates differences between the sampled mesh and analytic curves.
+The translucent tangent plane is a teaching overlay. With WebGL 2 disabled the
+map and inputs remain usable.
 A 96×96 mesh with midpoint checks and trimmed extremes limits bridges across
 singularities. Fine features and poles can still escape sampling. The finite
 difference convergence check rejects cusps such as the cone tip. It cannot prove
