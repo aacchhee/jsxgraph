@@ -278,7 +278,7 @@
                         dz = b[2] - a[2];
                     const length = Math.hypot(dx, dy);
                     // Even a two-endpoint tangent can cross several folds.
-                    const steps = Math.ceil(length);
+                    const steps = Math.min(Math.ceil(length), 4 * (width + height));
                     for (let i = 0; i < steps; i++) {
                         const t = (i + 0.5) / steps;
                         const next = behind([a[0] + dx * t, a[1] + dy * t, a[2] + dz * t])
@@ -472,6 +472,7 @@
             const r = container.getBoundingClientRect();
             if (
                 move &&
+                grid &&
                 start &&
                 !start.drag &&
                 e.isPrimary &&
@@ -510,6 +511,9 @@
             reset,
             overlay,
             load(data) {
+                // Old curves belong to the previous height scale. Projecting
+                // them onto a nearly flat mesh can create enormous segments.
+                items = {};
                 grid = data;
                 const {
                     domain: [[a, b], [c, d]],

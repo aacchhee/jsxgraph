@@ -51,13 +51,18 @@
             levelPoint
         } = options;
         const tr = (s) => labels[s] || s;
-        const fmt = (n, k = precision) =>
-            Number.isFinite(n)
-                ? (+n.toFixed(Math.min(k, 12)) || 0).toLocaleString(locale, {
-                      maximumFractionDigits: Math.min(k, 12),
-                      useGrouping: false
-                  })
-                : '—';
+        const fmt = (n, k = precision) => {
+            if (!Number.isFinite(n)) return '—';
+            const digits = Math.min(k, 12);
+            const rounded = +n.toFixed(digits);
+            // A small signed slope must not read “0 · Downhill”.
+            if (rounded === 0 && Math.abs(n) > 1e-12)
+                return n.toLocaleString(locale, { notation: 'scientific', maximumFractionDigits: 2 });
+            return (rounded || 0).toLocaleString(locale, {
+                maximumFractionDigits: digits,
+                useGrouping: false
+            });
+        };
         const pair = (v) => '(' + v.map((n) => fmt(n)).join(', ') + ')';
         const state = {
             point: options.point === undefined ? [0.5, 0.25] : (options.point?.slice() ?? null),
@@ -77,11 +82,9 @@
             name +
             '" name="' +
             name +
-            '" min="' +
-            range[0] +
-            '" max="' +
-            range[1] +
-            '" step="' +
+            '"' +
+            (range ? ' min="' + range[0] + '" max="' + range[1] + '"' : '') +
+            ' step="' +
             step +
             '" required>';
         root.classList.add('sx');
@@ -124,7 +127,7 @@
               ${options.clear ? '<button class="sx-clear">' + label('Clear') + '</button>' : ''}
             </div>
             ${controls.length ? `<div class="sx-checks">${controls.map((k) => '<label><input type="checkbox" name="' + k + '">' + label(overlays[k]) + '</label>').join('')}</div>` : ''}
-            <label class="sx-angle" hidden>θ ${numeric('angle', [-360, 360], 'any')}°</label>
+            <label class="sx-angle" hidden>θ ${numeric('angle', null, 'any')}°</label>
             <div class="sx-live" aria-live="polite" aria-atomic="true"></div>
           </div>`;
         root.querySelectorAll('[data-label]').forEach((el) => (el.textContent = tr(el.dataset.label)));
@@ -147,6 +150,9 @@
             view = SurfaceView.view($('.sx-view'), select, fmt, movable, options.camera, visibility);
         } catch (error) {
             $('.sx-view').textContent = tr(error.message);
+            $('.sx-view').ariaLabel = tr(error.message);
+            $('.sx-view').removeAttribute('tabindex');
+            rotate.textContent = '';
             $('.sx-reset').disabled = true;
             view = { load() {}, overlay() {}, reset() {}, destroy() {} };
         }
@@ -157,7 +163,11 @@
             input = $('[name=formula]'),
             angleInput = $('[name=angle]');
         angleInput.ariaLabel = tr('Angle in degrees');
-        const answer = () => ({ point: state.point?.slice() ?? null });
+        let editing = false;
+        const answer = () => ({ point: state.grid ? (state.point?.slice() ?? null) : null });
+        function notify() {
+            for (const fn of listeners) fn(answer());
+        }
         function valid(p) {
             return (
                 Array.isArray(p) &&
@@ -168,7 +178,8 @@
                 Number.isFinite(state.f(...p))
             );
         }
-        function select(p) {
+        function select(p, draft = false) {
+            if (!state.grid) return false;
             if (p !== null && path && path(state.parameter).some((v, i) => v !== p?.[i])) return false;
             if (p !== null && !valid(p)) {
                 $('.sx-error').textContent = tr('Choose a point in the domain with a finite height.');
@@ -177,8 +188,9 @@
             if ($('.sx-error').dataset.kind !== 'formula') $('.sx-error').textContent = '';
             const changed = JSON.stringify(state.point) !== JSON.stringify(p);
             state.point = p?.slice() ?? null;
+            editing = draft;
             render();
-            if (changed) for (const fn of listeners) fn(answer());
+            if (changed || draft) notify();
             return true;
         }
         function turn(value) {
@@ -196,6 +208,8 @@
                 return;
             }
             Object.assign(state, { f: parsed.f, grid });
+            const lostPoint = state.point !== null && !valid(state.point);
+            if (lostPoint) state.point = null;
             $('.sx-error').dataset.kind = '';
             $('.sx-error').textContent = '';
             if (input) {
@@ -210,8 +224,13 @@
             view.load(grid);
             map.load?.(grid);
             render();
+            if (lostPoint) {
+                $('.sx-error').textContent = tr('Choose a point in the domain with a finite height.');
+                notify();
+            }
         }
         function render() {
+            if (!state.grid) return;
             const { point: p, grid, f, angle, parameter } = state;
             const u = M.unit(angle),
                 lines = [],
@@ -226,15 +245,15 @@
             const directional = has('direction');
             $('.sx-angle').hidden = !(directional && controls.includes('direction'));
             if (document.activeElement !== angleInput) angleInput.value = +angle.toFixed(2);
-            if (coords)
+            if (coords && !editing)
                 for (const [i, name] of ['x', 'y'].entries()) {
                     const field = coords.elements[name];
-                    if (document.activeElement !== field) field.value = p ? +p[i].toFixed(5) : '';
+                    field.value = p ? +p[i].toFixed(5) : '';
                 }
             $('.sx-tip').textContent = tr(
                 profile
                     ? 'Solid curve · Dashed tangent'
-                    : directional && p
+                    : directional && validPoint
                       ? 'Drag the direction handle'
                       : movable
                         ? 'Drag or tap to select'
@@ -246,8 +265,8 @@
                   fmt(z) +
                   (units ? ' ' + units : '')
                 : '';
-            if (!p && !level) notes.push(tr('Choose a point in either plot or enter coordinates.'));
-            else if (p && !finite) notes.push(tr('The function is undefined at P. Choose another point.'));
+            if (editing) notes.push(tr('Press Enter or Set point to apply these coordinates.'));
+            else if (!p && !level) notes.push(tr('Choose a point in either plot or enter coordinates.'));
             else if (p && !grid.valid(z)) notes.push(tr('P is outside the displayed height range.'));
             else if (p) data.point = [...p, z];
             if (grid.clipped)
@@ -261,7 +280,10 @@
                 mapData.road = road;
                 lines.push({ path: road.map((q) => [...q, f(...q)]), color: '#16304f' });
             }
-            if (level || (g && has('gradient') && Math.hypot(...g) > 1e-7)) {
+            if (
+                (level && (!path || p)) ||
+                (validPoint && g && has('gradient') && Math.hypot(...g) > 1e-12)
+            ) {
                 const height = level ? level({ z, parameter }) : z;
                 const singleton = levelPoint?.(height);
                 if (singleton) {
@@ -302,7 +324,9 @@
                     const isDir = key === 'direction';
                     const section = M.section(f, grid, p, dir, profile ? profileRange : null);
                     lines.push({ path: section, color, directed: isDir });
-                    const slope = g ? M.dot(g, dir) : null;
+                    const estimate = g ? M.dot(g, dir) : null;
+                    const slope =
+                        g && Math.abs(estimate) <= Math.max(1e-12, Math.hypot(...g) * 1e-10) ? 0 : estimate;
                     if (isDir) {
                         mapData.u = u;
                         if (profile)
@@ -330,12 +354,12 @@
                     notes.push(
                         (isDir ? 'Dᵤf' : 'f' + (key === 'x' ? 'ₓ' : 'ᵧ')) +
                             ' ≈ ' +
-                            (isDir && slope > 1e-7 ? '+' : '') +
+                            (isDir && slope > 0 ? '+' : '') +
                             fmt(slope) +
                             (isDir
                                 ? ' · ' +
                                   tr(
-                                      Math.abs(slope) < 1e-7
+                                      slope === 0
                                           ? 'Level to first order'
                                           : slope > 0
                                             ? 'Uphill · height increases'
@@ -345,10 +369,12 @@
                     );
                 }
             if (!profile) map.update(mapData);
+            else if (!validPoint || !directional) map.clear();
             view.overlay(data);
             if (controls.length && validPoint && (has('x') || has('y') || directional))
                 notes.push(tr('Solid section · Dashed tangent'));
-            if (describe) notes.push(describe({ p, z, gradient: g, u, parameter, fmt }));
+            if (describe && (p || (level && !path)))
+                notes.push(describe({ p, z, gradient: g, u, parameter, fmt }));
             $('.sx-live').textContent = notes.join('    ');
             $('.sx-z').ariaLabel = p ? 'P = ' + pair(p) + '  f(P) = ' + fmt(z) : '';
         }
@@ -356,7 +382,8 @@
             state.parameter = v;
             $('.sx-slide output').textContent = fmt(v) + (slider.unit || '');
             if (slider.angle) state.angle = v;
-            if (path) select(path(v));
+            if (path && !state.grid) state.point = path(v);
+            else if (path) select(path(v));
             else render();
         }
         // Sandboxed Quarto frames cannot submit forms, including implicit Enter.
@@ -385,6 +412,11 @@
             });
             action($('.sx-form'), () => plot(input.value));
         }
+        // An in-progress edit is unanswered. Keep both fields intact until
+        // the user applies them, clears the form or selects a plotted point.
+        on(coords, 'input', () => {
+            if (!editing) select(null, true);
+        });
         action(coords, () => select(['x', 'y'].map((k) => coords.elements[k].valueAsNumber)));
         on($('.sx-clear'), 'click', () => select(null));
         on($('.sx-reset'), 'click', view.reset);
@@ -398,15 +430,18 @@
         on(angleInput, 'input', () => {
             if (angleInput.validity.valid) turn(angleInput.valueAsNumber);
         });
+        on(angleInput, 'blur', () => {
+            if (!angleInput.validity.valid) angleInput.value = +state.angle.toFixed(2);
+        });
         if (slider) {
             const el = $('.sx-slide input');
             $('.sx-slide span').textContent = tr(slider.label);
             for (const key of ['min', 'max', 'step', 'value']) el[key] = slider[key];
             on(el, 'input', () => slide(el.valueAsNumber));
-            if (path) state.point = path(slider.value);
+            // The range input snaps authored values to its bounds and step.
+            slide(el.valueAsNumber);
         }
         plot(options.expression ?? examples.Hills);
-        if (slider && state.grid) slide(slider.value);
         const api = {
             answer,
             clear: () => select(null),
@@ -416,6 +451,7 @@
                 return () => listeners.delete(fn);
             },
             destroy() {
+                if (controller.signal.aborted) return;
                 controller.abort();
                 listeners.clear();
                 view.destroy();

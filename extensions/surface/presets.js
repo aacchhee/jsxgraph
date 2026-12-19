@@ -53,6 +53,7 @@
         plane: {
             ...fixed,
             expression: 'sqrt(9-x^2-y^2)',
+            camera: { azimuth: 1.1, elevation: 0.45 },
             formulaLabel() {
                 const label = document.createElement('template');
                 label.innerHTML = `<math><msqrt><mspace height="0.85em"></mspace><mn>9</mn><mo>−</mo>
@@ -100,6 +101,14 @@
             locale: 'nb',
             labels: {
                 'Choose a point in either plot or enter coordinates.': 'Velg et punkt for å svare.',
+                'Press Enter or Set point to apply these coordinates.':
+                    'Trykk Enter eller Velg punkt for å bruke koordinatene.',
+                'Choose a point in the domain with a finite height.':
+                    'Velg et punkt i området der funksjonen har en endelig verdi.',
+                'Surface. Arrow keys rotate. Plus and minus zoom.':
+                    'Flate. Bruk piltastene til å rotere og pluss og minus til å zoome.',
+                'The surface needs WebGL 2. Enable graphics acceleration.':
+                    'Flaten krever WebGL 2. Slå på grafikkakselerasjon.',
                 Height: 'Høyde',
                 Surface: 'Flate',
                 'Reset view': 'Tilbakestill visning',
@@ -115,16 +124,28 @@
     };
     window.mountSurfaceLesson = function (node, name, attrs = {}) {
         const options = { ...scenes[name] };
+        const number = (key) => {
+            const value = Number(attrs[key]);
+            if (!String(attrs[key]).trim() || !Number.isFinite(value))
+                throw Error('Expected a finite number for ' + key + '.');
+            return value;
+        };
         if (options.slider) {
             const s = options.slider,
                 k = s.angle ? 'angle' : s.label;
-            if (attrs[k] != null)
-                options.slider = { ...s, value: Math.min(s.max, Math.max(s.min, +attrs[k])) };
+            if (attrs[k] != null) {
+                let value = number(k);
+                if (s.angle && (value < 0 || value > 360)) value = ((value % 360) + 360) % 360;
+                options.slider = { ...s, value };
+            }
         }
         if (name === 'explorer') {
             if (attrs.expression) options.expression = attrs.expression;
-            if (attrs.overlays) options.overlays = attrs.overlays.split(',');
-            if (attrs.x != null && attrs.y != null) options.point = [+attrs.x, +attrs.y];
+            if (attrs.overlays) options.overlays = attrs.overlays.split(',').map((name) => name.trim());
+            if (attrs.angle != null) options.angle = number('angle') % 360;
+            if ((attrs.x == null) !== (attrs.y == null))
+                throw Error('Provide both x and y for the initial point.');
+            if (attrs.x != null) options.point = [number('x'), number('y')];
         }
         return SurfaceExplorer.mount(node, options);
     };

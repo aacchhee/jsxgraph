@@ -35,6 +35,12 @@ test('bowl height, plane and signed slopes', () => {
     [2, 2, -2].forEach((v, i) => close(plane[i], v));
     [45, 135, 225].forEach((a, i) => close(dot(g, unit(a)), [2 * Math.SQRT2, 0, -2 * Math.SQRT2][i]));
 });
+test('angles can cross a full turn in either direction', () => {
+    const { gradient } = at(fn('sin(x*y)'), [2, -1]);
+    const expected = (-3 * Math.cos(2)) / Math.SQRT2;
+    for (const angle of [-405, -45, 315, 675]) close(dot(gradient, unit(angle)), expected);
+    close(dot(gradient, unit(135)), -expected);
+});
 test('saddle sections and the fixed slope preset', () => {
     const f = fn('x^2-y^2');
     assert.deepEqual(at(f, [0, 0]).gradient, [0, 0]);

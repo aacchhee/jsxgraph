@@ -75,7 +75,10 @@
         return result;
     }
 
-    const unit = (angle) => [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+    function unit(angle) {
+        const radians = ((angle % 360) * Math.PI) / 180;
+        return [Math.cos(radians), Math.sin(radians)];
+    }
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
     function at(f, [x, y]) {
         const z = f(x, y);

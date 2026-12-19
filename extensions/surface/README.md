@@ -31,7 +31,8 @@ It can point downhill. Near a boundary it can approach P from negative t, and
 the map handle can be on the opposite end, labelled −u. If the projection is
 too short for an arrow, rotate the view.
 The unit vector is printed numerically. Curve tangents are dashed. The gradient
-arrow shows direction with a fixed display length and a numerical vector readout.
+arrow shows orientation. Its display length leaves room for the direction
+handle. Read the gradient components from the numerical readout.
 
 The expression parser accepts numbers, x, y, pi, e, +, − (ASCII minus), *, /,
 right-associative ^, parentheses, implicit products like 7xy or 2(x+y),
@@ -58,7 +59,9 @@ from a restricted grammar. The formula preview spells out products.
   a function returning a fresh DOM node, as in the MathML hemisphere.
   Use the examples in `presets.js` as a guide.
 - `graph.answer()` returns a fresh JSON-compatible object. `graph.restore({point:[x,y]})`
-  validates coordinates. `graph.clear()` clears the answer. `graph.onChange(fn)`
+  validates coordinates. Editing coordinates clears the previous answer until
+  Enter or Set point applies the pair. Changing to a function undefined at P
+  also clears the answer. `graph.clear()` clears the answer. `graph.onChange(fn)`
   returns an unsubscribe function. `graph.destroy()` releases the observers,
   events, graphics resources and board. Mounting again on the same node replaces it.
   No grades or answer keys are part of this API.
