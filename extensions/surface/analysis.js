@@ -17,9 +17,18 @@ import { contourLines } from './gl3d/contour.js';
 const MAX_POINTS = 32;
 // Newton steps after a root is accepted (criticalPoints polish).
 const POLISH = 30;
-const now = () => globalThis.performance?.now?.() ?? Date.now();
 const finite = (...v) => v.every(Number.isFinite);
 const hyp = (v) => Math.hypot(v[0], v[1]);
+
+// The preset work limit is deterministic: at most 625 seeds × 100 Newton steps
+// (+ 30 polish steps per accepted seed) or 48 seeds × 60 constrained steps.
+// Callers can also opt into an elapsed-time limit in milliseconds.
+function timeLimit(budget) {
+    if (budget === Infinity) return () => false;
+    const now = () => globalThis.performance?.now?.() ?? Date.now();
+    const start = now();
+    return () => now() - start > budget;
+}
 
 /** [fx, fy] by central differences, or null when a value is not finite. */
 export function gradient(f, [x, y], { h } = {}) {
@@ -102,15 +111,15 @@ function byPosition(tol) {
  * (H + μI)δ = −∇f, from the (seeds + 1)² grid nodes. μ starts at 1e-3·(1 + s) (s the largest
  * Hessian entry), ×10 on a step that does not reduce |∇f|, ÷10 on one that does. A seed is
  * dropped when |∇f| does not halve in 10 iterations (flat tails would use up maxIter).
- * `complete` is false when more than 32 roots were found, the time budget (ms) ran out, or a
+ * `complete` is false when more than 32 roots were found, an optional time budget (ms) ran out, or a
  * degenerate root is not isolated (∇f also vanishes 1e-2·diag along the Hessian's null
  * direction, as on the line x = 0 of f = x²); then the first 32 points are returned.
  * @returns {{points: {x, y, z, type, D}[], complete: boolean}}
  */
-export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 150 } = {}) {
+export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
     const B = box(domain),
         roots = [],
-        t0 = now();
+        expired = timeLimit(budget);
     let complete = true;
     const accept = (g, z) => hyp(g) <= 1e-8 * (1 + Math.abs(z));
     // Newton from one seed; returns {x, y, g} or null.
@@ -218,7 +227,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
     const n = Math.max(1, Math.round(seeds));
     outer: for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
-            if (now() - t0 > budget) {
+            if (expired()) {
                 complete = false;
                 break outer;
             }
@@ -391,9 +400,9 @@ function constraintSeeds(g, c, domain, count) {
  * A sampled singular point on the constraint makes the regular multiplier search incomplete.
  * @returns {{points: {x, y, z, lambda, type}[], complete: boolean, constant?: boolean}}
  */
-export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, budget = 150 } = {}) {
+export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, budget = Infinity } = {}) {
     const B = box(domain),
-        t0 = now(),
+        expired = timeLimit(budget),
         found = [];
     let complete = true;
     function F(x, y, lambda) {
@@ -456,7 +465,7 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
     }
     for (const seed of starts) {
-        if (now() - t0 > budget) {
+        if (expired()) {
             complete = false;
             break;
         }

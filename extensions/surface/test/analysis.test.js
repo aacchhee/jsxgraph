@@ -14,8 +14,7 @@ import {
 import { parse } from '../math.js';
 
 const fn = (source) => parse(source).f;
-// Correctness tests run without the wall-clock budget (TEST-1: under CPU load a 150 ms budget
-// made them fail at random). The budget itself has its own test (budget: -1).
+// Exercise the explicit opt-out from wall-clock limits as well as the preset defaults below.
 const NO_BUDGET = { budget: Infinity };
 const D2 = [
     [-2, 2],
@@ -244,18 +243,19 @@ test('projectToConstraint: onto the circle and the line; null without a gradient
     assert.deepEqual(projectToConstraint(g, 2, [1, 1]), [1, 1], 'already on the curve');
 });
 
-// TEST-1: with { budget: Infinity } the result does not depend on how fast the machine is. A
-// slowed-down f (as under CPU load) still gives the complete answer.
-test('criticalPoints without a budget: a slow f (CPU load) still gives the complete answer', () => {
+test('preset searches finish on slow devices and still respect an explicit time budget', (t) => {
+    let clock = 0;
+    t.mock.method(performance, 'now', () => (clock += 4));
     const f = fn('7xy/e^(x^2+y^2)');
-    const slow = (x, y) => {
-        const until = performance.now() + 0.004;
-        while (performance.now() < until);
-        return f(x, y);
-    };
-    const r = criticalPoints(slow, D2, NO_BUDGET);
+    const r = criticalPoints(f, D2);
     assert.equal(r.complete, true);
     assert.equal(r.points.length, 5);
+    assert.equal(criticalPoints(f, D2, { budget: 150 }).complete, false);
+    const g = fn('x^2+y^2');
+    const constrained = constrainedExtrema(fn('xy'), g, 1, D2);
+    assert.equal(constrained.complete, true);
+    assert.equal(constrained.points.length, 4);
+    assert.equal(constrainedExtrema(fn('xy'), g, 1, D2, { budget: 150 }).complete, false);
 });
 
 // EXPL-1: on flat tails |∇f| is below the tolerance although no root is near; those seeds used
