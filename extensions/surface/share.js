@@ -127,7 +127,7 @@ export function writeShare(hash, key, payload) {
  * @param {object} handle  {shareState, applyShareState, onShareChange, shareSlot}
  * @param {object} options
  *   key: the entry key; initial: undefined (read location.hash), a decoded state, or null;
- *   post: frames only, post(payload) to the parent; location/history: injected for tests;
+ *   post: frames only, post(payload) to the parent; win/location/history: injected for tests;
  *   button: add a Copy link button to handle.shareSlot(); debounce: ms; spec: share the spec too;
  *   tr: the figure's translator (default handle.tr); onError(error | null): called when the state
  *   stops (an Error, e.g. 'share: state too large') or starts again (null) fitting in the link.
@@ -141,8 +141,9 @@ export function attachShare(
         key,
         initial = undefined,
         post = null,
-        location = globalThis.location,
-        history = globalThis.history,
+        win = globalThis,
+        location = win.location,
+        history = win.history,
         button = false,
         debounce = 400,
         spec = false,
@@ -151,8 +152,9 @@ export function attachShare(
     } = {}
 ) {
     if (typeof key !== 'string' || !KEY.test(key)) throw Error('share: bad key');
+    let entry = readShare(location?.hash, key);
     let state = initial;
-    if (state === undefined) state = decodeState(readShare(location?.hash ?? '', key));
+    if (state === undefined) state = decodeState(entry);
     if (isPlain(state)) handle.applyShareState(state);
 
     let timer = null,
@@ -207,6 +209,7 @@ export function attachShare(
                 return;
             }
         }
+        entry = payload;
         history?.replaceState?.(history.state, '', base() + hash);
     }
     // Whether the state fits is known at once (a custom spec can be too large from the start).
@@ -218,21 +221,50 @@ export function attachShare(
     });
 
     // Frames: the parent loader answers each post with the page URL that now carries the entry.
-    const win = post ? globalThis : null;
+    function restore(payload) {
+        const next = decodeState(payload);
+        if (!next) return;
+        clearTimeout(timer);
+        timer = null;
+        entry = payload;
+        handle.applyShareState(next);
+        encode();
+    }
+    function onHashChange() {
+        const payload = readShare(location.hash, key);
+        if (payload !== null) {
+            if (payload !== entry) restore(payload);
+        } else if (entry || timer) {
+            // Keep the anchor and other figures, without adding untouched figures.
+            clearTimeout(timer);
+            write();
+        }
+    }
     const onMessage = (event) => {
         const d = event.data;
-        if (event.source !== win.parent || !isPlain(d) || d.type !== 'jsxgraph-share-url') return;
+        if (event.source !== win.parent || !isPlain(d)) return;
+        if (d.type === 'jsxgraph-share-restore' && d.key === key) {
+            restore(d.entry);
+            return;
+        }
+        if (d.type !== 'jsxgraph-share-url') return;
         if ((d.key !== undefined && d.key !== key) || typeof d.url !== 'string' || !/^https?:\/\//.test(d.url)) return;
         parentUrl = d.url;
     };
-    win?.addEventListener?.('message', onMessage);
+    const eventName = post ? 'message' : 'hashchange';
+    const listener = post ? onMessage : onHashChange;
+    win.addEventListener?.(eventName, listener);
 
     function link() {
-        if (post) return parentUrl ?? '';
+        if (post && !parentUrl) return '';
         // Always the state as it is now: a pending debounced write may not have run yet.
         const payload = encode();
         if (payload === null) return '';
         try {
+            if (post) {
+                const url = new URL(parentUrl);
+                return parentUrl.split('#')[0] + writeShare(url.hash, key, payload);
+            }
             return base() + writeShare(location.hash, key, payload);
         } catch (e) {
             setFailure(e);
@@ -241,11 +273,15 @@ export function attachShare(
     }
 
     let buttonEl = null,
+        status = null,
         field = null,
         reset = null;
     if (button) {
         const slot = handle.shareSlot(),
             doc = slot.ownerDocument;
+        status = doc.createElement('span');
+        status.className = 'sx-share-status sx-sr';
+        status.setAttribute('role', 'status');
         buttonEl = doc.createElement('button');
         buttonEl.type = 'button';
         buttonEl.className = 'sx-share';
@@ -263,12 +299,15 @@ export function attachShare(
             }
             try {
                 await doc.defaultView.navigator.clipboard.writeText(url);
-                buttonEl.textContent = tr('Link copied');
+                if (detached) return;
+                status.textContent = buttonEl.textContent = tr('Link copied');
                 clearTimeout(reset);
                 reset = setTimeout(() => {
                     if (buttonEl) buttonEl.textContent = tr('Copy link');
+                    status.textContent = '';
                 }, 2000);
             } catch {
+                if (detached) return;
                 if (!field) {
                     field = doc.createElement('input');
                     field.className = 'sx-share-link';
@@ -281,7 +320,7 @@ export function attachShare(
                 field.select();
             }
         });
-        slot.append(buttonEl);
+        slot.append(buttonEl, status);
     }
 
     return {
@@ -293,8 +332,9 @@ export function attachShare(
             if (timer) clearTimeout(timer);
             clearTimeout(reset);
             unsubscribe?.();
-            win?.removeEventListener?.('message', onMessage);
+            win.removeEventListener?.(eventName, listener);
             buttonEl?.remove();
+            status?.remove();
             field?.remove();
             buttonEl = field = null;
         }

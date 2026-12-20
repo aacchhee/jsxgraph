@@ -65,11 +65,11 @@ window.current = { name: null, handle: null, share: null };
 function setHash(hash) {
     history.replaceState(history.state, '', location.href.replace(/#.*$/, '') + hash);
 }
-function unmount() {
+function unmount(keepHash) {
     const { name, handle, share } = current;
     share?.detach();
     handle?.destroy();
-    if (name)
+    if (name && !keepHash)
         try {
             setHash(SurfaceShare.write(location.hash, name, null));
         } catch {
@@ -98,7 +98,7 @@ function attach(name, handle, initial, spec = false) {
     return SurfaceShare.attach(handle, { key: name, initial, button: true, spec, onError: shareError });
 }
 function mountPreset(name, initial = null) {
-    unmount();
+    unmount(initial !== null);
     show(name);
     text.value = JSON.stringify(lessonOptions(name).options, null, 2);
     let handle;
@@ -111,7 +111,7 @@ function mountPreset(name, initial = null) {
     window.current = { name, handle, share: attach(name, handle, initial) };
 }
 function mountCustom(spec, initial = null) {
-    unmount();
+    unmount(initial !== null);
     show('custom');
     const handle = SurfaceScene.mount(node, spec);
     window.current = { name: 'custom', handle, share: attach('custom', handle, initial, true) };
@@ -141,13 +141,17 @@ document.querySelector('#apply').onclick = () => {
 // On load: the first sx.<key> entry whose key is a preset name or 'custom'. Every field is
 // validated again: the spec by normalizeSpec when it mounts (with its cost budget), the state by
 // applyShareState. A link's spec has no `labels`: they could replace any text of the page.
-function restore() {
+function restore(onLoad) {
     for (const part of location.hash.replace(/^#/, '').split('&')) {
         const m = /^sx\.([a-z0-9][a-z0-9-]{0,31})=/.exec(part);
         if (!m || !(presets.includes(m[1]) || m[1] === 'custom')) continue;
         const state = SurfaceShare.decode(SurfaceShare.read(location.hash, m[1]));
         if (!state) continue;
-        if (m[1] !== 'custom') return mountPreset(m[1], state);
+        // attachShare handles camera and parameter changes within the same preset.
+        if (m[1] !== 'custom') {
+            if (current.name !== m[1]) mountPreset(m[1], state);
+            return;
+        }
         if (!state.spec || typeof state.spec !== 'object' || Array.isArray(state.spec)) continue;
         const spec = { ...state.spec };
         delete spec.labels;
@@ -155,8 +159,10 @@ function restore() {
         document.querySelector('#editor').open = true;
         return mountCustom(spec, state);
     }
-    mountPreset('plot3d');
+    if (onLoad) mountPreset('plot3d');
 }
-restore();
+// Register before the mounted handle so a different spec replaces it first.
+window.addEventListener('hashchange', () => restore(false));
+restore(true);
 </script>
 </html>

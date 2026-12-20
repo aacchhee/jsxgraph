@@ -202,6 +202,7 @@ test('SurfaceShare.attach writes the hash with replaceState only, a reload resto
         return { text: document.querySelector('.sx-share').textContent, clip: await navigator.clipboard.readText(), link: share.link() };
     });
     assert.equal(copied.text, 'Link copied');
+    assert.equal(await p.locator('.sx-share-status[role=status]').textContent(), 'Link copied');
     assert.equal(copied.clip, copied.link);
     const field = await p.evaluate(async () => {
         navigator.clipboard.writeText = () => Promise.reject(Error('denied'));

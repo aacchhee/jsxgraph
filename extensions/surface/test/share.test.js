@@ -54,7 +54,8 @@ test('decodeState returns null for every bad payload (never throws)', () => {
         'bad character': ok({ v: 1 }) + '=',
         'plus sign': 'eyJ2Ijox+Q',
         'bad base64 length': 'A',
-        'bad UTF-8': Buffer.from([0xff, 0xfe, 0x7b]).toString('base64url'),
+        'bad UTF-8': Buffer.concat([Buffer.from('{"v":1,"k":"'), Buffer.from([0xff]), Buffer.from('"}')]).toString('base64url'),
+        'nested spec': ok({ v: 1, par: { spec: 'x'.repeat(513) } }),
         'JSON error': b64('{"v":1,'),
         array: ok([1, 2]),
         number: ok(1),
@@ -260,4 +261,60 @@ test('attachShare: a state past the key limit is not shared: link() is empty and
     assert.deepEqual(errors.map((e) => e.message), ['share: state too large']);
     assert.equal(warn.mock.callCount(), 1);
     s.detach();
+});
+
+test('hash navigation restores valid entries and preserves state across anchor jumps', async () => {
+    const h = fakeHandle(), win = new EventTarget(), page = fakePage();
+    const s = attachShare(h, { key: 'wave', win, ...page, debounce: 5 });
+    function navigate(hash) {
+        page.location.hash = hash;
+        win.dispatchEvent(new Event('hashchange'));
+    }
+    navigate('#intro');
+    assert.equal(page.calls.length, 0, 'untouched figure stays out of the URL');
+    h.change({ a: 2 });
+    navigate('#next');
+    assert.match(page.location.hash, /^#next&sx.wave=/);
+    const first = page.location.hash;
+    h.change({ a: 3 });
+    await wait(20);
+    h.change({ a: 4 });
+    navigate(first);
+    assert.equal(h.value.a, 2);
+    navigate('#sx.wave=invalid');
+    assert.equal(h.value.a, 2);
+    s.detach();
+    navigate('#sx.wave=' + encodeState({ v: 1, par: { a: 5 } }));
+    assert.equal(h.value.a, 2);
+});
+
+test('only a matching parent can supply a frame URL or restore frame state, until detach', () => {
+    const h = fakeHandle(), win = new EventTarget();
+    win.parent = {};
+    const s = attachShare(h, { key: 'wave', win, post() {} });
+    function send(data, source = win.parent) {
+        win.dispatchEvent(Object.assign(new Event('message'), { source, data }));
+    }
+    const url = 'https://example.org/#intro';
+    const valid = { type: 'jsxgraph-share-url', key: 'wave', url };
+    send(valid, {});
+    send({ ...valid, key: 'else' });
+    send({ ...valid, url: 'javascript:alert(1)' });
+    assert.equal(s.link(), '');
+    send(valid);
+    assert.ok(s.link().startsWith(url + '&sx.wave='));
+    h.change({ a: 2 });
+    assert.equal(decodeState(readShare(new URL(s.link()).hash, 'wave')).par.a, 2);
+    const restore = { type: 'jsxgraph-share-restore', key: 'wave', entry: encodeState({ v: 1, k: 'scene', par: { a: 4 } }) };
+    send(restore, {});
+    send({ ...restore, key: 'else' });
+    assert.equal(h.value.a, 2);
+    send(restore);
+    assert.equal(h.value.a, 4);
+    const before = s.link();
+    s.detach();
+    send({ ...valid, url: 'https://other.test/' });
+    send(restore);
+    assert.equal(s.link(), before);
+    assert.equal(h.applied.length, 1);
 });
