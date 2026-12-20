@@ -193,7 +193,11 @@ test('A11Y-7: a map drag does not flood the live regions; the rest is announced 
         y0 = b.y + b.height * 0.45;
     await p.mouse.move(x0, y0);
     await p.mouse.down();
-    for (let k = 1; k <= 30; k++) await p.mouse.move(x0 + 3 * k, y0 + 2 * k);
+    for (let k = 1; k <= 30; k++) {
+        await p.mouse.move(x0 + 3 * k, y0 + 2 * k);
+        // A pause longer than the announce delay (slow devices, CI): still nothing until release.
+        if (k === 15) await p.waitForTimeout(900);
+    }
     const during = await p.evaluate(() => liveChanges.length);
     await p.mouse.up();
     await p.waitForTimeout(700);

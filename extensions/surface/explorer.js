@@ -186,6 +186,7 @@ export function mount(root, options = {}) {
             mode: 'none'
         };
     }
+    let mapDragging = false;
     const map = profile
         ? createProfile($('.sx-map'), { fmt, tr })
         : createContourMap($('.sx-map'), {
@@ -196,7 +197,12 @@ export function mount(root, options = {}) {
               snap: opts.snap,
               select,
               turn,
-              dragging: (on) => panel.dragging?.(on)
+              dragging: (on) => {
+                  // A pointer drag is announced once, after release, however slow the frames are.
+                  mapDragging = on;
+                  panel.dragging?.(on);
+                  if (!on) announceLater();
+              }
           });
     const coords = $('.sx-coords'),
         input = $('[name=formula]'),
@@ -428,7 +434,7 @@ export function mount(root, options = {}) {
         announceTimer = 0;
         const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
         if (announced === null) announced = text;
-        if (playing || text === announced) return;
+        if (playing || mapDragging || text === announced) return;
         announceTimer = setTimeout(() => {
             announceTimer = 0;
             if (controller.signal.aborted) return;
