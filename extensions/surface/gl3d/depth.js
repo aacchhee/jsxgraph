@@ -454,6 +454,47 @@ function onDomainEdge([u, v], wrap) {
 }
 const wrapped = (w) => w === 'periodic' || w === 'flip';
 
+// On a full, unwrapped 3×3 patch, bound the five medians before sorting.
+// Replacing each median by a minimum can only shrink tau, so a centre match
+// is sufficient. The largest joint rate bounds both tolerances from above
+// (including the 16-bit floor). If no pixel can match even at that tolerance,
+// the point is hidden. All other cases still use the full neighbourhood rule.
+function matchPatch(buf, ci, cj, id, uv) {
+    const { width, height, u, v } = buf;
+    if (ci < 1 || cj < 1 || ci >= width - 1 || cj >= height - 1) return null;
+    const centre = cj * width + ci;
+    let minJoint = Infinity, maxJoint = 0, nearest = Infinity,
+        uHorizontal = Infinity, uVertical = Infinity,
+        vHorizontal = Infinity, vVertical = Infinity;
+    for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+            const k = centre + j * width + i;
+            if (buf.id[k] !== id) return null;
+            const a = u[k], b = v[k];
+            nearest = Math.min(nearest, Math.max(Math.abs(a - uv[0]), Math.abs(b - uv[1])));
+            if (i < 1) {
+                const du = Math.abs(a - u[k + 1]), dv = Math.abs(b - v[k + 1]);
+                uHorizontal = Math.min(uHorizontal, du);
+                vHorizontal = Math.min(vHorizontal, dv);
+                minJoint = Math.min(minJoint, Math.max(du, dv));
+                maxJoint = Math.max(maxJoint, du, dv);
+            }
+            if (j < 1) {
+                const du = Math.abs(a - u[k + width]), dv = Math.abs(b - v[k + width]);
+                uVertical = Math.min(uVertical, du);
+                vVertical = Math.min(vVertical, dv);
+                minJoint = Math.min(minJoint, Math.max(du, dv));
+                maxJoint = Math.max(maxJoint, du, dv);
+            }
+        }
+    }
+    const tu = 3 * Math.min(minJoint, Math.max(uHorizontal, uVertical)),
+        tv = 3 * Math.min(minJoint, Math.max(vHorizontal, vVertical));
+    if (Math.abs(u[centre] - uv[0]) <= tu && Math.abs(v[centre] - uv[1]) <= tv) return true;
+    if (nearest > Math.max(3 * maxJoint, 1 / UV_MAX)) return false;
+    return null;
+}
+
 /**
  * Normalised params reduced into [0, 1) per the surface's seams (FEATURES §5.3): periodic
  * directions are taken mod 1; a flip seam in u (F(u0, v) = F(u1, v0 + v1 − v), the Möbius
@@ -519,9 +560,12 @@ export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
     if (!buf.u || !uv) return null;
     const at = bufferPos(buf, m, p);
     if (!at) return null;
-    const ci = Math.floor(at[0]),
-        cj = Math.floor(at[1]),
-        N = neighbours(buf, ci, cj);
+    const ci = Math.floor(at[0]), cj = Math.floor(at[1]);
+    if (id && !wrapped(wrap?.u) && !wrapped(wrap?.v)) {
+        const result = matchPatch(buf, ci, cj, id, uv);
+        if (result !== null) return result;
+    }
+    const N = neighbours(buf, ci, cj);
     if (N.every((k) => buf.id[k] === 0)) return null;
     const mine = N.filter((k) => (id == null ? buf.id[k] !== 0 : buf.id[k] === id));
     // The surface is drawn here without params (an item with params: null): no uv identity.
