@@ -206,7 +206,8 @@ test('tap pick selects the surface point under the pointer (within 1e-3); inspec
     assert.deepEqual(Object.keys(i.point).sort(), ['occluded', 'screen', 'xyz']);
     assert.equal(i.boards, 2);
     assert.equal(i.point.occluded, false);
-    assert.ok(Math.hypot(i.point.screen[0] - (x - (await p.locator('.sx-view').boundingBox()).x), 0) < 3, 'P is drawn at the tap');
+    const box = await p.locator('.sx-view').boundingBox();
+    assert.ok(Math.hypot(i.point.screen[0] - (x - box.x), i.point.screen[1] - (y - box.y)) < 3, 'P is drawn at the tap');
     assert.equal(typeof i.lines, 'object');
     assert.ok(i.map && typeof i.map === 'object', 'map part');
     // pick() answers the same as a tap, project() inverts it.
@@ -370,6 +371,8 @@ test('fix f: map drag lowers the 3D pick scale, pointerup restores it and P is o
         y0 = box.y + box.height * 0.45;
     await p.mouse.move(x0, y0);
     await p.mouse.down();
+    await p.waitForTimeout(500); // Longer than the announcement delay, before drag intent.
+    assert.equal(await p.textContent('.sx-announce'), '', 'wait for release before announcing a point');
     await p.mouse.move(x0 + 30, y0 + 20, { steps: 6 });
     const during = (await inspect(p)).gl;
     await p.mouse.move(x0 + 40, y0 + 30, { steps: 3 });
@@ -392,8 +395,118 @@ test('fix f: map drag lowers the 3D pick scale, pointerup restores it and P is o
     close(z, (7 * x * y) / Math.exp(x * x + y * y), 1e-9, 'z = f(P)');
     assert.ok(Math.hypot(x - 0, y - 0) > 0.05, 'P moved');
     // A tap on the map is not a drag: the pick scale never leaves 1.
-    await p.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    await p.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    await p.mouse.down();
+    await settle(p);
+    assert.equal((await inspect(p)).gl.pickScale, 1, 'full precision for the first overlay after a tap');
+    await p.mouse.up();
     assert.equal((await inspect(p)).gl.pickScale, 1);
+    noErrors(p);
+});
+
+test('A11Y-6: scene orbit keys reach the underside and stop at the poles', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'mobius' });
+    await p.focus('.sx-view');
+    for (const [elevation, key, expected] of [
+        [-0.5, 'ArrowDown', -0.6],
+        [0.05, 'ArrowDown', -0.05],
+        [Math.PI / 2, 'ArrowUp', Math.PI / 2],
+        [-Math.PI / 2, 'ArrowDown', -Math.PI / 2]
+    ]) {
+        await p.evaluate((el) => fig.setCamera({ elevation: el }), elevation);
+        await p.keyboard.press(key);
+        close(await p.evaluate(() => fig.camera().elevation), expected, 1e-9, key);
+    }
+    noErrors(p);
+});
+
+test('A9: Tab reaches the labelled direction handle and the arrows turn it without moving P', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb', overlays: 'direction' } });
+    const state = () => p.evaluate(() => ({ angle: fig.shareState().a, point: fig.answer().point }));
+    const before = await state();
+    await p.focus('.sx-view');
+    await p.keyboard.press('Tab');
+    const handle = p.locator('.sx-map [data-sx=handle]');
+    assert.ok(await handle.evaluate((e) => e.matches(':focus-visible')));
+    assert.match(await handle.getAttribute('aria-label'), /Vinkel/);
+    await p.keyboard.press('ArrowUp');
+    await settle(p);
+    const after = await state();
+    assert.ok(after.angle > before.angle);
+    assert.deepEqual(after.point, before.point);
+    noErrors(p);
+});
+
+test('A11Y-11: swipe vertically to scroll, horizontally to drag, pinch to zoom the page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await browser.newPage({ viewport: { width: 360, height: 600 }, isMobile: true, hasTouch: true });
+    t.after(() => p.context().close());
+    p.errors = [];
+    p.on('pageerror', (e) => p.errors.push(String(e)));
+    const cdp = await p.context().newCDPSession(p);
+    const touch = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    async function move(points) {
+        await touch('touchStart', points(0));
+        // Simulate a scene refresh while the fingers are down, before the first pinch move.
+        if (points(0).length === 2) await p.evaluate(() => { fig.board?.update(); });
+        for (let i = 1; i <= 5; i++) await touch('touchMove', points(i));
+        // Let scrolling settle before release so there is no fling into the next gesture.
+        await p.waitForTimeout(100);
+        await touch('touchEnd');
+        await settle(p);
+    }
+    await p.goto(server.url + '/extensions/surface/index.html');
+    await p.evaluate(() => {
+        window.fig = figure;
+        document.body.style.paddingBottom = '900px';
+    });
+    await ready(p);
+    const state = () => p.evaluate(() => ({ camera: fig.camera(), answer: fig.answer() }));
+    for (const target of ['map', 'view', 'scene']) {
+        if (target === 'scene') {
+            await p.evaluate(() => {
+                window.fig = mountSurfaceLesson(document.querySelector('#figure'), 'plot3d');
+            });
+            await ready(p);
+        }
+        const board = p.locator(target === 'map' ? '.sx-map' : '.sx-view');
+        const centre = () => board.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await centre();
+        const b = await board.boundingBox(),
+            x = b.x + 0.37 * b.width,
+            y = b.y + 0.5 * b.height;
+        const initial = await state(), top = await p.evaluate(() => scrollY);
+        await move((i) => [{ x, y: y - 20 * i }]);
+        assert.ok((await p.evaluate(() => scrollY)) > top, target + ' allows vertical scroll');
+        assert.deepEqual(await state(), initial, target + ' ignores the scroll gesture');
+        await centre();
+        await move((i) => [{ x: x + 16 * i, y }]);
+        const dragged = await state();
+        if (target === 'map') {
+            assert.notDeepEqual(dragged.answer, initial.answer);
+            await p.touchscreen.tap(x, y);
+            const tapped = (await state()).answer;
+            assert.notDeepEqual(tapped, dragged.answer, 'tap to choose P');
+            await move((i) => [{ x, y: y - 9 * i }]);
+            assert.ok((await state()).answer.point[1] > tapped.point[1], 'P itself still drags vertically');
+            assert.equal(await p.evaluate(() => scrollY), top);
+        } else {
+            assert.notEqual(dragged.camera.azimuth, initial.camera.azimuth);
+            assert.deepEqual(dragged.answer, initial.answer, 'orbit does not pick');
+        }
+        const beforePinch = await state();
+        await move((i) => [{ id: 1, x: x - 30 - 12 * i, y }, { id: 2, x: x + 30 + 12 * i, y }]);
+        assert.ok((await p.evaluate(() => visualViewport.scale)) > 1, target + ' allows native pinch zoom');
+        assert.deepEqual(await state(), beforePinch, target + ' ignores pinch');
+        await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    }
+    await p.goto(server.url + '/extensions/surface/time.html');
+    const plot = p.locator('.sx-map > .sx-board').first();
+    const b = await plot.boundingBox();
+    await move((i) => [{ x: b.x + b.width / 2, y: b.y + b.height / 2 - 20 * i }]);
+    assert.ok((await p.evaluate(() => scrollY)) > 0, 'time plot allows vertical scroll');
     noErrors(p);
 });
 

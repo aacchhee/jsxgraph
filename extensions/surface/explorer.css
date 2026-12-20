@@ -171,11 +171,25 @@
     width: 100%;
     position: relative;
     aspect-ratio: 1.16;
-    touch-action: none;
     user-select: none;
     overflow: hidden;
     border-radius: 14px;
     cursor: grab;
+}
+/* Core writes an inline touch-action on setup and again on pointerdown. Let the browser
+   scroll and zoom over the boards, including the inner board of each time plot. */
+.sx-view,
+.sx-map,
+.sx-map > .sx-board {
+    touch-action: pan-y pinch-zoom !important;
+}
+.sx-view .sx-glider,
+.sx-map [data-sx='map-P'][tabindex],
+.sx-map [data-sx='handle'] {
+    touch-action: pinch-zoom;
+}
+.sx-map text:not(.sx-mark) {
+    pointer-events: none;
 }
 .sx-view:active {
     cursor: grabbing;

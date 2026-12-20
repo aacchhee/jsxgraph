@@ -46,14 +46,14 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const finite = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
 /**
- * Keyboard orbit for a View3D (A3.1): ←/→ azimuth ∓0.12, ↑/↓ elevation ±0.1 in [0.06, 1.56],
+ * Keyboard orbit for a View3D (A3.1): ←/→ azimuth ∓0.12, ↑/↓ elevation ±0.1 within the view's range,
  * `+`/`=` and `-` call `zoom(1.1)` / `zoom(1 / 1.1)`. PageUp and PageDown are swallowed before
  * View3D's own listener cycles its preset views. preventDefault only for these keys (B8), and
  * never with Ctrl, Cmd or Alt held: Ctrl/Cmd +/− zoom the page, Alt+arrows go back and forward,
  * Ctrl+PageUp switches tabs (A11Y-5). Keys aimed at a focusable child of `el` (a scene glider)
  * are left to it. Returns a function that removes the listener.
  */
-export function orbitKeys(el, view, { zoom = null, onChange = null, signal } = {}) {
+export function orbitKeys(el, view, { zoom = null, onChange = null, elevationRange = [EL_MIN, EL_MAX], signal } = {}) {
     // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
     const G = namespace().GL3D;
     function keydown(e) {
@@ -68,8 +68,8 @@ export function orbitKeys(el, view, { zoom = null, onChange = null, signal } = {
             factor = 0;
         if (e.key === 'ArrowLeft') azimuth -= 0.12;
         else if (e.key === 'ArrowRight') azimuth += 0.12;
-        else if (e.key === 'ArrowUp') elevation = Math.min(EL_MAX, elevation + 0.1);
-        else if (e.key === 'ArrowDown') elevation = Math.max(EL_MIN, elevation - 0.1);
+        else if (e.key === 'ArrowUp') elevation = Math.max(elevation, Math.min(elevationRange[1], elevation + 0.1));
+        else if (e.key === 'ArrowDown') elevation = Math.min(elevation, Math.max(elevationRange[0], elevation - 0.1));
         else if (e.key === '+' || e.key === '=') factor = 1.1;
         else if (e.key === '-') factor = 1 / 1.1;
         else return;
@@ -86,6 +86,42 @@ export function orbitKeys(el, view, { zoom = null, onChange = null, signal } = {
     // Capture: at the target, capture listeners run before View3D's own keydown listener.
     el.addEventListener('keydown', keydown, { capture: true, signal });
     return () => el.removeEventListener('keydown', keydown, { capture: true });
+}
+
+// The browser can deliver a few moves before claiming a vertical pan or pinch. Keep those
+// away from both View3D's trackball and the explorer's orbit handler. A horizontal start
+// unlocks both axes for the rest of this drag. A glider can be dragged in any direction.
+export function touchOrbit(el, view, signal, cancelTap) {
+    const capture = { capture: true, signal };
+    let start = null;
+    el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'touch') return;
+        // Core marks the trackball active on down. Without a new move, a board update during
+        // a pinch (e.g. the idle refresh) would replay the last delta of the previous orbit.
+        view._trackball = null;
+        if (!e.isPrimary) {
+            start = null;
+            cancelTap?.();
+            e.stopImmediatePropagation();
+            return;
+        }
+        start = { x: e.clientX, y: e.clientY, drag: e.target.classList.contains('sx-glider') };
+    }, capture);
+    el.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'touch') return;
+        if (start && e.isPrimary && !start.drag) {
+            const dx = Math.abs(e.clientX - start.x), dy = Math.abs(e.clientY - start.y);
+            if (Math.hypot(dx, dy) > TAP) {
+                if (dx > dy) start.drag = true;
+                else start = null;
+            }
+        }
+        if (!start?.drag || !e.isPrimary) e.stopImmediatePropagation();
+    }, capture);
+    el.addEventListener('pointercancel', (e) => {
+        // View3D normally removes its document listeners only on pointerup (C9).
+        if (e.pointerType === 'touch' && e.isPrimary && view.board._change3DView) view.pointerUpHandler(e);
+    }, capture);
 }
 
 /**
@@ -484,10 +520,10 @@ export function createSurfacePanel(
         view.setView(v.az, v.el);
     });
     const own = !camera.trackball;
+    touchOrbit(el, view, signal, end);
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
     listen('pointerdown', (e) => {
-        // A second finger does not end the one-finger rotation (its scales and camera report would
-        // be lost, EXPL-6); the rotation ends with the primary pointer.
+        // touchOrbit ends one-finger rotation on a pinch, restoring its scales (EXPL-6).
         if (!e.isPrimary) return;
         if (e.button !== 0) {
             if (start) end();

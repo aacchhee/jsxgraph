@@ -18,7 +18,7 @@ import { objectType } from './scene-objects/index.js';
 import { BOUNDS_N } from './scene-objects/common.js';
 import { translator, BOX_ASPECT } from './state.js';
 import { board as makeBoard } from './boards.js';
-import { orbitKeys, quietDefaultAxes } from './panel3d.js';
+import { orbitKeys, quietDefaultAxes, touchOrbit } from './panel3d.js';
 import { createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
@@ -530,7 +530,12 @@ export function mount(root, spec = {}) {
             });
             shareChanged();
         }
-        orbitKeys(viewEl, view, { zoom: (factor) => setCamera({ zoom: zoom * factor }), signal });
+        orbitKeys(viewEl, view, {
+            elevationRange: [-Math.PI / 2, Math.PI / 2],
+            zoom: (factor) => setCamera({ zoom: zoom * factor }),
+            signal
+        });
+        touchOrbit(viewEl, view, signal);
 
         // ------------------------------------------------------------------ drags (fix g)
         // Rotations and glider drags render at half resolution and read the pick buffer at a quarter;

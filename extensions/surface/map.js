@@ -1,9 +1,9 @@
 // Contour map and height profile (C10, EM §4.7). Owner WP5.
 // Each board holds persistent JSXGraph elements whose data are functions of a
 // model; update() swaps the model and calls board.update() once. P and the
-// direction handle are ordinary draggable points: a capture-phase pointerdown
-// teleports the nearer one under the pointer, then JSXGraph drags it
-// (teleport-then-drag). Selections are batched per animation frame.
+// direction handle are ordinary draggable points. Mouse and pen presses move
+// the nearer point under the pointer before JSXGraph starts dragging it.
+// Touch waits for a tap or a drag. Selections are batched per animation frame.
 import { board, batched } from './boards.js';
 import { namespace } from './gl3d/namespace.js';
 import {
@@ -20,6 +20,7 @@ import { rasterHeat, heatDataURL } from './heat.js';
 
 const HALO = 'paint-order:stroke;stroke:#fff;stroke-width:3px;';
 const FIXED = { fixed: true, highlight: false, withLabel: false };
+const TAP = 5;
 // Elements that change only on load() or a resize: both end in a full update, so regular updates
 // (one or two per drag frame) skip them (fix f).
 const STATIC = { needsRegularUpdate: false };
@@ -116,7 +117,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  */
 export function createContourMap(
     el,
-    { domain, fmt, tr = (s) => s, movable, snap = false, select, turn, dragging = null }
+    { domain, fmt, tr = (s) => s, movable, snap = false, select, turn, dragging = null, pressed = null }
 ) {
     // The installed namespace, not globalThis.JXG (GLRT-4).
     const JXG = namespace();
@@ -140,7 +141,7 @@ export function createContourMap(
     const graph = board(el, [a - 0.12 * w, d + 0.09 * h, b + 0.09 * w, c - 0.12 * h], {
         title: tr('Contour map'),
         keyboard: {
-            enabled: !!movable,
+            enabled: true, // the direction handle can turn even when P is fixed
             dx: () => step[0] * graph.b.unitX,
             dy: () => step[1] * graph.b.unitY,
             panShift: false,
@@ -300,10 +301,13 @@ export function createContourMap(
             size: 6,
             fixed: () => active === 'P',
             visible: hasHandle,
+            tabindex: 0,
             showInfobox: false
         }),
         'handle'
     );
+    handle.rendNode?.setAttribute('aria-label', tr('Angle in degrees'));
+    handle.rendNode?.setAttribute('role', 'application');
     text(
         B,
         () => handle.X(),
@@ -423,12 +427,19 @@ export function createContourMap(
 
     const ctrl = new AbortController();
     const doc = el.ownerDocument;
-    let rect = { left: 0, top: 0, width: 0, height: 0 };
+    let rect, pointer;
     // Capture phase: runs before JSXGraph's own pointerdown on the container, so the
     // teleported element is under the pointer when JSXGraph looks for a drag target.
     el.addEventListener(
         'pointerdown',
         (e) => {
+            const touch = e.pointerType === 'touch';
+            // For touch, wait for a tap or a drag before moving anything. Otherwise the first
+            // finger of a pinch or a vertical swipe could silently change an assessment answer.
+            if (touch) {
+                e.stopImmediatePropagation();
+                if (!e.isPrimary && pointer?.touch) pointer.ignore = true;
+            }
             if (!e.isPrimary || e.button !== 0) return;
             B.cPos = []; // the container may have moved since JSXGraph cached its position
             rect = el.getBoundingClientRect();
@@ -437,25 +448,23 @@ export function createContourMap(
             if (hp && model.p && Math.hypot((x - hp[0]) * B.unitX, (y - hp[1]) * B.unitY) < 23) {
                 active = 'handle';
                 grabSide = place.side;
-                handle.coords.setCoordinates(JXG.COORDS_BY_USER, [x, y]);
-                const s = grabSide,
-                    p = model.p;
-                turnLater((Math.atan2((y - p[1]) * s, (x - p[0]) * s) * 180) / Math.PI);
             } else if (movable && x >= a && x <= b && y >= c && y <= d) {
                 active = 'P';
-                P.setPositionDirectly(JXG.COORDS_BY_USER, [x, y]); // applies snapToGrid
-                const q = clamp([P.X(), P.Y()]);
-                P.coords.setCoordinates(JXG.COORDS_BY_USER, q);
-                provisional(q);
-                selectLater(q);
             } else return;
+            pointer = {
+                id: e.pointerId, x: e.clientX, y: e.clientY, touch,
+                onPoint: e.target === P.rendNode || e.target === handle.rendNode
+            };
+            pressed?.(true);
             try {
                 el.setPointerCapture(e.pointerId);
             } catch {
                 // synthetic events have no active pointer to capture
             }
-            dragging?.(true);
-            B.update();
+            if (!touch) {
+                follow(e);
+                B.update();
+            }
         },
         { capture: true, signal: ctrl.signal }
     );
@@ -482,7 +491,22 @@ export function createContourMap(
     el.addEventListener(
         'pointermove',
         (e) => {
-            if (!active || !e.isPrimary) return;
+            if (!active || pointer.id !== e.pointerId || pointer.ignore) return;
+            if (!pointer.drag) {
+                const dx = Math.abs(e.clientX - pointer.x), dy = Math.abs(e.clientY - pointer.y);
+                if (Math.hypot(dx, dy) <= TAP) return;
+                if (pointer.touch && !pointer.onPoint && dy >= dx) {
+                    pointer.ignore = true;
+                    return;
+                }
+                pointer.drag = true;
+                dragging?.(true);
+            }
+            if (pointer.touch) {
+                follow(e);
+                B.update();
+                return;
+            }
             // The container rectangle from pointerdown: B.getMousePosition() walks the CSS
             // transforms of every ancestor (getComputedStyle), about 0.6 ms per move (fix f).
             const sx = e.clientX - rect.left,
@@ -501,14 +525,16 @@ export function createContourMap(
         { capture: true, signal: ctrl.signal }
     );
     function release(e) {
-        if (!active) return;
-        if (e.type === 'pointerup' && e.isPrimary) follow(e);
+        if (!active || e.pointerId !== pointer.id) return;
+        if (e.type === 'pointerup' && !pointer.ignore) follow(e);
         active = null;
         selectLater.flush();
         turnLater.flush();
         render();
         relabel();
-        dragging?.(false);
+        if (pointer.drag) dragging?.(false);
+        pointer = null;
+        pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
     doc.addEventListener('pointercancel', release, { signal: ctrl.signal });
