@@ -453,3 +453,76 @@ test('freeBoard: removing the board lets the layer release its context', async (
     assert.equal(r.after, 0);
     assert.deepEqual(p.errors, []);
 });
+
+// GLRT-2: a restored WebGL 1 context has no extensions enabled; OES_standard_derivatives must be
+// requested again, or the shaders fail and the layer drops to 'cpu' for good.
+test('WebGL 1 context loss and restore: back to webgl1 with the derivatives', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: NO_WEBGL2 });
+    const r = await p.evaluate(async () => {
+        const s = T.scene(),
+            out = {};
+        await T.until(() => s.layer.mode === 'webgl1');
+        out.before = { caps: { ...s.layer.caps }, centre: T.centre(s.layer) };
+        const ext = s.layer.gl.getExtension('WEBGL_lose_context');
+        ext.loseContext();
+        await T.until(() => s.layer.mode === 'lost');
+        ext.restoreContext();
+        await T.until(() => s.layer.mode !== 'lost');
+        out.after = s.layer.mode;
+        out.caps = s.layer.caps && { ...s.layer.caps };
+        out.error = s.layer.error ? String(s.layer.error) : null;
+        out.centre = out.after === 'webgl1' ? T.centre(s.layer) : null;
+        out.events = s.events;
+        return out;
+    });
+    assert.equal(r.before.caps.derivatives, true);
+    assert.equal(r.before.centre[3], 255);
+    assert.equal(r.after, 'webgl1', r.error ?? '');
+    assert.equal(r.caps.derivatives, true);
+    assert.equal(r.error, null);
+    assert.equal(r.centre[3], 255);
+    assert.deepEqual(r.events, ['webgl1', 'lost', 'glcontextlost', 'webgl1', 'glcontextrestored']);
+    assert.deepEqual(p.errors, []);
+});
+
+// GLRT-1: a context the browser evicts ('Too many active WebGL contexts') is never restored. The
+// layer used to stay 'lost' (CPU wireframe) for the life of the page; now, once offscreen for
+// GLBudget.offscreenMs, it drops the dead context and acquires a fresh one when visible again.
+test('a lost context that is never restored recovers after the view goes offscreen and back', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div><div id="b"></div>' });
+    const r = await p.evaluate(async () => {
+        T.GLBudget.offscreenMs = 250;
+        const a = T.scene({ parent: document.getElementById('a') }),
+            out = {};
+        await T.until(() => a.layer.mode === 'webgl2');
+        const gl = a.layer.gl;
+        // An eviction: the context is lost and no restore follows.
+        gl.getExtension('WEBGL_lose_context').loseContext();
+        await T.until(() => a.layer.mode === 'lost');
+        await new Promise((done) => setTimeout(done, 400));
+        out.stillLostWhileVisible = a.layer.mode;
+        document.getElementById('b').scrollIntoView();
+        await T.until(() => a.layer.mode === 'released', 5000);
+        out.away = a.layer.mode;
+        a.div.scrollIntoView();
+        await T.until(() => a.layer.mode === 'webgl2', 5000);
+        out.back = a.layer.mode;
+        out.fresh = a.layer.gl !== gl && !a.layer.gl.isContextLost();
+        out.centre = T.centre(a.layer);
+        out.source = T.depthSource(a.layer);
+        out.live = T.GLBudget.live();
+        out.events = a.events;
+        return out;
+    });
+    assert.equal(r.stillLostWhileVisible, 'lost', 'a visible layer keeps drawing the CPU wireframe');
+    assert.equal(r.away, 'released');
+    assert.equal(r.back, 'webgl2');
+    assert.ok(r.fresh);
+    assert.equal(r.centre[3], 255);
+    assert.equal(r.source, 'gpu');
+    assert.equal(r.live, 1);
+    assert.deepEqual(r.events, ['webgl2', 'lost', 'glcontextlost', 'released', 'webgl2']);
+    assert.deepEqual(p.errors, []);
+});

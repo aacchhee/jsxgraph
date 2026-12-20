@@ -338,3 +338,31 @@ test('explorer share state: round trip into a fresh mount, never notifying onCha
     assert.deepEqual([r3.applied, r3.rejected], [['a'], ['p']]);
     noErrors(p);
 });
+
+test('lagrange preset: during a drag the map P sits on the constraint with the 3D P and the gradients (EXPL-4)', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, LAGRANGE);
+    const mapP = () =>
+        p.evaluate(() => {
+            const el = document.querySelector('.sx-map'),
+                b = Object.values(JXG.boards).find((bd) => el.contains(bd.containerObj)),
+                pt = Object.values(b.objects).find((o) => o.rendNode?.dataset.sx === 'map-P');
+            return [pt.X(), pt.Y()];
+        });
+    const [sx, sy] = await mapScreen(p, [0.5, 0.5]);
+    const [tx, ty] = await mapScreen(p, [0.2, 0.3]);
+    await p.mouse.move(sx, sy);
+    await p.mouse.down();
+    for (let k = 1; k <= 10; k++) await p.mouse.move(sx + ((tx - sx) * k) / 10, sy + ((ty - sy) * k) / 10);
+    await settle(p);
+    const during = { map: await mapP(), answer: (await inspect(p)).point.xyz };
+    await p.mouse.up();
+    await settle(p);
+    close(Math.hypot(...during.answer.slice(0, 2)), 1, 1e-9, 'the selection is on the circle');
+    close(Math.hypot(...during.map), 1, 1e-6, 'the map P is on the circle during the drag');
+    close(during.map[0], during.answer[0], 1e-9, 'map P.x = selected x');
+    close(during.map[1], during.answer[1], 1e-9, 'map P.y = selected y');
+    const after = await mapP();
+    close(Math.hypot(...after), 1, 1e-6, 'and after the release');
+    noErrors(p);
+});

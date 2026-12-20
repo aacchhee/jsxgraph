@@ -130,7 +130,11 @@ export function nextFrame(p) {
     );
 }
 
-/** Synchronously skips the test and returns true when Playwright cannot be found. */
+/**
+ * Synchronously skips the test and returns true when Playwright cannot be found.
+ * With JXG_REQUIRE_BROWSER set (CI does), a missing Playwright throws instead,
+ * so the suite fails rather than passing with every test skipped.
+ */
 export function skipUnlessPlaywright(t) {
     let found = false;
     if (process.env.JXG_TEST_PLAYWRIGHT) found = existsSync(process.env.JXG_TEST_PLAYWRIGHT);
@@ -141,6 +145,14 @@ export function skipUnlessPlaywright(t) {
         } catch {
             found = false;
         }
+    if (!found && requireBrowser())
+        throw Error('Playwright is not available, and JXG_REQUIRE_BROWSER forbids skipping');
     if (!found) t.skip('Playwright is not available');
     return !found;
+}
+
+/** True when JXG_REQUIRE_BROWSER is set to anything but '' or '0'. */
+function requireBrowser() {
+    const value = process.env.JXG_REQUIRE_BROWSER;
+    return !!value && value !== '0';
 }

@@ -8,7 +8,9 @@
 // walls 'auto': the two walls whose outward normal points away from the camera: x = x0 when the
 // view axis toward the viewer (matrix3DRot[3]) has a positive x component, else x = x1; the same
 // for y. In central projection the camera sits at c + r·Rot3 with r > 0, which gives the same
-// signs. walls: false draws no wall; ['x', 'y'] (or ['x']) restricts the auto walls to those axes.
+// signs. The floor is the same kind of far face: z = z0 when eye z ≥ 0, else z = z1 (a camera
+// below the box sees the ceiling as the back face). walls: false draws no wall; ['x', 'y'] (or
+// ['x']) restricts the auto walls to those axes.
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
 // equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
 import { GLLayer } from './layer.js';
@@ -33,7 +35,7 @@ export const GLBOX_DEFAULTS = {
 
 let GLBox3D = null;
 
-/** The far walls of a view: {x: X | null, y: Y | null, floor: z0 | null, ix, iy}. */
+/** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
     const b = view.bbox3D,
         R = view.matrix3DRot && view.matrix3DRot[3] ? view.matrix3DRot[3] : [0, 1, 1, 1],
@@ -49,7 +51,9 @@ export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
     return {
         x: axes.includes('x') ? b[0][1 - ix] : null,
         y: axes.includes('y') ? b[1][1 - iy] : null,
-        floor: floor ? b[2][0] : null,
+        // The horizontal face away from the camera: the floor z0 from above, the ceiling z1 from
+        // below (an opaque z0 face would cover everything seen from below, V3D-1).
+        floor: floor ? (eye[2] >= 0 ? b[2][0] : b[2][1]) : null,
         ix,
         iy,
         eye

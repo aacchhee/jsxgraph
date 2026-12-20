@@ -372,9 +372,13 @@ export function createContourMap(
         B.unsuspendUpdate();
     }
 
-    /** Moves P and the handle to the model, except the one being dragged. */
+    /**
+     * Moves P and the handle to the model, except the one being dragged. A dragged P stays under
+     * the pointer only until the explorer answers: the answer (model === committed) moves it to
+     * the accepted point, which a snapping constraint puts on g = c (EXPL-4).
+     */
     function position() {
-        if (model.p && active !== 'P')
+        if (model.p && (active !== 'P' || model === committed))
             P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
         if (place.handle && active !== 'handle')
             handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);

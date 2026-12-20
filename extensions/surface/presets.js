@@ -263,7 +263,9 @@ const wave = {
     params: [{ name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a', animate: { mode: 'bounce', period: 4 } }],
     objects: [
         { id: 'S', type: 'graph', z: 'a*sin(x)*cos(y)', x: [-3, 3], y: [-3, 3], colorRange: [-2, 2] },
-        { id: 'L', type: 'levels', of: 'S', levels: 9, on: 'floor' }
+        // Fixed heights (not a count, whose nice step changes with a): as a changes, the floor
+        // curves sin x cos y = level/a move, and levels above |a| disappear (SITE-2).
+        { id: 'L', type: 'levels', of: 'S', levels: [-1.5, -1, -0.5, 0, 0.5, 1, 1.5], on: 'floor' }
     ]
 };
 // U2: spherical, cylindrical and x = f(y, z), y = f(x, z) graphs.

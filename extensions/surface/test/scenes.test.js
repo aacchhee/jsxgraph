@@ -4,7 +4,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { lessonOptions, sceneNames } from '../presets.js';
 import { normalizeSpec } from '../scene-spec.js';
 import { parse } from '../math.js';
-import { resolveOptions, createState, CONTROL_LABELS } from '../state.js';
+import { resolveOptions, createState, CONTROL_LABELS, EXAMPLES, NUMBER_ERROR } from '../state.js';
 import data from '../scenes.json' with { type: 'json' };
 
 const here = (file) => new URL('../' + file, import.meta.url);
@@ -227,6 +227,45 @@ test('labels.nb covers every UI string of the scene sources (fix c)', () => {
     assert.equal(nb.Play, 'Spill av');
 });
 
+// The explorer shell (explorer.js, state.js, map.js) under lang="nb" (A11Y-4): the tr( and label(
+// literals, the data-label keys, and the strings a ternary picks before tr.
+test('labels.nb covers every UI string of the explorer, map and state sources', () => {
+    const nb = data.labels.nb;
+    const used = literals(['explorer.js', 'state.js', 'map.js', 'panel3d.js'], ['tr', 'label']);
+    const sources = ['explorer.js', 'state.js'].map((f) => readFileSync(here(f), 'utf8')).join('\n');
+    for (const m of sources.matchAll(/data-label="([^"'$+]+)"/g)) used.add(m[1]);
+    for (const key of ['Plot', 'Reset view', 'Interpreted as', 'Surface', 'Point P', 'Set point', 'Angle in degrees', 'Plane', 'Contour map'])
+        assert.ok(used.has(key), 'the scan finds ' + key);
+    const ternary = [
+        'Drag to rotate',
+        'Drag to rotate · Tap to select',
+        'P is hidden · Drag to rotate',
+        'Shaded surface needs WebGL. Showing a wireframe.',
+        'Drag to rotate · Hidden parts fade',
+        'Solid curve · Dashed tangent',
+        'Drag the direction handle',
+        'Drag or tap to select',
+        'Level to first order',
+        'Uphill · height increases',
+        'Downhill · height decreases',
+        'Height profile',
+        'Choose a point in the domain with a finite height.'
+    ];
+    for (const key of ternary) assert.ok(sources.includes("'" + key + "'"), 'the sources still use ' + key);
+    const keys = [
+        ...used,
+        ...ternary,
+        ...Object.values(CONTROL_LABELS),
+        ...Object.keys(EXAMPLES),
+        ...Object.keys(lessonOptions('critical').options.examples),
+        NUMBER_ERROR
+    ];
+    for (const key of keys) {
+        assert.ok(Object.hasOwn(nb, key), 'labels.nb lacks: ' + key);
+        assert.ok(nb[key].trim(), 'empty nb label: ' + key);
+    }
+});
+
 test("lessonOptions(name, {lang: 'nb'}) translates the UI and keeps the preset's own labels", () => {
     for (const name of specNames) {
         const o = lessonOptions(name, { lang: 'nb' }).options;
@@ -268,4 +307,16 @@ test('parameter attributes set the initial value', () => {
     // A custom plot3d spec with params takes the same attribute.
     const spec = JSON.stringify({ params: [{ name: 'a', min: 0, max: 1 }], objects: [] });
     assert.equal(lessonOptions('plot3d', { spec, a: '0.25' }).options.params[0].value, 0.25);
+});
+
+// SITE-2: the wave floor curves are at fixed heights; the text says they move, not that they stay.
+test('wave: fixed level heights, and the description says the floor curves move', () => {
+    const L = lessonOptions('wave').options.objects.find((o) => o.id === 'L');
+    assert.deepEqual(L.levels, [-1.5, -1, -0.5, 0, 0.5, 1, 1.5]);
+    const en = data.scenes.wave.description,
+        nb = data.scenes.wave.i18n.nb.description;
+    assert.doesNotMatch(en, /keep their positions/);
+    assert.match(en, /they move as a changes/);
+    assert.doesNotMatch(nb, /ligger fast/);
+    assert.match(nb, /flytter seg/);
 });

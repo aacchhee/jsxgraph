@@ -180,6 +180,27 @@
 .sx-view:active {
     cursor: grabbing;
 }
+/* Read by screen readers only (live announcements). */
+.sx-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+/* A scene glider moved with the arrow keys (SurfaceScene). */
+.sx-glider:focus {
+    outline: none;
+}
+.sx-glider:focus-visible {
+    stroke: #1a73e8;
+    stroke-width: 4px;
+    stroke-opacity: 1;
+}
 .sx-map {
     max-width: 86.2069%;
     margin: auto;
@@ -257,7 +278,8 @@
 .sx-coords label {
     font: italic 18px Georgia;
 }
-.sx input[type='number'] {
+.sx input[type='number'],
+.sx input[inputmode='decimal'] {
     font: 15px system-ui;
     font-variant-numeric: tabular-nums;
     width: 6.5em;
@@ -366,7 +388,8 @@
     .sx .sx-go svg {
         display: none;
     }
-    .sx input[type='number'] {
+    .sx input[type='number'],
+    .sx input[inputmode='decimal'] {
         width: 5em;
     }
     .sx-coords {

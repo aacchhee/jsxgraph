@@ -28,6 +28,8 @@ const ANALYSIS_DELAY = 150;
 // While a parameter plays the surface is sampled at most this fine (FEATURES §3.5).
 const PLAY_RESOLUTION = 64;
 const SHARE_THROTTLE = 250;
+// The screen reader hears P, f(P) and the notes once they rest this long (A11Y-7).
+const ANNOUNCE_MS = 400;
 const MARK_VARS = { max: '--max', min: '--min', saddle: '--saddle', degenerate: '--flat', extremum: '--star' };
 
 export function mount(root, options = {}) {
@@ -49,15 +51,14 @@ export function mount(root, options = {}) {
     const controller = new AbortController();
     const on = (el, type, fn) => el?.addEventListener(type, fn, { signal: controller.signal });
     const label = (key, text = key) => '<span data-label="' + key + '">' + text + '</span>';
-    const numeric = (name, range, step) =>
-        '<input type="number" aria-label="' +
+    // Text fields with a decimal keyboard: type=number drops a typed decimal comma in some
+    // locales and reads '0,1' as 1 (A11Y-3). S.parseDecimal accepts '0.1' and '0,1'; the domain
+    // is checked by the explorer (validPoint).
+    const numeric = (name) =>
+        '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="' +
         name +
         '" name="' +
         name +
-        '"' +
-        (range ? ' min="' + range[0] + '" max="' + range[1] + '"' : '') +
-        ' step="' +
-        step +
         '" required>';
     const check = (k) =>
         '<label><input type="checkbox" name="' +
@@ -100,17 +101,18 @@ export function mount(root, options = {}) {
           ${
               movable
                   ? `<form class="sx-coords"><b>${label('Point P')}</b>
-          <label>x ${numeric('x', domain[0], 'any')}</label><label>y ${numeric('y', domain[1], 'any')}</label>
+          <label>x ${numeric('x')}</label><label>y ${numeric('y')}</label>
           <button type="button">${label('Set point')}</button></form>`
                   : ''
           }
-          <output class="sx-z"></output>
+          <output class="sx-z" aria-live="off"></output>
           ${opts.clear ? '<button class="sx-clear">' + label('Clear') + '</button>' : ''}
         </div>
         ${controls.length ? `<div class="sx-checks">${controls.map(check).join('')}</div>` : ''}
-        <label class="sx-angle" hidden>θ ${numeric('angle', null, 'any')}°</label>
-        <div class="sx-live" aria-live="polite" aria-atomic="true"></div>
-        <p class="sx-readout" aria-live="polite"></p>
+        <label class="sx-angle" hidden>θ ${numeric('angle')}°</label>
+        <div class="sx-live"></div>
+        <p class="sx-readout"></p>
+        <p class="sx-sr sx-announce" aria-live="polite" aria-atomic="true"></p>
       </div>`;
     root.querySelectorAll('[data-label]').forEach((el) => (el.textContent = tr(el.dataset.label)));
     if ($('.sx-constraint-label')) $('.sx-constraint-label').textContent = constraint.label;
@@ -414,7 +416,26 @@ export function mount(root, options = {}) {
     const angleField = $('.sx-angle'),
         tipEl = $('.sx-tip'),
         zEl = $('.sx-z'),
-        liveEl = $('.sx-live');
+        liveEl = $('.sx-live'),
+        announceEl = $('.sx-announce');
+    // The readouts above are not live regions: a drag or Play rewrites them every frame. One
+    // polite region says where P is, f(P), the notes and the readout once they rest, never
+    // while a parameter plays (Pause announces the result). The first render is not announced.
+    let announced = null,
+        announceTimer = 0;
+    function announceLater() {
+        clearTimeout(announceTimer);
+        announceTimer = 0;
+        const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
+        if (announced === null) announced = text;
+        if (playing || text === announced) return;
+        announceTimer = setTimeout(() => {
+            announceTimer = 0;
+            if (controller.signal.aborted) return;
+            announced = text;
+            announceEl.textContent = text;
+        }, ANNOUNCE_MS);
+    }
     function render() {
         scene = S.derive(state, opts, { fmt, pair, tr, fixed, colors });
         if (!scene) return;
@@ -423,10 +444,10 @@ export function mount(root, options = {}) {
             if (el.textContent !== text) el.textContent = text;
         };
         if (angleField.hidden !== !scene.angleFieldVisible) angleField.hidden = !scene.angleFieldVisible;
-        if (document.activeElement !== angleInput && angleInput.value !== String(scene.angleValue))
-            angleInput.value = scene.angleValue;
+        const angleText = S.decimalText(scene.angleValue, fmt);
+        if (document.activeElement !== angleInput && angleInput.value !== angleText) angleInput.value = angleText;
         if (coords && scene.fieldValues)
-            for (const [i, name] of ['x', 'y'].entries()) coords.elements[name].value = scene.fieldValues[i];
+            for (const [i, name] of ['x', 'y'].entries()) coords.elements[name].value = S.decimalText(scene.fieldValues[i], fmt);
         put(tipEl, scene.tip);
         put(zEl, scene.zText);
         if (!profile) map.update(scene.map);
@@ -436,6 +457,7 @@ export function mount(root, options = {}) {
         put(liveEl, scene.live);
         if (zEl.ariaLabel !== scene.zAria) zEl.ariaLabel = scene.zAria;
         if (readoutEl.textContent !== scene.readout) readoutEl.textContent = scene.readout;
+        announceLater();
     }
     function slide(v) {
         const result = S.setParameter(state, opts, v);
@@ -443,6 +465,17 @@ export function mount(root, options = {}) {
         $('.sx-slide output').textContent = fmt(v) + (slider.unit || '');
         if (result.select) select(result.select);
         else render();
+    }
+    // A shared slider value (EXPL-5): the input snaps it to its range and step, and nothing
+    // notifies onChange. `withPath`: a path lesson also takes the point of the path.
+    function setSliderQuietly(v, withPath) {
+        const input = $('.sx-slide input');
+        input.value = String(v);
+        const w = input.valueAsNumber,
+            result = S.setParameter(state, opts, w);
+        state = result.state;
+        $('.sx-slide output').textContent = fmt(w) + (slider.unit || '');
+        if (result.select && withPath) select(result.select, false, { snapped: true, quiet: true });
     }
     // Sandboxed Quarto frames cannot submit forms, including implicit Enter.
     function action(form, fn) {
@@ -479,7 +512,14 @@ export function mount(root, options = {}) {
         render();
         if (result.notify) notify();
     });
-    action(coords, () => select(['x', 'y'].map((k) => coords.elements[k].valueAsNumber)));
+    action(coords, () => {
+        const p = ['x', 'y'].map((k) => S.parseDecimal(coords.elements[k].value));
+        if (!p.every(Number.isFinite)) {
+            commit(S.rejectNumber(state));
+            return;
+        }
+        select(p);
+    });
     on($('.sx-clear'), 'click', () => select(null));
     on($('.sx-reset'), 'click', () => panel.reset());
     function setOverlays(next) {
@@ -499,10 +539,11 @@ export function mount(root, options = {}) {
         });
     }
     on(angleInput, 'input', () => {
-        if (angleInput.validity.valid) turn(angleInput.valueAsNumber);
+        const v = S.parseDecimal(angleInput.value);
+        if (Number.isFinite(v)) turn(v);
     });
     on(angleInput, 'blur', () => {
-        if (!angleInput.validity.valid) angleInput.value = +state.angle.toFixed(2);
+        if (!Number.isFinite(S.parseDecimal(angleInput.value))) angleInput.value = S.decimalText(+state.angle.toFixed(2), fmt);
     });
     if (slider) {
         const el = $('.sx-slide input');
@@ -566,13 +607,22 @@ export function mount(root, options = {}) {
                 }
                 result('par', good);
             }
+            // The lesson slider before p: a path lesson accepts only the point of its slider value.
+            if ('s' in share) {
+                if (ok.s !== undefined) setSliderQuietly(ok.s, !('p' in share));
+                result('s', ok.s !== undefined);
+            }
             if ('p' in share) {
                 const good = ok.p !== undefined && (ok.p === null || S.validPoint(state, opts, ok.p));
                 // The shared point was already on the constraint: no snapping, no onChange.
                 result('p', good && select(ok.p, false, { snapped: true, quiet: true }));
             }
             if ('a' in share) {
-                if (ok.a !== undefined) state = S.setAngle(state, ok.a);
+                if (ok.a !== undefined) {
+                    // An angle slider shows the direction (links without `s`).
+                    if (slider?.angle && !('s' in share)) setSliderQuietly(ok.a, false);
+                    state = S.setAngle(state, ok.a);
+                }
                 result('a', ok.a !== undefined);
             }
             if ('o' in share) {
@@ -671,6 +721,7 @@ export function mount(root, options = {}) {
             clearTimeout(analysisTimer);
             clearTimeout(idleTimer);
             clearTimeout(shareTimer);
+            clearTimeout(announceTimer);
             if (replotFrame) cancelAnimationFrame(replotFrame);
             if (shareFrame) cancelAnimationFrame(shareFrame);
             unsubscribe?.();

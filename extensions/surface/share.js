@@ -125,8 +125,11 @@ export function writeShare(hash, key, payload) {
  *   key: the entry key; initial: undefined (read location.hash), a decoded state, or null;
  *   post: frames only, post(payload) to the parent; location/history: injected for tests;
  *   button: add a Copy link button to handle.shareSlot(); debounce: ms; spec: share the spec too;
- *   tr: the figure's translator (default handle.tr).
- * @returns {{link(): string, detach(): void}}
+ *   tr: the figure's translator (default handle.tr); onError(error | null): called when the state
+ *   stops (an Error, e.g. 'share: state too large') or starts again (null) fitting in the link.
+ * A state that does not fit (MAX_PAYLOAD) is never shared as a bare page URL: the Copy link button
+ * says 'Too large to share' and copies nothing, and link() returns '' (CRIT-4).
+ * @returns {{link(): string, error(): Error | null, detach(): void}}
  */
 export function attachShare(
     handle,
@@ -139,7 +142,8 @@ export function attachShare(
         button = false,
         debounce = 400,
         spec = false,
-        tr = handle?.tr ?? ((s) => s)
+        tr = handle?.tr ?? ((s) => s),
+        onError = null
     } = {}
 ) {
     if (typeof key !== 'string' || !KEY.test(key)) throw Error('share: bad key');
@@ -150,7 +154,6 @@ export function attachShare(
     let timer = null,
         warned = false,
         detached = false,
-        current = null, // the last payload written
         parentUrl = null; // frames: the parent's URL with our entry
     const base = () => String(location?.href ?? '').replace(/#.*$/, '');
     const warn = (e) => {
@@ -158,26 +161,41 @@ export function attachShare(
         warned = true;
         console.warn('Shared link not updated: ' + e.message);
     };
+    // The reason the current state is not in the link (null: it is).
+    let failure = null;
+    function setFailure(e) {
+        if ((failure?.message ?? null) === (e?.message ?? null)) return;
+        failure = e;
+        if (e) warn(e);
+        try {
+            onError?.(e);
+        } catch (err) {
+            console.error(err);
+        }
+    }
+    function encode() {
+        try {
+            const payload = encodeState(handle.shareState({ spec }));
+            setFailure(null);
+            return payload;
+        } catch (e) {
+            setFailure(e);
+            return null;
+        }
+    }
     function write() {
         timer = null;
         if (detached) return;
-        let payload;
-        try {
-            payload = encodeState(handle.shareState({ spec }));
-        } catch (e) {
-            payload = null;
-            warn(e);
-        }
+        let payload = encode();
         if (post) {
             if (payload !== null) post(payload);
-            current = payload;
             return;
         }
         let hash;
         try {
             hash = writeShare(location.hash, key, payload);
         } catch (e) {
-            warn(e);
+            setFailure(e);
             payload = null;
             try {
                 hash = writeShare(location.hash, key, null);
@@ -185,9 +203,10 @@ export function attachShare(
                 return;
             }
         }
-        current = payload;
         history?.replaceState?.(history.state, '', base() + hash);
     }
+    // Whether the state fits is known at once (a custom spec can be too large from the start).
+    encode();
     const unsubscribe = handle.onShareChange(() => {
         if (detached) return;
         if (timer) clearTimeout(timer);
@@ -206,17 +225,14 @@ export function attachShare(
 
     function link() {
         if (post) return parentUrl ?? '';
-        let payload = current;
-        if (payload === null)
-            try {
-                payload = encodeState(handle.shareState({ spec }));
-            } catch {
-                payload = null;
-            }
+        // Always the state as it is now: a pending debounced write may not have run yet.
+        const payload = encode();
+        if (payload === null) return '';
         try {
             return base() + writeShare(location.hash, key, payload);
-        } catch {
-            return base() + (location.hash ?? '');
+        } catch (e) {
+            setFailure(e);
+            return '';
         }
     }
 
@@ -232,6 +248,15 @@ export function attachShare(
         buttonEl.textContent = tr('Copy link');
         buttonEl.addEventListener('click', async () => {
             const url = link();
+            if (!url) {
+                // Nothing to copy: a bare page URL would open another figure.
+                buttonEl.textContent = tr('Too large to share');
+                clearTimeout(reset);
+                reset = setTimeout(() => {
+                    if (buttonEl) buttonEl.textContent = tr('Copy link');
+                }, 4000);
+                return;
+            }
             try {
                 await doc.defaultView.navigator.clipboard.writeText(url);
                 buttonEl.textContent = tr('Link copied');
@@ -257,6 +282,7 @@ export function attachShare(
 
     return {
         link,
+        error: () => failure,
         detach() {
             if (detached) return;
             detached = true;

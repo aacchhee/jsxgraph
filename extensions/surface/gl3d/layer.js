@@ -180,6 +180,29 @@ export class GLLayer {
         this._dirty = true;
     }
 
+    /**
+     * The union of the visible drawables' data bounds (drawable.bounds(), surfaces), or null:
+     * the depth range of the matrix covers them (projection.js depthRadius).
+     */
+    dataBounds() {
+        let out = null;
+        for (const d of this.drawables) {
+            if (typeof d.bounds !== 'function' || !d.visible) continue;
+            const b = d.bounds();
+            if (!b) continue;
+            out ??= [
+                [Infinity, -Infinity],
+                [Infinity, -Infinity],
+                [Infinity, -Infinity]
+            ];
+            for (let k = 0; k < 3; k++) {
+                out[k][0] = Math.min(out[k][0], b[k][0]);
+                out[k][1] = Math.max(out[k][1], b[k][1]);
+            }
+        }
+        return out;
+    }
+
     /** The current ViewState (C4). */
     viewState() {
         return viewState(this.view);
@@ -379,15 +402,28 @@ export class GLLayer {
         this._timer = null;
         if (this._visible) {
             if (this.mode === 'pending' || this.mode === 'released') this._acquire();
-        } else if (this.live) this._scheduleRelease();
+        } else if (this.live || this.mode === 'lost') this._scheduleRelease();
     }
 
+    // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
+    // context never came back (Chrome does not restore a context it evicted for the per-process
+    // limit, GLRT-1) drops it and becomes 'released', so it acquires a fresh canvas and context
+    // when it is visible again.
     _scheduleRelease() {
         clearTimeout(this._timer);
         this._timer = setTimeout(() => {
             this._timer = null;
-            if (!this._visible && !this._printing) this._release();
+            if (this._visible || this._printing) return;
+            if (this.mode === 'lost') this._abandonLost();
+            else this._release();
         }, GLBudget.offscreenMs);
+    }
+
+    _abandonLost() {
+        if (this.destroyed || this.mode !== 'lost') return;
+        this._dropContext();
+        this._setMode('released');
+        this._refresh();
     }
 
     // Inserts a canvas before svgRoot (or first), with svgRoot positioned so it paints above.
@@ -511,24 +547,36 @@ export class GLLayer {
         this._setMode('lost');
         this._emit('glcontextlost', [this]);
         this._refresh();
+        // Waits for 'webglcontextrestored'; offscreen, it gives up after offscreenMs (see above).
+        if (!this._visible) this._scheduleRelease();
     }
 
     _restored() {
         if (this.destroyed || !this.gl) return;
         let mode = this.caps && this.caps.webgl2 ? 'webgl2' : 'webgl1';
+        // A restored context has no extensions enabled: WebGL 1 asks for the derivatives again
+        // (the shaders' #extension line would not compile, GLRT-2).
+        if (this.caps && !this.caps.webgl2 && this.caps.derivatives)
+            this.caps.derivatives = !!this.gl.getExtension('OES_standard_derivatives');
         try {
             this.renderer = createRenderer(this.gl, this.caps);
         } catch (e) {
             this.error = e;
             this.renderer = null;
             mode = 'cpu';
+            this.canvas.removeEventListener('webglcontextlost', this._onLost);
+            this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
+            const ext = this.gl.isContextLost() ? null : this.gl.getExtension('WEBGL_lose_context');
+            if (ext) ext.loseContext();
             this.gl = null;
+            this.caps = null;
         }
         this._dirty = true;
         this._setMode(mode);
         this._emit('glcontextrestored', [this]);
-        this.render();
+        if (this.live) this.render();
         this._refresh();
+        if (this.live && !this._visible) this._scheduleRelease();
     }
 
     _showSnapshot(url) {

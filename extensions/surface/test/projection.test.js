@@ -10,7 +10,8 @@ import {
     applyMat,
     toScreen,
     cameraKey,
-    depthRadius
+    depthRadius,
+    MAX_DEPTH_FACTOR
 } from '../gl3d/projection.js';
 import { RAMP, rampColor, rampFloat32 } from '../gl3d/colors.js';
 
@@ -281,4 +282,48 @@ test('RAMP and rampFloat32', () => {
     assert.ok(f instanceof Float32Array && f.length === 15);
     RAMP.flat().forEach((c, i) => assert.equal(f[i], Math.fround(c / 255)));
     assert.notEqual(rampFloat32(), f); // a fresh array each time
+});
+
+// GLRT-5 / GEO-3: data that leaves the box (an explicit box smaller than a surface) used to get
+// NDC z outside [−1, 1] and be cut by the near/far planes along a plane that turns with the
+// camera. The depth range now covers the drawn data bounds (up to MAX_DEPTH_FACTOR).
+test('the depth range covers drawn data outside the box, up to a cap', () => {
+    for (const v of VIEWS) {
+        const s = v.state,
+            b = s.bbox3D,
+            d = b.map((r) => r[1] - r[0]),
+            // A bowl rising 2.5 box heights above the top, as z = 0.6(x² + y²) in [−2, 2]² × [−1, 1].
+            data = [b[0].slice(), b[1].slice(), [b[2][0], b[2][1] + 2.5 * d[2]]],
+            withData = { ...s, dataBounds: data },
+            m = glMatrix(withData, { float64: true });
+        assert.ok(depthRadius(withData) > depthRadius(s), v.name);
+        for (const x of data[0])
+            for (const y of data[1])
+                for (const z of data[2]) {
+                    const q = applyMat(m, [x, y, z]);
+                    // Central projection: a point behind (or at) the camera is never drawn.
+                    if (s.projection === 'central' && !(q[3] > 0.05 * applyMat(m, b.map((r) => (r[0] + r[1]) / 2))[3])) continue;
+                    assert.ok(q[3] > 0 && q[2] >= -1 && q[2] <= 1, `${v.name}: ndc z ${q[2]} at ${[x, y, z]}`);
+                }
+        // The box alone keeps its radius; data inside the box changes nothing.
+        assert.equal(depthRadius({ ...s, dataBounds: b.map((r) => r.slice()) }), depthRadius(s));
+        // A pole at 1e10 is capped.
+        const pole = { ...s, dataBounds: [b[0].slice(), b[1].slice(), [b[2][0], 1e10]] };
+        assert.ok(depthRadius(pole) <= MAX_DEPTH_FACTOR * depthRadius(s) * (1 + 1e-12), v.name);
+        // The key changes with the data bounds.
+        assert.notEqual(cameraKey(withData), cameraKey(s));
+    }
+});
+
+test('viewState reads the data bounds of the view’s GL layer', () => {
+    const s = VIEWS[0].state,
+        bounds = [
+            [-1, 1],
+            [-1, 1],
+            [-1, 9]
+        ];
+    const view = mockView(s, { _glLayer: { destroyed: false, dataBounds: () => bounds } });
+    assert.deepEqual(viewState(view).dataBounds, bounds);
+    assert.equal(viewState(mockView(s, { _glLayer: { destroyed: true, dataBounds: () => bounds } })).dataBounds, undefined);
+    assert.equal(viewState(mockView(s, { _glLayer: { destroyed: false, dataBounds: () => null } })).dataBounds, undefined);
 });

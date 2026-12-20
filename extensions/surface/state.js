@@ -40,6 +40,32 @@ const MAX_PARAMETERS = 6;
 export const BOX_ASPECT = Object.freeze([1, 1, 0.74]);
 
 const POINT_ERROR = 'Choose a point in the domain with a finite height.';
+export const NUMBER_ERROR = 'Type a number such as 0.5 or 0,5.';
+
+/**
+ * A number typed into a coordinate or angle field (A11Y-3): a decimal point or a decimal comma
+ * (as nb pages print them), an optional sign (also −) and exponent; spaces around are ignored.
+ * Anything else (an empty field, '1,2,3', '0.1,5', 'x') gives NaN, so it is rejected rather than
+ * read as another number.
+ */
+export function parseDecimal(text) {
+    const s = String(text ?? '')
+        .trim()
+        .replace(/^[\u2212\u2013]/, '-');
+    if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)(e[+-]?\d+)?$/i.test(s)) return NaN;
+    return Number(s.replace(',', '.'));
+}
+
+/** The field text of a number in the decimal style of `fmt` (a comma when it prints 0,5). */
+export function decimalText(value, fmt) {
+    const text = String(value);
+    return fmt && fmt(0.5).includes(',') ? text.replace('.', ',') : text;
+}
+
+/** An unreadable number in the coordinate fields: the error line says so, nothing else changes. */
+export function rejectNumber(state) {
+    return { ...state, error: { kind: state.error.kind, text: NUMBER_ERROR } };
+}
 const CAMERA = { azimuth: -0.55, elevation: 0.52, zoom: 1, projection: 'parallel', trackball: false };
 
 // EM §1.1 defaults. Function-valued options (path, level, levelPoint,
@@ -445,12 +471,15 @@ function criticalText({ points, complete }, { pair, tr }) {
                 .join('; ') + '.';
     return complete ? text : text + ' ' + tr('Not all critical points are shown.');
 }
-function extremaText({ points, complete }, { pair, fmt, tr }) {
+function extremaText({ points, complete, constant }, { pair, fmt, tr }) {
+    if (constant) return tr('Constrained extrema') + ': ' + tr('f is constant on the constraint: every point of it is a constrained extremum.');
     const groups = EXTREMA_ORDER.filter((t) => points.some((q) => q.type === t));
     let text;
     if (!points.length) text = tr('Constrained extrema') + ': ' + tr('none') + '.';
     else
         text =
+            // The heading when the list does not start with a typed group (only inconclusive).
+            (groups[0] === 'degenerate' ? tr('Constrained extrema') + ': ' : '') +
             groups
                 .map((t, i) => {
                     const label =
@@ -469,7 +498,7 @@ function extremaText({ points, complete }, { pair, fmt, tr }) {
                     );
                 })
                 .join('; ') + '.';
-    return complete ? text : text + ' ' + tr('Not all critical points are shown.');
+    return complete ? text : text + ' ' + tr('Not all constrained extrema are shown.');
 }
 
 // Everything render() computed, without the DOM (EM §2.5 order). Returns null
@@ -675,6 +704,8 @@ export function shareStateOf(state, opts, { initialExpression = opts.expression 
     out.a = state.angle;
     out.o = opts.controls.filter((k) => state.overlays.has(k));
     if (opts.constraint?.cRange) out.c = state.c;
+    // The lesson slider (EXPL-5): applied before `p`, which a path lesson checks against it.
+    if (opts.slider && Number.isFinite(state.parameter)) out.s = state.parameter;
     return out;
 }
 
@@ -696,6 +727,10 @@ export function checkShare(opts, share) {
     if ('c' in share) {
         const r = opts.constraint?.cRange;
         out.c = r && num(share.c) ? Math.min(r[1], Math.max(r[0], share.c)) : undefined;
+    }
+    if ('s' in share) {
+        const sl = opts.slider;
+        out.s = sl && num(share.s) ? Math.min(Number(sl.max), Math.max(Number(sl.min), share.s)) : undefined;
     }
     if ('cam' in share) {
         const c = share.cam,

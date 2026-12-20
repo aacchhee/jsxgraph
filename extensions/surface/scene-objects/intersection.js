@@ -147,16 +147,18 @@ export default {
         };
     },
     build(o, ctx) {
-        const state = { key: null, rev: 0, o, value: { path: [], F: null, G: null } };
+        // cap: the scene's play resolution while a parameter it depends on plays (lower hook).
+        const state = { key: null, rev: 0, o, cap: null, value: { path: [], F: null, G: null } };
+        const resolution = () => (state.cap ? Math.min(state.o.resolution, state.cap) : state.o.resolution);
         const compute = () => {
             const a = side(o.of[0], ctx),
                 b = side(o.of[1], ctx),
                 box = boxOf(ctx);
             if (!a || !b) return state.value;
-            const key = [a.el.version, b.el.version, box ? box.join(',') : '', state.rev].join('|');
+            const key = [a.el.version, b.el.version, box ? box.join(',') : '', state.rev, resolution()].join('|');
             if (state.key !== key) {
                 state.key = key;
-                state.value = intersect(a, b, { resolution: state.o.resolution, box, ctx });
+                state.value = intersect(a, b, { resolution: resolution(), box, ctx });
             }
             return state.value;
         };
@@ -179,7 +181,7 @@ export default {
             occlusion: { test, opacity: 0.38 },
             tag: o.id
         });
-        el.__sx = { state, compute, ids: o.of.slice() };
+        el.__sx = { state, compute, resolution, ids: o.of.slice() };
         // The pair rule when validation could not check it.
         const a = side(o.of[0], ctx),
             b = side(o.of[1], ctx);
@@ -198,10 +200,16 @@ export default {
     setZClip(el, o, zClip, ctx) {
         el.setAttribute({ zClip: ctx.curveClip() });
     },
+    // While a parameter plays, at most n steps per axis (null: the object's own resolution).
+    lower(el, o, n) {
+        el.__sx.state.cap = Number.isFinite(n) && n > 0 ? n : null;
+        el.setPath(() => el.__sx.compute().path);
+    },
     inspect(el) {
         const { path } = el.__sx.compute(),
             points = path.filter(Boolean).map((q) => [q[0], q[1], q[2]]);
         return {
+            resolution: el.__sx.resolution(),
             vertices: points.length,
             pieces: path.length ? path.filter((q) => q === null).length + 1 : 0,
             points,

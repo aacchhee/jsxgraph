@@ -47,6 +47,9 @@
 //   setResolution?(el, o, n, ctx) / setZClip?(el, o, zClip, ctx) / setOpacity?(el, o, a, ctx)
 //                                 scene controls; a type without the hook ignores the control
 //                                 (setOpacity defaults to strokeOpacity + fillOpacity).
+//   lower?(el, o, n|null, ctx)     while a parameter the object depends on plays: compute at
+//                                 most n steps per axis (null: back to its own resolution).
+//                                 Surfaces are lowered through setResolution instead.
 //   inspect?(el, o, ctx) → object extra fields of inspect().objects[id] (besides type, visible)
 //   answer?(el, o) → [x, y, z]    the object is part of answer().points (points)
 //   restore?(el, o, p) → boolean  restore(answer) for this object

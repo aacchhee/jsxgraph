@@ -167,6 +167,9 @@ function dataStamp(layer) {
             s += 'o' + (c ? c[0] + ',' + c[1] : '');
         }
     }
+    // The depth range follows the drawn data bounds (visibility, clip; projection.js depthRadius).
+    const b = layer.dataBounds?.();
+    if (b) s += '|b' + b.map((r) => r.join(',')).join(',');
     return s;
 }
 

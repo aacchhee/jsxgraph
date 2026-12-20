@@ -59,7 +59,9 @@ mesh by comparing the opposite edges (`mesh.detectWrap`).
 
 `view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
 draws the floor and the two back walls (those whose outward normal points away from the camera)
-depth-tested behind everything. It never occludes.
+depth-tested behind everything. It never occludes. The floor is a back face too: z = z0 seen from above and
+z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
+`createBoxAxes` puts the x and y labels on the edges of that face.
 
 ### Box axes and ticks
 
@@ -99,6 +101,9 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
 (hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
 explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is set after every update.
+A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
+the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
+segment, which is kept for hit tests, stays at stroke opacity 0 (`guardAttributes` in `occlusion.js`).
 
 ## View methods
 
@@ -122,6 +127,14 @@ One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`,
 `board.triggerEventHandlers`. The context is created on first intersection with the viewport, at most
 6 per window (`GLBudget`), released offscreen with a snapshot, restored after loss, and covered by the SVG
 export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives` and `Uint16` indices.
+A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
+it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again (without it the layer falls
+back to its SVG wireframe).
+
+The depth range of the GL projection (`projection.depthRadius`) covers the box and the drawn data
+(`layer.dataBounds()`, the union of the visible surfaces' finite vertices within their z clip) up to
+`MAX_DEPTH_FACTOR` (16) box half-diagonals, so surface parts that stick out of the box are not cut by the near
+or far plane.
 
 Two resolution factors, both public properties of the layer:
 

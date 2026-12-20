@@ -46,7 +46,57 @@
       "none": "ingen",
       "Tangent plane": "Tangentplan",
       "Gradient": "Gradient",
-      "Examples": "Eksempler"
+      "Examples": "Eksempler",
+      "f is constant on the constraint: every point of it is a constrained extremum.": "f er konstant langs bibetingelsen: hvert punkt på den er et betinget ekstremalpunkt.",
+      "Not all constrained extrema are shown.": "Ikke alle betingede ekstremalpunkter er vist.",
+      "Point {name} at ({x}, {y}, {z}). Arrow keys move it on the surface.": "Punktet {name} i ({x}, {y}, {z}). Piltastene flytter det på flaten.",
+      "movable point": "flyttbart punkt",
+      "Plot": "Tegn",
+      "Reset view": "Tilbakestill visning",
+      "Interpreted as": "Tolket som",
+      "Surface": "Flate",
+      "Contour map": "Konturkart",
+      "Height profile": "Høydeprofil",
+      "Height": "Høyde",
+      "Point P": "Punktet P",
+      "Set point": "Sett punkt",
+      "Clear": "Fjern valg",
+      "Angle in degrees": "Vinkel i grader",
+      "Surface. Arrow keys rotate. Plus and minus zoom.": "Flate. Piltastene roterer. Pluss og minus zoomer.",
+      "Drag to rotate": "Dra for å rotere",
+      "Drag to rotate · Tap to select": "Dra for å rotere · Trykk for å velge",
+      "P is hidden · Drag to rotate": "P er skjult · Dra for å rotere",
+      "Drag to rotate · Hidden parts fade": "Dra for å rotere · Skjulte deler tones ned",
+      "Shaded surface needs WebGL. Showing a wireframe.": "Skyggelagt flate krever WebGL. Viser et trådgitter.",
+      "Drag the direction handle": "Dra i retningshåndtaket",
+      "Drag or tap to select": "Dra eller trykk for å velge",
+      "Solid curve · Dashed tangent": "Heltrukket kurve · Stiplet tangent",
+      "Choose a point in either plot or enter coordinates.": "Velg et punkt i en av figurene, eller skriv inn koordinater.",
+      "Press Enter or Set point to apply these coordinates.": "Trykk Enter eller Sett punkt for å bruke disse koordinatene.",
+      "P is outside the displayed height range.": "P ligger utenfor det viste høydeområdet.",
+      "Extreme heights are clipped. Gaps are left at detected breaks.": "Ekstreme høyder er klippet. Det står igjen hull ved brudd som er funnet.",
+      "No reliable derivative here. Tangents and the plane are unavailable.": "Ingen pålitelig derivert her. Tangenter og tangentplanet er ikke tilgjengelige.",
+      "Plane": "Plan",
+      "Solid section · Dashed tangent": "Heltrukket snitt · Stiplet tangent",
+      "Level to first order": "Flatt til første orden",
+      "Uphill · height increases": "Oppover · høyden øker",
+      "Downhill · height decreases": "Nedover · høyden minker",
+      "Choose a point in the domain with a finite height.": "Velg et punkt i definisjonsmengden med endelig høyde.",
+      "Type a number such as 0.5 or 0,5.": "Skriv et tall, for eksempel 0,5 eller 0.5.",
+      "x tangent": "x-tangent",
+      "y tangent": "y-tangent",
+      "Directional derivative": "Retningsderivert",
+      "Hills": "Åser",
+      "Bowl": "Skål",
+      "Saddle": "Sadel",
+      "Hemisphere": "Halvkule",
+      "Cone": "Kjegle",
+      "Two saddles": "To sadelpunkter",
+      "Egg crate": "Eggekartong",
+      "Monkey saddle": "Apesadel",
+      "Flat bowl": "Flat skål",
+      "Fold family": "Foldefamilie",
+      "Too large to share": "For stor til å deles"
     }
   },
   "scenes": {
@@ -196,10 +246,10 @@
       "attrs": [
         "a"
       ],
-      "description": "The family of surfaces z = a sin x cos y for 0 ≤ a ≤ 2. Move the slider or press Play to change a. The colours keep their heights, so the surface flattens to the plane z = 0 at a = 0 and has its highest peaks at a = 2. The level curves on the floor keep their positions and change only their heights.",
+      "description": "The family of surfaces z = a sin x cos y for 0 ≤ a ≤ 2. Move the slider or press Play to change a. The colours keep their heights, so the surface flattens to the plane z = 0 at a = 0 and has its highest peaks at a = 2. The level curves on the floor are at the fixed heights −1.5, −1, …, 1.5, so they move as a changes, and the levels above a or below −a disappear.",
       "i18n": {
         "nb": {
-          "description": "Flateskaren z = a sin x cos y for 0 ≤ a ≤ 2. Flytt glidebryteren eller trykk Spill av for å endre a. Fargene står for faste høyder, så flaten blir planet z = 0 når a = 0 og har de høyeste toppene når a = 2. Nivåkurvene på gulvet ligger fast og endrer bare høyde."
+          "description": "Flateskaren z = a sin x cos y for 0 ≤ a ≤ 2. Flytt glidebryteren eller trykk Spill av for å endre a. Fargene står for faste høyder, så flaten blir planet z = 0 når a = 0 og har de høyeste toppene når a = 2. Nivåkurvene på gulvet ligger i de faste høydene −1,5, −1, …, 1,5, så de flytter seg når a endres, og nivåene over a eller under −a forsvinner."
         }
       }
     },

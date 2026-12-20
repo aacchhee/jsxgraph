@@ -128,43 +128,51 @@ function pointAt(pts, S, s, k) {
  * Cuts runs into solid dash pieces of the pattern [on, off] (px). The pattern position at a
  * point is (arc length from the start of its unbroken piece + phase) mod (on + off), so the
  * phase continues across visible/hidden transitions (EM invariant 7) and restarts at breaks.
- * A pattern that is not two positive numbers returns copies of the runs unchanged.
+ * A pattern that is not two positive finite numbers returns copies of the runs unchanged.
  * @returns {{hidden: boolean, points: number[][], start: number}[]}
  */
 export function dashify(runs, pattern, phase = 0) {
     const on = pattern && Number(pattern[0]),
-        off = pattern && Number(pattern[1]);
-    if (!(on > 0) || !(off >= 0) || !(on + off > 0) || off === 0)
+        off = pattern && Number(pattern[1]),
+        period = on + off;
+    if (!(on > 0) || !(off > 0) || !Number.isFinite(period))
         return runs.map((r) => ({ hidden: r.hidden, points: r.points.map((p) => p.slice()), start: r.start }));
-    const period = on + off,
-        out = [];
+    const out = [];
     for (const run of runs) {
-        let s = run.start,
+        // The pattern position is taken by a modulo once per run; from there the boundaries are
+        // walked by interval index (i even = on), never re-derived by a modulo per step, which
+        // can land a hair below a boundary of a non-dyadic period (0.2, 1.2, ...) and stall.
+        // Interval i ends at endOf(i) px from the start of the run.
+        const p0 = (((run.start + phase) % period) + period) % period || 0,
+            endOf = (i) => (i % 2 ? ((i + 1) / 2) * period : (i / 2) * period + on) - p0;
+        let c = 0, // px from the start of the run to the current segment
+            i = 0,
             piece = null;
-        const pos = (x) => (((x + phase) % period) + period) % period,
-            isOn = (x) => pos(x) < on;
         for (let k = 0; k + 1 < run.points.length; k++) {
             const a = run.points[k],
                 b = run.points[k + 1],
                 L = Math.hypot(b[0] - a[0], b[1] - a[1]),
-                at = (d) => (L > 0 ? [a[0] + ((b[0] - a[0]) * d) / L, a[1] + ((b[1] - a[1]) * d) / L] : a.slice());
+                at = (d) => [a[0] + ((b[0] - a[0]) * d) / L, a[1] + ((b[1] - a[1]) * d) / L];
+            if (!(L > 0) || !Number.isFinite(L)) continue;
             let d = 0;
             while (d < L) {
-                const x = s + d,
-                    p = pos(x),
-                    // distance to the next pattern boundary
-                    next = Math.min(L, d + (p < on ? on - p : period - p));
-                if (isOn(x + (next - d) / 2)) {
-                    if (!piece) piece = { hidden: run.hidden, points: [at(d)], start: x };
-                    piece.points.push(at(next));
-                } else if (piece) {
-                    out.push(piece);
-                    piece = null;
+                // Every pass either reaches the end of the segment or moves on to the next interval.
+                const end = endOf(i) - c;
+                if (end > d) {
+                    const next = Math.min(L, end);
+                    if (i % 2 === 0) {
+                        if (!piece) piece = { hidden: run.hidden, points: [at(d)], start: run.start + c + d };
+                        piece.points.push(at(next));
+                    }
+                    d = next;
                 }
-                if (next <= d) break;
-                d = next;
+                if (end <= L) {
+                    if (piece) out.push(piece);
+                    piece = null;
+                    i++;
+                }
             }
-            s += L;
+            c += L;
         }
         if (piece) out.push(piece);
     }

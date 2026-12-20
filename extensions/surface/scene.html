@@ -83,11 +83,19 @@ function show(name) {
     const option = chooser.selectedOptions[0];
     document.querySelector('#title').textContent = option.textContent;
     document.querySelector('#about').textContent =
-        name === 'custom' ? 'A scene from the spec below. The link carries the spec.' : data.scenes[name].description;
+        name === 'custom'
+            ? 'A scene from the spec below. The link carries the spec, up to about 3 KB of JSON.'
+            : data.scenes[name].description;
+}
+// A state (with a custom spec) too large for the link: Copy link says so, and so does this line.
+const TOO_LARGE = 'This scene is too large for a link (about 3 KB of spec JSON). Copy link is off until it is smaller.';
+function shareError(e) {
+    if (e) error.textContent = TOO_LARGE;
+    else if (error.textContent === TOO_LARGE) error.textContent = '';
 }
 function attach(name, handle, initial, spec = false) {
     if (typeof handle.shareState !== 'function') return null;
-    return SurfaceShare.attach(handle, { key: name, initial, button: true, spec });
+    return SurfaceShare.attach(handle, { key: name, initial, button: true, spec, onError: shareError });
 }
 function mountPreset(name, initial = null) {
     unmount();

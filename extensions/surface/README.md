@@ -13,7 +13,9 @@ npx --no-install http-server -c-1 -p 4321
 ```
 
 Quote the globs. `node --test extensions/surface/test/` (a directory) fails on Node 22.
-Browser tests need Playwright (`JXG_TEST_PLAYWRIGHT` can point to it) and Chromium.
+Browser tests need Playwright (`JXG_TEST_PLAYWRIGHT` can point to it) and Chromium. Without
+Playwright they skip. Set `JXG_REQUIRE_BROWSER=1` (the ctm-demo CI build does) to make a missing
+Playwright fail instead, so the suite cannot pass with every test skipped.
 
 | bundle | contents | globals |
 |---|---|---|
@@ -147,11 +149,14 @@ params: [{name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a',
 
 `SurfaceShare.attach(handle, {key, button: true})` keeps the state of a mounted figure in the page URL hash as
 `#sx.<key>=<payload>`, where the payload is base64url JSON: the camera, parameter values, glider positions,
-hidden objects and control settings of a scene (`{v: 1, k: 'scene', cam, par, pts, vis, ctl}`), or the point,
-angle, overlays, parameters, camera, constraint level and an edited formula of an explorer
-(`{v: 1, k: 'explorer', …}`). Other parts of the hash are kept. The URL is updated with `history.replaceState`
+hidden objects and control settings of a scene (`{v: 1, k: 'scene', cam, par, pts, vis, ctl}`; `cam` includes
+the trackball's `bank`, and `ctl.resolution` appears only once the resolution was changed, so each surface keeps
+its own), or the point, angle, overlays, parameters, camera, constraint level, the lesson slider (`s`) and an
+edited formula of an explorer (`{v: 1, k: 'explorer', …}`). Other parts of the hash are kept. The URL is updated with `history.replaceState`
 (never a new history entry), debounced by 400 ms. With `button: true` a Copy link button is added to the figure.
-`{spec: true}` also stores the spec of a custom scene.
+`{spec: true}` also stores the spec of a custom scene. A state that does not fit in 4000 payload characters
+(with a spec, about 3 KB of JSON) is not shared: the button says "Too large to share" and copies nothing,
+`link()` returns `''`, and `onError(error)` (an option) is told; `scene.html` shows it under the editor.
 
 Restoring is safe by construction: a payload longer than 4000 characters or a hash longer than 8000 is ignored,
 decoding rejects anything but a small plain JSON object (nesting ≤ 6, ≤ 256 keys, strings ≤ 512 characters,
@@ -200,7 +205,7 @@ Object types (one module each in `scene-objects/`). Every number may be a consta
 | `curve` | `{type: 'curve', x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, '4pi']}` | or on a surface: `{on: 'S', u: 't', v: '0.5', t: […]}` |
 | `line` | `{type: 'line', point: [0, 0, 1], direction: [1, 1, 2]}` | cut to the box, or `range: [t0, t1]` |
 | `vector` | `{type: 'vector', at: [0, 0, 0], v: [1, 0.5, 0], name: 'a'}` | the head fades when hidden |
-| `point` | `{type: 'point', at: [1, 0, 0]}` or `{type: 'point', at: {on: 'S', uv: [0.5, 0.5]}}` | gliders are draggable and are the answer |
+| `point` | `{type: 'point', at: [1, 0, 0]}` or `{type: 'point', at: {on: 'S', uv: [0.5, 0.5]}}` | gliders are draggable and are the answer; Tab reaches them and the arrow keys move them in u and v |
 | `levels` | `{type: 'levels', of: 'S', levels: 9, on: 'surface' \| 'floor' \| 'both'}` | level curves of a surface |
 | `intersection` | `{type: 'intersection', of: ['A', 'B']}` | one side must be a graph or a plane |
 | `gradient` | `{type: 'gradient', of: 'S', at: 'P', position: 'floor' \| 'surface', scale: 1}` | of a graph z = f(x, y), follows the point |
@@ -250,6 +255,10 @@ export default {
     range(o) { return o.t; }
 };
 ```
+
+A type whose per-frame CPU work grows with its own resolution can add `lower(el, o, n | null, ctx)`: while a
+parameter it depends on plays, the scene calls it with the play resolution (64), and with `null` once the
+values rest (intersections do this).
 
 Then add one line to `definitions` in `scene-objects/index.js`. `scene-spec.js` validates through
 `normalize` (unknown keys and references are checked for you, error messages list the types), `scene.js` builds,

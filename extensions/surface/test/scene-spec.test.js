@@ -311,3 +311,56 @@ test('the expression validator accepts Greek variables and prints them in its me
         TYPES.delete('probe');
     }
 });
+
+// SCENE-1: a default id (type + position) that an earlier object took explicitly used to pass
+// validation, and mount then dropped or mixed up the objects.
+test('a default id that collides with an explicit id is an error', () => {
+    const point = { id: 'graph2', type: 'point', at: [0, 0, 0] };
+    let r = normalizeSpec({ objects: [point, { type: 'graph', z: 'x*y' }] }, { parse });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.errors.map((e) => e.path), ['objects[1].id']);
+    r = normalizeSpec(
+        { objects: [{ id: 'curve2', type: 'curve', x: 't', y: '0', z: '0', t: [0, 1] }, { type: 'curve', x: '0', y: 't', z: '0', t: [0, 1] }] },
+        { parse }
+    );
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.some((e) => e.path === 'objects[1].id' && /curve2/.test(e.message)), JSON.stringify(r.errors));
+    // The other order was already an error; distinct defaults still work.
+    r = normalizeSpec({ objects: [{ type: 'point', at: [0, 0, 0] }, { id: 'point1', type: 'point', at: [1, 0, 0] }] }, { parse });
+    assert.equal(r.ok, false);
+    r = normalizeSpec({ objects: [{ type: 'point', at: [0, 0, 0] }, { type: 'point', at: [1, 0, 0] }] }, { parse });
+    assert.deepEqual(r.spec.objects.map((o) => o.id), ['point1', 'point2']);
+});
+
+// SCENE-2 / GEO-2 / SEC-1: an explicit box at a huge magnitude or narrower than the doubles can
+// split hung the ticks (and overflowed View3D's grid at 1e200).
+test('box ranges: bounded magnitude and a width the ticks can split', () => {
+    const objects = [{ type: 'point', at: [0, 0, 0] }];
+    for (const bad of [
+        [[1e17, 100000000000000064], [-1, 1], [-1, 1]],
+        [[6e15, 6000000000000004], [-1, 1], [-1, 1]],
+        [[-1, 1], [-1e200, 1e200], [-1, 1]],
+        [[-1, 1], [-1, 1], [1, 1 + 1e-12]]
+    ]) {
+        const r = normalizeSpec({ box: bad, objects }, { parse });
+        assert.equal(r.ok, false, JSON.stringify(bad));
+        assert.match(r.errors[0].path, /^box\[\d\]$/);
+    }
+    for (const good of [
+        [[-1e12, 1e12], [-1, 1], [-1, 1]],
+        [[1000, 1000.001], [-1, 1], [0, 1e-6]]
+    ])
+        assert.equal(normalizeSpec({ box: good, objects }, { parse }).ok, true, JSON.stringify(good));
+});
+
+test('dash: true, false, 0 or two finite positive lengths in px', () => {
+    const curve = (dash) => norm({ objects: [{ id: 'c', type: 'curve', x: 't', y: '0', z: '0', t: [0, 1], dash }] });
+    assert.deepEqual(curve(true).spec.objects[0].dash, [6, 4]);
+    assert.deepEqual(curve([3, 2]).spec.objects[0].dash, [3, 2]);
+    for (const off of [false, 0, undefined]) assert.equal(curve(off).spec.objects[0].dash, 0);
+    for (const bad of [[Infinity, 2], [3, NaN], [0, 2], [3], 'dashed']) {
+        const r = curve(bad);
+        assert.equal(r.ok, false, String(bad));
+        assert.deepEqual(paths(r), ['objects[0].dash'], String(bad));
+    }
+});

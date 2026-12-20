@@ -14,6 +14,9 @@ import {
 import { parse } from '../math.js';
 
 const fn = (source) => parse(source).f;
+// Correctness tests run without the wall-clock budget (TEST-1: under CPU load a 150 ms budget
+// made them fail at random). The budget itself has its own test (budget: -1).
+const NO_BUDGET = { budget: Infinity };
 const D2 = [
     [-2, 2],
     [-2, 2]
@@ -59,7 +62,7 @@ test('classify: D, the degenerate threshold and the signs', () => {
 });
 
 test('x^3-3x-y^3+3y on [−2, 2]²: two saddles, a max and a min within 1e-6', () => {
-    const r = criticalPoints(fn('x^3-3x-y^3+3y'), D2);
+    const r = criticalPoints(fn('x^3-3x-y^3+3y'), D2, NO_BUDGET);
     assert.equal(r.complete, true);
     expectPoints(
         r,
@@ -76,7 +79,7 @@ test('x^3-3x-y^3+3y on [−2, 2]²: two saddles, a max and a min within 1e-6', (
 });
 
 test('7xy/e^(x^2+y^2): a saddle at the origin, max where xy > 0, min where xy < 0', () => {
-    const r = criticalPoints(fn('7xy/e^(x^2+y^2)'), D2);
+    const r = criticalPoints(fn('7xy/e^(x^2+y^2)'), D2, NO_BUDGET);
     assert.equal(r.complete, true);
     expectPoints(
         r,
@@ -92,10 +95,14 @@ test('7xy/e^(x^2+y^2): a saddle at the origin, max where xy > 0, min where xy < 
 });
 
 test('sin(x)cos(y) on [−3, 3]²: max, min and two saddles', () => {
-    const r = criticalPoints(fn('sin(x)cos(y)'), [
-        [-3, 3],
-        [-3, 3]
-    ]);
+    const r = criticalPoints(
+        fn('sin(x)cos(y)'),
+        [
+            [-3, 3],
+            [-3, 3]
+        ],
+        NO_BUDGET
+    );
     assert.equal(r.complete, true);
     expectPoints(
         r,
@@ -111,38 +118,42 @@ test('sin(x)cos(y) on [−3, 3]²: max, min and two saddles', () => {
 
 test('x^4+y^4 and the monkey saddle: one degenerate point at the origin (±1e-2)', () => {
     for (const source of ['x^4+y^4', 'x^3-3x*y^2']) {
-        const r = criticalPoints(fn(source), D2);
+        const r = criticalPoints(fn(source), D2, NO_BUDGET);
         assert.equal(r.complete, true, source);
         expectPoints(r, [[0, 0, 'degenerate']], 1e-2);
     }
 });
 
 test('x^2-y^2: one saddle; x^2: a line of critical points is not complete', () => {
-    const saddle = criticalPoints(fn('x^2-y^2'), D2);
+    const saddle = criticalPoints(fn('x^2-y^2'), D2, NO_BUDGET);
     assert.equal(saddle.complete, true);
     expectPoints(saddle, [[0, 0, 'saddle']], 1e-9);
-    const line = criticalPoints(fn('x^2'), D2);
+    const line = criticalPoints(fn('x^2'), D2, NO_BUDGET);
     assert.equal(line.complete, false);
     assert.ok(line.points.length <= 32 && line.points.every((p) => p.type === 'degenerate'));
 });
 
 test('criticalPoints: no points for a plane, at most 32, and the time budget', () => {
-    assert.deepEqual(criticalPoints(fn('x+2y'), D2), { points: [], complete: true });
-    const many = criticalPoints(fn('sin(5x)sin(5y)'), D2);
+    assert.deepEqual(criticalPoints(fn('x+2y'), D2, NO_BUDGET), { points: [], complete: true });
+    const many = criticalPoints(fn('sin(5x)sin(5y)'), D2, NO_BUDGET);
     assert.equal(many.complete, false, 'more than 32 roots');
     assert.equal(many.points.length, 32);
     const late = criticalPoints(fn('x^3-3x-y^3+3y'), D2, { budget: -1 });
     assert.deepEqual(late, { points: [], complete: false });
     // Points outside the domain are not reported.
-    const shifted = criticalPoints(fn('x^3-3x-y^3+3y'), [
-        [0, 2],
-        [0, 2]
-    ]);
+    const shifted = criticalPoints(
+        fn('x^3-3x-y^3+3y'),
+        [
+            [0, 2],
+            [0, 2]
+        ],
+        NO_BUDGET
+    );
     expectPoints(shifted, [[1, 1, 'saddle']], 1e-6);
 });
 
 test('Fold family x^3-3a·x+y^2: min and saddle for a > 0, degenerate at a = 0, none for a < 0', () => {
-    const at = (a) => criticalPoints((x, y) => x ** 3 - 3 * a * x + y * y, D2);
+    const at = (a) => criticalPoints((x, y) => x ** 3 - 3 * a * x + y * y, D2, NO_BUDGET);
     expectPoints(
         at(0.25),
         [
@@ -156,7 +167,7 @@ test('Fold family x^3-3a·x+y^2: min and saddle for a > 0, degenerate at a = 0, 
 });
 
 test('Lagrange: xy on the circle x² + y² = 1, λ = ±½ (1e-8)', () => {
-    const r = constrainedExtrema(fn('xy'), fn('x^2+y^2'), 1, D2);
+    const r = constrainedExtrema(fn('xy'), fn('x^2+y^2'), 1, D2, NO_BUDGET);
     assert.equal(r.complete, true);
     assert.equal(r.points.length, 4, JSON.stringify(r.points));
     const expected = [
@@ -176,7 +187,7 @@ test('Lagrange: xy on the circle x² + y² = 1, λ = ±½ (1e-8)', () => {
 });
 
 test('Lagrange: x + y on the unit circle; x² + y² on the line x + y = 1', () => {
-    const r = constrainedExtrema(fn('x+y'), fn('x^2+y^2'), 1, D2);
+    const r = constrainedExtrema(fn('x+y'), fn('x^2+y^2'), 1, D2, NO_BUDGET);
     assert.equal(r.points.length, 2, JSON.stringify(r.points));
     near(r.points[0].x, -S, 1e-8, 'min x');
     near(r.points[0].y, -S, 1e-8, 'min y');
@@ -185,14 +196,14 @@ test('Lagrange: x + y on the unit circle; x² + y² on the line x + y = 1', () =
     near(r.points[1].x, S, 1e-8, 'max x');
     near(r.points[1].lambda, S, 1e-8, 'max λ');
     assert.equal(r.points[1].type, 'max');
-    const line = constrainedExtrema(fn('x^2+y^2'), fn('x+y'), 1, D2);
+    const line = constrainedExtrema(fn('x^2+y^2'), fn('x+y'), 1, D2, NO_BUDGET);
     assert.equal(line.points.length, 1, JSON.stringify(line.points));
     near(line.points[0].x, 0.5, 1e-8, 'x');
     near(line.points[0].y, 0.5, 1e-8, 'y');
     near(line.points[0].lambda, 1, 1e-8, 'λ');
     assert.equal(line.points[0].type, 'min');
     // No level set in the domain: nothing to report.
-    assert.deepEqual(constrainedExtrema(fn('xy'), fn('x^2+y^2'), 100, D2), { points: [], complete: true });
+    assert.deepEqual(constrainedExtrema(fn('xy'), fn('x^2+y^2'), 100, D2, NO_BUDGET), { points: [], complete: true });
 });
 
 test('lagrangeAt: λ, residual and parallel', () => {
@@ -223,4 +234,87 @@ test('projectToConstraint: onto the circle and the line; null without a gradient
     assert.equal(projectToConstraint(g, 1, [0, 0]), null, '∇g = 0 at the start');
     assert.equal(projectToConstraint(g, -1, [1, 1]), null, 'no real solution');
     assert.deepEqual(projectToConstraint(g, 2, [1, 1]), [1, 1], 'already on the curve');
+});
+
+// TEST-1: with { budget: Infinity } the result does not depend on how fast the machine is. A
+// slowed-down f (as under CPU load) still gives the complete answer.
+test('criticalPoints without a budget: a slow f (CPU load) still gives the complete answer', () => {
+    const f = fn('7xy/e^(x^2+y^2)');
+    const slow = (x, y) => {
+        const until = performance.now() + 0.004;
+        while (performance.now() < until);
+        return f(x, y);
+    };
+    const r = criticalPoints(slow, D2, NO_BUDGET);
+    assert.equal(r.complete, true);
+    assert.equal(r.points.length, 5);
+});
+
+// EXPL-1: on flat tails |∇f| is below the tolerance although no root is near; those seeds used
+// to be accepted as 32 'inconclusive' points and push out the real extrema. With a large offset
+// the loose tolerance accepted unconverged points that did not merge.
+test('criticalPoints: flat tails are not critical points; a large offset gives one root', () => {
+    const cases = [
+        ['e^(-4(x^2+y^2))', 2, [[0, 0, 'max']]],
+        ['x*e^(-3(x^2+y^2))', 2, [[-1 / Math.sqrt(6), 0, 'min'], [1 / Math.sqrt(6), 0, 'max']]],
+        ['e^(-(x^2+y^2))', 4, [[0, 0, 'max']]],
+        ['7xy/e^(x^2+y^2)', 4, [[-S, -S, 'max'], [-S, S, 'min'], [0, 0, 'saddle'], [S, -S, 'min'], [S, S, 'max']]],
+        ['1000000+x^2+y^2', 2, [[0, 0, 'min']]]
+    ];
+    for (const [source, R, expected] of cases) {
+        const r = criticalPoints(fn(source), [[-R, R], [-R, R]], NO_BUDGET);
+        assert.equal(r.complete, true, source);
+        expectPoints(r, expected, 1e-5);
+    }
+    // Genuine degenerate roots and curves of roots are still found.
+    expectPoints(criticalPoints(fn('x^4+y^4'), D2, NO_BUDGET), [[0, 0, 'degenerate']], 1e-2);
+    assert.equal(criticalPoints(fn('(x^2+y^2-1)^2'), D2, NO_BUDGET).complete, false);
+});
+
+// EXPL-3: coordinates and λ that are exactly 0 come back as 0, not as Newton round-off
+// (1.51E-12 in the readout).
+test('analysis results: round-off at exact zeros is reported as 0', () => {
+    for (const a of [0.25, 0.45, 0.5, 0.55, 0.65, 0.7, 0.9, 0.95]) {
+        const r = criticalPoints((x, y) => x ** 3 - 3 * a * x + y * y, D2, NO_BUDGET);
+        assert.equal(r.points.length, 2, String(a));
+        for (const p of r.points) assert.ok(Object.is(p.y, 0), `a = ${a}: y = ${p.y}`);
+    }
+    const sc = criticalPoints(fn('1000+sin(x)*cos(y)'), [[-3, 3], [-3, 3]], NO_BUDGET);
+    for (const p of sc.points) assert.ok(p.x === 0 || p.y === 0, JSON.stringify(p));
+    // Hills on the unit circle: λ = 0 where ∇f = 0.
+    const hills = constrainedExtrema(fn('sin(x)cos(y)'), fn('x^2+y^2'), 1, [[-1.6, 1.6], [-1.6, 1.6]], NO_BUDGET);
+    assert.ok(hills.points.length > 0);
+    for (const p of hills.points) assert.ok(p.lambda === 0 || Math.abs(p.lambda) > 1e-6, JSON.stringify(p));
+    const xy = constrainedExtrema(fn('xy'), fn('x+y'), 0, D2, NO_BUDGET);
+    assert.deepEqual(xy.points.map((p) => [p.x, p.y]), [[0, 0]]);
+    // Degenerate roots are located only up to the acceptance test, and the finite-difference
+    // gradient moves the monkey saddle's root to y ≈ ±5.8e-6: still reported at exactly 0.
+    for (const source of ['x^3-3x*y^2', 'x^3+y^2', 'x^4+y^4', 'x^4-y^4', 'x^3+y^3']) {
+        const [p, ...rest] = criticalPoints(fn(source), D2, NO_BUDGET).points;
+        assert.equal(rest.length, 0, source);
+        assert.deepEqual([p.type, p.x, p.y], ['degenerate', 0, 0], source);
+    }
+    // A degenerate root away from 0 keeps its coordinate.
+    const off = criticalPoints(fn('(x-0.01)^3+y^2'), D2, NO_BUDGET).points;
+    assert.equal(off.length, 1, JSON.stringify(off));
+    assert.ok(Math.abs(off[0].x - 0.01) < 1e-5 && off[0].y === 0, JSON.stringify(off));
+});
+
+// EXPL-2: f constant on g = c (Bowl, Cone, Hemisphere on circles): every point is a constrained
+// extremum. Reported as such, never as 'none' or a random partial list marked complete.
+test('constrainedExtrema: f constant on the constraint is reported, not guessed', () => {
+    const D = [[-1.6, 1.6], [-1.6, 1.6]];
+    for (const [source, c] of [
+        ['x^2+y^2', 1],
+        ['x^2+y^2', 0.25],
+        ['x^2+y^2', 2],
+        ['sqrt(x^2+y^2)', 1],
+        ['sqrt(x^2+y^2)', 2],
+        ['sqrt(1-x^2-y^2)', 0.25]
+    ]) {
+        const r = constrainedExtrema(fn(source), fn('x^2+y^2'), c, D, NO_BUDGET);
+        assert.deepEqual(r, { points: [], complete: false, constant: true }, source + ' at c = ' + c);
+    }
+    // Non-constant f on the same circle is unaffected.
+    assert.equal(constrainedExtrema(fn('xy'), fn('x^2+y^2'), 1, D, NO_BUDGET).points.length, 4);
 });

@@ -30,13 +30,17 @@ export function viewState(view) {
         win = board?.containerObj?.ownerDocument?.defaultView,
         central = String(view.projectionType).toLowerCase() === 'central',
         scale = typeof view.getDisplayScale === 'function' ? view.getDisplayScale() : null,
-        dpr = Number(win?.devicePixelRatio) || 1;
+        dpr = Number(win?.devicePixelRatio) || 1,
+        bounds = dataBoundsOf(view);
     return {
         projection: central ? 'central' : 'parallel',
         matrix3D: copyRows(view.matrix3D),
         matrix3DRotShift: copyRows(view.matrix3DRotShift),
         viewPortTransform: central ? copyRows(view.viewPortTransform) : null,
         bbox3D: copyRows(view.bbox3D),
+        // The drawn GL data may leave the box (an explicit box smaller than a surface, no zClip):
+        // the depth range covers it too (see depthRadius). Absent without a layer or data.
+        ...(bounds ? { dataBounds: copyRows(bounds) } : {}),
         displayScale: scale ? Array.from(scale, Number) : [1, 1, 1],
         W: board.canvasWidth,
         H: board.canvasHeight,
@@ -48,20 +52,43 @@ export function viewState(view) {
     };
 }
 
+// The union of the layer's drawn data bounds (GLLayer.dataBounds), read off the view; null when
+// there is none. Plain field access only: this module stays free of JXG and WebGL.
+function dataBoundsOf(view) {
+    const layer = view?._glLayer;
+    if (!layer || layer.destroyed || typeof layer.dataBounds !== 'function') return null;
+    const b = layer.dataBounds();
+    return Array.isArray(b) && b.length === 3 && b.every((r) => r && Number.isFinite(r[0]) && Number.isFinite(r[1])) ? b : null;
+}
+
+/** The depth range covers drawn data up to this many box half-diagonals from the box centre. */
+export const MAX_DEPTH_FACTOR = 16;
+
 /**
- * Half-diagonal of the displayed box times 1.01 (F4): the depth range is ±R around the box
- * centre, so every displayed-box point gets NDC z ∈ [−1, 1].
+ * The depth radius R (F4, GLRT-5): the depth range is ±R around the box centre. R is 1.01 times
+ * the larger of the displayed box's half-diagonal and the farthest displayed corner of
+ * `state.dataBounds` (the drawn GL data, which may leave the box) from the box centre, capped at
+ * MAX_DEPTH_FACTOR half-diagonals (a pole at 1e10 would leave no depth precision for the box).
+ * Every displayed-box point, and every data point within the cap, gets NDC z ∈ [−1, 1]; the GL
+ * near and far planes no longer cut surfaces that leave the box along a plane that turns with
+ * the camera.
  * @param {object} state ViewState
  * @returns {number}
  */
 export function depthRadius(state) {
     const b = state.bbox3D,
-        s = state.displayScale || [1, 1, 1];
-    return (
-        1.01 *
-        0.5 *
-        Math.hypot(s[0] * (b[0][1] - b[0][0]), s[1] * (b[1][1] - b[1][0]), s[2] * (b[2][1] - b[2][0]))
-    );
+        s = state.displayScale || [1, 1, 1],
+        box = 0.5 * Math.hypot(s[0] * (b[0][1] - b[0][0]), s[1] * (b[1][1] - b[1][0]), s[2] * (b[2][1] - b[2][0]));
+    let r = box;
+    const d = state.dataBounds;
+    if (d) {
+        const c = b.map((q) => (q[0] + q[1]) / 2);
+        // The farthest corner of the bounds: per axis the end farther from the centre.
+        const far = [0, 1, 2].map((k) => s[k] * Math.max(Math.abs(d[k][0] - c[k]), Math.abs(d[k][1] - c[k])));
+        const data = Math.hypot(...far);
+        if (Number.isFinite(data)) r = Math.max(r, Math.min(data, MAX_DEPTH_FACTOR * box));
+    }
+    return 1.01 * r;
 }
 
 // The four clip-space rows in JSX column order [1, x, y, z] (Float64).
@@ -164,6 +191,7 @@ export function cameraKey(state, extra = '') {
         flat(s.matrix3DRotShift),
         flat(s.viewPortTransform),
         flat(s.bbox3D),
+        flat(s.dataBounds),
         Array.from(s.displayScale || [1, 1, 1]).join(','),
         [s.W, s.H, s.ox, s.oy, s.unitX, s.unitY, s.dpr].join(','),
         String(extra)

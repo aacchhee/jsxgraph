@@ -312,6 +312,55 @@ function memoOccluded(el, view, opts) {
 
 const evaluate = (v, el) => (typeof v === 'function' ? v(el) : v);
 
+// Shortcut keys that stand only for other keys (JXG.Options.shortcuts); resolveShortcuts adds
+// the keys they stand for, so the shortcut itself is dropped before forwarding.
+const PURE_SHORTCUTS = new Set(['color', 'opacity', 'highlightcolor', 'highlightopacity']);
+
+/** '#rrggbbaa' → ['#rrggbb', a] (as JXG.rgba2rgbo); anything else → null. */
+function splitRgba(v) {
+    if (typeof v !== 'string' || !/^#[0-9a-f]{8}$/i.test(v)) return null;
+    return [v.slice(0, 7), parseInt(v.slice(7), 16) / 255];
+}
+
+/**
+ * Keeps the function-valued visProps that occlusion (or a derived 2D child) installed on `e2`
+ * through later setAttribute calls, which GeometryElement3D.setAttribute forwards to
+ * element2D. Each key in `managed` (lower case → handler(value)) goes to its handler instead
+ * of replacing the function, and is set on `e2` as well only if the handler returns true;
+ * '#rrggbbaa' on a colour key whose opacity key is managed is split first. Everything else is
+ * set as before, and the call still ends with the board update.
+ */
+export function guardAttributes(e2, managed) {
+    if (!e2 || typeof e2.setAttribute !== 'function' || e2.__gl3dGuarded) return;
+    const orig = e2.setAttribute;
+    e2.__gl3dGuarded = true;
+    e2.setAttribute = function (...args) {
+        let attrs = {};
+        for (const a of args) {
+            if (typeof a === 'string') {
+                const i = a.indexOf(':');
+                if (i > 0) attrs[a.slice(0, i).trim()] = a.slice(i + 1).trim();
+            } else if (Array.isArray(a)) attrs[a[0]] = a[1];
+            else if (a && typeof a === 'object') Object.assign(attrs, a);
+        }
+        if (typeof this.resolveShortcuts === 'function') attrs = this.resolveShortcuts(attrs);
+        const rest = {};
+        for (const [k, v0] of Object.entries(attrs)) {
+            const key = k.replace(/\s+/g, '').toLowerCase();
+            if (PURE_SHORTCUTS.has(key)) continue;
+            let v = v0;
+            const rgba = key.endsWith('color') ? splitRgba(v) : null,
+                op = key.replace('color', 'opacity');
+            if (rgba && managed[op]) {
+                v = rgba[0];
+                managed[op](rgba[1]);
+            }
+            if (!managed[key] || managed[key](v) === true) rest[k] = v;
+        }
+        return orig.call(this, rest);
+    };
+}
+
 function occludePoint(el, opts, text) {
     const view = el.view,
         e2 = el.element2D,
@@ -348,6 +397,10 @@ function occludePoint(el, opts, text) {
         vp.strokecolor = (arg) => (hidden() ? opts.hiddenStroke : evaluate(base.strokecolor, arg ?? el));
     if (opts.hide) vp.visible = (arg) => !hidden() && evaluate(base.visible, arg ?? el) !== false;
     if (opts.tag !== null && opts.tag !== undefined) setTag(e2, opts.tag);
+    // A later setAttribute changes the base the fades start from, not the fades themselves.
+    const managed = {};
+    for (const key of Object.keys(base)) if (typeof vp[key] === 'function' && vp[key] !== base[key]) managed[key] = (v) => (base[key] = v);
+    guardAttributes(e2, managed);
     return el;
 }
 
@@ -428,6 +481,24 @@ function occludeLine(el, opts) {
     el.runCurve = painter.visible;
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
+    // Later style changes go to the run curves (the hidden one reads the visible one); the
+    // segment keeps strokeOpacity 0, or it would draw the whole line over the runs.
+    const run = painter.visible,
+        runOnly = (key) => (v) => {
+            run._set(key, v);
+        },
+        both = (key) => (v) => {
+            run._set(key, v);
+            return true;
+        };
+    guardAttributes(seg, {
+        strokeopacity: runOnly('strokeopacity'),
+        highlightstrokeopacity: () => {},
+        strokecolor: both('strokecolor'),
+        strokewidth: both('strokewidth'),
+        dash: runOnly('dash'),
+        visible: both('visible')
+    });
     return el;
 }
 

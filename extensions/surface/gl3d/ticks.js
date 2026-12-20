@@ -7,12 +7,21 @@
 import { niceStep } from './contour.js';
 
 const r12 = (x) => +x.toPrecision(12) || 0;
+// At most this many ticks or grid positions. The loops also stop when k·step stops growing
+// (|a|/step beyond 2^53, a narrow range at a huge offset), so they always end.
+const MAX_STEPS = 200;
 
-/** [a, b] ⊇ [lo, hi] with nice ends; [-1, 1] for non-finite input, [lo − 1, lo + 1] for a point. */
+/**
+ * [a, b] ⊇ [lo, hi] with nice ends; [-1, 1] for non-finite input, [lo − d, lo + d] for a point
+ * (d = max(1, 1e-6·|lo|), so the range never collapses at a large magnitude).
+ */
 export function niceRange([lo, hi] = []) {
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [-1, 1];
     if (hi < lo) [lo, hi] = [hi, lo];
-    if (hi - lo < 1e-9 * (1 + Math.abs(lo))) return [lo - 1, lo + 1];
+    if (hi - lo < 1e-9 * (1 + Math.abs(lo))) {
+        const d = Math.max(1, 1e-6 * Math.abs(lo));
+        return [lo - d, lo + d];
+    }
     const half = niceStep(lo, hi, 4) / 2;
     let a = r12(Math.floor(lo / half + 1e-9) * half),
         b = r12(Math.ceil(hi / half - 1e-9) * half);
@@ -28,9 +37,19 @@ export function niceRange([lo, hi] = []) {
 export function niceTicks([a, b] = []) {
     if (!(Number.isFinite(a) && Number.isFinite(b) && b > a)) return Number.isFinite(a) && Number.isFinite(b) ? [a, b] : [];
     const step = niceStep(a, b, 4),
+        k0 = Math.ceil(a / step - 1e-9),
         out = [];
-    for (let k = Math.ceil(a / step - 1e-9); k * step <= b + 1e-9 * (b - a); k++) out.push(r12(k * step));
-    return out.length >= 2 ? out : [a, b];
+    for (let i = 0, prev = -Infinity; i <= MAX_STEPS; i++) {
+        const x = (k0 + i) * step,
+            t = r12(x);
+        if (!(x <= b + 1e-9 * (b - a))) break;
+        // Precision exhausted: k0 + i (or its 12-digit value) no longer moves (a narrow range at
+        // a huge offset).
+        if (!(t > prev)) return [a, b];
+        prev = t;
+        out.push(t);
+    }
+    return out.length >= 2 && out.length <= MAX_STEPS ? out : [a, b];
 }
 
 /**
@@ -40,8 +59,17 @@ export function niceTicks([a, b] = []) {
 export function niceGrid([a, b] = []) {
     if (!(Number.isFinite(a) && Number.isFinite(b) && b > a)) return [];
     const half = niceStep(a, b, 4) / 2,
+        k0 = Math.floor(a / half + 1e-9) + 1,
         out = [a];
-    for (let k = Math.floor(a / half + 1e-9) + 1; k * half < b; k++) if (k * half > a + 0.3 * half && k * half < b - 0.3 * half) out.push(r12(k * half));
+    for (let i = 0, prev = -Infinity; i <= MAX_STEPS; i++) {
+        const x = (k0 + i) * half,
+            t = r12(x);
+        if (!(x < b)) break;
+        // Precision exhausted (see niceTicks): only the ends.
+        if (!(t > prev)) return [a, b];
+        prev = t;
+        if (x > a + 0.3 * half && x < b - 0.3 * half) out.push(t);
+    }
     out.push(b);
     return out;
 }

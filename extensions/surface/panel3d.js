@@ -47,17 +47,21 @@ const finite = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && N
 /**
  * Keyboard orbit for a View3D (A3.1): ←/→ azimuth ∓0.12, ↑/↓ elevation ±0.1 in [0.06, 1.56],
  * `+`/`=` and `-` call `zoom(1.1)` / `zoom(1 / 1.1)`. PageUp and PageDown are swallowed before
- * View3D's own listener cycles its preset views. preventDefault only for these keys (B8).
- * Returns a function that removes the listener.
+ * View3D's own listener cycles its preset views. preventDefault only for these keys (B8), and
+ * never with Ctrl, Cmd or Alt held: Ctrl/Cmd +/− zoom the page, Alt+arrows go back and forward,
+ * Ctrl+PageUp switches tabs (A11Y-5). Keys aimed at a focusable child of `el` (a scene glider)
+ * are left to it. Returns a function that removes the listener.
  */
 export function orbitKeys(el, view, { zoom = null, onChange = null, signal } = {}) {
     const G = globalThis.JXG.GL3D;
     function keydown(e) {
+        const modified = e.ctrlKey || e.metaKey || e.altKey;
         if (e.key === 'PageUp' || e.key === 'PageDown') {
-            e.preventDefault();
+            if (!modified) e.preventDefault();
             e.stopImmediatePropagation();
             return;
         }
+        if (modified || e.target !== el) return;
         let { azimuth, elevation } = G.fromViewAngles(view.angles),
             factor = 0;
         if (e.key === 'ArrowLeft') azimuth -= 0.12;
@@ -481,8 +485,11 @@ export function createSurfacePanel(
     const own = !camera.trackball;
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
     listen('pointerdown', (e) => {
-        if (!e.isPrimary || e.button !== 0) {
-            start = null;
+        // A second finger does not end the one-finger rotation (its scales and camera report would
+        // be lost, EXPL-6); the rotation ends with the primary pointer.
+        if (!e.isPrimary) return;
+        if (e.button !== 0) {
+            if (start) end();
             return;
         }
         if (own) el.setPointerCapture?.(e.pointerId);
@@ -519,6 +526,7 @@ export function createSurfacePanel(
         end();
     });
     listen('pointerup', (e) => {
+        if (!e.isPrimary) return;
         const tap =
             start &&
             !start.drag &&

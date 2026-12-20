@@ -6,11 +6,17 @@
 // - gradient: central differences, h = 1e-5·max(1, |x|, |y|);
 // - hessian: central differences, h = 1e-4·max(1, |x|, |y|);
 // - classify: degenerate iff |D| ≤ 1e-6·(1 + s²) with s = max(|fxx|, |fyy|, |fxy|);
-// - criticalPoints: accept |∇f| ≤ 1e-8·(1 + |f|) inside the closed domain (1e-9·diag slack);
+// - criticalPoints: accept |∇f| ≤ 1e-8·(1 + |f|) inside the closed domain (1e-9·diag slack),
+//   then polish with Newton steps while |∇f| drops, and keep the root only when the Newton
+//   step predicts it within 1e-4·diag (flat tails, where ∇f is merely tiny, are dropped);
+// - reported coordinates: |v| ≤ 1e-9·diag is 0; a degenerate root's coordinate within
+//   1e-2·diag of 0 is 0 when the point with that coordinate set to 0 passes the acceptance test;
 // - constrainedExtrema: accept |F|∞ ≤ 1e-10·(1 + |∇f| + |∇g|).
 import { contourLines } from './gl3d/contour.js';
 
 const MAX_POINTS = 32;
+// Newton steps after a root is accepted (criticalPoints polish).
+const POLISH = 30;
 const now = () => globalThis.performance?.now?.() ?? Date.now();
 const finite = (...v) => v.every(Number.isFinite);
 const hyp = (v) => Math.hypot(v[0], v[1]);
@@ -80,6 +86,12 @@ function box(domain) {
     return { a, b, c, d, diag, inside };
 }
 
+// Newton leaves round-off (about 1e-12) in coordinates that are exactly 0; such values would
+// print as 1.51E-12. Coordinates within 1e-9·diag of 0 are reported as 0.
+function snapper(B) {
+    return (v) => (Math.abs(v) <= 1e-9 * B.diag ? 0 : v);
+}
+
 // Sort by x, then y; x values within `tol` count as equal (−1 + 1e-12 and −1 are one column).
 function byPosition(tol) {
     return (p, q) => (Math.abs(p.x - q.x) > tol ? p.x - q.x : p.y - q.y);
@@ -137,6 +149,51 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
         }
         return accept(g, z) ? { p, g, z } : null;
     }
+    // A few more Newton steps after acceptance, while |∇f| still drops: the acceptance test is
+    // loose where |f| is large (an offset such as 10⁶ + x² + y²), and degenerate roots
+    // converge only linearly.
+    function polish({ p, g, z }) {
+        for (let k = 0; k < POLISH; k++) {
+            const H = hessian(f, p);
+            if (!H) break;
+            const mu = 1e-12 * (1 + Math.max(Math.abs(H[0][0]), Math.abs(H[1][1]), Math.abs(H[0][1])));
+            const delta = solve2(H[0][0] + mu, H[0][1], H[1][0], H[1][1] + mu, -g[0], -g[1]);
+            if (!delta) break;
+            const q = [p[0] + delta[0], p[1] + delta[1]],
+                gq = gradient(f, q),
+                zq = f(q[0], q[1]);
+            if (!gq || !Number.isFinite(zq) || !B.inside(q, 0.25 * B.diag) || !(hyp(gq) < hyp(g))) break;
+            p = q;
+            g = gq;
+            z = zq;
+        }
+        return { p, g, z };
+    }
+    // The distance to the nearest root that a Newton step predicts, |H⁺∇f|, over the Hessian's
+    // non-null directions (|eigenvalue| > 1e-6 of the largest; null directions belong to a
+    // curve of roots, see continuum). On a flat tail (e^(−4(x²+y²)) far out) |∇f| is below any
+    // tolerance but the predicted root is far away: such a point is not a root.
+    function predictedDistance(g, H) {
+        const [[A, C], [, D]] = H,
+            tr = (A + D) / 2,
+            disc = Math.sqrt(Math.max(0, ((A - D) / 2) ** 2 + C * C)),
+            l1 = tr + disc,
+            l2 = tr - disc,
+            top = Math.max(Math.abs(l1), Math.abs(l2));
+        let v = Math.abs(C) > 1e-300 ? [l1 - D, C] : A >= D ? [1, 0] : [0, 1];
+        const len = hyp(v);
+        v = len > 0 ? [v[0] / len, v[1] / len] : [1, 0];
+        let d2 = 0;
+        for (const [l, w] of [
+            [l1, v],
+            [l2, [-v[1], v[0]]]
+        ]) {
+            const gw = g[0] * w[0] + g[1] * w[1];
+            if (!(Math.abs(l) > 1e-6 * top)) continue;
+            d2 += (gw / l) ** 2;
+        }
+        return Math.sqrt(d2);
+    }
     // A degenerate root on a curve of critical points: ∇f vanishes along the null direction too.
     function continuum(p, H, z) {
         const [[A, C], [, D]] = H,
@@ -166,10 +223,17 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
                 break outer;
             }
             const seed = [B.a + ((B.b - B.a) * i) / n, B.c + ((B.d - B.c) * j) / n];
-            const r = newton(seed);
-            if (!r || !B.inside(r.p)) continue;
+            const found = newton(seed);
+            if (!found || !B.inside(found.p)) continue;
+            // Already found (and polished) from an earlier seed.
+            const near = (q) => Math.hypot(q.x - found.p[0], q.y - found.p[1]) <= (q.type === 'degenerate' ? 1e-2 : 1e-4) * B.diag;
+            if (roots.some(near)) continue;
+            const r = polish(found);
+            if (!B.inside(r.p)) continue;
             const H = hessian(f, r.p);
             if (!H) continue;
+            // Not a root, only a flat stretch (see predictedDistance).
+            if (!(predictedDistance(r.g, H) <= 1e-4 * B.diag)) continue;
             const { type, D } = classify(H);
             const root = { x: r.p[0], y: r.p[1], z: r.z, type, D, size: hyp(r.g), H };
             // Deduplicate; degenerate roots converge slowly and spread, so they merge wider.
@@ -192,8 +256,28 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
             complete = false;
             break;
         }
+    const snap = snapper(B);
+    // A degenerate root is located only up to the region where ∇f passes the acceptance test
+    // (|∇f| = 3r² for the monkey saddle), and the finite-difference gradient even moves it
+    // (to y ≈ ±0.58·h there). A coordinate within 1e-2·diag of 0 (the degenerate merge radius)
+    // is reported as 0 when the point with that coordinate set to 0 passes the test as well.
+    function settle({ x, y, z, type }) {
+        let p = [x, y];
+        if (type === 'degenerate')
+            for (const k of [0, 1]) {
+                if (p[k] === 0 || Math.abs(p[k]) > 1e-2 * B.diag) continue;
+                const q = k ? [p[0], 0] : [0, p[1]],
+                    g = gradient(f, q),
+                    zq = f(q[0], q[1]);
+                if (g && Number.isFinite(zq) && B.inside(q) && accept(g, zq)) {
+                    p = q;
+                    z = zq;
+                }
+            }
+        return { x: snap(p[0]), y: snap(p[1]), z };
+    }
     const points = roots
-        .map(({ x, y, z, type, D }) => ({ x, y, z, type, D }))
+        .map((r) => ({ ...settle(r), type: r.type, D: r.D }))
         .sort(byPosition(1e-6 * B.diag))
         .slice(0, MAX_POINTS);
     return { points, complete };
@@ -291,8 +375,9 @@ function constraintSeeds(g, c, domain, count) {
  * The extrema of f on g = c inside `domain`: Newton on F(x, y, λ) = (fx − λgx, fy − λgy, g − c),
  * seeded along the level set g = c, with λ₀ from lagrangeAt. Typed by the bordered Hessian
  * B = [[0, gx, gy], [gx, Lxx, Lxy], [gy, Lxy, Lyy]], L = f − λ(g − c): det B > 0 max, < 0 min,
- * |det B| ≤ 1e-6·(1 + |∇g|²)(1 + max|H_L|) degenerate.
- * @returns {{points: {x, y, z, lambda, type}[], complete: boolean}}
+ * |det B| ≤ 1e-6·(1 + |∇g|²)(1 + max|H_L|) degenerate. When f is constant on g = c (every
+ * point is a constrained extremum) the result is {points: [], complete: false, constant: true}.
+ * @returns {{points: {x, y, z, lambda, type}[], complete: boolean, constant?: boolean}}
  */
 export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, budget = 150 } = {}) {
     const B = box(domain),
@@ -341,7 +426,23 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         return e && accepted(e) ? { x, y, lambda, e } : null;
     }
-    for (const seed of constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)))) {
+    const starts = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
+    // f constant on g = c (a radial f on a circle): every point satisfies ∇f = λ∇g, the Newton
+    // system is singular and the seeds fail at random. Report it instead of a partial list.
+    {
+        const values = [];
+        for (const seed of starts) {
+            const q = projectToConstraint(g, c, seed);
+            const v = q && f(q[0], q[1]);
+            if (Number.isFinite(v)) values.push(v);
+        }
+        if (values.length >= 3 && values.length >= starts.length / 2) {
+            const lo = Math.min(...values),
+                hi = Math.max(...values);
+            if (hi - lo <= 1e-9 * (1 + Math.max(Math.abs(lo), Math.abs(hi)))) return { points: [], complete: false, constant: true };
+        }
+    }
+    for (const seed of starts) {
         if (now() - t0 > budget) {
             complete = false;
             break;
@@ -359,12 +460,18 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
             det = -gx * (gx * Lyy - Lxy * gy) + gy * (gx * Lxy - Lxx * gy),
             scale = (1 + gx * gx + gy * gy) * (1 + Math.max(Math.abs(Lxx), Math.abs(Lxy), Math.abs(Lyy)));
         const type = Math.abs(det) <= 1e-6 * scale ? 'degenerate' : det > 0 ? 'max' : 'min';
-        found.push({ x: r.x, y: r.y, z: f(r.x, r.y), lambda: r.lambda, type });
+        // λ is 0 where ∇f vanishes (|λ∇g| at the acceptance level); round-off would print 8E-11.
+        const lambda = Math.abs(r.lambda) * hyp(r.e.gg) <= 1e-8 * (1 + hyp(r.e.gg)) ? 0 : r.lambda;
+        found.push({ x: r.x, y: r.y, z: f(r.x, r.y), lambda, type });
         if (found.length > MAX_POINTS) {
             complete = false;
             break;
         }
     }
-    const points = found.sort(byPosition(1e-6 * B.diag)).slice(0, MAX_POINTS);
+    const snap = snapper(B);
+    const points = found
+        .sort(byPosition(1e-6 * B.diag))
+        .slice(0, MAX_POINTS)
+        .map((q) => ({ ...q, x: snap(q.x), y: snap(q.y) }));
     return { points, complete };
 }

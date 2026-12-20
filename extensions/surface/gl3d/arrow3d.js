@@ -10,7 +10,7 @@
 // `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
 // opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
 // text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
-import { normalizeOcclusion, attrValue, withoutKeys } from './occlusion.js';
+import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes } from './occlusion.js';
 import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
 
 export const ARROW_DEFAULTS = {
@@ -220,6 +220,19 @@ export function registerArrow(JXG) {
             this.dataY = Y;
         };
         el.element2D = el.head;
+        // The head's style follows the arrow's own visProps (set by GeometryElement3D.setAttribute
+        // before it forwards to element2D), so forwarded copies must not replace those functions.
+        const derived = () => {};
+        guardAttributes(el.head, {
+            strokecolor: derived,
+            fillcolor: derived,
+            strokeopacity: derived,
+            fillopacity: derived,
+            highlightstrokeopacity: derived,
+            highlightfillopacity: derived,
+            strokewidth: derived,
+            visible: derived
+        });
         if (tag !== null && tag !== undefined && tag !== '') setTag(el.head, tag + '-head');
         const name = attrValue(raw, 'name');
         el.label = null;

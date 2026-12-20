@@ -64,7 +64,9 @@ test('shareState / applyShareState round trip: camera, params, glider uv, visibi
     assert.deepEqual(Object.keys(initial), ['v', 'k', 'cam', 'par', 'pts', 'vis', 'ctl']);
     assert.deepEqual([initial.v, initial.k, initial.par, initial.vis], [1, 'scene', { a: 1 }, {}]);
     assert.deepEqual(initial.pts, { P: [1, 0.5] }, 'gliders only');
-    assert.deepEqual(initial.ctl, { resolution: 'auto', zClip: false });
+    // The scene resolution is in the link only once it was changed (SCENE-3).
+    assert.deepEqual(initial.ctl, { zClip: false });
+    assert.equal(initial.cam.bank, 0);
     await p.evaluate(() => {
         scene.setCamera({ azimuth: 1.1, elevation: 0.3, zoom: 1.4, projection: 'central' });
         scene.params().set('a', 1.5);
@@ -104,7 +106,7 @@ test('shareState / applyShareState round trip: camera, params, glider uv, visibi
     }, [state, SPEC]);
     assert.equal(again.r.ok, true);
     assert.deepEqual(again.r.rejected, []);
-    assert.deepEqual(again.r.applied.sort(), ['cam.azimuth', 'cam.elevation', 'cam.projection', 'cam.zoom', 'ctl.opacity', 'ctl.resolution', 'ctl.zClip', 'par.a', 'pts.P', 'vis.L'].sort());
+    assert.deepEqual(again.r.applied.sort(), ['cam.azimuth', 'cam.bank', 'cam.elevation', 'cam.projection', 'cam.zoom', 'ctl.opacity', 'ctl.resolution', 'ctl.zClip', 'par.a', 'pts.P', 'vis.L'].sort());
     for (const k of ['azimuth', 'elevation']) assert.ok(Math.abs(again.state.cam[k] - state.cam[k]) < 1e-6, k);
     assert.deepEqual({ ...again.state, cam: null }, { ...state, cam: null });
     assert.deepEqual(again.inputs, { resolution: '32', opacity: '0.6', projection: 'central', a: '1.5' });

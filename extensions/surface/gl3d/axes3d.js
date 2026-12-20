@@ -3,7 +3,8 @@
 // rebuild. Back walls and grids are glbox3d's job. Owner WP3.
 //
 // Placement (EM §4.2): with eye = matrix3DRot[3][1..3], ix = eye[0] > 0 ? 1 : 0 and
-// iy = eye[1] > 0 ? 1 : 0, the near edges are y = y[iy] (x labels) and x = x[ix] (y labels), the
+// iy = eye[1] > 0 ? 1 : 0, the near edges are y = y[iy] (x labels) and x = x[ix] (y labels) on
+// the floor face (z0, or z1 when the camera is below the box: eye[2] < 0), the
 // z labels sit on the vertical edge [X, y[iy], z] with X = x[1 − ix], left or right of it by
 // the side of the canvas the edge is on. `grid` (8) is the number of grid intervals per axis
 // (glbox3d's grid) and `ticks` (4) the label step in grid intervals: labels at 0, ½ and 1 of
@@ -48,7 +49,10 @@ export function axesEdges(view) {
         farX: b[0][1 - ix],
         farY: b[1][1 - iy],
         lo: b[2][0],
-        hi: b[2][1]
+        hi: b[2][1],
+        // The horizontal face behind the box (glbox3d's floor): z0 from above, z1 from below. The x
+        // and y labels and front edges run along its near edges.
+        floor: R[3] >= 0 ? b[2][0] : b[2][1]
     };
 }
 
@@ -118,7 +122,7 @@ export function createBoxAxes(view, opts = {}) {
         return e;
     };
     // The world point of the label of axis k with value x (see the label positions below).
-    const labelAt = (k, x, e) => (k === 0 ? [x, e.nearY, e.lo] : k === 1 ? [e.nearX, x, e.lo] : [e.farX, e.nearY, x]);
+    const labelAt = (k, x, e) => (k === 0 ? [x, e.nearY, e.floor] : k === 1 ? [e.nearX, x, e.floor] : [e.farX, e.nearY, x]);
     // Whether label i of axis k shows at the current stride: the labels at the anchor (the value
     // 0, else the first) and every stride-th one from it.
     const anchor = [0, 1, 2].map((k) => {
@@ -170,7 +174,7 @@ export function createBoxAxes(view, opts = {}) {
             text(
                 () => {
                     const e = state();
-                    return [value(), e.nearY, e.lo];
+                    return [value(), e.nearY, e.floor];
                 },
                 () => [0, 15],
                 () => fmt(value()),
@@ -185,7 +189,7 @@ export function createBoxAxes(view, opts = {}) {
             text(
                 () => {
                     const e = state();
-                    return [e.nearX, value(), e.lo];
+                    return [e.nearX, value(), e.floor];
                 },
                 () => [0, 15],
                 () => fmt(value()),
@@ -220,7 +224,7 @@ export function createBoxAxes(view, opts = {}) {
             text(
                 () => {
                     const e = state();
-                    return [at(0, 0.5), e.nearY, e.lo];
+                    return [at(0, 0.5), e.nearY, e.floor];
                 },
                 () => [state().right[1] > 0 ? -16 : 16, 22],
                 String(names[0]),
@@ -232,7 +236,7 @@ export function createBoxAxes(view, opts = {}) {
             text(
                 () => {
                     const e = state();
-                    return [e.nearX, at(1, 0.5), e.lo];
+                    return [e.nearX, at(1, 0.5), e.floor];
                 },
                 () => [state().eye[0] > 0 ? 16 : -16, 22],
                 String(names[1]),
@@ -278,12 +282,12 @@ export function createBoxAxes(view, opts = {}) {
         };
         for (const [a, c] of [
             [
-                [b[0][0], e.nearY, e.lo],
-                [b[0][1], e.nearY, e.lo]
+                [b[0][0], e.nearY, e.floor],
+                [b[0][1], e.nearY, e.floor]
             ],
             [
-                [e.nearX, b[1][0], e.lo],
-                [e.nearX, b[1][1], e.lo]
+                [e.nearX, b[1][0], e.floor],
+                [e.nearX, b[1][1], e.floor]
             ],
             [
                 [e.farX, e.nearY, e.lo],

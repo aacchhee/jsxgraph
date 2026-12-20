@@ -89,8 +89,11 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     });
 
     // ------------------------------------------------------------------ animation
+    // `running` stays true for the whole of a step (listeners run inside setValues with frame
+    // 0), so playing() is true while subscribers handle a 'play' frame (readout throttling).
     let frame = 0,
-        last = 0;
+        last = 0,
+        running = false;
     const direction = new Map(animated.map((d) => [d.name, 1]));
     function step(now) {
         frame = 0;
@@ -107,7 +110,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         }
         params.setValues(next, { snap: false, source: 'play' });
         if (finished) pause();
-        else frame = win.requestAnimationFrame(step);
+        else if (running && !destroyed) frame = win.requestAnimationFrame(step);
     }
     function setPressed(on) {
         if (!button) return;
@@ -115,7 +118,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         button.textContent = on ? tr('Pause') : tr('Play');
     }
     function playing() {
-        return frame !== 0;
+        return running;
     }
     function play() {
         if (destroyed || !animated.length || playing()) return;
@@ -124,12 +127,14 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         for (const def of animated) if (def.animate.mode === 'once' && params.get(def.name) >= def.max) restart[def.name] = def.min;
         if (Object.keys(restart).length) params.setValues(restart, { snap: false, source: 'play' });
         last = 0;
+        running = true;
         frame = win.requestAnimationFrame(step);
         setPressed(true);
     }
     function pause() {
         if (frame) win.cancelAnimationFrame(frame);
         frame = 0;
+        running = false;
         setPressed(false);
     }
     function toggle() {

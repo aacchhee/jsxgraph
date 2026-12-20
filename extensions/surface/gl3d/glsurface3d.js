@@ -349,6 +349,39 @@ export function registerGLSurface(JXG) {
             return this._style;
         },
 
+        /**
+         * Axis-aligned bounds [[x0, x1], [y0, y1], [z0, z1]] of the finite mesh vertices, z limited
+         * to the clip range, or null (no finite vertex). The layer's depth range covers them.
+         */
+        dataBounds() {
+            const m = this.mesh(),
+                clip = this.style().clip,
+                key = this._meshKey + '|' + (clip ? clip.join(',') : '');
+            if (this._bounds && this._bounds.key === key) return this._bounds.value;
+            const P = m.positions,
+                lo = [Infinity, Infinity, Infinity],
+                hi = [-Infinity, -Infinity, -Infinity];
+            for (let k = 0; k + 2 < P.length; k += 3) {
+                const x = P[k],
+                    y = P[k + 1],
+                    z = P[k + 2];
+                if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) continue;
+                if (x < lo[0]) lo[0] = x;
+                if (x > hi[0]) hi[0] = x;
+                if (y < lo[1]) lo[1] = y;
+                if (y > hi[1]) hi[1] = y;
+                if (z < lo[2]) lo[2] = z;
+                if (z > hi[2]) hi[2] = z;
+            }
+            if (clip) {
+                lo[2] = Math.max(lo[2], clip[0]);
+                hi[2] = Math.min(hi[2], clip[1]);
+            }
+            const value = lo.every((v, k) => v <= hi[k]) ? lo.map((v, k) => [v, hi[k]]) : null;
+            this._bounds = { key, value };
+            return value;
+        },
+
         // Per-vertex colours of colorMap(x, y, z, u, v) → [r, g, b] (0..255), stored as 0..1.
         _vertexColors(cm) {
             if (this._colors && this._colorFn === cm) return this._colors;
@@ -520,6 +553,7 @@ export function registerGLSurface(JXG) {
                 return el.evalVisProp('visible') !== false;
             },
             mesh: () => el.mesh(),
+            bounds: () => el.dataBounds(),
             style: () => el.style(),
             paramRange: () => el.paramRange(),
             surfacePoint: (u, v) => el.F(u, v)

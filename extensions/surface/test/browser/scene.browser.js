@@ -80,13 +80,14 @@ test('every object type is created, tagged and drawn; DOM, keys and destroy', as
         };
     });
     assert.ok(dom.classes.includes('sx') && dom.classes.includes('sx-scene'));
-    assert.deepEqual(dom.children, ['sx-view[img]', 'sx-controls', 'sx-error[alert]']);
+    // A11Y-2: the glider G is a tab stop, so the view is a group (it also holds the announcer).
+    assert.deepEqual(dom.children, ['sx-view[group]', 'sx-controls', 'sx-error[alert]']);
     assert.deepEqual(dom.tags, [true, true, true, true, true, true]);
     assert.ok(dom.helix > 100, 'helix drawn');
     assert.deepEqual(dom.labels.sort(), ['A', 'G']);
     assert.deepEqual(dom.controls, ['resolution', 'zclip', 'opacity', 'projection']);
     assert.equal(dom.gl, 'webgl2');
-    assert.equal(dom.role, 'img');
+    assert.equal(dom.role, 'group');
     assert.equal(dom.boards, 1);
     assert.equal(dom.error, '');
     // The glider lies on the bowl at its (u, v); the free point where the spec put it.

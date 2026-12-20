@@ -15,6 +15,8 @@ export { OBJECT_TYPES };
 export const CONTROLS = ['resolution', 'zclip', 'opacity', 'projection'];
 export const MAX_RESOLUTION = 250;
 export const MAX_OBJECTS = 32;
+// An explicit box range stays within ±MAX_BOX (larger values overflow View3D's grid and the ticks).
+export const MAX_BOX = 1e12;
 const CAMERA = { azimuth: -0.55, elevation: 0.52, projection: 'parallel', trackball: true };
 const ID = /^[A-Za-z_][\w-]{0,63}$/;
 // CSS colours: names, hex, rgb()/hsl() forms. No url(), no expressions.
@@ -114,7 +116,7 @@ function validators({ parse, getters, errors }) {
     }
     function dash(value, path) {
         if (value === true) return [6, 4];
-        if (Array.isArray(value) && value.length === 2 && value.every((x) => typeof x === 'number' && x > 0)) return value.slice();
+        if (Array.isArray(value) && value.length === 2 && value.every((x) => Number.isFinite(x) && x > 0)) return value.slice();
         if (value !== undefined && value !== false && value !== 0) fail(path, 'Use true, false or [on, off] in px.');
         return 0;
     }
@@ -167,8 +169,14 @@ function compileObject(o, index, { v, track, fail }, { ids, surfaceIndex, lookup
     const def = objectType(o.type);
     if (!def) return fail(path + '.type', 'Unknown object type “' + o.type + '”. Use ' + list(OBJECT_TYPES) + '.');
     let id = o.id;
-    if (id === undefined) id = o.type + (index + 1);
-    else if (typeof id !== 'string' || !ID.test(id)) {
+    if (id === undefined) {
+        id = o.type + (index + 1);
+        // A default id is reserved like an explicit one (an earlier object may be named so).
+        if (ids && ids.has(id)) {
+            fail(path + '.id', 'The id “' + id + '” is used twice. Give this object its own id.');
+            id = undefined;
+        }
+    } else if (typeof id !== 'string' || !ID.test(id)) {
         fail(path + '.id', 'Use an id of letters, digits, _ and -, starting with a letter.');
         id = undefined;
     } else if (ids && ids.has(id)) {
@@ -276,7 +284,16 @@ export function normalizeSpec(spec, { parse, values } = {}) {
     if (spec.box !== undefined && spec.box !== 'auto') {
         if (!Array.isArray(spec.box) || spec.box.length !== 3) fail('box', "Use 'auto' or [[x0, x1], [y0, y1], [z0, z1]].");
         else {
-            const r = spec.box.map((v, k) => range(v, 'box[' + k + ']'));
+            // Bounded magnitude and a width the doubles can still split into ticks (ticks.js,
+            // View3D's grid): |a|, |b| ≤ MAX_BOX and b − a ≥ 1e-9·max(|a|, |b|).
+            const r = spec.box.map((v, k) => {
+                const ab = range(v, 'box[' + k + ']');
+                if (!ab) return undefined;
+                const m = Math.max(Math.abs(ab[0]), Math.abs(ab[1]));
+                if (m > MAX_BOX) return fail('box[' + k + ']', 'Use box ranges between -1e12 and 1e12.');
+                if (ab[1] - ab[0] < 1e-9 * m) return fail('box[' + k + ']', 'Use a box range wider than 1e-9 of its values.');
+                return ab;
+            });
             box = r.every(Boolean) ? r : undefined;
         }
     }

@@ -221,3 +221,39 @@ test('the auto box covers every parameter value (min, value, max), so it does no
     assert.deepEqual(i.params, { a: 0.5, b: 0 });
     assert.deepEqual(p.errors, []);
 });
+
+// Objects that refer to a parametrised surface follow it: deps(id) = uses(id) ∪ deps(refs) (TEST-3).
+test('a parameter change recompiles the objects that refer to a parametrised surface (curve on S, normal, intersection)', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const spec = {
+        box: [[-1, 1], [-1, 1], [-0.5, 4]],
+        params: [{ name: 'a', min: 0.5, max: 2, value: 1, step: 0.05, label: 'a' }],
+        objects: [
+            { id: 'S', type: 'graph', z: 'a*(x^2+y^2)', x: [-1, 1], y: [-1, 1] },
+            { id: 'C', type: 'curve', on: 'S', u: 't', v: '0.3', t: [-1, 1] },
+            { id: 'N', type: 'normal', of: 'S', at: [0.5, 0.3] },
+            { id: 'Pl', type: 'plane', point: [0, 0, 0.5], normal: [0, 0, 1] },
+            { id: 'I', type: 'intersection', of: ['S', 'Pl'] }
+        ]
+    };
+    const p = await open(t, spec);
+    await p.evaluate(() => scene.params().set('a', 2));
+    await settle(p);
+    const r = await p.evaluate(() => {
+        const curve = scene.object('C').samples().filter(Boolean).map((q) => q.p),
+            i = scene.inspect().objects;
+        return { curve, normal: i.N.normal, I: i.I.points };
+    });
+    const a = 2,
+        f = (x, y) => a * (x * x + y * y);
+    assert.ok(r.curve.length > 100);
+    const curveErr = Math.max(...r.curve.map(([x, y, z]) => Math.abs(z - f(x, y))));
+    assert.ok(curveErr < 1e-9, 'the curve lies on the new surface: ' + curveErr);
+    const n = [-2 * a * 0.5, -2 * a * 0.3, 1],
+        len = Math.hypot(...n);
+    assert.ok(Math.max(...n.map((c, k) => Math.abs(c / len - r.normal[k]))) < 1e-4, 'normal of the new surface: ' + r.normal);
+    assert.ok(r.I.length > 20);
+    const meetErr = Math.max(...r.I.map(([x, y, z]) => Math.max(Math.abs(z - 0.5), Math.abs(f(x, y) - 0.5))));
+    assert.ok(meetErr < 0.02, 'the intersection follows the new surface: ' + meetErr);
+    assert.deepEqual(p.errors, []);
+});

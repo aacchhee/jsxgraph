@@ -300,3 +300,90 @@ test('arrowHead agrees with the legacy directionArrow on random sections', () =>
         }
     }
 });
+
+// The "on" intervals of [on, off] over [0, T] of a run whose pattern position at 0 is p0.
+function onIntervals(T, on, off, p0) {
+    const period = on + off,
+        list = [];
+    for (let j = 0; j * period - p0 < T; j++) {
+        const a = Math.max(0, j * period - p0),
+            b = Math.min(T, j * period - p0 + on);
+        if (b > a) list.push([a, b]);
+    }
+    return list;
+}
+
+test('dashify: non-dyadic patterns dash every segment to its end (no early stop)', () => {
+    // A period without an exact binary form (1.2, 4.2, 2.6, ...) used to leave the pattern position
+    // a hair below a boundary, stop the segment there and carry the open dash on as a chord.
+    const patterns = [[1, 0.2], [3, 1.2], [2, 0.6], [4, 1.4], [1.2, 0.8], [3, 0.6], [6, 1.2], [0.7, 0.1], [6, 4]];
+    for (const [on, off] of patterns) {
+        const dashes = dashify([{ hidden: false, points: [[0, 0], [100, 0]], start: 0 }], [on, off]);
+        const got = dashes
+            .map((d) => [d.points[0][0], d.points[d.points.length - 1][0]])
+            .filter(([a, b]) => b - a > 1e-9);
+        const want = onIntervals(100, on, off, 0).filter(([a, b]) => b - a > 1e-9);
+        assert.equal(got.length, want.length, `[${on}, ${off}]: ${got.length} dashes, want ${want.length}`);
+        got.forEach(([a, b], n) =>
+            assert.ok(near(a, want[n][0], 1e-9) && near(b, want[n][1], 1e-9), `[${on}, ${off}] dash ${n}: ${a}–${b}`)
+        );
+        for (const d of dashes) for (const p of d.points) assert.equal(p[1], 0);
+    }
+});
+
+test('dashify: non-dyadic patterns follow random polylines (no chords, full dashed length)', () => {
+    const r = rng(23);
+    const patterns = [[2, 0.6], [3, 1.2], [1.2, 0.8], [3, 0.6], [6, 1.2], [1, 0.2], [0.7, 0.3], [6, 4]];
+    for (let n = 0; n < 400; n++) {
+        const [on, off] = patterns[n % patterns.length],
+            phase = r() < 0.5 ? 0 : 20 * r(),
+            runs = [];
+        for (let m = 0; m < 2; m++) {
+            const points = [[400 * r(), 300 * r()]];
+            const count = 2 + Math.floor(8 * r());
+            for (let k = 0; k < count; k++) {
+                const q = points[points.length - 1],
+                    len = r() < 0.2 ? 0.5 * r() : 40 * r(),
+                    ang = 7 * r();
+                points.push([q[0] + len * Math.cos(ang), q[1] + len * Math.sin(ang)]);
+            }
+            runs.push({ hidden: m === 1, points, start: m === 0 ? 0 : 100 * r() });
+        }
+        const dashes = dashify(runs, [on, off], phase);
+        for (const run of runs) {
+            const P = run.points,
+                S = [0];
+            for (let k = 1; k < P.length; k++)
+                S.push(S[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+            const T = S[S.length - 1];
+            const pointAtArc = (t) => {
+                let k = 0;
+                while (k < P.length - 2 && S[k + 1] < t) k++;
+                const L = S[k + 1] - S[k],
+                    u = L > 0 ? Math.min(1, Math.max(0, (t - S[k]) / L)) : 0;
+                return [P[k][0] + u * (P[k + 1][0] - P[k][0]), P[k][1] + u * (P[k + 1][1] - P[k][1])];
+            };
+            const own = dashes.filter((d) => d.hidden === run.hidden);
+            let total = 0,
+                last = -Infinity;
+            for (const d of own) {
+                const local = d.start - run.start;
+                assert.ok(local >= last - 1e-9 && local >= -1e-9 && local <= T + 1e-9, `case ${n}: start ${local}`);
+                // Every point of the dash lies on the polyline at its arc length from the dash start.
+                let arc = local;
+                d.points.forEach((p, k) => {
+                    if (k) arc += Math.hypot(p[0] - d.points[k - 1][0], p[1] - d.points[k - 1][1]);
+                    const q = pointAtArc(arc);
+                    const miss = Math.hypot(p[0] - q[0], p[1] - q[1]);
+                    assert.ok(miss < 1e-6, `case ${n} [${on}, ${off}]: chord at ${arc}`);
+                });
+                assert.ok(arc - local <= on + 1e-9, `case ${n}: dash ${arc - local} > ${on}`);
+                total += arc - local;
+                last = arc;
+            }
+            const p0 = (((run.start + phase) % (on + off)) + on + off) % (on + off);
+            const want = onIntervals(T, on, off, p0).reduce((s, [a, b]) => s + b - a, 0);
+            assert.ok(near(total, want, 1e-6), `case ${n} [${on}, ${off}]: dashed ${total}, want ${want}`);
+        }
+    }
+});
