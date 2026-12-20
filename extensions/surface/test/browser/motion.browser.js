@@ -170,3 +170,60 @@ test('a stationary camera reuses its depth through a map drag and invalidates on
     assert.equal(result.fresh, true);
     assert.deepEqual(p.errors, []);
 });
+
+test('startup draws the colour pass after the first depth readback', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html', {
+        init: () => {
+            window.passes = [];
+            const gl = WebGL2RenderingContext.prototype;
+            for (const name of ['readPixels', 'drawElements']) {
+                const original = gl[name];
+                gl[name] = function (...args) {
+                    if (name === 'readPixels' || !this.getParameter(this.FRAMEBUFFER_BINDING)) window.passes.push(name);
+                    return original.apply(this, args);
+                };
+            }
+        }
+    });
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => figure.inspect().mode === 'webgl2' && window.passes.includes('drawElements'));
+    assert.equal(await p.evaluate(() => window.passes[0]), 'readPixels');
+    assert.deepEqual(p.errors, []);
+});
+
+test('CPU motion bounds analytic wireframe samples and restores the full path', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/scene.html', {
+        init: () => {
+            const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+                return /webgl/i.test(type) ? null : get.call(this, type, ...args);
+            };
+        }
+    });
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => current.handle.inspect().mode === 'cpu');
+    const { before, after, samples, reduced } = await p.evaluate(() => {
+        const h = current.handle, s = h.object('S'), l = s.layer, evaluate = s.F.bind(s);
+        const path = () => s.element2D.dataX.slice();
+        h.setResolution(128);
+        const before = path();
+        let samples = 0;
+        s.F = (...args) => {
+            samples++;
+            return evaluate(...args);
+        };
+        l.setMotion(true);
+        h.board.update();
+        const reduced = path();
+        s.F = evaluate;
+        l.setMotion(false);
+        h.board.update();
+        return { before, after: path(), samples, reduced };
+    });
+    assert.ok(samples <= 26 * 33, 'at most 32 steps along each preview wire, got ' + samples);
+    assert.ok(reduced.length > 0 && reduced.length < before.length);
+    assert.deepEqual(after, before);
+    assert.deepEqual(p.errors, []);
+});

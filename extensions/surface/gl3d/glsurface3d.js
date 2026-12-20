@@ -449,8 +449,10 @@ export function registerGLSurface(JXG) {
                 n = Math.max(1, Math.round((Number(wf.lines) || 24) * density));
             // The drag can end without changing the camera. Keep the density in the cache key.
             if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
-            const [[u0, u1], [v0, v1]] = this.paramRange(),
-                m = this.mesh(),
+            const range = this.paramRange(),
+                [[u0, u1], [v0, v1]] = range,
+                params = { range, wrap: this.uvWrap() },
+                m = this.drawable.mesh(),
                 clip = this.style().clip,
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
                 samples = [];
@@ -472,8 +474,8 @@ export function registerGLSurface(JXG) {
             const res = splitRuns(samples, {
                 project: (p) => screenOf(ctx, p),
                 clipW: ctx.clipW,
-                hidden: (s) => classify(ctx, s.p, { on: this, uv: s.uv }).occluded,
-                step: 2,
+                hidden: (s) => classify(ctx, s.p, { on: this, uv: s.uv, params }).occluded,
+                step: this.layer.motion ? 1 / this.layer.pickScale : 2,
                 refine: 1,
                 W: ctx.W,
                 H: ctx.H

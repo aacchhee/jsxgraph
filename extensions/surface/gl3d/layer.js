@@ -604,11 +604,15 @@ export class GLLayer {
         }
         this._dirty = true;
         this._setMode(mode);
-        if (this.live) {
-            if (!this._printing) this._hideSnapshot();
-            this.render();
-        }
+        if (this.live && !this._printing) this._hideSnapshot();
+        this._firstFrame();
+    }
+
+    // Let overlays read depth before queuing colour work. The board's update
+    // event draws colour last. A suspended board still needs its first frame.
+    _firstFrame() {
         this._refresh();
+        if (this.live && this._dirty) this.render();
     }
 
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
@@ -673,8 +677,7 @@ export class GLLayer {
         this._dirty = true;
         this._setMode(mode);
         this._emit('glcontextrestored', [this]);
-        if (this.live) this.render();
-        this._refresh();
+        this._firstFrame();
         if (!this.live) resumeWaiting();
         if (this.live && !this._visible) this._scheduleRelease();
     }
