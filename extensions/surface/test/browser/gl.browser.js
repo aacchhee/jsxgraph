@@ -266,7 +266,8 @@ test('alignment: GL point sprites vs SVG point3d (experiment port, 7 cameras, pa
             assert.equal(r.missing, 0, 'every on-canvas point rasterised');
             assert.ok(r.sizeOk, 'backing store = round(W·dpr) × round(H·dpr)');
             assert.ok(r.ndcOk, 'NDC z inside [−1, 1]');
-            assert.ok(r.maxErr <= 0.75 / dpr, `${projection} dpr ${dpr}: ${r.maxErr} > ${0.75 / dpr} at ${JSON.stringify(r.worst)}`);
+            const limit = Math.min(0.5, 0.75 / dpr);
+            assert.ok(r.maxErr <= limit, `${projection} dpr ${dpr}: ${r.maxErr} > ${limit} at ${JSON.stringify(r.worst)}`);
         }
         assert.deepEqual(p.errors, []);
     }

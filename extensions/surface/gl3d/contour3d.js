@@ -14,7 +14,7 @@
 // surface. colorMap null (or any non-'ramp' value) uses strokeColor.
 import { contourLines, levelsFor } from './contour.js';
 import { rampColor } from './colors.js';
-import { normalizeOcclusion, attrValue } from './occlusion.js';
+import { batchCurves, normalizeOcclusion } from './occlusion.js';
 import { ensureOptions, defineElement, construct3D, isGLSurface } from './view-ext.js';
 
 export const CONTOUR_DEFAULTS = {
@@ -157,22 +157,37 @@ export function registerContour(JXG) {
                 while (this.curves[pos].length < this.levels.length) this.curves[pos].push(this._make(pos, this.curves[pos].length));
         },
 
+        _paintAttrs(position, i) {
+            const { occlusion, tag, halo } = this.visProp,
+                o = normalizeOcclusion(occlusion);
+            return {
+                occlusion: o ? { ...o, on: position === 'surface' ? this.surface : null } : false,
+                halo: halo || null,
+                tag: tag ? tag + '-' + position + '-' + i : null
+            };
+        },
+
+        setAttribute(...args) {
+            const vp = this.visProp, { occlusion, halo, tag } = vp;
+            JXG.GeometryElement3D.prototype.setAttribute.apply(this, args);
+            if (vp.occlusion !== occlusion || vp.halo !== halo || vp.tag !== tag) {
+                batchCurves(this.board, () => {
+                    for (const c of [...this.curves.surface, ...this.curves.floor])
+                        c.setAttribute(this._paintAttrs(c.position, c.level));
+                });
+            }
+            return this;
+        },
+
         _make(position, i) {
             const el = this,
-                view = this.view,
-                raw = this._raw || {},
-                o = normalizeOcclusion(attrValue(raw, 'occlusion') ?? this.visProp.occlusion),
-                occlusion = o ? { ...o, on: position === 'surface' ? this.surface : null } : false,
-                tag = this.visProp.tag,
-                halo = this.visProp.halo;
+                view = this.view;
             const p = view.create('polyline3d', [() => el.path(position, i)], {
                 strokeColor: () => el.color(position, i),
                 strokeWidth: () => el.evalVisProp('strokewidth'),
                 strokeOpacity: () => el.evalVisProp('strokeopacity'),
                 visible: () => el.evalVisProp('visible') !== false && i < el.levels.length && el.positions().includes(position),
-                occlusion,
-                halo: halo || null,
-                tag: tag ? tag + '-' + position + '-' + i : null,
+                ...this._paintAttrs(position, i),
                 ...(el.visProp.layer !== undefined && el.visProp.layer !== null ? { layer: el.visProp.layer } : {})
             });
             p.level = i;
@@ -207,7 +222,6 @@ export function registerContour(JXG) {
         if (!isGLSurface(surface)) throw Error('contour3d: the parent must be a glsurface3d');
         const attr = JXG.copyAttributes(attributes, board.options, 'contour3d'),
             el = new Contour3D(view, surface, attr);
-        el._raw = attributes || {};
         surface.addChild(el);
         el.setParents(surface);
         el._creating = true;

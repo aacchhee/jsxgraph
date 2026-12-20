@@ -387,3 +387,24 @@ test('dashify: non-dyadic patterns follow random polylines (no chords, full dash
         }
     }
 });
+
+test('GEO-5: central projection samples equal screen distances and keeps dash phase', () => {
+    // Clip x = 580x, w = 1 + x. The world midpoint is 193⅓ px along a 290 px line.
+    const project = ([x]) => [580 * x / (1 + x), 0], probes = [];
+    const { runs, lengths } = splitRuns([S(0), S(1)], {
+        project,
+        clipW: ([x]) => 1 + x,
+        hidden: (s) => {
+            probes.push(project(s.p)[0]);
+            return s.p[0] > 0.5;
+        }
+    });
+    assert.equal(runs.length, 2);
+    assert.ok(near(probes[0], 0.5, 1e-9));
+    assert.ok(near(runs[1].start, 580 / 3, 0.25));
+    assert.ok(near(runs[1].points[0][0], runs[1].start, 1e-9));
+    assert.ok(near(lengths.hidden, 290 - runs[1].start, 1e-9));
+    const hidden = dashify(runs, [6, 4]).filter((d) => d.hidden);
+    assert.ok(near(hidden[0].points.at(-1)[0], 196, 1e-9));
+    assert.ok(near(hidden[1].points[0][0], 200, 1e-9));
+});

@@ -9,7 +9,7 @@
 // element2D is the curve of the visible runs; with `occlusion`, `hiddenCurve` draws the hidden
 // runs; `haloCurves` lie underneath. All of them carry `element3d`, so they re-run while the
 // view rotates (F7).
-import { attachRuns, normalizeOcclusion, sampleOf, attrValue, withoutKeys } from './occlusion.js';
+import { attachRuns, batchCurves, normalizeOcclusion, sampleOf, attrValue, withoutKeys } from './occlusion.js';
 import { ensureOptions, defineElement, construct3D, updateTick } from './view-ext.js';
 
 export const POLYLINE_DEFAULTS = {
@@ -138,10 +138,21 @@ export function registerPolyline(JXG) {
                 }
             }
             for (const key of Object.keys(own)) this._set(key, own[key]);
-            if ('dash' in own && this.element2D) this.element2D.setAttribute({ dash: 0 });
-            if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(this, rest);
             this.pathVersion++;
             this._samples = null;
+            if ('dash' in own && this.element2D) this.element2D.setAttribute({ dash: 0 });
+            if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(this, rest);
+            if ('occlusion' in own || 'halo' in own || 'tag' in own) {
+                batchCurves(this.board, () => {
+                    const old = [this.hiddenCurve, ...this.haloCurves].filter(Boolean);
+                    if (old.length) {
+                        this.inherits = this.inherits.filter((e) => !old.includes(e));
+                        this.board.removeObject(old);
+                    }
+                    const occl = 'occlusion' in own ? normalizeOcclusion(own.occlusion) : this.occlusion;
+                    this._paint(occl, this.visProp.halo, this.visProp.tag);
+                });
+            }
             return this;
         },
 
@@ -165,24 +176,36 @@ export function registerPolyline(JXG) {
                 return isPattern(d) ? d.map(Number) : 0;
             },
             haloRaw = attrValue(raw, 'halo') ?? attr.halo,
-            halo = haloRaw === true ? {} : haloRaw && typeof haloRaw === 'object' ? haloRaw : null,
             tag = attrValue(raw, 'tag') ?? attr.tag ?? null,
             base = withoutKeys(attr, OWN);
         base.name = '';
         base.dash = isPattern(dash) ? 0 : Number(dash) || 0;
         el.visProp.dash = isPattern(dash) ? dash.map(Number) : base.dash;
-        const painter = attachRuns(view, el, {
-            samples: () => el.samples(),
-            occlusion: occl,
-            dash: pattern,
-            halo,
-            tag,
-            base
-        });
-        el.element2D = painter.visible;
-        el.hiddenCurve = painter.hidden;
-        el.haloCurves = painter.halos;
-        el.runs = painter.runs;
+        el._paint = (occlusion, halo, tag) => {
+            const painter = attachRuns(view, el, {
+                samples: () => el.samples(),
+                occlusion,
+                dash: pattern,
+                halo: halo === true ? {} : halo && typeof halo === 'object' ? halo : null,
+                tag,
+                base,
+                visibleCurve: el.element2D
+            });
+            // Preserve references to the visible curve and its current styles. New helpers
+            // belong underneath it, in the same paint order as at creation.
+            const node = el.element2D?.rendNode;
+            if (node?.parentNode) {
+                const [visibleHalo, hiddenHalo] = painter.halos.slice().reverse();
+                for (const c of [hiddenHalo, painter.hidden, visibleHalo]) {
+                    if (c?.rendNode?.parentNode === node.parentNode) node.parentNode.insertBefore(c.rendNode, node);
+                }
+            }
+            el.element2D = painter.visible;
+            el.hiddenCurve = painter.hidden;
+            el.haloCurves = painter.halos;
+            el.runs = painter.runs;
+        };
+        el._paint(occl, haloRaw, tag);
         return el;
     }
     create.__gl3dCreator = true;

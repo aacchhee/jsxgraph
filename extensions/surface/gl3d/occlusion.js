@@ -136,6 +136,7 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     if (occlusion && ctx.layer)
         res = splitRuns(samples, {
             project,
+            clipW: ctx.clipW,
             hidden: hiddenFor(ctx, occlusion),
             step: occlusion.step || 1,
             refine: occlusion.refine ?? 2,
@@ -174,6 +175,18 @@ export function runsToUser(ctx, runs) {
 }
 
 const asVisible = (runs) => runs.map((r) => ({ ...r, hidden: false }));
+
+// Creating or removing auxiliary curves triggers board updates. Batch the whole change, and
+// leave an existing suspension to its owner (e.g. all curves of a contour).
+export function batchCurves(board, change) {
+    const suspended = board.isSuspendedUpdate;
+    if (!suspended) board.suspendUpdate();
+    try {
+        change();
+    } finally {
+        if (!suspended) board.unsuspendUpdate();
+    }
+}
 
 // --------------------------------------------------------------------------- run painter
 
@@ -281,8 +294,8 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
         );
     if (!visible) visible = make(curveBase, 'visible');
     else visible.updateDataArray = writer('visible');
+    setTag(visible, tag);
     if (tag !== null && tag !== undefined && tag !== '') {
-        setTag(visible, tag);
         if (hidden) setTag(hidden, tag + '-hidden');
         if (visibleHalo) setTag(visibleHalo, tag + '-halo');
         if (hiddenHalo) setTag(hiddenHalo, tag + '-halo-hidden');

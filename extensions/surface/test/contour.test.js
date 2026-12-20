@@ -267,3 +267,20 @@ test('niceStep and levelsFor reproduce EM §4.7', () => {
         [-0.5, 0.5]
     );
 });
+
+// Two disjoint mesh strips have different vertex IDs at their shared x = 0 seam.
+// Traversing both toward (or both away from) the seam requires reversing one chain.
+for (const start of [false, true])
+    test('TEST-9: join contours meeting ' + (start ? 'start to start' : 'end to end'), () => {
+        const positions = [], indices = [];
+        for (const outer of [-2, 2]) {
+            const [a, b] = start ? [0, outer] : [outer, 0], i = positions.length / 3;
+            positions.push(a, -1, -1, b, -1, -1, a, 1, 1, b, 1, 1);
+            indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+        }
+        const lines = contourLines({ positions, indices }, 0);
+        assert.equal(lines.length, 1);
+        assert.equal(lines[0].closed, false);
+        const xs = lines[0].points.map((p) => p[0]);
+        assert.deepEqual(xs[0] > 0 ? xs.reverse() : xs, [-2, -1, 0, 1, 2]);
+    });

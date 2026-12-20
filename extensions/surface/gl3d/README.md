@@ -52,10 +52,14 @@ this table on the 3D element only and updates the board once; other keys (`visib
 SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
 
 `uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
-`'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests use it: a curve on
-the surface that crosses the seam is compared with the uv values on the other side, so it does not flicker between
-hidden and visible there. Graphs and grids are never wrapped. With `seam: 'auto'` the wrap is detected once per
-mesh by comparing the opposite edges (`mesh.detectWrap`).
+`'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests compare
+parameters on both sides of the seam. A contour crossing it keeps the two parameter values at the join,
+so each segment interpolates on its own side. Graphs and grids are never wrapped. With `seam: 'auto'` the
+wrap is detected once per mesh by comparing the opposite edges (`mesh.detectWrap`).
+
+Near silhouettes and folds, neighbouring pixels can belong to different sheets. A short span within
+about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
+At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` it spans four.
 
 ### glbox3d
 
@@ -70,9 +74,12 @@ z = z1 (the ceiling) seen from below, so a camera below the box does not look th
 `JXG.GL3D.createBoxAxes(view, {ticks, fmt, fmtZ, …})` labels the box edges. `ticks: 4` (default) puts labels at
 0, ½ and 1 of each live range (the explorer). `ticks: [xs, ys, zs]` gives the label values per axis, for example
 from `gl3d/ticks.js`: `niceRange([lo, hi])` widens a range to round ends (symmetric when it nearly is), and
-`niceTicks([a, b])` returns round multiples of a 1, 2 or 5 step inside it. SurfaceScene uses both for its box,
-so a sampled range [−3, 4] becomes [−4, 4] with ticks −4, −2, 0, 2, 4. Labels go through `fmt`, so the locale
-decides the decimal separator.
+`niceTicks([a, b])` uses a step of 1, 2, 2.5 or 5 times a power of ten. It falls back to the endpoints
+when fewer than two ticks fit. SurfaceScene widens [−3, 4] to [−4, 4] with ticks −4, −2, 0, 2, 4.
+Labels go through `fmt`, so the locale decides the decimal separator.
+
+- `niceTicks([0, 10]) → [0, 2.5, 5, 7.5, 10]`
+- `niceTicks([0, 1]) → [0, 0.25, 0.5, 0.75, 1]`
 
 ### polyline3d
 
@@ -90,6 +97,8 @@ decides the decimal separator.
 
 `view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
+Contour updates apply to existing curves and to curves created later when the level count grows.
 
 ### occlusion attribute
 
@@ -116,6 +125,13 @@ view.isOccluded(p, {on, uv, bias})          // p: [x,y,z] | [1,x,y,z] | point3d
 view.occlusionInfo(p, opts)                 // {occluded, outside, by, depth, test: 'uv' | 'depth'}
 view.getDisplayScale()                      // [sx, sy, sz] from boxAspect
 ```
+
+`view.pick` returns world parameters of the frontmost occluding surface. The buffer stores
+perspective-correct parameters at pixel centres. A raw pick (`{refine: false}`) interpolates bilinearly
+within a smooth patch and otherwise uses a nearby pixel, so grazing angles and seams can reduce its
+accuracy. By default Newton steps refine the parameters against the projected surface, following
+periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
+the pointer by more than 0.75 CSS px.
 
 `boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
@@ -155,15 +171,23 @@ Two resolution factors, both public properties of the layer:
 | `pickScale` | `1` | buffer pixels per CSS pixel of the depth/uv pick buffer that `pick`, `isOccluded` and the hidden-line tests read. `0.5` makes each readback 4× cheaper; the depth tolerance adapts to the pixel spacing |
 | `renderScale` | `1` | a factor in (0, 1] on the colour canvas' backing store, relative to CSS px × `min(2, devicePixelRatio)`. Values outside (0, 1] mean 1. A change takes effect at the next render; the canvas is upscaled by CSS. It does not touch the pick buffer, which `pickScale` controls |
 
-Both are lowered while the user drags (the explorer's panel and SurfaceScene set `renderScale = 0.5` and
-`pickScale = 0.25` from pointerdown until pointerup, pointercancel or 150 ms after the last move) and then
-restored to 1 with one more render, so the final picture and the final picks are at full resolution.
+The pairs below are `renderScale, pickScale` for the 3D view. Explorer orbit lowers the scales only
+after the pointer moves more than 5 CSS px. SurfaceScene lowers both on pointerdown and each move
+while pressed, and restores them after 150 ms of inactivity. Release or cancellation restores full
+quality immediately in both views.
+
+| Gesture | Pointerdown | Moving beyond 5 px | Idle for 150 ms | Release or cancel |
+|---|---|---|---|---|
+| Explorer orbit | 1, 1 | 0.5, 0.25 | 0.5, 0.25 | 1, 1 |
+| Explorer trackball | 1, 1 | 1, 1 | 1, 1 | 1, 1 |
+| SurfaceScene | 0.5, 0.25 | 0.5, 0.25 | 1, 1 | 1, 1 |
 
 ## Upstream proposals
 
 | proposal | shipped as | moving to core would mean |
 |---|---|---|
 | `glsurface3d` element | `gl3d/glsurface3d.js` + `gl3d/{layer,renderer,programs}.js` | `src/3d/glsurface3d.js` + `src/renderer/webgl3d.js`; `JXG.Options.glsurface3d` in `options3d.js` |
+| `renderScale`, `pickScale` | `GLLayer` properties | independent colour and depth buffer scales on the View3D renderer, both defaulting to 1 |
 | `view.pick`, `view.isOccluded`, `view.occlusionInfo` | prototype additions (`??=`) | methods in `view3d.js` |
 | `occlusion` attribute | creator wrappers + `occlude()` | an attribute in `options3d.js` for point3d, curve3d, line3d and text3d, read in their `update()` |
 | `boxAspect` view attribute | wrappers of `update`, `worldToFocal`, `getCameraDistance` | the display scale in `matrix3D`/`matrix3DRotShift` and in `getCameraDistance`, which should use the displayed diagonal |

@@ -132,6 +132,10 @@ function joinSeams(lines) {
     for (const l of open) for (const p of l.points) extent = Math.max(extent, Math.abs(p[0]), Math.abs(p[1]), Math.abs(p[2]));
     const tol = 1e-9 * (1 + extent),
         same = (p, q) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol && Math.abs(p[2] - q[2]) <= tol;
+    // A glued edge has two parameter values for one spatial point. Keep both, with exactly
+    // the same xyz so the zero-length step costs no pixels and does not reset dash phase.
+    // The segments on either side now interpolate in their own parameter chart.
+    const seam = (p, q) => p[3] === q[3] && p[4] === q[4] ? [] : [[p[0], p[1], p[2], q[3], q[4]]];
     let joined = true;
     while (joined) {
         joined = false;
@@ -139,7 +143,8 @@ function joinSeams(lines) {
             const a = open[i];
             if (a.closed) continue;
             if (a.points.length > 2 && same(a.points[0], a.points[a.points.length - 1])) {
-                a.points[a.points.length - 1] = a.points[0];
+                const first = a.points[0], last = a.points.pop();
+                a.points.push(...seam(first, last), first);
                 a.closed = true;
                 joined = true;
                 break;
@@ -150,10 +155,11 @@ function joinSeams(lines) {
                 const aEnd = a.points[a.points.length - 1],
                     bEnd = b.points[b.points.length - 1];
                 let merged = null;
-                if (same(aEnd, b.points[0])) merged = a.points.concat(b.points.slice(1));
-                else if (same(aEnd, bEnd)) merged = a.points.concat(b.points.slice(0, -1).reverse());
-                else if (same(a.points[0], bEnd)) merged = b.points.concat(a.points.slice(1));
-                else if (same(a.points[0], b.points[0])) merged = b.points.slice(1).reverse().concat(a.points);
+                const aStart = a.points[0], bStart = b.points[0];
+                if (same(aEnd, bStart)) merged = a.points.concat(seam(aEnd, bStart), b.points.slice(1));
+                else if (same(aEnd, bEnd)) merged = a.points.concat(seam(aEnd, bEnd), b.points.slice(0, -1).reverse());
+                else if (same(aStart, bEnd)) merged = b.points.concat(seam(bEnd, aStart), a.points.slice(1));
+                else if (same(aStart, bStart)) merged = b.points.slice(1).reverse().concat(seam(aStart, bStart), a.points);
                 if (merged) {
                     a.points = merged;
                     open.splice(j, 1);

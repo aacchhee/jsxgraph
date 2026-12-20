@@ -15,6 +15,7 @@ const defaultLerp = (a, b, t) => {
 
 /**
  * Splits a sampled 3D path into visible and hidden screen runs (EM §4.4, invariant 8).
+ * For central projection provide clipW(p), the clip-space w before perspective division.
  * Each segment is sub-sampled every `step` CSS px (at most `maxSteps` sub-samples, default
  * 4·(W+H)) and the midpoint of every sub-step is classified with `hidden(sample)`. Where the
  * class flips, the transition is bisected `refine` times along the arc length (2 → within
@@ -26,7 +27,7 @@ const defaultLerp = (a, b, t) => {
  */
 export function splitRuns(
     samples,
-    { project, hidden, step = 1, refine = 2, maxSteps, W, H, lerp = defaultLerp } = {}
+    { project, clipW, hidden, step = 1, refine = 2, maxSteps, W, H, lerp = defaultLerp } = {}
 ) {
     const cap = maxSteps ?? (Number.isFinite(W + H) && W + H > 0 ? 4 * (W + H) : 10000),
         runs = [],
@@ -42,7 +43,7 @@ export function splitRuns(
             flush();
             continue;
         }
-        piece.push({ s, scr: [scr[0], scr[1]] });
+        piece.push({ s, scr: [scr[0], scr[1]], w: clipW ? clipW(s.p) : 1 });
     }
     flush();
     return { runs, anyHidden: lengths.hidden > 0, lengths };
@@ -54,6 +55,12 @@ export function splitRuns(
             S[k] = S[k - 1] + Math.hypot(pts[k].scr[0] - pts[k - 1].scr[0], pts[k].scr[1] - pts[k - 1].scr[1]);
         const total = S[n - 1];
         if (!(total > 0)) return;
+        // Screen fraction t is linear in pixel distance. Interpolate the world points and
+        // their attributes with the corresponding 3D fraction (perspective division undone).
+        const sampleAt = (k, t) => {
+            const a = pts[k], b = pts[k + 1];
+            return lerp(a.s, b.s, a.w === b.w ? t : (t * a.w) / ((1 - t) * b.w + t * a.w));
+        };
         // The sample at arc length s (segment index found from the left).
         const at = (s, from = 0) => {
             let k = from;
@@ -61,7 +68,7 @@ export function splitRuns(
             while (k > 0 && S[k] > s) k--;
             const L = S[k + 1] - S[k],
                 t = L > 0 ? Math.min(1, Math.max(0, (s - S[k]) / L)) : 0;
-            return { k, sample: lerp(pts[k].s, pts[k + 1].s, t) };
+            return { k, sample: sampleAt(k, t) };
         };
         const cls = (sample) => !!hidden(sample);
         // Probe the midpoints of the sub-steps of every segment.
@@ -75,7 +82,7 @@ export function splitRuns(
             for (let i = 0; i < steps; i++) {
                 const t = (i + 0.5) / steps,
                     s = S[k] + t * L,
-                    c = cls(lerp(pts[k].s, pts[k + 1].s, t));
+                    c = cls(sampleAt(k, t));
                 if (current === null) current = c;
                 else if (c !== current) {
                     let lo = prevS,
@@ -107,9 +114,11 @@ export function splitRuns(
             const { k, sample } = at(tr.s),
                 scr = project(sample.p),
                 point = scr && Number.isFinite(scr[0] + scr[1]) ? [scr[0], scr[1]] : pointAt(pts, S, tr.s, k);
+            // Keep the phase tied to the drawn point even for a custom projector without clipW.
+            const start = S[k] + Math.hypot(point[0] - pts[k].scr[0], point[1] - pts[k].scr[1]);
             run.points.push(point);
-            close(tr.s);
-            run = { hidden: tr.hidden, points: [point.slice()], start: tr.s };
+            close(start);
+            run = { hidden: tr.hidden, points: [point.slice()], start };
         }
         while (v < n) run.points.push(pts[v++].scr.slice());
         close(total);

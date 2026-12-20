@@ -133,7 +133,6 @@ export function registerGLSurface(JXG) {
         this._data = 0;
         this._mesh = null;
         this._meshKey = null;
-        this._auto = null;
         this._cells = null;
         this._style = null;
         this._colors = null;
@@ -215,7 +214,6 @@ export function registerGLSurface(JXG) {
             this._setSpec(parseParents(JXG, this.board, parents));
             this._data++;
             this._mesh = null;
-            this._auto = null;
             this.mesh();
             this._sync();
             return this;
@@ -229,17 +227,12 @@ export function registerGLSurface(JXG) {
                     return Number.isFinite(v) ? Math.max(1, Math.min(MAX_STEPS, v)) : d;
                 };
             if (r === 'auto') {
-                const b = this.board,
-                    W = b.canvasWidth,
-                    H = b.canvasHeight;
-                // Recomputed on resize only (C8).
-                if (!this._auto || this._auto.W !== W || this._auto.H !== H) {
-                    let count = 0;
-                    for (const id in this.view.objects)
-                        if (this.view.objects[id] && this.view.objects[id].elType === 'glsurface3d') count++;
-                    this._auto = { W, H, n: autoSteps(W, H, Math.max(1, count)) };
-                }
-                return [this._auto.n, this._auto.n];
+                // mesh() already caches by step count. Use the live drawables so that adding or
+                // removing a surface at a fixed size updates all auto meshes, irrespective of order.
+                let count = 0;
+                for (const d of this.layer?.drawables || []) if (d.kind === 'surface') count++;
+                const n = autoSteps(this.board.canvasWidth, this.board.canvasHeight, count);
+                return [n, n];
             }
             if (Array.isArray(r)) {
                 const a = cap(r[0], 96);
@@ -475,6 +468,7 @@ export function registerGLSurface(JXG) {
             }
             const res = splitRuns(samples, {
                 project: (p) => screenOf(ctx, p),
+                clipW: ctx.clipW,
                 hidden: (s) => classify(ctx, s.p, { on: this, uv: s.uv }).occluded,
                 step: 2,
                 refine: 1,
@@ -602,8 +596,8 @@ export function registerGLSurface(JXG) {
             el = new GLSurface3D(view, spec, attr);
         el.layer = GLLayer.of(view);
         el.drawable = drawableOf(el);
-        el.mesh();
         el.layer.add(el.drawable);
+        el.mesh();
         const wf = () => el.evalVisProp('wireframe') || {};
         el.element2D = child2D(view, el, 'curve', [[], []], {
             name: el.name,

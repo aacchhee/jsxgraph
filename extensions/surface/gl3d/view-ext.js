@@ -8,7 +8,7 @@
 // `??=` addition or a wrapper with a marker, so a second install changes nothing.
 import { GLLayer } from './layer.js';
 import { viewState, glMatrix, toScreen } from './projection.js';
-import { occludedAt, onSurfaceAt, pickAt } from './depth.js';
+import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
 import { isOccluder } from './renderer.js';
 
 const TAU = 2 * Math.PI;
@@ -200,7 +200,8 @@ export function viewContext(view) {
         c.stamp === stamp
     )
         return c;
-    const state = viewState(view);
+    const state = viewState(view),
+        m64 = glMatrix(state, { float64: true });
     c = {
         m3: view.matrix3D,
         rs: view.matrix3DRotShift,
@@ -214,7 +215,10 @@ export function viewContext(view) {
         layer,
         stamp,
         state,
-        m64: glMatrix(state, { float64: true }),
+        m64,
+        clipW: state.projection === 'central'
+            ? (p) => m64[3] * p[0] + m64[7] * p[1] + m64[11] * p[2] + m64[15]
+            : null,
         m32: glMatrix(state),
         _buf: undefined,
         get buf() {
@@ -297,6 +301,17 @@ function queryOf(p, opts = {}) {
 // Newton steps in screen space: the analytic surface point under the pointer (A4 refinement).
 function refinePick(ctx, el, uv, target) {
     const [[u0, u1], [v0, v1]] = el.paramRange(),
+        wrap = el.uvWrap?.(),
+        // A nearest pixel can be on the other side of a seam. A Newton step across that
+        // edge continues on the glued sheet (with a reflection for a flip seam).
+        constrain = (u, v) => {
+            if (wrap && (wrap.u !== 'none' || wrap.v !== 'none')) {
+                const [a, b] = reduceUV([(u - u0) / (u1 - u0), (v - v0) / (v1 - v0)], wrap);
+                u = u0 + a * (u1 - u0);
+                v = v0 + b * (v1 - v0);
+            }
+            return [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
+        },
         hu = 1e-6 * (u1 - u0) || 1e-9,
         hv = 1e-6 * (v1 - v0) || 1e-9,
         at = (u, v) => {
@@ -323,7 +338,7 @@ function refinePick(ctx, el, uv, target) {
             ey = target[1] - s[1],
             du = (d * ex - b * ey) / det,
             dv = (-c * ex + a * ey) / det,
-            next = [Math.min(u1, Math.max(u0, cur[0] + du)), Math.min(v1, Math.max(v0, cur[1] + dv))],
+            next = constrain(cur[0] + du, cur[1] + dv),
             sn = at(next[0], next[1]);
         if (!sn) break;
         const e2 = Math.hypot(sn[0] - target[0], sn[1] - target[1]);
@@ -527,8 +542,12 @@ export function updateTick(board) {
  * JSXGraph recreated the node (C8 tags).
  */
 export function setTag(el2d, tag) {
-    if (!el2d || tag === null || tag === undefined || tag === '') return;
+    if (!el2d) return;
     const board = el2d.board;
+    if (tag === null || tag === undefined || tag === '') {
+        if (board.__gl3dTags?.delete(el2d) && el2d.rendNode?.dataset) delete el2d.rendNode.dataset.sx;
+        return;
+    }
     if (!board.__gl3dTags) {
         const tags = (board.__gl3dTags = new Map());
         board.on('update', () => {

@@ -99,3 +99,11 @@ test('large offsets: ticks and grid lines end, ranges never collapse', async () 
     assert.deepEqual(niceRange([2, 2]), [1, 3]);
     assert.deepEqual(niceGrid([-3, 3]), [-3, -2, -1, 0, 1, 2, 3]);
 });
+
+test('GEO-6: documented tick examples include the 2.5 step at both scales', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const doc = await readFile(new URL('../gl3d/README.md', import.meta.url), 'utf8');
+    const examples = [...doc.matchAll(/niceTicks\((\[[\d, ]+\])\)\s*→\s*(\[[\d., ]+\])/g)];
+    assert.deepEqual(examples.map((m) => JSON.parse(m[1])), [[0, 10], [0, 1]]);
+    for (const [, range, ticks] of examples) assert.deepEqual(niceTicks(JSON.parse(range)), JSON.parse(ticks));
+});

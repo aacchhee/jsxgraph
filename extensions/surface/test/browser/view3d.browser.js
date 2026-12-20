@@ -1587,3 +1587,192 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
     assert.deepEqual(s.occluded, [true, false]);
     noErrors(q);
 });
+
+test('A3.2: picks cross both sides of periodic and flipped seams, including the CPU twin', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const cpu of [false, true]) {
+        const init = () => {
+            const original = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+                return /webgl/i.test(type) ? null : original.call(this, type, ...args);
+            };
+        };
+        const p = await open(t, { init: cpu ? init : undefined });
+        const results = await p.evaluate(async () => {
+            const out = [], period = 2 * Math.PI, range = [0, period];
+            const torus = [(u, v) => (2 + 0.7 * Math.cos(v)) * Math.cos(u), (u, v) => (2 + 0.7 * Math.cos(v)) * Math.sin(u),
+                (u, v) => 0.7 * Math.sin(v), range, range];
+            const mobius = [(u, v) => (2 + v * Math.cos(u / 2)) * Math.cos(u), (u, v) => (2 + v * Math.cos(u / 2)) * Math.sin(u),
+                (u, v) => v * Math.sin(u / 2), range, [-0.8, 0.8]];
+            for (const width of [300, 600]) {
+                const { board, view } = T.mount({ width, height: width, box: [[-3, 3], [-3, 3], [-1, 1]],
+                    camera: { azimuth: 1.17, elevation: 0.85 } });
+                const S = view.create('glsurface3d', torus, { resolution: [96, 48], seam: 'auto', wireframe: { lines: 3 } });
+                await T.live(view);
+                for (const projection of ['parallel', 'central']) {
+                    view.setAttribute({ projection });
+                    for (const flip of [false, true]) {
+                        S.setData(flip ? mobius : torus);
+                        board.update();
+                        const v = flip ? 0.35 : Math.asin(0.25 / 0.7);
+                        let worst = 0, visible = 0;
+                        for (const u of [-0.003, -0.002, 0, 0.002, 0.003]) {
+                            const xyz = S.F(u, v), hit = view.pick(T.scr(view, xyz));
+                            if (hit?.element !== S || view.isOccluded(xyz, { on: S, uv: [u, v] })) continue;
+                            const [a, b] = hit.uv, high = a > Math.PI;
+                            worst = Math.max(worst, Math.abs((high ? a - period : a) - u), Math.abs((flip && high ? -b : b) - v));
+                            visible++;
+                        }
+                        out.push({ width, projection, flip, worst, visible, source: view.glLayer().depth().source });
+                    }
+                }
+                T.free(board);
+            }
+            return out;
+        });
+        for (const r of results) {
+            assert.equal(r.source, cpu ? 'cpu' : 'gpu');
+            assert.equal(r.visible, 5, JSON.stringify(r));
+            assert.ok(r.worst <= 1e-3, JSON.stringify(r));
+        }
+        noErrors(p);
+    }
+});
+
+test('GEO-4: the front torus contour stays visible across its parameter seam', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const results = await p.evaluate(async () => {
+        const { board, view } = T.mount({ width: 300, height: 300, box: [[-3, 3], [-3, 3], [-1, 1]],
+            camera: { azimuth: Math.PI / 2, elevation: 0.85 } });
+        const S = view.create('glsurface3d', [(u, v) => (2 + 0.7 * Math.cos(v)) * Math.cos(u),
+            (u, v) => (2 + 0.7 * Math.cos(v)) * Math.sin(u), (u, v) => 0.7 * Math.sin(v),
+            [0, 2 * Math.PI], [0, 2 * Math.PI]], { seam: 'auto', resolution: [96, 48] });
+        const level = view.create('contour3d', [S], { levels: [0.25] }).curves.surface[0];
+        await T.live(view);
+        return ['parallel', 'central'].map((projection) => {
+            view.setAttribute({ projection });
+            board.update();
+            const [sx, sy] = T.scr(view, S.F(0, Math.asin(0.25 / 0.7)));
+            const atSeam = (run) => run.points.some(([x, y]) => Math.hypot(x - sx, y - sy) < 2);
+            const { visible, hidden } = level.runs();
+            return [visible.some(atSeam), hidden.some(atSeam)];
+        });
+    });
+    assert.deepEqual(results, [[true, false], [true, false]]);
+    noErrors(p);
+});
+
+test('V3D-6: automatic resolution tracks live surfaces, including additions and removals', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const rows = await p.evaluate(async () => {
+        const { board, view } = T.mount({ width: 500, height: 500 });
+        view.create('glbox3d', []);
+        const surfaces = [], rows = [];
+        const measure = () => {
+            board.update();
+            rows.push(surfaces.map((s) => s.mesh().nu));
+        };
+        for (let k = 0; k < 3; k++) {
+            surfaces.push(view.create('glsurface3d', [() => k / 4, [-2, 2], [-2, 2]], { resolution: 'auto' }));
+            measure();
+        }
+        await T.live(view);
+        view.removeObject(surfaces.pop());
+        measure();
+        return rows;
+    });
+    assert.deepEqual(rows, [[83], [59, 59], [48, 48, 48], [59, 59]]);
+    noErrors(p);
+});
+
+test('V3D-7: polyline and contour painter attributes update existing and new curves', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const out = await p.evaluate(async () => {
+        const { board, view } = T.mount({ width: 500, height: 500 });
+        const S = view.create('glsurface3d', [(x) => 0.1 * x, [-2, 2], [-2, 2]], { resolution: 48 });
+        const line = view.create('polyline3d', [[[0, 0, -0.55], [0, 0, 0.55]]]);
+        const contour = view.create('contour3d', [S], { levels: [0], position: 'both', occlusion: false });
+        await T.live(view);
+        const original = line.element2D;
+        const change = { occlusion: { opacity: 0.25 }, halo: { strokeWidth: 6 }, tag: 'trace' };
+        line.setAttribute(change);
+        contour.setAttribute({ ...change, levels: [0, 0.05] });
+        board.update();
+        await T.settle();
+        const read = (c) => ({
+            tag: c.element2D.rendNode.dataset.sx,
+            hiddenTag: c.hiddenCurve?.rendNode.dataset.sx,
+            opacity: c.hiddenCurve?.evalVisProp('strokeopacity'),
+            halos: c.haloCurves.map((h) => h.evalVisProp('strokewidth')),
+            faded: c.occlusionStats.anyHidden
+        });
+        const on = [line, ...contour.curves.floor].map(read);
+        const attached = contour.curves.surface.map((c) => c.occlusion?.on === S);
+        const helpers = [line.hiddenCurve, ...line.haloCurves];
+        line.setAttribute({ tag: 'other', occlusion: { hide: true }, halo: false });
+        board.update();
+        const hide = read(line);
+        const off = { occlusion: false, halo: null, tag: null };
+        line.setAttribute(off);
+        contour.setAttribute(off);
+        board.update();
+        await T.settle();
+        return { on, attached, hide, retained: original === line.element2D,
+            clean: helpers.every((e) => e && !board.objects[e.id] && !line.inherits.includes(e)),
+            off: [line, ...contour.curves.floor].map(read) };
+    });
+    const style = (tag) => ({ tag, hiddenTag: tag + '-hidden', opacity: 0.25, halos: [3, 6], faded: true });
+    assert.deepEqual(out.on, ['trace', 'trace-floor-0', 'trace-floor-1'].map(style));
+    assert.deepEqual(out.attached, [true, true]);
+    assert.ok(out.retained && out.clean);
+    assert.deepEqual(out.hide, { tag: 'other', hiddenTag: undefined, opacity: undefined, halos: [], faded: true });
+    assert.deepEqual(out.off, Array(3).fill({ tag: undefined, hiddenTag: undefined, opacity: undefined, halos: [], faded: false }));
+    noErrors(p);
+});
+
+test('GLRT-9 / V3D-9: explorer drag scales match the public table and a drag back to the start never picks', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { bundles: ['surface'], body: '<div id="host" style="width:880px"></div>' });
+    await p.addStyleTag({ url: server.url + '/extensions/surface/explorer.css' });
+    const { readFile } = await import('node:fs/promises');
+    const doc = await readFile(new URL('../../gl3d/README.md', import.meta.url), 'utf8');
+    for (const trackball of [false, true]) {
+        await p.evaluate((trackball) => {
+            T.fig?.destroy();
+            T.fig = window.SurfaceExplorer.mount('#host', { expression: 'x^2-y^2', camera: { trackball } });
+            T.picks = 0;
+            const view = T.fig.view3d, pick = view.pick;
+            view.pick = function (...args) {
+                T.picks++;
+                return pick.apply(this, args);
+            };
+            return T.live(view).then(() => T.settle());
+        }, trackball);
+        const box = await p.locator('.sx-view').boundingBox(), x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
+        const scales = () => p.evaluate(() => {
+            const { renderScale, pickScale } = T.fig.inspect().gl;
+            return renderScale + ', ' + pickScale;
+        });
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        const states = [await scales()];
+        await p.mouse.move(x + 5, y);
+        assert.equal(await scales(), '1, 1');
+        await p.mouse.move(x + 25, y);
+        states.push(await scales());
+        await p.waitForTimeout(200); // Beyond the scene's idle timer.
+        states.push(await scales());
+        await p.mouse.move(x, y);
+        await p.mouse.up();
+        states.push(await scales());
+        assert.equal(await p.evaluate(() => T.picks), 0);
+        await p.mouse.click(x, y);
+        assert.equal(await p.evaluate(() => T.picks), 1);
+        const row = trackball ? 'Explorer trackball' : 'Explorer orbit';
+        assert.ok(doc.includes('| ' + row + ' | ' + states.join(' | ') + ' |'), row + ' ' + JSON.stringify(states));
+    }
+    noErrors(p);
+});
