@@ -489,9 +489,13 @@ test('A11Y-11: swipe vertically to scroll, horizontally to drag, pinch to zoom t
             await p.touchscreen.tap(x, y);
             const tapped = (await state()).answer;
             assert.notDeepEqual(tapped, dragged.answer, 'tap to choose P');
-            await move((i) => [{ x, y: y - 9 * i }]);
+            // Re-read the target after the tap. Wrapping readouts can shift the board.
+            await settle(p);
+            const point = await p.locator('.sx-map [data-sx=map-P]').boundingBox();
+            const beforeDrag = await p.evaluate(() => scrollY);
+            await move((i) => [{ x: point.x + point.width / 2, y: point.y + point.height / 2 - 9 * i }]);
             assert.ok((await state()).answer.point[1] > tapped.point[1], 'P itself still drags vertically');
-            assert.equal(await p.evaluate(() => scrollY), top);
+            assert.equal(await p.evaluate(() => scrollY), beforeDrag);
         } else {
             assert.notEqual(dragged.camera.azimuth, initial.camera.azimuth);
             assert.deepEqual(dragged.answer, initial.answer, 'orbit does not pick');
@@ -574,11 +578,18 @@ test('parameter play: advances, never notifies, throttles share changes, analyse
         const button = document.querySelector('.sx-play');
         button.click();
         const t0 = performance.now();
-        await new Promise((done) => setTimeout(done, 1200));
+        // The animation caps the simulated step at 100 ms. On software GL a frame can
+        // take longer, so observe both elapsed time and actual progress before pausing.
+        do {
+            await frames(1);
+        } while (performance.now() - t0 < 1200 ||
+            (performance.now() - t0 < 10000 && (fig.params().get('a') <= 0.5 || shares.length < 2)));
+        const elapsed = performance.now() - t0;
         const during = fig.inspect();
         fig.pause();
         const after = fig.inspect().params.a;
-        await new Promise((done) => setTimeout(done, 400));
+        const deadline = performance.now() + 5000;
+        while (!fig.inspect().analysis.critical && performance.now() < deadline) await frames(1);
         const rest = fig.inspect();
         const gaps = shares.slice(1).map((s, i) => s - shares[i]);
         return {
@@ -592,6 +603,7 @@ test('parameter play: advances, never notifies, throttles share changes, analyse
             restPlaying: rest.playing,
             restCritical: rest.analysis.critical?.length ?? null,
             changes,
+            elapsed,
             shares: shares.filter((s) => s > t0).length,
             minGap: gaps.length ? Math.min(...gaps) : null
         };
@@ -605,7 +617,7 @@ test('parameter play: advances, never notifies, throttles share changes, analyse
     assert.equal(r.restPlaying, false);
     assert.ok(r.restCritical > 0, 'the analysis runs once the values rest');
     assert.equal(r.changes, 0, 'parameters never notify onChange');
-    assert.ok(r.shares >= 2 && r.shares <= 7, 'share changes throttled: ' + r.shares);
+    assert.ok(r.shares >= 2 && r.shares <= Math.ceil(r.elapsed / 250) + 2, 'share changes throttled: ' + r.shares);
     assert.ok(r.minGap === null || r.minGap >= 200, 'share gap ' + r.minGap);
     noErrors(p);
 });

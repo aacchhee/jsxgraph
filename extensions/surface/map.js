@@ -333,6 +333,9 @@ export function createContourMap(
         'map-P'
     );
     if (movable) P.rendNode?.setAttribute('aria-label', tr('Point P'));
+    // Keyboard support is enabled for the handle even on fixed maps. The SVG renderer
+    // serializes a null tabindex as the literal string "null" on visibility changes.
+    else B.on('update', () => P.rendNode?.removeAttribute('tabindex'));
     text(
         B,
         () => P.X() - 0.043 * w,
@@ -468,6 +471,11 @@ export function createContourMap(
         },
         { capture: true, signal: ctrl.signal }
     );
+    // Some Chromium versions pan despite touch-action on an SVG circle. Only a
+    // one-finger drag starting on a control should suppress that native action.
+    el.addEventListener('touchmove', (e) => {
+        if (pointer?.onPoint && !pointer.ignore && e.touches.length === 1 && e.cancelable) e.preventDefault();
+    }, { passive: false, signal: ctrl.signal });
     // JSXGraph ignores moves near or beyond the container edge (without a move
     // target) and moves that come faster than its frame rate. While a pointer
     // holds P or the handle, those positions are applied here, and the release
