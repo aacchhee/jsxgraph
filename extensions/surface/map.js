@@ -1,9 +1,9 @@
 // Contour map and height profile (C10, EM §4.7). Owner WP5.
 // Each board holds persistent JSXGraph elements whose data are functions of a
 // model; update() swaps the model and calls board.update() once. P and the
-// direction handle are ordinary draggable points. Mouse and pen presses move
-// the nearer point under the pointer before JSXGraph starts dragging it.
-// Touch waits for a tap or a drag. Selections are batched per animation frame.
+// direction handle are ordinary JSXGraph points. Keyboard drags use the board.
+// The map handles pointer gestures, batching the latest position per frame.
+// Mouse and pen presses move the point. Touch waits for a tap or a drag.
 import { board, batched } from './boards.js';
 import { namespace } from './gl3d/namespace.js';
 import {
@@ -136,10 +136,12 @@ export function createContourMap(
                 ? snap
                 : null;
     const step = snapSize ?? [w / 40, h / 40];
-    let active = null, // 'P' | 'handle' while a pointer drags one of them
-        grabSide = 1;
+    let pointer = null; // control: 'P' or 'handle' while a pointer drags one of them
     const graph = board(el, [a - 0.12 * w, d + 0.09 * h, b + 0.09 * w, c - 0.12 * h], {
         title: tr('Contour map'),
+        // One owner for pointer drags. The board's own hit test can miss P after
+        // grid snapping, and its move handler redraws before the selection settles.
+        registerEvents: { pointer: false },
         keyboard: {
             enabled: true, // the direction handle can turn even when P is fixed
             dx: () => step[0] * graph.b.unitX,
@@ -150,10 +152,7 @@ export function createContourMap(
     });
     const B = graph.b;
 
-    // Model: the last MapData from update(), possibly overridden by a teleport
-    // until the batched select answers.
-    let committed = { p: null },
-        model = committed,
+    let model = { p: null },
         place = handlePlacement(null, null, domain, 1),
         glyph = null,
         heatURL = '';
@@ -299,7 +298,7 @@ export function createContourMap(
             fillColor: 'white',
             strokeColor: '#9b1445',
             size: 6,
-            fixed: () => active === 'P',
+            fixed: () => pointer?.control === 'P',
             visible: hasHandle,
             tabindex: 0,
             showInfobox: false
@@ -322,7 +321,7 @@ export function createContourMap(
     const P = tag(
         B.create('point', [a, c], {
             ...POINT,
-            fixed: () => !movable || active === 'handle',
+            fixed: () => !movable || pointer?.control === 'handle',
             visible: () => !!model.p,
             showInfobox: false,
             tabindex: movable ? 0 : null,
@@ -381,81 +380,68 @@ export function createContourMap(
         B.unsuspendUpdate();
     }
 
-    /**
-     * Moves P and the handle to the model, except the one being dragged. A dragged P stays under
-     * the pointer only until the explorer answers: the answer (model === committed) moves it to
-     * the accepted point, which a snapping constraint puts on g = c (EXPL-4).
-     */
-    function position() {
-        if (model.p && (active !== 'P' || model === committed))
-            P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
-        if (place.handle && active !== 'handle')
-            handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
-    }
+    // P follows the accepted (possibly constraint-projected) selection. The
+    // handle follows the pointer until release, then returns to its radius.
     function render() {
         derive();
-        position();
+        if (model.p) P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
+        if (place.handle && pointer?.control !== 'handle')
+            handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
         B.update();
     }
-    // A rejected selection (e.g. a point with no finite height) restores the last model.
-    const selectLater = batched((q) => {
-        const ok = select(q);
-        if (ok === false && model !== committed) {
-            model = committed;
-            render();
-        }
-        return ok;
-    });
-    const turnLater = batched((deg) => turn(deg));
-    // A provisional model shows P at q until the explorer answers.
-    // Paths and marks stay; the gradient glyphs belong to the old P and wait for the answer.
-    function provisional(q) {
-        model = { ...committed, p: q, g: undefined, pair: undefined };
-        derive();
-    }
-
-    P.on('drag', () => {
-        const q = clamp([P.X(), P.Y()]);
-        if (q[0] !== P.X() || q[1] !== P.Y()) P.coords.setCoordinates(JXG.COORDS_BY_USER, q);
-        provisional(q);
-        position();
-        selectLater(q);
-    });
-    handle.on('drag', () => {
-        const p = model.p;
-        if (!p) return;
-        const s = active === 'handle' ? grabSide : place.side;
-        turnLater((Math.atan2((handle.Y() - p[1]) * s, (handle.X() - p[0]) * s) * 180) / Math.PI);
-    });
 
     const ctrl = new AbortController();
     const doc = el.ownerDocument;
-    let rect, pointer;
-    // Capture phase: runs before JSXGraph's own pointerdown on the container, so the
-    // teleported element is under the pointer when JSXGraph looks for a drag target.
+    function clampPoint() {
+        const q = clamp([P.X(), P.Y()]);
+        if (q[0] !== P.X() || q[1] !== P.Y()) P.coords.setCoordinates(JXG.COORDS_BY_USER, q);
+        return q;
+    }
+    // Compute the pointer position once per frame. Keyboard drags have already
+    // moved the point and need clamping before the board's own update.
+    const selectLater = batched((e, q) => {
+        if (e) {
+            P.setPositionDirectly(JXG.COORDS_BY_SCREEN, B.getMousePosition(e));
+            q = clampPoint();
+            // Repeated moves inside a snap cell and a stationary release need
+            // neither another selection nor a fresh set of 3D overlays.
+            if (sameValue(q, pointer.last) && sameValue(q, model.p)) return;
+        }
+        const ok = select(q);
+        if (e) pointer.last = ok === false ? null : q;
+        // A rejected selection or a constraint projecting back to the same
+        // point leaves the model unchanged. Restore the point under the glyphs.
+        if (ok === false || (model.p && (P.X() !== model.p[0] || P.Y() !== model.p[1]))) render();
+    });
+    const turnLater = batched((e) => {
+        const p = model.p;
+        if (!p) return;
+        if (e) handle.coords.setCoordinates(JXG.COORDS_BY_SCREEN, B.getMousePosition(e));
+        const s = pointer?.control === 'handle' ? pointer.side : place.side;
+        turn((Math.atan2((handle.Y() - p[1]) * s, (handle.X() - p[0]) * s) * 180) / Math.PI);
+    });
+    P.on('drag', () => selectLater(null, clampPoint()));
+    handle.on('drag', () => turnLater());
+    function follow(e) {
+        if (pointer.control === 'P') selectLater(e);
+        else turnLater(e);
+    }
     el.addEventListener(
         'pointerdown',
         (e) => {
             const touch = e.pointerType === 'touch';
             // For touch, wait for a tap or a drag before moving anything. Otherwise the first
             // finger of a pinch or a vertical swipe could silently change an assessment answer.
-            if (touch) {
-                e.stopImmediatePropagation();
-                if (!e.isPrimary && pointer?.touch) pointer.ignore = true;
-            }
-            if (!e.isPrimary || e.button !== 0) return;
+            if (touch && !e.isPrimary && pointer?.touch) pointer.ignore = true;
+            if (pointer || !e.isPrimary || e.button !== 0) return;
             B.cPos = []; // the container may have moved since JSXGraph cached its position
-            rect = el.getBoundingClientRect();
-            const [x, y] = B.getUsrCoordsOfMouse(e);
+            const [, x, y] = new JXG.Coords(JXG.COORDS_BY_SCREEN, B.getMousePosition(e), B).usrCoords;
             const hp = place.handle;
-            if (hp && model.p && Math.hypot((x - hp[0]) * B.unitX, (y - hp[1]) * B.unitY) < 23) {
-                active = 'handle';
-                grabSide = place.side;
-            } else if (movable && x >= a && x <= b && y >= c && y <= d) {
-                active = 'P';
-            } else return;
+            const nearHandle = hp && model.p && Math.hypot((x - hp[0]) * B.unitX, (y - hp[1]) * B.unitY) < 23;
+            if (!nearHandle && !(movable && x >= a && x <= b && y >= c && y <= d)) return;
             pointer = {
                 id: e.pointerId, x: e.clientX, y: e.clientY, touch,
+                control: nearHandle ? 'handle' : 'P', side: place.side,
                 onPoint: e.target === P.rendNode || e.target === handle.rendNode
             };
             pressed?.(true);
@@ -465,8 +451,8 @@ export function createContourMap(
                 // synthetic events have no active pointer to capture
             }
             if (!touch) {
+                e.preventDefault();
                 follow(e);
-                B.update();
             }
         },
         { capture: true, signal: ctrl.signal }
@@ -476,30 +462,10 @@ export function createContourMap(
     el.addEventListener('touchmove', (e) => {
         if (pointer?.onPoint && !pointer.ignore && e.touches.length === 1 && e.cancelable) e.preventDefault();
     }, { passive: false, signal: ctrl.signal });
-    // JSXGraph ignores moves near or beyond the container edge (without a move
-    // target) and moves that come faster than its frame rate. While a pointer
-    // holds P or the handle, those positions are applied here, and the release
-    // position always is, so the final selection is where the pointer let go.
-    function follow(e) {
-        const [x, y] = B.getUsrCoordsOfMouse(e);
-        if (active === 'P') {
-            P.setPositionDirectly(JXG.COORDS_BY_USER, [x, y]);
-            const q = clamp([P.X(), P.Y()]);
-            P.coords.setCoordinates(JXG.COORDS_BY_USER, q);
-            provisional(q);
-            position();
-            selectLater(q);
-        } else if (active === 'handle' && model.p) {
-            const s = grabSide,
-                p = model.p;
-            handle.coords.setCoordinates(JXG.COORDS_BY_USER, [x, y]);
-            turnLater((Math.atan2((y - p[1]) * s, (x - p[0]) * s) * 180) / Math.PI);
-        }
-    }
     el.addEventListener(
         'pointermove',
         (e) => {
-            if (!active || pointer.id !== e.pointerId || pointer.ignore) return;
+            if (!pointer || pointer.id !== e.pointerId || pointer.ignore) return;
             if (!pointer.drag) {
                 const dx = Math.abs(e.clientX - pointer.x), dy = Math.abs(e.clientY - pointer.y);
                 if (Math.hypot(dx, dy) <= TAP) return;
@@ -510,38 +476,20 @@ export function createContourMap(
                 pointer.drag = true;
                 dragging?.(true);
             }
-            if (pointer.touch) {
-                follow(e);
-                B.update();
-                return;
-            }
-            // The container rectangle from pointerdown: B.getMousePosition() walks the CSS
-            // transforms of every ancestor (getComputedStyle), about 0.6 ms per move (fix f).
-            const sx = e.clientX - rect.left,
-                sy = e.clientY - rect.top,
-                edge = 10;
-            if (
-                sx <= edge ||
-                sy <= edge ||
-                sx >= rect.width - edge ||
-                sy >= rect.height - edge
-            ) {
-                follow(e);
-                B.update();
-            }
+            follow(e);
         },
         { capture: true, signal: ctrl.signal }
     );
     function release(e) {
-        if (!active || e.pointerId !== pointer.id) return;
+        if (!pointer || e.pointerId !== pointer.id) return;
         if (e.type === 'pointerup' && !pointer.ignore) follow(e);
-        active = null;
         selectLater.flush();
         turnLater.flush();
-        render();
-        relabel();
-        if (pointer.drag) dragging?.(false);
+        const { control, drag } = pointer;
         pointer = null;
+        if (control === 'handle') render();
+        relabel();
+        if (drag) dragging?.(false);
         pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
@@ -556,7 +504,7 @@ export function createContourMap(
     function relabel(force) {
         // Not while P or the handle is dragged: the labels would jump under the
         // pointer on every frame. release() places them once at the end.
-        if (!levelLines.length || (active && !force)) return;
+        if (!levelLines.length || (pointer && !force)) return;
         const avoid = {
             points: [model.p, place.handle],
             curves: [model.road, model.rim]
@@ -608,14 +556,12 @@ export function createContourMap(
         relabel(true);
         B.unsuspendUpdate();
     }
-    // The explorer answers a drag frame with the model the drag already shows (P moved by
-    // JSXGraph, same paths): then the board needs no second update in that frame (fix f).
     function update(data) {
         const next = data || { p: null },
             same = sameModel(model, next);
-        committed = model = next;
+        model = next;
         if (marksOf(next) !== shownMarks) placeMarks(marksOf(next));
-        else if (same) return relabel();
+        else if (same && pointer?.control !== 'handle') return relabel();
         render();
         relabel();
     }
