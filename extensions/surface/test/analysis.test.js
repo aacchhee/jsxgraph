@@ -223,6 +223,14 @@ test('lagrangeAt: λ, residual and parallel', () => {
     assert.equal(flat.parallel, false);
 });
 
+test('a singular constraint on the sampling grid prevents a complete Lagrange answer', () => {
+    for (const source of ['x^2+y^2', 'x^2', 'x*y']) {
+        const result = constrainedExtrema(fn('x^2+y^2'), fn(source), 0, D2, NO_BUDGET);
+        assert.equal(result.complete, false, source);
+        assert.deepEqual(result.points, [], 'no multiplier at the origin for ' + source);
+    }
+});
+
 test('projectToConstraint: onto the circle and the line; null without a gradient', () => {
     const g = fn('x^2+y^2');
     const p = projectToConstraint(g, 1, [1, 0.3]);

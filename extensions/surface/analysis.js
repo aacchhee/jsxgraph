@@ -347,7 +347,18 @@ export function levelSet(g, c, domain, { n = 96 } = {}) {
 
 /** Points spaced evenly (by length) along the level set g = c, sampled on a 64² grid. */
 function constraintSeeds(g, c, domain, count) {
-    const lines = levelSet(g, c, domain, { n: 64 });
+    // A singular level can touch the grid without crossing an edge (x²+y² = 0).
+    // Check for such points while sampling, before contouring discards them.
+    const singular = [];
+    const sample = (x, y) => {
+        const z = g(x, y);
+        if (z === c) {
+            const gg = gradient(g, [x, y]);
+            if (!gg || hyp(gg) < 1e-12) singular.push([x, y]);
+        }
+        return z;
+    };
+    const lines = levelSet(sample, c, domain, { n: 64 });
     const pieces = [];
     let total = 0;
     for (const { points } of lines)
@@ -358,7 +369,7 @@ function constraintSeeds(g, c, domain, count) {
             if (len > 0) pieces.push({ p, q, from: total, len });
             total += len;
         }
-    if (!pieces.length) return [];
+    if (!pieces.length) return { seeds: [], singular };
     const seeds = [];
     let k = 0;
     for (let s = 0; s < count; s++) {
@@ -368,7 +379,7 @@ function constraintSeeds(g, c, domain, count) {
             t = Math.min(1, Math.max(0, (at - from) / len));
         seeds.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
     }
-    return seeds;
+    return { seeds, singular };
 }
 
 /**
@@ -377,6 +388,7 @@ function constraintSeeds(g, c, domain, count) {
  * B = [[0, gx, gy], [gx, Lxx, Lxy], [gy, Lxy, Lyy]], L = f − λ(g − c): det B > 0 max, < 0 min,
  * |det B| ≤ 1e-6·(1 + |∇g|²)(1 + max|H_L|) degenerate. When f is constant on g = c (every
  * point is a constrained extremum) the result is {points: [], complete: false, constant: true}.
+ * A sampled singular point on the constraint makes the regular multiplier search incomplete.
  * @returns {{points: {x, y, z, lambda, type}[], complete: boolean, constant?: boolean}}
  */
 export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, budget = 150 } = {}) {
@@ -426,7 +438,8 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         return e && accepted(e) ? { x, y, lambda, e } : null;
     }
-    const starts = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
+    const { seeds: starts, singular } = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
+    if (singular.length) complete = false;
     // f constant on g = c (a radial f on a circle): every point satisfies ∇f = λ∇g, the Newton
     // system is singular and the seeds fail at random. Report it instead of a partial list.
     {
@@ -449,6 +462,11 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         const r = newton(seed);
         if (!r || !B.inside([r.x, r.y])) continue;
+        // A step can satisfy the residual tolerance just short of a singular root.
+        if (hyp(r.e.gg) < 1e-12 || singular.some(([x, y]) => Math.hypot(x - r.x, y - r.y) <= 1e-4 * B.diag)) {
+            complete = false;
+            continue;
+        }
         if (found.some((q) => Math.hypot(q.x - r.x, q.y - r.y) <= 1e-4 * B.diag)) continue;
         const Hf = hessian(f, [r.x, r.y]),
             Hg = hessian(g, [r.x, r.y]);
