@@ -243,7 +243,9 @@ export function mount(root, spec = {}) {
 
         board.suspendUpdate();
         view.create('glbox3d', [], { gridLines: box.map((r) => niceGrid(r)) });
-        G.createBoxAxes(view, { fmt, fmtZ: fmt, ticks });
+        // Tick spacing can be much smaller than the offset of the visible interval.
+        const tickNumber = new Intl.NumberFormat(locale, { maximumSignificantDigits: 15, useGrouping: false });
+        G.createBoxAxes(view, { fmt: tickNumber.format, ticks });
         const layer = view.glLayer();
         built.teardown = () => {
             destroyed = true;
@@ -398,7 +400,7 @@ export function mount(root, spec = {}) {
 
         // A parameter changed: objects that depend on it are compiled again, in phase order, and
         // updated in place. A failure keeps the previous element and shows a non-fatal error.
-        let paramError = false;
+        const paramErrors = new Map();
         const lowered = new Map();
         let lowTimer = null;
         // Lowered objects: id → {full} (a surface's own resolution) or {lower: true} (a type with a
@@ -418,9 +420,10 @@ export function mount(root, spec = {}) {
                 if (!isSurface(o) || !def.setResolution) continue;
                 const full = el.evalVisProp('resolution');
                 lowered.set(id, { full });
-                const low = Array.isArray(full)
-                    ? full.map((n) => Math.min(Number(n) || PLAY_RESOLUTION, PLAY_RESOLUTION))
-                    : Math.min(Number(full) || PLAY_RESOLUTION, PLAY_RESOLUTION);
+                const mesh = full === 'auto' ? el.mesh() : null;
+                const steps = mesh ? [mesh.nu, mesh.nv] : full;
+                const cap = (n) => Math.min(n, PLAY_RESOLUTION);
+                const low = Array.isArray(steps) ? steps.map(cap) : cap(steps);
                 def.setResolution(el, o, low, ctx);
             }
             clearTimeout(lowTimer);
@@ -453,14 +456,14 @@ export function mount(root, spec = {}) {
             batch(() => {
                 Object.assign(scope, params.values());
                 const changed = new Set(names);
-                let failure = null;
                 for (const id of order) {
                     if (!deps.get(id).some((n) => changed.has(n))) continue;
                     const r = compile(id);
                     if (!r.ok) {
-                        failure ??= r.errors[0];
+                        paramErrors.set(id, r.errors[0]);
                         continue;
                     }
+                    paramErrors.delete(id);
                     const previous = specs.get(id),
                         def = objectType(previous.type),
                         el = elements.get(id);
@@ -471,13 +474,9 @@ export function mount(root, spec = {}) {
                         if (next && next !== el) elements.set(id, next);
                     }
                 }
-                if (failure) {
-                    errorEl.textContent = (failure.path ? failure.path + ': ' : '') + tr(failure.message);
-                    paramError = true;
-                } else if (paramError) {
-                    errorEl.textContent = '';
-                    paramError = false;
-                }
+                const failure = paramErrors.values().next().value;
+                const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
+                if (errorEl.textContent !== message) errorEl.textContent = message;
                 if (source === 'play') lowResolution(changed);
                 refresh();
             });
@@ -631,6 +630,10 @@ export function mount(root, spec = {}) {
                 shareChanged();
             }
         }
+        function showOpacity(a) {
+            opacityInput.value = String(a);
+            opacityInput.setAttribute('aria-valuetext', a.toLocaleString(locale, { style: 'percent' }));
+        }
         // The opacity control: every surface at once.
         function setSurfaceOpacity(a) {
             a = clamp(Number(a), 0, 1);
@@ -639,7 +642,7 @@ export function mount(root, spec = {}) {
             batch(() => {
                 for (const o of s.objects) if (isSurface(o)) applyOpacity(o.id, a);
             });
-            if (opacityInput) opacityInput.value = String(a);
+            if (opacityInput) showOpacity(a);
             shareChanged();
         }
         function setVisible(id, visible) {
@@ -795,6 +798,7 @@ export function mount(root, spec = {}) {
                 const show = () => {
                     const v = Number(input.value);
                     output.textContent = v >= 100 ? tr('off') : fmt(lo + ((hi - lo) * v) / 100);
+                    input.setAttribute('aria-valuetext', v >= 100 ? output.textContent : 'z ≤ ' + output.textContent);
                 };
                 syncZClip = () => {
                     const top = Array.isArray(zClip) ? zClip[1] : hi;
@@ -816,7 +820,7 @@ export function mount(root, spec = {}) {
                 const first = s.objects.find(isSurface);
                 if (!first) continue;
                 opacityInput = element('input', '', { type: 'range', name: 'opacity', min: '0.1', max: '1', step: '0.05' });
-                opacityInput.value = String(first.opacity);
+                showOpacity(first.opacity);
                 opacityInput.addEventListener('input', () => setSurfaceOpacity(Number(opacityInput.value)), { signal });
                 labelled('Opacity', opacityInput);
             } else if (name === 'projection') {

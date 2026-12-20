@@ -373,11 +373,18 @@ test('drags lower the GL render and pick scales; a glider dragged at low scales 
     const p = await open(t);
     assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
     const box = await p.locator('#scene .sx-view').boundingBox();
+    // Sample in the move handler. A round trip to the test runner can exceed IDLE.
+    await p.evaluate(() => {
+        window.moveScales = [];
+        document.querySelector('#scene .sx-view').addEventListener('pointermove', (e) => {
+            if (e.buttons) window.moveScales.push(scene.inspect().gl);
+        });
+    });
     // A rotation: low scales while the pointer is down, full scales after pointerup.
     await p.mouse.move(box.x + 60, box.y + 60);
     await p.mouse.down();
     await p.mouse.move(box.x + 90, box.y + 70, { steps: 3 });
-    const during = (await inspect(p)).gl;
+    const during = await p.evaluate(() => window.moveScales.at(-1));
     await p.mouse.up();
     await settle(p);
     const after = (await inspect(p)).gl;
@@ -387,7 +394,7 @@ test('drags lower the GL render and pick scales; a glider dragged at low scales 
     await p.mouse.move(box.x + 60, box.y + 60);
     await p.mouse.down();
     await p.mouse.move(box.x + 70, box.y + 64);
-    await p.waitForTimeout(300);
+    await p.waitForFunction(() => scene.inspect().gl.pickScale === 1);
     assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
     await p.mouse.up();
     // A glider drag at the low scales.
@@ -395,17 +402,17 @@ test('drags lower the GL render and pick scales; a glider dragged at low scales 
         const i = scene.inspect();
         return i.project(i.objects.G.xyz);
     });
-    const seen = [];
+    await p.evaluate(() => (window.moveScales = []));
     await p.mouse.move(box.x + g[0], box.y + g[1]);
     await p.mouse.down();
     for (let k = 1; k <= 6; k++) {
         await p.mouse.move(box.x + g[0] - 6 * k, box.y + g[1] + 3 * k);
-        seen.push((await inspect(p)).gl.pickScale);
     }
     await p.mouse.up();
     await settle(p);
     const end = await inspect(p);
-    assert.ok(seen.every((s) => s === 0.25), JSON.stringify(seen));
+    const seen = await p.evaluate(() => window.moveScales.map((gl) => gl.pickScale));
+    assert.ok(seen.length && seen.every((s) => s === 0.25), JSON.stringify(seen));
     assert.deepEqual(end.gl, { renderScale: 1, pickScale: 1 });
     const [x, y, z] = end.objects.G.xyz;
     assert.ok(Math.hypot(x - 0.5, y + 0.5) > 0.1, 'the glider moved: ' + end.objects.G.xyz);
@@ -487,4 +494,45 @@ test('ctx.readout writes .sx-readout paragraphs below the controls; ctx has para
     const gone = await read();
     assert.deepEqual([gone.readouts, gone.nodes], [{}, []], 'null removes the paragraph');
     assert.deepEqual(p.errors, []);
+});
+
+test('scene axes preserve fractional steps at large offsets', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        box: [[-1, 1], [-1, 1], [100, 101]],
+        objects: [{ type: 'graph', z: '100.5+x*y/4', x: [-1, 1], y: [-1, 1] }]
+    });
+    const labels = await p.locator('#scene .sx-view svg text').allTextContents();
+    for (const z of ['100', '100.25', '100.5', '100.75', '101']) assert.ok(labels.includes(z), labels.join(' '));
+});
+
+test('scene sliders expose clip height, off state and opacity percentage', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { box: [[-1, 1], [-1, 1], [0, 2]], controls: ['zclip', 'opacity'],
+        objects: [{ type: 'graph', z: 'x*y', opacity: 0.75 }] });
+    const clip = p.locator('[name=zclip]'), opacity = p.locator('[name=opacity]');
+    assert.equal(await clip.getAttribute('aria-valuetext'), 'off');
+    assert.equal(await opacity.getAttribute('aria-valuetext'), '75%');
+    await clip.fill('25');
+    await opacity.fill('0.5');
+    assert.equal(await clip.getAttribute('aria-valuetext'), 'z ≤ 0.5');
+    assert.equal(await opacity.getAttribute('aria-valuetext'), '50%');
+});
+
+test('scene.html follows pasted preset and custom links in the same tab', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/scene.html');
+    t.after(() => p.context().close());
+    const navigate = (key, state) => p.evaluate(([name, value]) => new Promise((resolve) => {
+        window.addEventListener('hashchange', () => resolve([current.name, Object.keys(current.handle.inspect().objects)]), { once: true });
+        location.hash = window.SurfaceShare.write('', name, window.SurfaceShare.encode(value));
+    }), [key, state]);
+    const state = { v: 1, k: 'scene', cam: { azimuth: 0.31 } };
+    assert.equal((await navigate('wave', state))[0], 'wave');
+    for (const id of ['A', 'B']) {
+        const spec = { objects: [{ id, type: 'point', at: [0, 0, 0] }] };
+        assert.deepEqual(await navigate('custom', { ...state, spec }), ['custom', [id]]);
+        assert.ok(await p.evaluate(() => location.hash.startsWith('#sx.custom=')));
+    }
+    noErrors(p);
 });

@@ -56,7 +56,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
                 step: String(def.step),
                 value: String(def.value)
             }),
-            output = el('output');
+            output = el('output', { 'aria-live': 'off' });
         span.textContent = def.label;
         label.append(span, input, output);
         element.append(label);
@@ -115,7 +115,6 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     function setPressed(on) {
         if (!button) return;
         button.setAttribute('aria-pressed', on ? 'true' : 'false');
-        button.textContent = on ? tr('Pause') : tr('Play');
     }
     function playing() {
         return running;

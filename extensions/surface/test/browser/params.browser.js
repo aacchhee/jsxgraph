@@ -99,6 +99,7 @@ test('sliders: DOM, a slider moves z and inspect().params, gliders follow, no on
         input: ['range', 'param-a', '0', '2', '0.05'],
         button: true
     });
+    assert.equal(await p.locator('.sx-param output').getAttribute('aria-live'), 'off');
     const before = await state(p);
     assert.deepEqual(before.params, { a: 1 });
     assert.ok(Math.abs(before.z - 1) < 1e-12);
@@ -128,7 +129,7 @@ test('play advances a, lowers the resolution to 64 and restores it; a slider inp
     await p.waitForTimeout(500);
     const playing = await state(p);
     assert.equal(playing.playing, true);
-    assert.deepEqual([playing.pressed, playing.button], ['true', 'Pause']);
+    assert.deepEqual([playing.pressed, playing.button], ['true', 'Play']);
     assert.notEqual(playing.params.a, 1, 'a moved');
     assert.ok(playing.vertices <= 65 * 65, 'resolution ≤ 64 while playing: ' + playing.vertices);
     assert.ok(Math.abs(playing.z - playing.params.a) < 1e-12, 'z follows a');
@@ -175,7 +176,7 @@ test('autoplay runs without reduced motion and is blocked by prefers-reduced-mot
 test("a 'once' animation stops at max; a parameter error is non-fatal and clears on the next success", async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const spec = {
-        params: [{ name: 'b', min: 0, max: 2, value: 0.5, step: 0.25, animate: { mode: 'once', period: 0.5 } }],
+        params: [{ name: 'a', min: 0, max: 1 }, { name: 'b', min: 0, max: 2, value: 0.5, step: 0.25, animate: { mode: 'once', period: 0.5 } }],
         objects: [
             { id: 'S', type: 'graph', z: 'x^2+y^2', x: [-1, 1], y: [-1, 1] },
             { id: 'V', type: 'vector', at: [0, 0, 0], v: ['sqrt(1-b)', 0, 1] }
@@ -189,6 +190,8 @@ test("a 'once' animation stops at max; a parameter error is non-fatal and clears
     assert.equal(bad.b, 1.5);
     assert.equal(bad.error, 'objects[1].v[0]: Use a number or a constant expression such as 2pi.');
     assert.equal(bad.mode, 'webgl2', 'the scene keeps running');
+    await p.evaluate(() => scene.params().set('a', 0.5));
+    assert.equal((await vec()).error, bad.error, 'an unrelated parameter cannot clear the error');
     await p.evaluate(() => scene.params().set('b', 0.75));
     await settle(p);
     assert.equal((await vec()).error, '');
@@ -256,4 +259,21 @@ test('a parameter change recompiles the objects that refer to a parametrised sur
     const meetErr = Math.max(...r.I.map(([x, y, z]) => Math.max(Math.abs(z - 0.5), Math.abs(f(x, y) - 0.5))));
     assert.ok(meetErr < 0.02, 'the intersection follows the new surface: ' + meetErr);
     assert.deepEqual(p.errors, []);
+});
+
+test('playing never increases auto resolution, even for four surfaces', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { ...WAVE, objects: Array.from({ length: 4 }, (_, k) => ({ ...WAVE.objects[0], id: 'S' + k })) });
+    const [before, during] = await p.evaluate(() => {
+        const sizes = () => Object.values(scene.inspect().objects).map((o) => o.vertices);
+        const initial = sizes();
+        scene.params().set('a', 1.2, { source: 'play' });
+        const playing = sizes();
+        scene.pause();
+        return [initial, playing];
+    });
+    assert.ok(during.every((n, i) => n <= before[i] && n <= 65 ** 2), JSON.stringify({ before, during }));
+    await p.waitForFunction(() => scene.object('S0').evalVisProp('resolution') === 'auto');
+    const after = await p.evaluate(() => Object.values(scene.inspect().objects).map((o) => o.vertices));
+    assert.deepEqual(after, before);
 });
