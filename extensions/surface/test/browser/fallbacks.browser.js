@@ -553,6 +553,122 @@ test('freeBoard: removing the board lets the layer release its context', async (
     assert.deepEqual(p.errors, []);
 });
 
+// Count resources at the browser boundary. A layer can clear its own references
+// while a browser observer, event target or live context still retains it.
+function trackResources() {
+    const listeners = [], observers = new Set(), intervals = new Set();
+    for (const method of ['addEventListener', 'removeEventListener']) {
+        const original = EventTarget.prototype[method];
+        EventTarget.prototype[method] = function (type, fn, ...args) {
+            if ((this === window && (type === 'beforeprint' || type === 'afterprint')) ||
+                (this instanceof HTMLCanvasElement && type.startsWith('webglcontext')) ||
+                (this instanceof MediaQueryList && type === 'change' && this.media.includes('resolution'))) {
+                const i = listeners.findIndex((l) => l.target === this && l.type === type && l.fn === fn);
+                if (method === 'addEventListener' && i < 0) listeners.push({ target: this, type, fn });
+                if (method === 'removeEventListener' && i >= 0) listeners.splice(i, 1);
+            }
+            return original.call(this, type, fn, ...args);
+        };
+    }
+    for (const C of [IntersectionObserver, MutationObserver]) {
+        const { observe, disconnect } = C.prototype;
+        C.prototype.observe = function (...args) {
+            // Track the board containers, excluding Playwright's document observer.
+            if (args[0] instanceof HTMLDivElement) observers.add(this);
+            return observe.apply(this, args);
+        };
+        C.prototype.disconnect = function () {
+            observers.delete(this);
+            return disconnect.call(this);
+        };
+    }
+    const start = window.setInterval, stop = window.clearInterval;
+    window.setInterval = (...args) => {
+        const id = start(...args);
+        intervals.add(id);
+        return id;
+    };
+    window.clearInterval = (id) => {
+        intervals.delete(id);
+        stop(id);
+    };
+    window.resources = () => ({
+        listeners: listeners.map((l) => l.type).sort(), observers: observers.size, intervals: intervals.size
+    });
+}
+
+test('TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: trackResources, body: '<div id="top"></div><div style="height:3000px"></div>' });
+    const result = await p.evaluate(async () => {
+        const create = async () => {
+            const s = T.scene({ parent: document.getElementById('top'), width: 180, height: 140 });
+            await T.until(() => s.layer.live);
+            return s;
+        };
+        T.GLBudget.offscreenMs = 100;
+        const s = await create(), first = s.layer.gl;
+        const active = window.resources();
+        window.scrollTo(0, document.body.scrollHeight);
+        await T.until(() => s.layer.mode === 'released');
+        const released = { lost: first.isContextLost(), ...window.resources() };
+        s.div.scrollIntoView();
+        await T.until(() => s.layer.live);
+        const second = s.layer.gl;
+        s.layer.destroy();
+        const destroyed = { lost: second.isContextLost(), ...window.resources() };
+        JXG.JSXGraph.freeBoard(s.board);
+        const next = await create(), third = next.layer.gl;
+        JXG.JSXGraph.freeBoard(next.board);
+        await T.until(() => next.layer.destroyed);
+        const freed = { lost: third.isContextLost(), ...window.resources() };
+        return { active, released, destroyed, freed };
+    });
+    const printAndDpr = ['afterprint', 'beforeprint', 'change'];
+    assert.deepEqual(result.active, {
+        listeners: [...printAndDpr, 'webglcontextlost', 'webglcontextrestored'], observers: 2, intervals: 1
+    });
+    assert.deepEqual(result.released, { lost: true, listeners: printAndDpr, observers: 2, intervals: 0 });
+    const empty = { lost: true, listeners: [], observers: 0, intervals: 0 };
+    assert.deepEqual(result.destroyed, empty);
+    assert.deepEqual(result.freed, empty);
+    assert.deepEqual(p.errors, []);
+});
+
+test('TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: trackResources });
+    const result = await p.evaluate(async () => {
+        const { install } = await import('/extensions/surface/gl3d/index.js');
+        install(JXG);
+        const s = T.scene({ width: 180, height: 140 }), { layer } = s;
+        layer.remove(s.drawable);
+        const surface = s.view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], {
+            resolution: 16, wireframe: { lines: 4 }
+        });
+        const wire = () => surface.element2D.rendNode.getAttribute('d')?.length > 100;
+        await T.until(() => layer.live);
+        const gl = layer.gl, ext = gl.getExtension('WEBGL_lose_context');
+        const initial = JSON.stringify(window.resources());
+        const failures = [];
+        for (let i = 1; i <= 20; i++) {
+            ext.loseContext();
+            await T.until(() => layer.mode === 'lost');
+            if (T.GLBudget.live() !== 0 || !gl.isContextLost() || layer.depth().source !== 'cpu' || !wire())
+                failures.push(['lost', i]);
+            ext.restoreContext();
+            await T.until(() => layer.live);
+            if (T.GLBudget.live() !== 1 || gl.isContextLost() || layer.depth().source !== 'gpu' ||
+                wire() || T.centre(layer)[3] !== 255 || JSON.stringify(window.resources()) !== initial)
+                failures.push(['restored', i]);
+        }
+        return { failures, events: s.events };
+    });
+    assert.deepEqual(result.failures, []);
+    assert.deepEqual(result.events, ['webgl2', ...Array(20).fill(['lost', 'glcontextlost', 'webgl2', 'glcontextrestored']).flat()]);
+    assert.deepEqual(p.errors, []);
+});
+
 // GLRT-2: a restored WebGL 1 context has no extensions enabled; OES_standard_derivatives must be
 // requested again, or the shaders fail and the layer drops to 'cpu' for good.
 test('WebGL 1 context loss and restore: back to webgl1 with the derivatives', async (t) => {
