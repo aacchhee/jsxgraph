@@ -5,8 +5,8 @@
 //       colorMap: 'ramp'|null, strokeColor: '#14385c', strokeWidth: 1.2, occlusion: true, halo, tag})
 //
 // levels: a count (contour.levelsFor over the surface's clip range, else its mesh zRange), an
-// array, or (lo, hi) => array. The points come from contourLinesForLevels(surface.mesh(), levels) and are
-// recomputed when the surface `version`, the levels or the box floor change.
+// array, or (lo, hi) => array. The surface and floor paths follow the displayed triangles.
+// The full surface sets the level heights and colour range, even while orbiting.
 // Occlusion: surface curves use the uv test against their own surface (entries are
 // [x,y,z,u,v]); floor copies (z = bbox3D[2][0]) use the depth test.
 // colorMap 'ramp' colours each level with the surface ramp over its colour range; on the
@@ -85,35 +85,39 @@ export function registerContour(JXG) {
                 floor = this.view.bbox3D[2][0],
                 specKey = typeof spec === 'function' ? spec : Array.isArray(spec) ? spec.join(',') : String(spec),
                 key = [s.version, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
-            if (this._key === key && this._spec === specKey) return this;
-            this._key = key;
-            this._spec = specKey;
-            const levels =
-                Number.isFinite(r.z[0]) && Number.isFinite(r.z[1]) ? levelsFor(r.z[0], r.z[1], spec ?? 12) : [];
-            const mesh = s.mesh(),
-                linesByLevel = contourLinesForLevels(mesh, levels),
-                surfacePaths = [],
-                floorPaths = [],
-                colors = [];
-            for (let i = 0; i < levels.length; i++) {
-                const sp = [],
-                    fp = [];
-                for (const line of linesByLevel[i]) {
-                    for (const p of line.points) {
-                        sp.push(p);
-                        fp.push([p[0], p[1], floor]);
-                    }
-                    sp.push(null);
-                    fp.push(null);
-                }
-                surfacePaths.push(sp);
-                floorPaths.push(fp);
-                const t = (levels[i] - r.color[0]) / (r.color[1] - r.color[0]);
-                colors.push(rampColor(Number.isFinite(t) ? t : 0));
+            if (this._key !== key || this._spec !== specKey) {
+                this._key = key;
+                this._spec = specKey;
+                this.levels = Number.isFinite(r.z[0]) && Number.isFinite(r.z[1]) ? levelsFor(r.z[0], r.z[1], spec ?? 12) : [];
+                this._colors = this.levels.map((level) => {
+                    const t = (level - r.color[0]) / (r.color[1] - r.color[0]);
+                    return rampColor(Number.isFinite(t) ? t : 0);
+                });
+                this._byMesh = new WeakMap();
             }
-            this.levels = levels;
-            this._paths = { surface: surfacePaths, floor: floorPaths };
-            this._colors = colors;
+            // A drag can change the drawable without changing the surface version.
+            // Reuse the full paths on release and the preview paths on the next drag.
+            const mesh = s.drawable.mesh?.() ?? s.mesh();
+            let paths = this._byMesh.get(mesh);
+            if (paths === this._paths) return this;
+            if (!paths) {
+                paths = { surface: [], floor: [] };
+                for (const lines of contourLinesForLevels(mesh, this.levels)) {
+                    const sp = [], fp = [];
+                    for (const line of lines) {
+                        for (const p of line.points) {
+                            sp.push(p);
+                            fp.push([p[0], p[1], floor]);
+                        }
+                        sp.push(null);
+                        fp.push(null);
+                    }
+                    paths.surface.push(sp);
+                    paths.floor.push(fp);
+                }
+                this._byMesh.set(mesh, paths);
+            }
+            this._paths = paths;
             for (const c of [...this.curves.surface, ...this.curves.floor]) c.setPath(c.path);
             this._ensurePool();
             return this;

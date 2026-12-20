@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contourLines, toNaNSeparated } from '../gl3d/contour.js';
 import { registerContour } from '../gl3d/contour3d.js';
-import { sampleGraph } from '../gl3d/mesh.js';
+import { motionMesh, sampleGraph } from '../gl3d/mesh.js';
 
-test('wave playback reads the triangle indices once per mesh for all seven levels', () => {
+function fixture() {
     const JXG = {
         elements: {},
         GeometryElement: function (board, attr) {
@@ -34,7 +34,6 @@ test('wave playback reads the triangle indices once per mesh for all seven level
                 return { path, setPath(next) { this.path = next; }, setParents() {} };
             }
         },
-        levels = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5],
         surface = {
             drawable: { kind: 'surface' },
             mesh() { return this.current; },
@@ -44,6 +43,11 @@ test('wave playback reads the triangle indices once per mesh for all seven level
             addChild() {}
         };
 
+    return { surface, create: (attr) => JXG.elements.contour3d(board, [view, surface], attr) };
+}
+
+test('wave playback reads the triangle indices once per mesh for all seven levels', () => {
+    const { surface, create } = fixture(), levels = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
     let contour;
     for (const amplitude of [0.75, 1.75, 0]) {
         const mesh = sampleGraph((x, y) => amplitude * Math.sin(x) * Math.cos(y), ...surface.paramRange(), { nu: 64 });
@@ -58,7 +62,7 @@ test('wave playback reads the triangle indices once per mesh for all seven level
             })
         };
         surface.version++;
-        contour ??= JXG.elements.contour3d(board, [view, surface], { levels, position: 'floor' });
+        contour ??= create({ levels, position: 'floor' });
         contour.compute();
         assert.deepEqual(contour.levels, levels);
         for (const [i, level] of levels.entries()) {
@@ -69,4 +73,38 @@ test('wave playback reads the triangle indices once per mesh for all seven level
         }
         assert.ok(reads <= mesh.indices.length, `a=${amplitude}: ${reads} index reads for ${mesh.indices.length} indices`);
     }
+});
+
+test('plot3d follows the displayed mesh during an orbit and restores the full paths at release', () => {
+    const { surface, create } = fixture();
+    const full = sampleGraph((x, y) => Math.sin(x) * Math.cos(y), ...surface.paramRange(), { nu: 123 });
+    const preview = motionMesh(full);
+    surface.current = full;
+    let displayed = full, calls = 0;
+    surface.drawable.mesh = () => displayed;
+    const contour = create({
+        levels: () => {
+            calls++;
+            return [-0.25, 0.25];
+        },
+        position: 'both',
+        colormap: 'ramp'
+    });
+    const paths = () => [...contour.curves.surface, ...contour.curves.floor].map((c) => c.path());
+    const colors = () => contour.levels.map((level, i) => contour.color('surface', i));
+    const original = paths(), ramp = colors();
+    displayed = preview;
+    const moving = paths();
+    assert.ok(moving[0].length < original[0].length / 2, 'reduce contour work at the source');
+    for (const [i, level] of contour.levels.entries()) {
+        const lines = contourLines(preview, level);
+        assert.deepEqual(moving[i], toNaNSeparated(lines, { dims: 5 }));
+        assert.deepEqual(moving[i + 2], toNaNSeparated(lines).map((p) => p && [p[0], p[1], -2]));
+    }
+    assert.deepEqual(colors(), ramp);
+    assert.equal(paths()[0], moving[0]);
+    displayed = full;
+    assert.deepEqual(paths(), original);
+    assert.equal(paths()[0], original[0], 'release reuses the unmodified paths');
+    assert.equal(calls, 1, 'switching mesh density does not change level heights');
 });
