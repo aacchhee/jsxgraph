@@ -47,7 +47,7 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 | `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
 
 Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
-`projectScreenCoords` (a GPU pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
+`projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
 this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
 SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
 
@@ -173,6 +173,18 @@ Two resolution factors, both public properties of the layer:
 
 In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Returning it to 1
 restores the configured line count on the next board update, even at the same camera position.
+
+Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
+board on release. The preview uses half-size colour and a quarter-size CPU depth buffer at the
+current pose. Both passes share a subset of the original vertices with at most 32 steps per axis.
+Meshes with missing triangles or a custom per-vertex colour function keep all their vertices.
+The full mesh remains available through `mesh()`. During a map drag, `{overlayOnly: true}` keeps
+the colour canvas unchanged and preserves the stationary depth buffer for reuse on release.
+
+During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks
+the oldest of those three once with a zero timeout. If it is still pending, the CPU rasterises the
+full mesh at full pick resolution for this pose. Subsequent camera or geometry changes can use GPU
+readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 
 The pairs below are `renderScale, pickScale` for the 3D view. Explorer orbit lowers the scales only
 after the pointer moves more than 5 CSS px. SurfaceScene lowers both on pointerdown and each move

@@ -97,7 +97,10 @@ from a restricted grammar. The formula preview spells out products.
   initial view, `resolution` (default 96, at most 250) the mesh size. `graph.camera(next?)`
   reads or sets the camera. `graph.inspect()` returns the test hooks (camera, P, arrow,
   visible and hidden pixels per line, `isOccluded`, `pick`, `project`, and the map). Advanced
-  handles: `graph.board3d`, `graph.view3d`, `graph.mapBoard`.
+  handles: `graph.board3d`, `graph.view3d`, `graph.mapBoard`. The explorer handles map drags
+  itself. It applies the latest pointer coordinates once per animation frame and flushes the final
+  position on release. Subscribe with `graph.onChange` for answer changes. Native JSXGraph drag
+  callbacks on map elements may no longer fire.
 - `lessons.html` runs the fixed examples (the six lesson scenes, `critical`, `lagrange`, `plot3d` and `parametric`),
   each with a Copy link button. `scene.html` shows the 3D scene presets. `time.html` shows clock and circuit
   with only JSXGraph, the board helper and the time examples.
@@ -145,7 +148,7 @@ params: [{name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a',
   `v: [0, 0, 'a']`. Write `a*sin(x)` or `a sin(x)`: `asin(x)` is the arcsine, and `pi` is always π.
 - A slider per parameter, and a Play button when one is animated. Autoplay respects
   `prefers-reduced-motion`; Play always works. Moving a slider stops the animation. While a parameter plays,
-  surfaces that depend on it render at most 64 × 64.
+  surfaces that depend on it are sampled at most 32 × 32. Pausing restores the selected resolution.
 - Parameter changes never call `onChange`: the answer is the points. A value that makes an object invalid
   (`sqrt(a-1)` in a constant at a = 0.5) keeps the previous object and shows the message in `.sx-error`.
 - Explorer: `autoParams: true` turns undeclared letters of a typed formula into parameters ([0, 2], value 1).
@@ -360,6 +363,21 @@ then reports the median and nearest-rank p95 of 30 intervals in milliseconds. Th
 is 25 ms. It also times ten 250-step mesh builds after warm-up against 100 ms and reports
 the CPU fallback separately. Omit `--check` to record timings without enforcing the targets.
 
+To investigate a slow run, use these commands separately from the timing check. Each accepts a
+second checkout's root directory as an optional argument. Build the browser bundles there first.
+
+- `node extensions/surface/bench/profile.mjs` measures startup, motion and restoration. Times include
+  nested calls, so adding them double counts work. Compare the number of readbacks during motion first.
+- `node extensions/surface/bench/numerics.mjs` measures sampling, map contours and the analysis tools.
+  Functions passed to the samplers should return the same value for repeated arguments. The samplers
+  and derivative calculations may reuse values, so callers should avoid relying on invocation counts.
+- `node extensions/surface/bench/core.mjs` counts updates on boards running only JSXGraph core.
+  Append `--none` after a checkout path only if that core supports planes with `type: 'none'`.
+
+The ordinary `npm test` Karma run includes seven Jasmine checks in `test/testGL3D.js`. They import
+the standalone GL3D modules into their own iframe. Keep running the Node and Playwright suites for
+scene, explorer, lesson and browser integration coverage.
+
 Native JSXGraph supplies the 2D vector geometry and the 3D camera. The heat field is sampled once
 and is a board `image`, so exports include it. `bench/native.py` reproduces the initial native View3D
 experiment with Python Playwright and Chromium. In a headless run with release 1.14.4, an SVG 40×40
@@ -368,13 +386,13 @@ projection from different seeds returned both the origin and approximately (1.34
 same screen position, so screen distance alone does not resolve visibility.
 
 The surface is a WebGL layer behind the board's SVG. It reads View3D's matrices on every draw. The
-z scale is a `boxAspect` view attribute and a uniform, not a constant in the shader. For each camera a
-two-pass render writes depth and the surface parameters (u, v) to an offscreen buffer that is read
-back once. Clicks, hidden-line tests and point visibility all read that buffer, so they agree with
-what the GPU drew. A point on a surface is visible when its (u, v) occurs among the neighbouring
+z scale is a `boxAspect` view attribute and a uniform. At rest, two passes normally write depth and
+the surface parameters (u, v) to an offscreen buffer. During motion a CPU rasteriser uses the current
+display mesh to avoid waiting for GPU readback. Clicks, hidden-line tests and point visibility share
+the resulting buffer. A point on a surface is visible when its (u, v) occurs among the neighbouring
 pixels (the uv identity test, no depth tolerance). A point in free space is hidden when it lies
-behind the neighbouring depth (with a small bias). Curves and tangents are sampled at most one CSS
-pixel apart. Occluded spans are thin and faded (or dashed), and an occluded P is hollow. The
+behind the neighbouring depth (with a small bias). Motion previews space visibility probes farther
+apart and simplify the resulting SVG paths. Occluded spans are thin and faded (or dashed), and an occluded P is hollow. The
 translucent tangent plane is a teaching overlay and is not occlusion-tested. Without a GPU, a CPU
 rasteriser fills the same buffer format.
 A 96×96 mesh with midpoint checks and trimmed extremes limits bridges across singularities
