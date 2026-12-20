@@ -301,7 +301,7 @@ JXG.createSlider = function (board, parents, attributes) {
         if (d > 0) {
             n = Math.min(n, Math.floor(d / ev_sw + Mat.eps));
         }
-        return n * ev_sw + this._smin;
+        return Type.snapRound(n * ev_sw + this._smin, ev_sw, this._smin);
     };
 
     /**

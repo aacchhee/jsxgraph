@@ -60,6 +60,15 @@ describe("Test JessieCode", function () {
         expect(f.Y(2)).toEqual(4);
     });
 
+    it("Jessiecode trunc", function() {
+        board.jc.parse(
+            'a = trunc(1.59);' +
+            'b = trunc(-1.59, 1);'
+        );
+        expect(board.jc.scope.locals.a).toEqual(1);
+        expect(board.jc.scope.locals.b).toEqual(-1.5);
+    });
+
     it("Jessiecode arithmetic 1", function() {
         board.jc.parse(
             'a = +1;'+
@@ -82,6 +91,12 @@ describe("Test JessieCode", function () {
     it("Jessiecode unary minus", function() {
         board.jc.parse('y = -2^4;');
         expect(board.jc.scope.locals.y).toEqual(-16);
+    });
+
+    it("Jessiecode log with base", function() {
+        board.jc.parse('a = log(1000, 10); b = log(10, 1);');
+        expect(board.jc.scope.locals.a).toBe(3);
+        expect(board.jc.scope.locals.b).toBeNaN();
     });
 
     it("Jessiecode snippet with x", function() {
