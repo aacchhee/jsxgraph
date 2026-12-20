@@ -59,11 +59,14 @@ export function fromGrid(grid) {
 
 // An orbit changes only the projection. Reuse a subset of the same samples in
 // both passes without re-evaluating the function, changing its colour range or
-// invalidating the full mesh used by contours. Never bridge missing triangles.
+// invalidating the full mesh. Never bridge missing triangles.
 const previews = new WeakMap();
 export function motionMesh(mesh) {
-    const nu = Math.min(mesh.nu, 32),
-        nv = Math.min(mesh.nv, 32);
+    // A flipped seam must select mirrored samples on opposite edges. Rounding
+    // at half steps breaks that symmetry. An odd denominator avoids all ties.
+    const count = (n) => (mesh.kind === 'parametric' && n > 32 && n % 32 ? 31 : Math.min(n, 32)),
+        nu = count(mesh.nu),
+        nv = count(mesh.nv);
     if ((nu === mesh.nu && nv === mesh.nv) || mesh.indices.length !== 6 * mesh.nu * mesh.nv) return mesh;
     if (previews.has(mesh)) return previews.get(mesh);
     const w = nu + 1,

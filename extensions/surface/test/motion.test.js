@@ -1,6 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { motionMesh, sampleGraph } from '../gl3d/mesh.js';
+import { motionMesh, sampleGraph, sampleParametric } from '../gl3d/mesh.js';
+
+test('a preview keeps reversed parametric edges together on both odd and even grids', () => {
+    for (const nv of [33, 48, 80]) {
+        const full = sampleParametric(
+            (u, v) => (2 + v * Math.cos(u / 2)) * Math.cos(u),
+            (u, v) => (2 + v * Math.cos(u / 2)) * Math.sin(u),
+            (u, v) => v * Math.sin(u / 2) + v * v,
+            [0, 2 * Math.PI], [-1, 1], { nu: 64, nv, jumps: false }
+        );
+        const m = motionMesh(full), w = m.nu + 1;
+        assert.ok(m.nv <= 32);
+        for (let j = 0; j <= m.nv; j++) {
+            const front = 3 * j * w, back = 3 * ((m.nv - j) * w + m.nu);
+            for (let k = 0; k < 3; k++) {
+                assert.ok(Math.abs(m.positions[front + k] - m.positions[back + k]) < 1e-6, 'nv=' + nv + ', j=' + j);
+            }
+        }
+    }
+});
 
 test('motion meshes keep the sampled coordinates, UVs, winding and boundaries without closing holes', () => {
     const full = sampleGraph((x, y) => x + y, [-1, 1], [0, 1], { nu: 83, nv: 9 });

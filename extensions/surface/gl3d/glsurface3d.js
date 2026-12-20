@@ -567,6 +567,8 @@ export function registerGLSurface(JXG) {
     });
 
     function drawableOf(el) {
+        // A custom colour array is indexed by the original vertex number.
+        const preview = () => el.layer?.motion && typeof el.visProp.colormap !== 'function';
         return {
             id: 0,
             element: el,
@@ -574,7 +576,7 @@ export function registerGLSurface(JXG) {
             get version() {
                 // The renderer caches uploads by drawable version. Switching detail
                 // must invalidate that upload even when the source mesh is unchanged.
-                return el.layer?.motion ? el.version + ':motion' : el.version;
+                return preview() ? el.version + ':motion' : el.version;
             },
             get occluder() {
                 const o = el.evalVisProp('occluder');
@@ -589,8 +591,7 @@ export function registerGLSurface(JXG) {
             },
             mesh() {
                 const mesh = el.mesh();
-                // A custom colour array is indexed by the original vertex number.
-                return el.layer?.motion && typeof el.visProp.colormap !== 'function' ? motionMesh(mesh) : mesh;
+                return preview() ? motionMesh(mesh) : mesh;
             },
             bounds: () => el.dataBounds(),
             style: () => el.style(),

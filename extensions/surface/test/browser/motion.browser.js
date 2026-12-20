@@ -74,6 +74,27 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
     });
 }
 
+test('changing the colour map during motion invalidates the matching mesh and depth together', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/scene.html');
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => current.handle.inspect().mode === 'webgl2');
+    const frames = await p.evaluate(() => {
+        const layer = current.handle.view._glLayer;
+        const surface = layer.drawables.find((d) => d.kind === 'surface');
+        layer.setMotion(true);
+        return ['ramp', (x, y, z, u, v) => [255 * v, 0, 0], 'ramp'].map((colorMap) => {
+            surface.element.setAttribute({ colorMap });
+            return { count: layer.renderer.upload(surface).count, mesh: surface.mesh().indices.length, key: layer.depth().key };
+        });
+    });
+    for (const f of frames) assert.equal(f.count, f.mesh);
+    assert.ok(frames[1].mesh > frames[0].mesh);
+    assert.equal(frames[2].mesh, frames[0].mesh);
+    for (const i of [0, 2]) assert.notEqual(frames[1].key, frames[i].key);
+    assert.deepEqual(p.errors, []);
+});
+
 test('hidden rear planes do not construct a shaded polyhedron per wall', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, server.url + '/extensions/surface/scene.html');
