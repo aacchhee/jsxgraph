@@ -45,7 +45,10 @@ const graph = SurfaceExplorer.mount('#figure', {
 });
 ```
 
-Click the surface or drag in the map. Drag the surface to orbit. With the
+Click the surface or drag in the map. Drag the surface to orbit. On a touchscreen, start
+horizontally to orbit or move across the map. Swipe vertically outside a draggable control to
+scroll the page, or pinch to zoom the page. Tab to the direction handle to turn it with the
+arrow keys. With the
 surface focused, the arrow keys rotate and + and − zoom (PageUp and PageDown are
 swallowed so that the page does not scroll). The camera is the JSXGraph View3D camera. The reset button only
 changes the camera. Use Enter in either coordinate field to set both. Angle
@@ -158,7 +161,8 @@ params: [{name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a',
 hidden objects and control settings of a scene (`{v: 1, k: 'scene', cam, par, pts, vis, ctl}`; `cam` includes
 the trackball's `bank`, and `ctl.resolution` appears only once the resolution was changed, so each surface keeps
 its own), or the point, angle, overlays, parameters, camera, constraint level, the lesson slider (`s`) and an
-edited formula of an explorer (`{v: 1, k: 'explorer', …}`). Other parts of the hash are kept. The URL is updated with `history.replaceState`
+edited formula of an explorer (`{v: 1, k: 'explorer', …}`). A heading jump keeps shared entries.
+A new entry in the same tab updates the mounted figure. Other parts of the hash are kept. The URL is updated with `history.replaceState`
 (never a new history entry), debounced by 400 ms. With `button: true` a Copy link button is added to the figure.
 `{spec: true}` also stores the spec of a custom scene. A state that does not fit in 4000 payload characters
 (with a spec, about 3 KB of JSON) or past the decoder's limits below is not shared: `encodeState` throws, the
@@ -341,13 +345,20 @@ Adding a scene means a `scenes.json` entry (with `i18n.nb.description` for a new
 The surface renderer picks the best mode at run time and reports it as `.sx-view[data-gl]`:
 `webgl2`, `webgl1` (`OES_standard_derivatives`, `Uint16` indices, resolution at most 250), or `cpu`,
 which draws an SVG hidden-line wireframe and shows a hint. The context is created lazily when the
-figure first scrolls near the viewport. At most 6 contexts are live per window, and the
+figure first scrolls near the viewport. The default budget is six contexts per runtime. The
 least recently visible offscreen figure is released, replaced by a snapshot image, and reacquired
-on re-entry. Context loss shows the wireframe until the context is restored. SVG export and print
+on re-entry. If every slot is in use near the viewport, additional views display a CPU
+wireframe until a slot opens. Context loss shows the wireframe until the context is restored. SVG export and print
 include the surface (the layer is rendered on demand and rasterised into the export). With WebGL
 unavailable the map and inputs remain usable.
 
 ## Rendering and limits
+
+After building, run `node extensions/surface/bench/interaction.mjs --check` on an idle machine.
+The benchmark checks camera movement and parameter changes, discards five warm-up frames,
+then reports the median and nearest-rank p95 of 30 intervals in milliseconds. The WebGL target
+is 25 ms. It also times ten 250-step mesh builds after warm-up against 100 ms and reports
+the CPU fallback separately. Omit `--check` to record timings without enforcing the targets.
 
 Native JSXGraph supplies the 2D vector geometry and the 3D camera. The heat field is sampled once
 and is a board `image`, so exports include it. `bench/native.py` reproduces the initial native View3D
