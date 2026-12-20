@@ -26,6 +26,12 @@ Playwright fail instead, so the suite cannot pass with every test skipped.
 Two consecutive builds give identical bundles. The bundles are gitignored like
 `jsxgraphcore.js`. `src/` and `config/webpack.config.js` are not touched.
 
+Browser support: the bundles are not transpiled. `jsxgraph-surface.js` needs ES2021 syntax, the ES2022
+built-ins `Object.hasOwn` and `Array.prototype.at`, and `structuredClone`: Safari 15.4, Chrome or Edge 98,
+Firefox 94 or newer. Below that every `jsxgraph-surface.js` entry point throws, and shows in its root,
+"This browser is too old for this interactive figure. Please use Safari 15.4, Chrome 98, Edge 98 or
+Firefox 94 or newer (missing: …)". See `gl3d/README.md`, Browser support.
+
 Open `/extensions/surface/`. The static files also work with any ordinary web server.
 See `index.html` for the CSS and classic script tags: `jsxgraphcore.js` first, then a bundle.
 No framework, server-side math or installation on the student's device is required.
@@ -155,14 +161,19 @@ its own), or the point, angle, overlays, parameters, camera, constraint level, t
 edited formula of an explorer (`{v: 1, k: 'explorer', …}`). Other parts of the hash are kept. The URL is updated with `history.replaceState`
 (never a new history entry), debounced by 400 ms. With `button: true` a Copy link button is added to the figure.
 `{spec: true}` also stores the spec of a custom scene. A state that does not fit in 4000 payload characters
-(with a spec, about 3 KB of JSON) is not shared: the button says "Too large to share" and copies nothing,
-`link()` returns `''`, and `onError(error)` (an option) is told; `scene.html` shows it under the editor.
+(with a spec, about 3 KB of JSON) or past the decoder's limits below is not shared: `encodeState` throws, the
+button says "Too large to share" and copies nothing, `link()` returns `''`, and `onError(error)` (an option) is
+told; `scene.html` shows it under the editor. So every link that is written can be restored.
 
-Restoring is safe by construction: a payload longer than 4000 characters or a hash longer than 8000 is ignored,
-decoding rejects anything but a small plain JSON object (nesting ≤ 6, ≤ 256 keys, strings ≤ 512 characters,
-no `__proto__`), and `applyShareState` validates every field again on its own (camera ranges, parameter ranges,
-known ids, the explorer formula through the restricted parser). A shared spec mounts through `normalizeSpec`, so
-it can contain only the declarative objects above. Bad fields are listed in `rejected` and skipped.
+A link is untrusted input. A payload longer than 4000 characters or a hash longer than 8000 is ignored, decoding
+rejects anything but a small plain JSON object (nesting ≤ 6, ≤ 256 keys counting those of a spec, strings ≤ 512
+characters outside a spec, no `__proto__`, `constructor` or `prototype` keys), and `applyShareState` validates
+every field again on its own (camera ranges, parameter ranges, known ids, the explorer formula through the
+restricted parser) and applies them in one board update. Bad fields are listed in `rejected` and skipped. A shared
+spec mounts through `normalizeSpec`: it can contain only the declarative objects above, every formula goes through
+the restricted parser, and the cost budget below bounds its work (a scene at the budget still takes a few seconds
+to load in software WebGL). `scene.html` drops the `labels` of a spec from a link, since they could replace any
+text of the page.
 
 ```js
 const scene = SurfaceScene.mount('#fig', spec);
@@ -217,9 +228,19 @@ distinct default colour), `opacity`, `colorRange: [lo, hi]` (fixed colours while
 `resolution`, `width`, `dash`, `name`. Hidden parts of curves, vectors, points and level curves fade. Picking
 returns the front-most surface.
 
-- Expressions are strings run through the restricted parser, so a scene executes no author JavaScript. This is
-  what makes the Quarto `spec` attribute and shared specs safe. In JavaScript, functions are also accepted.
+- Expressions are strings run through the restricted parser (at most 256 characters each), so a scene executes no
+  author JavaScript. A number in an expression field is its value (`z: 5e-7`). In JavaScript, functions are also
+  accepted.
 - A bad spec is reported in a `role=alert` element, each message with the path of the offending field.
+- Ids start with a letter (letters, digits, `_` and `-`, at most 64) and are not `constructor` or `prototype`.
+  `locale` is a language tag that `Intl` accepts (`en`, `nb`, `de-CH`).
+- Cost budget (`BUDGET` of `scene-spec.js`; each object's own limits do not bound the sum): at most 32 objects;
+  at most 1 000 000 mesh vertices, where every surface counts at full resolution (251 × 251, since the resolution
+  control and shared links can raise it) and a plane at its own; at most 4 000 000 contoured grid cells, where a
+  level curve counts 250² per position (`on: 'both'` twice) and an intersection 8 × its resolution². So a scene
+  has up to 15 curved surfaces and 64 level curves, or 8 intersections at resolution 250 (19 at the default 160).
+  Curves have a fixed 361 samples. The shipped scenes use about a quarter of the vertex budget at most and under a third of the
+  contour budget. A spec over budget is an error at the path `objects`.
 - The auto box samples every object (at the ends and the value of each parameter) and widens each axis to a nice
   range; the axes are labelled with round ticks (`inspect().ticks`).
 - Handle: `view`, `board`, `object(id)`, `setResolution(n|'auto')`, `setZClip(false|[lo,hi])`,
@@ -260,6 +281,10 @@ A type whose per-frame CPU work grows with its own resolution can add `lower(el,
 parameter it depends on plays, the scene calls it with the play resolution (64), and with `null` once the
 values rest (intersections do this).
 
+A type whose work grows with its fields declares it with the pure `cost(o) → {vertices?, contour?}` hook (the most
+mesh vertices and contoured grid cells it can cause), which `normalizeSpec` sums against the spec budget:
+surfaces, planes, levels and intersections have one.
+
 Then add one line to `definitions` in `scene-objects/index.js`. `scene-spec.js` validates through
 `normalize` (unknown keys and references are checked for you, error messages list the types), `scene.js` builds,
 updates, inspects and disposes through the hooks, and the share state, controls and auto box work unchanged. Add
@@ -273,7 +298,9 @@ with `{expression}`-style placeholders and their `defaults`), translated descrip
 (`i18n: {nb: {description}}`), translations (`labels`, `locale`), `prompt`, `titles` of the time plots
 and the per-language loader `messages`. The top-level `labels.nb` translates the UI strings of scenes,
 sliders, share buttons and the explorer analysis: `lessonOptions(name, {lang: 'nb'})` sets `locale: 'nb'`
-and merges these labels under the preset's own. `test/scenes.test.js` fails when a `tr(…)` string of the
+and merges these labels under the preset's own. They also translate the time lessons' plot titles and
+readout: `mountTimeLesson(node, name, {lang: 'nb'})` reads `attrs.lang` (`labels.nb` and a decimal comma;
+other languages read English). `test/scenes.test.js` fails when a `tr(…)` string of the
 scene sources has no nb entry. The Quarto Lua filter,
 the loader, `presets.js` and `time.js` all read this one file, so no scene name or lesson string
 lives in the loader. `presets.js` keeps the behaviour (functions) and exports

@@ -309,3 +309,19 @@ test('default behaviour is unchanged without parameters', () => {
     assert.throws(() => parse('a*x'), { message: 'Unknown symbol “a”. Use x and y.' });
     assert.throws(() => parse('ex'), { message: 'Unknown symbol “ex”. Use x and y.' });
 });
+
+// TEST-10: the 256-character cap bounds the recursion and the work per expression of URL-supplied
+// specs (share.js exempts spec strings from its own string limit).
+test('parse accepts up to 256 characters, nested or not, and rejects 257', () => {
+    const at256 = 'x+'.repeat(127) + 'xy';
+    assert.equal(at256.length, 256);
+    close(fn(at256)(1, 2), 129);
+    const nested = '('.repeat(127) + 'x' + ')'.repeat(127) + ' ';
+    assert.equal(nested.length, 256);
+    close(fn(nested)(3, 0), 3);
+    for (const source of ['x+'.repeat(128) + 'x', '('.repeat(128) + 'x' + ')'.repeat(128), ' '.repeat(257), '1'.repeat(257)]) {
+        assert.equal(source.length > 256, true);
+        assert.throws(() => parse(source), { message: 'Use up to 256 characters.' }, source.slice(0, 20));
+        assert.throws(() => parse(source, { variables: [] }), { message: 'Use up to 256 characters.' });
+    }
+});

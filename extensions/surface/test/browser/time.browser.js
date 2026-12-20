@@ -144,6 +144,49 @@ test('circuit: attributes, summary and destroy', async (t) => {
     await p.context().close();
 });
 
+// CRIT-6 and A11Y-10: attrs.lang selects labels.nb (titles, readout) and the decimal comma, as for
+// the surface lessons; every plot board is named by its title. Other languages read English.
+test('lang: Norwegian titles, readout and numbers; boards named by their titles', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await modulePage();
+    const read = (lang) =>
+        p.evaluate(async (lang) => {
+            const { mountTimeLesson } = await import('/extensions/surface/time.js');
+            const out = {};
+            for (const name of ['clock', 'circuit']) {
+                const root = document.createElement('div');
+                document.body.append(root);
+                const lesson = mountTimeLesson(root, name, { lang, t: '2' });
+                out[name] = {
+                    titles: [...root.querySelectorAll('h3')].map((h) => h.textContent),
+                    names: [...root.querySelectorAll('.sx-board')].map((b) => b.getAttribute('aria-label')),
+                    outputs: [...root.querySelectorAll('.sx-slide output')].map((o) => o.value),
+                    summary: root.querySelector('.sx-controls > output').value
+                };
+                lesson.destroy();
+                root.remove();
+            }
+            return out;
+        }, lang);
+    const nb = await read('nb');
+    assert.deepEqual(nb.clock.titles, ['Signal · t', 'Forskjøvet signal · t − a']);
+    assert.deepEqual(nb.clock.names, nb.clock.titles);
+    assert.deepEqual(nb.clock.outputs, ['1,00', '2,00']);
+    assert.equal(nb.clock.summary, 'Signaler = (2,00, 1,00)');
+    assert.deepEqual(nb.circuit.titles, ['Spenning · V(t)', 'Fasediagram · (V, I)']);
+    assert.deepEqual(nb.circuit.names, nb.circuit.titles);
+    assert.match(nb.circuit.summary, /^\(V, I\) = \(\d,\d\d, \d,\d\d\)$/);
+    for (const lang of ['en', 'xx', undefined]) {
+        const en = await read(lang);
+        assert.deepEqual(en.clock.titles, ['Signal · t', 'Shifted signal · t − a'], String(lang));
+        assert.deepEqual(en.clock.names, en.clock.titles, String(lang));
+        assert.equal(en.clock.summary, 'Signals = (2.00, 1.00)', String(lang));
+        assert.deepEqual(en.circuit.names, ['Voltage · V(t)', 'Phase · (V, I)'], String(lang));
+    }
+    assert.deepEqual(p.errors, []);
+    await p.context().close();
+});
+
 test('time.html loads only core and jsxgraph-time.js', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, null);

@@ -364,3 +364,160 @@ test('dash: true, false, 0 or two finite positive lengths in px', () => {
         assert.deepEqual(paths(r), ['objects[0].dash'], String(bad));
     }
 });
+
+// SEC-2: each object's limits held on their own, but nothing bounded their sum: a link of 1 KB with
+// eight `levels` objects took 34 s and 3 GB in scene.html. The spec now has a total budget.
+import { BUDGET } from '../scene-spec.js';
+
+// The specs of the shipped pages (ctm-demo _jsx-3d/plot3d.qmd and authoring.qmd, jsxgraph-quarto
+// scene3d.qmd and docs/surface.md).
+const PAGE_SPECS = [
+    {
+        objects: [
+            { id: 'saddle', type: 'graph', z: '(x^2-y^2)/2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
+            { id: 'rings', type: 'levels', of: 'saddle', levels: 7, on: 'both' },
+            { id: 'helix', type: 'curve', x: '1.2cos(t)', y: '1.2sin(t)', z: 't/5-0.6', t: [0, '2pi'] }
+        ],
+        controls: ['resolution', 'zclip', 'opacity']
+    },
+    {
+        objects: [
+            { id: 'S', type: 'graph', z: 'x^2-y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
+            { id: 'L', type: 'levels', of: 'S', levels: 7, on: 'floor' }
+        ]
+    },
+    {
+        objects: [
+            { id: 'bowl', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
+            { id: 'rings', type: 'levels', of: 'bowl', levels: 5, on: 'both' },
+            { id: 'helix', type: 'curve', x: 'cos(t)', y: 'sin(t)', z: '1+t/6', t: [0, '2pi'] }
+        ],
+        controls: ['resolution', 'zclip', 'opacity']
+    }
+];
+
+test('SEC-2: every shipped preset and page spec stays within half the cost budget', () => {
+    assert.deepEqual(BUDGET, { vertices: 1000000, contour: 4000000 });
+    const specs = [
+        ...['plot3d', 'parametric', 'mobius', 'intersect', 'vectors', 'wave', 'coordinates', 'planes', 'frenet'].map(
+            (name) => [name, lessonOptions(name).options]
+        ),
+        ...PAGE_SPECS.map((s, k) => ['page ' + k, s])
+    ];
+    for (const [name, spec] of specs) {
+        const r = norm(spec);
+        assert.equal(r.ok, true, name + ' ' + JSON.stringify(r.errors));
+        const { vertices, contour } = r.spec.cost;
+        assert.ok(vertices <= BUDGET.vertices / 2 && contour <= BUDGET.contour / 2, name + ' ' + JSON.stringify(r.spec.cost));
+    }
+    // The heaviest: plot3d (9 levels on both, 18 level curves) and coordinates (4 surfaces).
+    assert.deepEqual({ ...norm(lessonOptions('plot3d').options).spec.cost }, { vertices: 251 ** 2, contour: 18 * 250 ** 2 });
+    assert.deepEqual({ ...norm(lessonOptions('coordinates').options).spec.cost }, { vertices: 4 * 251 ** 2, contour: 0 });
+});
+
+test('SEC-2: surfaces count at full resolution, planes at their own, against BUDGET.vertices', () => {
+    const graphs = (n, extra = {}) => Array.from({ length: n }, (_, k) => ({ type: 'graph', z: 'x*y+' + k, ...extra }));
+    assert.equal(norm({ objects: graphs(15) }).ok, true);
+    // 16 surfaces: over the budget whatever resolution they declare, since the resolution control and
+    // a shared link's ctl.resolution can raise every surface to 250 steps.
+    for (const extra of [{}, { resolution: 8 }]) {
+        const r = norm({ objects: graphs(16, extra), resolution: 4 });
+        assert.equal(r.ok, false);
+        assert.deepEqual(r.errors, [
+            {
+                path: 'objects',
+                message:
+                    'Use fewer surfaces: at full resolution (250 steps, a plane at its own) their meshes have 1008016 vertices, at most 1000000.'
+            }
+        ]);
+    }
+    // Planes keep their own resolution (default [2, 8·edges]).
+    const planes = Array.from({ length: 32 }, (_, k) => ({ type: 'plane', point: [0, 0, k / 10], normal: [0, 0, 1] }));
+    assert.deepEqual({ ...norm({ objects: planes }).spec.cost }, { vertices: 32 * 3 * 49, contour: 0 });
+    const fine = norm({ objects: [{ type: 'plane', normal: [0, 0, 1], resolution: [100, 200] }] });
+    assert.equal(fine.spec.cost.vertices, 101 * 201);
+});
+
+test('SEC-2: level curves and intersections count against BUDGET.contour', () => {
+    const two = [
+        { id: 'S', type: 'graph', z: 'sin(3x)*cos(3y)', x: [-3, 3], y: [-3, 3], resolution: 250 },
+        { id: 'T', type: 'graph', z: 'cos(3x)*sin(3y)', x: [-3, 3], y: [-3, 3], resolution: 250 }
+    ];
+    const levels = (n, count, on) => Array.from({ length: n }, (_, k) => ({ type: 'levels', of: k % 2 ? 'S' : 'T', levels: count, on }));
+    // The reported link: two graphs and eight levels objects of 64 levels on both (34 s, 3 GB).
+    let r = norm({ objects: [...two, ...levels(8, 64, 'both')] });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.errors, [
+        {
+            path: 'objects',
+            message:
+                'Use fewer levels or intersections: they contour 64000000 grid cells, at most 4000000 (a level curve counts 62500 per position, an intersection 8 × resolution²).'
+        }
+    ]);
+    // 64 level curves in all fit: on both a level counts twice; a list counts its heights.
+    assert.equal(norm({ objects: [...two, ...levels(1, 64, 'surface')] }).ok, true);
+    assert.equal(norm({ objects: [...two, ...levels(2, 16, 'both')] }).ok, true);
+    assert.equal(norm({ objects: [...two, ...levels(1, 33, 'both')] }).ok, false);
+    const heights = Array.from({ length: 33 }, (_, k) => k / 10);
+    assert.equal(norm({ objects: [...two, { type: 'levels', of: 'S', levels: heights, on: 'both' }] }).ok, false);
+    assert.equal(norm({ objects: [...two, { type: 'levels', of: 'S', levels: heights.slice(1), on: 'both' }] }).ok, true);
+    // Intersections: 8 · resolution² each (default 160).
+    const cuts = (n, extra = {}) => Array.from({ length: n }, () => ({ type: 'intersection', of: ['S', 'T'], ...extra }));
+    assert.equal(norm({ objects: [...two, ...cuts(8, { resolution: 250 })] }).ok, true);
+    assert.equal(norm({ objects: [...two, ...cuts(9, { resolution: 250 })] }).ok, false);
+    r = norm({ objects: [...two, ...cuts(19)] });
+    assert.equal(r.ok, true);
+    assert.equal(r.spec.cost.contour, 19 * 8 * 160 ** 2);
+    assert.equal(norm({ objects: [...two, ...cuts(20)] }).ok, false);
+});
+
+// SEC-6 / SCENE-12: '__proto__' passed the id pattern; answer(), inspect() and shared links keyed by
+// id lost the object ('constructor' and 'prototype' are dropped by share.js).
+test('ids start with a letter and are not __proto__, constructor or prototype', () => {
+    for (const id of ['__proto__', '_a', '-a', '1a']) {
+        const r = norm({ objects: [{ id, type: 'point', at: [0, 0, 0] }] });
+        assert.deepEqual(r.errors, [{ path: 'objects[0].id', message: 'Use an id of letters, digits, _ and -, starting with a letter.' }], id);
+    }
+    for (const id of ['constructor', 'prototype']) {
+        const r = norm({ objects: [graph, { id, type: 'point', at: { on: 'S', uv: [0, 0] } }] });
+        assert.deepEqual(r.errors, [{ path: 'objects[1].id', message: 'The id “' + id + '” is reserved. Use another id.' }], id);
+    }
+    for (const id of ['a_b-1', 'toString', 'hasOwnProperty', 'P'])
+        assert.equal(norm({ objects: [{ id, type: 'point', at: [0, 0, 0] }] }).ok, true, id);
+});
+
+// SCENE-9: the locale pattern accepted tags that Intl rejects, and the number format then threw.
+test('locale: a language tag that Intl accepts', () => {
+    for (const locale of ['en-US-US', 'en-abcd-abcd', 'de-1996-1996', 'en-01', 'zh-Hant-TW-x1', 'en-Latn-Latn', 'en-x1', 'EN', 'en_US']) {
+        const r = norm({ locale, objects: [graph] });
+        assert.deepEqual(r.errors, [{ path: 'locale', message: 'Use a language tag such as en or nb.' }], locale);
+    }
+    for (const locale of ['en', 'nb', 'nb-NO', 'en-GB', 'zh-Hant-TW', 'de-CH-1996']) {
+        const r = norm({ locale, objects: [graph] });
+        assert.equal(r.ok, true, locale);
+        assert.equal(r.spec.locale, locale);
+        assert.doesNotThrow(() => new Intl.NumberFormat(locale), locale);
+    }
+});
+
+// SCENE-10: numbers in expression fields went through String(), so 5e-7 was parsed as 5·e − 7.
+test('a number in an expression field is its value, also in exponent notation', () => {
+    for (const value of [5e-7, 1e-7, -3.5e-9, 2e21, 1.5e300, 0, -2, 0.25]) {
+        const r = norm({ objects: [{ type: 'graph', z: value }, { type: 'curve', x: value, y: 't', z: 't', t: [0, 1] }] });
+        assert.equal(r.ok, true, String(value));
+        const [S, C] = r.spec.objects;
+        assert.equal(S.z.f(0.3, 0.7), value, String(value));
+        assert.equal(S.z.text, String(value));
+        assert.deepEqual(S.z.uses, []);
+        assert.equal(C.x.f(0.5), value, String(value));
+    }
+    for (const bad of [NaN, Infinity]) assert.deepEqual(paths(norm({ objects: [{ type: 'graph', z: bad }] })), ['objects[0].z']);
+});
+
+// TEST-10: the parser's 256-character cap reaches spec authors with the field's path.
+test('an expression longer than 256 characters is reported at its path', () => {
+    const at256 = 'x+'.repeat(127) + 'xy',
+        at257 = 'x+'.repeat(128) + 'x';
+    assert.equal(norm({ objects: [{ type: 'graph', z: at256 }] }).ok, true);
+    assert.deepEqual(norm({ objects: [{ type: 'graph', z: at257 }] }).errors, [{ path: 'objects[0].z', message: 'Use up to 256 characters.' }]);
+});

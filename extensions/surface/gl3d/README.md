@@ -47,7 +47,9 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 | `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
 
 Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
-`projectScreenCoords` (a GPU pick, falling back to the core minimiser), `remove()`.
+`projectScreenCoords` (a GPU pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
+this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
+SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
 
 `uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
 `'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests use it: a curve on
@@ -126,7 +128,10 @@ One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`,
 `released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
 `board.triggerEventHandlers`. The context is created on first intersection with the viewport, at most
 6 per window (`GLBudget`), released offscreen with a snapshot, restored after loss, and covered by the SVG
-export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives` and `Uint16` indices.
+export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives`, and uploads indices
+as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
+`OES_element_index_uint`. A layer destroys itself when its board is freed (`JXG.JSXGraph.freeBoard` deletes
+`board.renderer`); it does not consult `globalThis.JXG`, which a second `jsxgraphcore.js` loaded later replaces.
 A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
 it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again (without it the layer falls
 back to its SVG wireframe).
@@ -166,4 +171,15 @@ restored to 1 with one more render, so the final picture and the final picks are
 `projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests, seam-aware uv test),
 `mesh.js` (sampling, seam detection), `contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads),
 `colors.js` and `ticks.js` (nice ranges and ticks) are pure and tested in Node.
-`programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements.
+`programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
+namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
+`support.js` holds the browser baseline (below).
+
+## Browser support
+
+Nothing is transpiled (`config/webpack.config.surface.js`, target `es2022`). `jsxgraph-gl3d.js` needs ES2021
+syntax (`??=`); `jsxgraph-surface.js` also needs the ES2022 built-ins `Object.hasOwn` and `Array.prototype.at`
+and `structuredClone`: Safari 15.4, Chrome 98, Edge 98, Firefox 94 or newer. A browser that cannot parse a
+bundle runs none of it. One that parses it but lacks a built-in gets, from every function that
+`jsxgraph-surface.js` exports, the error "This browser is too old for this interactive figure. Please use …",
+which a mount also shows in its root as `.sx-error[role=alert]`.

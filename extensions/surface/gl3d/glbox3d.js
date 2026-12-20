@@ -14,7 +14,16 @@
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
 // equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
 import { GLLayer } from './layer.js';
-import { viewContext, screenOf, userOf, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
+import {
+    viewContext,
+    screenOf,
+    userOf,
+    ensureOptions,
+    defineElement,
+    construct3D,
+    child2D,
+    setOwnAttributes
+} from './view-ext.js';
 import { rgb01 } from './glsurface3d.js';
 
 export const GLBOX_DEFAULTS = {
@@ -34,6 +43,19 @@ export const GLBOX_DEFAULTS = {
 };
 
 let GLBox3D = null;
+
+// The keys setAttribute keeps on the 3D element (V3D-4): the hook curve has no walls, floor, grid
+// or gridLines, and reads its colours and widths from the 3D element through functions.
+const OWN_KEYS = new Set([
+    'walls',
+    'floor',
+    'grid',
+    'gridlines',
+    'strokecolor',
+    'strokewidth',
+    'fillcolor',
+    'fillopacity'
+]);
 
 /** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
@@ -127,10 +149,12 @@ export function boxMesh(view, sel, n, lines3 = null) {
         for (const x of L[0]) seg([x, Y, z0], [x, Y, z1]);
         for (const z of L[2]) seg([x0, Y, z], [x1, Y, z]);
     }
+    // Uint16 indices when they fit: WebGL 1 needs OES_element_index_uint for Uint32 (GLRT-6).
+    const Index = pos.length / 3 <= 65536 ? Uint16Array : Uint32Array;
     return {
         positions: Float32Array.from(pos),
-        indices: Uint32Array.from(lines),
-        triangles: Uint32Array.from(tris),
+        indices: Index.from(lines),
+        triangles: Index.from(tris),
         outlines,
         segments
     };
@@ -235,6 +259,11 @@ export function registerGLBox(JXG) {
         updateRenderer() {
             this.needsUpdate = false;
             return this;
+        },
+
+        /** As GeometryElement3D.setAttribute, but the glbox3d keys stay on the 3D element. */
+        setAttribute(...args) {
+            return setOwnAttributes(JXG, this, args, OWN_KEYS);
         },
 
         remove() {

@@ -1,6 +1,8 @@
 // Board helper shared by the contour map, the profile, the time lessons and the
-// 3D panel (C10). Owner WP5. It imports nothing: jsxgraph-time.js carries it
-// without any surface code (B3), and it reads JXG only when called.
+// 3D panel (C10). Owner WP5. It imports only gl3d/namespace.js (no surface code):
+// jsxgraph-time.js carries it without any surface code (B3), and it reads JXG only
+// when called, from the namespace the bundle bound (GLRT-4).
+import { namespace } from './gl3d/namespace.js';
 
 /**
  * The first id `linked-jxg-N` free in the node's document (A10.4). The surface
@@ -22,7 +24,7 @@ function freeId(node) {
  * node is resized. Returns {b, destroy(), refit()}.
  */
 export function board(node, box, attrs = {}) {
-    const { JXG } = globalThis;
+    const JXG = namespace();
     const fit = typeof box === 'function' ? box : () => box;
     node.id = freeId(node);
     const b = JXG.JSXGraph.initBoard(node, {

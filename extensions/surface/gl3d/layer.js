@@ -368,9 +368,11 @@ export class GLLayer {
         }
     }
 
+    // JXG.JSXGraph.freeBoard deletes board.renderer before the observers run. Not JXG.boards:
+    // a second jsxgraphcore.js loaded later replaces globalThis.JXG with an empty boards map,
+    // and every layer would destroy itself on its next mutation or scroll (GLRT-4).
     _boardAlive() {
-        const JXG = globalThis.JXG;
-        return !this.destroyed && !!this.board.renderer && (!JXG || !JXG.boards || JXG.boards[this.board.id] === this.board);
+        return !this.destroyed && !!this.board.renderer;
     }
 
     // Redraws dependants (glsurface3d switches between GL and its CPU wireframe on mode changes).

@@ -1,6 +1,6 @@
 // Shared pieces of the SurfaceScene object types (scene-objects/index.js). Import-safe and pure
 // except where a function receives the view.
-import { detectWrap } from '../gl3d/mesh.js';
+import { detectWrap, MAX_STEPS } from '../gl3d/mesh.js';
 
 /** Sample count per axis of the auto box (scene.js autoBox). */
 export const BOUNDS_N = 48;
@@ -100,8 +100,13 @@ export function uvWrapOf(def, o, ctx) {
     return detectWrap(def.map(o, ctx), ur, vr);
 }
 
+/** Cells of a full-resolution surface grid (MAX_STEPS² cells, (MAX_STEPS + 1)² vertices). */
+export const FULL_CELLS = MAX_STEPS * MAX_STEPS;
+
 /** Surface hooks shared by every glsurface3d-backed type (graph, parametric, …). */
 export const surfaceHooks = {
+    // At full resolution, which the resolution control and shared links can set (scene-spec.js BUDGET).
+    cost: () => ({ vertices: (MAX_STEPS + 1) ** 2 }),
     setResolution(el, o, n) {
         el.setAttribute({ resolution: n });
     },

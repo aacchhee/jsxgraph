@@ -19,6 +19,7 @@ const MAX_DEPTH = 6,
 const PREFIX = 'sx.';
 const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const dropForbidden = (key, value) => (FORBIDDEN.has(key) ? undefined : value);
 
 function toBase64url(bytes) {
     let bin = '';
@@ -35,8 +36,10 @@ function fromBase64url(text) {
 
 /**
  * The payload of a state: JSON with numbers rounded to 6 significant digits (non-finite numbers
- * dropped), UTF-8, base64url without padding.
- * @throws {Error} 'share: state too large' past MAX_PAYLOAD characters
+ * dropped), UTF-8, base64url without padding. The payload of a {v: SHARE_VERSION, …} state always
+ * decodes (decodeState).
+ * @throws {Error} 'share: state too large' past MAX_PAYLOAD characters or decodeState's limits
+ *   (nesting, keys, string lengths)
  */
 export function encodeState(state) {
     const json = JSON.stringify(state, (key, value) => {
@@ -45,7 +48,8 @@ export function encodeState(state) {
     });
     if (typeof json !== 'string') throw Error('share: state is not JSON');
     const payload = toBase64url(new TextEncoder().encode(json));
-    if (payload.length > MAX_PAYLOAD) throw Error('share: state too large');
+    // The reader's limits too: a link it rejects would open another figure (SEC-4).
+    if (payload.length > MAX_PAYLOAD || !withinLimits(JSON.parse(json, dropForbidden))) throw Error('share: state too large');
     return payload;
 }
 
@@ -71,7 +75,7 @@ export function decodeState(payload) {
     if (typeof payload !== 'string' || !payload || payload.length > MAX_PAYLOAD || !PAYLOAD.test(payload)) return null;
     try {
         const json = new TextDecoder('utf-8', { fatal: true }).decode(fromBase64url(payload));
-        const state = JSON.parse(json, (key, value) => (FORBIDDEN.has(key) ? undefined : value));
+        const state = JSON.parse(json, dropForbidden);
         if (!isPlain(state) || state.v !== SHARE_VERSION || !withinLimits(state)) return null;
         return state;
     } catch {

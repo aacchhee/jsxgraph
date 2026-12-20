@@ -217,3 +217,47 @@ test('attachShare: an encode error removes the entry and warns once', async (t) 
     assert.equal(warn.mock.callCount(), 1);
     s.detach();
 });
+
+// SEC-4: encodeState checked only the payload length while decodeState also counts keys (≤ 256, spec
+// included), depth and string lengths. A custom spec of 28 curves was written to the link and
+// copied, but the link opened the default scene.
+test('every payload encodeState returns decodes; past the reader limits it throws', () => {
+    const curve = (k) => ({ id: 'c' + k, type: 'curve', x: 't', y: '0', z: '0', t: [0, 1], color: 'red', width: 2, dash: false });
+    const custom = { v: 1, k: 'scene', cam: { azimuth: 1 }, spec: { objects: Array.from({ length: 28 }, (_, k) => curve(k)) } };
+    const json = JSON.stringify(custom);
+    assert.ok(b64(json).length <= MAX_PAYLOAD, 'short enough for the payload limit');
+    assert.equal(decodeState(b64(json)), null, 'more than 256 keys');
+    assert.throws(() => encodeState(custom), { message: 'share: state too large' });
+    const deep = (n) => (n ? { a: deep(n - 1) } : 1);
+    for (const state of [
+        { v: 1, x: deep(6) },
+        { v: 1, ...Object.fromEntries(Array.from({ length: 256 }, (_, i) => ['k' + i, i])) },
+        { v: 1, k: 'x'.repeat(513) }
+    ])
+        assert.throws(() => encodeState(state), { message: 'share: state too large' });
+    // Round trip at the limits and below them.
+    for (const state of [
+        { v: 1, x: deep(5) },
+        { v: 1, ...Object.fromEntries(Array.from({ length: 255 }, (_, i) => ['k' + i, i])) },
+        { v: 1, k: 'x'.repeat(512), spec: { note: 'y'.repeat(900) } },
+        { ...custom, spec: { objects: custom.spec.objects.slice(0, 20) } }
+    ])
+        assert.notEqual(decodeState(encodeState(state)), null, JSON.stringify(state).slice(0, 60));
+    // A dropped key (decodeState removes __proto__, constructor and prototype) still round-trips.
+    assert.deepEqual(decodeState(encodeState({ v: 1, pts: { constructor: [1, 2], P: [3, 4] } })), { v: 1, pts: { P: [3, 4] } });
+});
+
+test('attachShare: a state past the key limit is not shared: link() is empty and onError is told', (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const page = fakePage('#a');
+    const h = fakeHandle(),
+        errors = [];
+    const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['k' + i, 1]));
+    h.shareState = () => ({ v: 1, k: 'scene', spec: { labels: many } });
+    const s = attachShare(h, { key: 'custom', initial: null, location: page.location, history: page.history, onError: (e) => errors.push(e) });
+    assert.equal(s.link(), '');
+    assert.equal(s.error()?.message, 'share: state too large');
+    assert.deepEqual(errors.map((e) => e.message), ['share: state too large']);
+    assert.equal(warn.mock.callCount(), 1);
+    s.detach();
+});

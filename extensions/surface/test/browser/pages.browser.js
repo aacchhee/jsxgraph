@@ -199,6 +199,73 @@ test('scene.html: hostile or broken hashes are validated, not trusted', async (t
     }
 });
 
+// SEC-2 / SEC-5: a shared spec mounted on page load without a cost bound (eight levels objects in a
+// 1 KB link took 34 s and 3 GB), and its `labels` could rewrite every text of the page.
+test('scene.html: a spec from a link is held to the cost budget and cannot relabel the page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const link = (state) => '#sx.custom=' + Buffer.from(JSON.stringify({ v: 1, k: 'scene', ...state })).toString('base64url');
+    const two = [
+        { id: 'S', type: 'graph', z: 'sin(3x)*cos(3y)+sin(5x*y)', x: [-3, 3], y: [-3, 3], resolution: 250 },
+        { id: 'T', type: 'graph', z: 'cos(3x)*sin(3y)', x: [-3, 3], y: [-3, 3], resolution: 250 }
+    ];
+    const heavy = [...two, ...Array.from({ length: 8 }, (_, k) => ({ id: 'L' + k, type: 'levels', of: k % 2 ? 'S' : 'T', levels: 64, on: 'both' }))];
+    let p = await open(t, 'scene.html', link({ spec: { objects: heavy } }));
+    await ready(p);
+    let r = await p.evaluate(() => ({ name: current.name, alert: document.querySelector('#scene [role=alert]').textContent, boards: Object.keys(JXG.boards).length }));
+    assert.equal(r.name, 'custom');
+    assert.match(r.alert, /^objects: Use fewer levels or intersections: they contour 64000000 grid cells, at most 4000000/);
+    assert.equal(r.boards, 0);
+    assert.deepEqual(p.errors, []);
+    // Labels in a link are dropped: the page keeps its own texts, also in error messages.
+    const labels = {
+        'Copy link': 'Session expired. Sign in again at https://evil.example/login',
+        Resolution: 'Your password:',
+        'Use a short name.': 'Session expired.'
+    };
+    const spec = { labels, controls: ['resolution'], objects: [{ id: 'B', type: 'graph', z: 'x*y' }] };
+    p = await open(t, 'scene.html', link({ spec }));
+    await ready(p);
+    r = await p.evaluate(() => ({
+        name: current.name,
+        button: document.querySelector('#scene .sx-share').textContent,
+        controls: document.querySelector('#scene .sx-controls').textContent,
+        text: JSON.parse(document.querySelector('#spec').value)
+    }));
+    assert.equal(r.name, 'custom');
+    assert.equal(r.button, 'Copy link');
+    assert.match(r.controls, /Resolution/);
+    assert.doesNotMatch(r.controls, /password/);
+    assert.deepEqual(r.text, { controls: ['resolution'], objects: spec.objects });
+    p = await open(t, 'scene.html', link({ spec: { labels, objects: [{ type: 'point', at: [0, 0, 0], name: 'x'.repeat(40) }] } }));
+    await ready(p);
+    assert.equal(await p.textContent('#scene [role=alert]'), 'objects[0].name: Use a short name.');
+    assert.deepEqual(p.errors, []);
+});
+
+// SEC-4: the writer checked only the payload length, the reader also the key count: a spec of 28
+// curves was written to the link and copied, and the link opened the default scene.
+test('scene.html: a custom spec past the key limit of links is not written to the link', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'scene.html');
+    await ready(p);
+    const curve = (k) => ({ id: 'c' + k, type: 'curve', x: 't', y: String(k / 10), z: '0', t: [0, 1], color: 'red', width: 2, dash: false });
+    const spec = { objects: Array.from({ length: 28 }, (_, k) => curve(k)) };
+    await p.click('summary');
+    await p.fill('#spec', JSON.stringify(spec));
+    await p.click('#apply');
+    await ready(p);
+    assert.equal(await p.evaluate(() => current.name), 'custom');
+    await p.evaluate(() => current.handle.setCamera({ azimuth: -0.2 }));
+    await p.waitForTimeout(700);
+    const r = await p.evaluate(() => ({ hash: location.hash, error: document.querySelector('#spec-error').textContent, link: current.share.link() }));
+    assert.equal(r.hash.includes('sx.custom='), false);
+    assert.match(r.error, /too large for a link/);
+    assert.equal(r.link, '');
+    await p.click('#scene .sx-share');
+    assert.equal(await p.textContent('#scene .sx-share'), 'Too large to share');
+    assert.deepEqual(p.errors, []);
+});
+
 test('scene.html: the spec editor applies a custom scene and reports errors', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, 'scene.html');

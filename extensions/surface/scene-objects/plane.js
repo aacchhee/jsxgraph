@@ -95,6 +95,11 @@ export default {
     ...surfaceHooks,
     // A plane keeps its own resolution (it is flat).
     setResolution() {},
+    // Its own resolution; by default [2, 8·edges] of a cut polygon of at most 6 edges.
+    cost(o) {
+        const [nu, nv] = Array.isArray(o.resolution) ? o.resolution : typeof o.resolution === 'number' ? [o.resolution, o.resolution] : [2, 48];
+        return { vertices: (nu + 1) * (nv + 1) };
+    },
     inspect(el, o, ctx) {
         const polygon = planePolygon(o, boxOf(ctx));
         return {

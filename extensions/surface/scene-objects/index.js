@@ -35,6 +35,12 @@
 //                                 surface objects before this one in the spec}.
 //   bounds?(o, add, ctx)          pure. Calls add([x, y, z]) for samples of the object (the auto
 //                                 box); ctx = {N: 48, extend(k, lo, hi)} (extend widens axis k).
+//   cost?(o) → {vertices?, contour?}
+//                                 pure. The most work the object can cause, summed against the
+//                                 spec budget (scene-spec.js BUDGET): mesh vertices (surfaces at
+//                                 full resolution, which the resolution control and shared links
+//                                 can set) and grid cells contoured (levels, intersections). A type
+//                                 whose work grows with its fields must have it; default none.
 //   build(o, ctx) → element|null  creates the View3D element(s). ctx (SceneContext):
 //                                 {view, board, JXG, G (JXG.GL3D), element(id) → element|null,
 //                                  spec(id) → compiled object, zClip (current scene clip),

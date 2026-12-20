@@ -18,7 +18,17 @@ import { GLLayer } from './layer.js';
 import { sampleGraph, sampleParametric, fromGrid, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
-import { viewContext, classify, screenOf, ensureOptions, defineElement, construct3D, child2D, xyzOf } from './view-ext.js';
+import {
+    viewContext,
+    classify,
+    screenOf,
+    ensureOptions,
+    defineElement,
+    construct3D,
+    child2D,
+    xyzOf,
+    setOwnAttributes
+} from './view-ext.js';
 import { attrValue, withoutKeys, runsToUser } from './occlusion.js';
 
 export const GLSURFACE_DEFAULTS = {
@@ -46,6 +56,22 @@ export const GLSURFACE_DEFAULTS = {
     fixed: true,
     needsRegularUpdate: true
 };
+
+// The keys setAttribute keeps on the 3D element: its hook curve has none of them (V3D-4).
+const OWN_KEYS = new Set([
+    'resolution',
+    'colormap',
+    'colorrange',
+    'backcolor',
+    'seam',
+    'fillopacity',
+    'zclip',
+    'wire',
+    'lighting',
+    'occluder',
+    'polygonoffset',
+    'wireframe'
+]);
 
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
@@ -518,6 +544,14 @@ export function registerGLSurface(JXG) {
         updateRenderer() {
             this.needsUpdate = false;
             return this;
+        },
+
+        /**
+         * As GeometryElement3D.setAttribute, but the glsurface3d keys (resolution, colorMap,
+         * zClip, ...) stay on the 3D element: forwarded to the hook curve, each would warn.
+         */
+        setAttribute(...args) {
+            return setOwnAttributes(JXG, this, args, OWN_KEYS);
         },
 
         /** Leaves the GL layer; the last drawable destroys it. */

@@ -9,6 +9,7 @@
 // buffer through view.pick / view.isOccluded, so a tap selects exactly what the GPU drew (B11).
 import { board as makeBoard, batched } from './boards.js';
 import { BOX_ASPECT } from './state.js';
+import { namespace } from './gl3d/namespace.js';
 
 const LINE_KEYS = [
     'road',
@@ -53,7 +54,8 @@ const finite = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && N
  * are left to it. Returns a function that removes the listener.
  */
 export function orbitKeys(el, view, { zoom = null, onChange = null, signal } = {}) {
-    const G = globalThis.JXG.GL3D;
+    // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
+    const G = namespace().GL3D;
     function keydown(e) {
         const modified = e.ctrlKey || e.metaKey || e.altKey;
         if (e.key === 'PageUp' || e.key === 'PageDown') {
@@ -120,8 +122,7 @@ export function createSurfacePanel(
     el,
     { select, visibility, fmt = String, movable = false, domain, camera = {}, onCamera = null } = {}
 ) {
-    const JXG = globalThis.JXG,
-        G = JXG.GL3D;
+    const G = namespace().GL3D;
     const [[a, b], [c, d]] = domain || [
         [-2, 2],
         [-2, 2]

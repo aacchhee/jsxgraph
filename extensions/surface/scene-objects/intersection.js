@@ -146,6 +146,9 @@ export default {
             resolution
         };
     },
+    // Sampling both surfaces on the resolution² grid, contouring and the Newton steps cost about
+    // eight level curves' contouring per cell (measured in Chromium).
+    cost: (o) => ({ contour: 8 * o.resolution * o.resolution }),
     build(o, ctx) {
         // cap: the scene's play resolution while a parameter it depends on plays (lower hook).
         const state = { key: null, rev: 0, o, cap: null, value: { path: [], F: null, G: null } };

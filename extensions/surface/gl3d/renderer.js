@@ -130,12 +130,11 @@ export function createRenderer(gl, caps = {}) {
         return b;
     }
 
+    // Uint16 whenever the indices fit, so WebGL 1 without OES_element_index_uint draws any mesh of
+    // at most 65536 vertices, a Uint32Array one included (GLRT-6).
     function indexData(indices) {
         if (indices instanceof Uint16Array) return { data: indices, type: gl.UNSIGNED_SHORT };
-        if (indices instanceof Uint32Array) {
-            if (!uint32) throw Error('GL3D: 32-bit indices need WebGL2 or OES_element_index_uint');
-            return { data: indices, type: gl.UNSIGNED_INT };
-        }
+        if (indices instanceof Uint32Array && uint32) return { data: indices, type: gl.UNSIGNED_INT };
         let max = 0;
         for (const i of indices) if (i > max) max = i;
         if (max < 65536) return { data: Uint16Array.from(indices), type: gl.UNSIGNED_SHORT };

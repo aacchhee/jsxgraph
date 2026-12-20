@@ -1,8 +1,9 @@
 // Upstream candidate: installs JXG.GL3D (C8). Owner WP3.
 //
 // install(JXG) is idempotent: a second call (or a second bundle on the same page) returns the
-// JXG.GL3D that is already there and changes nothing. Nothing in this module or the modules it
-// imports touches JXG, window or document at import time (A1).
+// JXG.GL3D that is already there and changes nothing in JXG. Every call binds JXG as this
+// bundle's namespace (namespace.js, GLRT-4). Nothing in this module or the modules it imports
+// touches JXG, window or document at import time (A1).
 //
 // Install steps (C8): 1. defaults in JXG.Options; 2. registerElement for glsurface3d, glbox3d,
 // polyline3d, contour3d, arrow3d; 3. View3D methods (??=); 4. boxAspect wrappers; 5. creator
@@ -23,6 +24,7 @@ import { registerPolyline, POLYLINE_DEFAULTS } from './polyline3d.js';
 import { registerContour, CONTOUR_DEFAULTS } from './contour3d.js';
 import { registerArrow, ARROW_DEFAULTS } from './arrow3d.js';
 import { createBoxAxes } from './axes3d.js';
+import { bindNamespace } from './namespace.js';
 
 export const VERSION = '0.1.0';
 
@@ -49,6 +51,8 @@ function installDefaults(JXG) {
  */
 export function install(JXG) {
     if (!JXG) throw Error('GL3D: install(JXG) needs the JSXGraph namespace');
+    // Later mounts use this namespace, even after another core replaced globalThis.JXG (GLRT-4).
+    bindNamespace(JXG);
     if (JXG.GL3D && typeof JXG.GL3D.install === 'function' && JXG.GL3D.version) return JXG.GL3D;
     if (!JXG.View3D || !JXG.GeometryElement3D) throw Error('GL3D: this JSXGraph build has no 3D support');
     installDefaults(JXG);

@@ -2,7 +2,7 @@
 // the floor of the box or both. Floor copies fade where the surface hides them.
 //   {id, type: 'levels', of: 'surfaceId', levels: 12 | [z1, z2, …], on: 'surface' | 'floor' | 'both',
 //    color: 'ramp' | css}
-import { COLORS } from './common.js';
+import { COLORS, FULL_CELLS } from './common.js';
 
 export default {
     type: 'levels',
@@ -28,6 +28,11 @@ export default {
             else on = o.on;
         }
         return { of: o.of, levels, on, color: v.color(o.color, path + '.color', COLORS.levels, { ramp: true }) };
+    },
+    // Each level contours its surface's grid, at full resolution at most, once per position drawn.
+    cost(o) {
+        const count = Array.isArray(o.levels) ? o.levels.length : o.levels;
+        return { contour: count * (o.on === 'both' ? 2 : 1) * FULL_CELLS };
     },
     build(o, ctx) {
         return ctx.view.create('contour3d', [ctx.element(o.of)], {

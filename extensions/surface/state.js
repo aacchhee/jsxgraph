@@ -159,8 +159,10 @@ export function normalizeConstraint(o) {
     return { g: o.g, c, cRange, label: o.label ?? null, snap: o.snap !== false };
 }
 
+// Own keys only: an author string such as 'toString' or 'constructor' (an example name, a
+// slider label) must not read Object.prototype.
 export function translator(labels = {}) {
-    return (s) => (labels && labels[s]) || s;
+    return (s) => (labels && Object.hasOwn(labels, s) && labels[s]) || s;
 }
 
 export function createState(opts) {

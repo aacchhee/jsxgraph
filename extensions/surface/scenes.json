@@ -96,7 +96,12 @@
       "Monkey saddle": "Apesadel",
       "Flat bowl": "Flat skål",
       "Fold family": "Foldefamilie",
-      "Too large to share": "For stor til å deles"
+      "Too large to share": "For stor til å deles",
+      "Signal · t": "Signal · t",
+      "Shifted signal · t − a": "Forskjøvet signal · t − a",
+      "Voltage · V(t)": "Spenning · V(t)",
+      "Phase · (V, I)": "Fasediagram · (V, I)",
+      "Signals": "Signaler"
     }
   },
   "scenes": {
@@ -321,7 +326,12 @@
         "Signal · t",
         "Shifted signal · t − a"
       ],
-      "description": "For a ≤ t < 4 the signals are t and t − a. Both are zero outside this interval. The left endpoint belongs to the rising segment and the right endpoint to the zero segment."
+      "description": "For a ≤ t < 4 the signals are t and t − a. Both are zero outside this interval. The left endpoint belongs to the rising segment and the right endpoint to the zero segment.",
+      "i18n": {
+        "nb": {
+          "description": "For a ≤ t < 4 er signalene t og t − a. Utenfor dette intervallet er begge null. Det venstre endepunktet hører til det stigende stykket, og det høyre endepunktet til nullstykket."
+        }
+      }
     },
     "circuit": {
       "module": "time",
@@ -333,7 +343,12 @@
         "Voltage · V(t)",
         "Phase · (V, I)"
       ],
-      "description": "The voltage trace and phase plot share t between 0 and 2π. V = 5 − 5 exp(−t)(sin t + cos t) and I = 10 exp(−t) sin t. Both start at zero."
+      "description": "The voltage trace and phase plot share t between 0 and 2π. V = 5 − 5 exp(−t)(sin t + cos t) and I = 10 exp(−t) sin t. Both start at zero.",
+      "i18n": {
+        "nb": {
+          "description": "Spenningskurven og fasediagrammet har felles t mellom 0 og 2π. V = 5 − 5 exp(−t)(sin t + cos t) og I = 10 exp(−t) sin t. Begge starter i null."
+        }
+      }
     }
   }
 }

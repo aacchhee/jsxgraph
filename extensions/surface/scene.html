@@ -139,7 +139,8 @@ document.querySelector('#apply').onclick = () => {
 };
 
 // On load: the first sx.<key> entry whose key is a preset name or 'custom'. Every field is
-// validated again: the spec by normalizeSpec when it mounts, the state by applyShareState.
+// validated again: the spec by normalizeSpec when it mounts (with its cost budget), the state by
+// applyShareState. A link's spec has no `labels`: they could replace any text of the page.
 function restore() {
     for (const part of location.hash.replace(/^#/, '').split('&')) {
         const m = /^sx\.([a-z0-9][a-z0-9-]{0,31})=/.exec(part);
@@ -147,8 +148,9 @@ function restore() {
         const state = SurfaceShare.decode(SurfaceShare.read(location.hash, m[1]));
         if (!state) continue;
         if (m[1] !== 'custom') return mountPreset(m[1], state);
-        const spec = state.spec;
-        if (!spec || typeof spec !== 'object' || Array.isArray(spec)) continue;
+        if (!state.spec || typeof state.spec !== 'object' || Array.isArray(state.spec)) continue;
+        const spec = { ...state.spec };
+        delete spec.labels;
         text.value = JSON.stringify(spec, null, 2);
         document.querySelector('#editor').open = true;
         return mountCustom(spec, state);

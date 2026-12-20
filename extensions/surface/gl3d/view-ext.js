@@ -456,6 +456,35 @@ export function defineElement(JXG, Ctor, proto) {
     return Ctor;
 }
 
+/**
+ * setAttribute of a 3D element whose element2D is a hook curve (V3D-4). GeometryElement3D's
+ * setAttribute forwards the whole attribute object to element2D once per key, so a call with
+ * n keys warns n times for each key the curve does not have, and each forward updates the
+ * board. Keys in `own` (a Set of lower-case names) are set on the 3D element only; the others
+ * take the core path. As after any setAttribute, the board is updated (once).
+ */
+export function setOwnAttributes(JXG, el, args, own) {
+    const mine = {},
+        rest = {};
+    for (const arg of args) {
+        let entries = [];
+        if (typeof arg === 'string') {
+            const pair = arg.split(':');
+            entries = [[pair[0].trim(), (pair[1] ?? '').trim()]];
+        } else if (Array.isArray(arg)) entries = [arg];
+        else if (arg && typeof arg === 'object') entries = Object.entries(arg);
+        for (const [k, v] of entries) {
+            const key = String(k).replace(/\s+/g, '').toLowerCase();
+            if (own.has(key)) mine[key] = v;
+            else rest[k] = v;
+        }
+    }
+    for (const key of Object.keys(mine)) el._set(key, mine[key]);
+    if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(el, rest);
+    else if (Object.keys(mine).length) el.board.update();
+    return el;
+}
+
 /** Base constructor body of a 3D element. */
 export function construct3D(JXG, el, view, attr, type, elType) {
     el.constructor(view.board, attr, type, JXG.OBJECT_CLASS_3D);

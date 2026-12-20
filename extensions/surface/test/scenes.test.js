@@ -123,6 +123,21 @@ test('titles belong to the time scenes', () => {
     for (const name of sceneNames) assert.equal(scenes[name].titles, undefined, name);
 });
 
+// CRIT-6: lang="nb" also translates the time scenes: their plot titles and the tr( literals of
+// time.js through labels.nb, their fallback through i18n.nb.description.
+test('labels.nb and i18n.nb cover the time scenes', () => {
+    const nb = data.labels.nb;
+    const used = literals(['time.js']);
+    assert.ok(used.has('Signals'), 'the scan finds Signals');
+    for (const key of [...used, ...timeScenes.flatMap((name) => scenes[name].titles)]) {
+        assert.ok(Object.hasOwn(nb, key), 'labels.nb lacks: ' + key);
+        assert.ok(nb[key].trim(), 'empty nb label: ' + key);
+    }
+    assert.equal(nb['Shifted signal · t − a'], 'Forskjøvet signal · t − a');
+    for (const name of timeScenes) assert.ok(scenes[name].i18n?.nb?.description?.trim(), name + ' needs i18n.nb.description');
+    assert.match(scenes.clock.i18n.nb.description, /^For a ≤ t < 4 er signalene t og t − a\./);
+});
+
 test('every horizontal label key is a literal of the explorer sources', () => {
     const sources = ['explorer.js', 'state.js', 'panel3d.js', 'surface.js']
         .filter((file) => existsSync(here(file)))

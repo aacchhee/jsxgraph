@@ -17,8 +17,20 @@ export const MAX_RESOLUTION = 250;
 export const MAX_OBJECTS = 32;
 // An explicit box range stays within ±MAX_BOX (larger values overflow View3D's grid and the ticks).
 export const MAX_BOX = 1e12;
+// The cost budget of a whole spec (SEC-2). Each object's own limits do not bound the sum, and a
+// shared link mounts its spec on page load (scene.html). Each type's `cost` hook gives the most
+// work its object can cause (scene-objects/index.js): `vertices` of its mesh, counted at full
+// resolution for every surface but a plane (the resolution control and shared links can raise
+// them to MAX_RESOLUTION), and `contour`, the grid cells contoured (a level curve on a full-
+// resolution surface 250² cells per position, an intersection 8·resolution²). The shipped scenes
+// use about a quarter of `vertices` at most and under a third of `contour`; at the limits a scene
+// loads in under 10 s in software WebGL (it took 34 s and 3 GB with eight 64-level objects).
+// Curves have a fixed sample count (361), so MAX_OBJECTS bounds them.
+export const BUDGET = Object.freeze({ vertices: 1000000, contour: 4000000 });
 const CAMERA = { azimuth: -0.55, elevation: 0.52, projection: 'parallel', trackball: true };
-const ID = /^[A-Za-z_][\w-]{0,63}$/;
+const ID = /^[A-Za-z][\w-]{0,63}$/;
+// Ids that a plain object cannot hold as a key, or that share.js drops (SEC-6).
+const RESERVED_IDS = new Set(['__proto__', 'constructor', 'prototype']);
 // CSS colours: names, hex, rgb()/hsl() forms. No url(), no expressions.
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]{1,60}\))$/i;
 
@@ -72,9 +84,10 @@ function validators({ parse, getters, errors }) {
         const out = value.map((v, k) => constant(v, path + '[' + k + ']'));
         return out.every((v) => v !== undefined) ? out : undefined;
     }
-    // A compiled expression in `variables` whose closure reads the parameters live.
+    // A compiled expression in `variables` whose closure reads the parameters live. A number is its
+    // own value: String() prints 5e-7 and 2e+21, which the grammar reads as 5·e − 7 (SCENE-10).
     function expression(value, variables, path) {
-        if (typeof value === 'number' && Number.isFinite(value)) value = String(value);
+        if (typeof value === 'number' && Number.isFinite(value)) return { f: () => value, text: String(value), source: String(value), uses: [] };
         if (typeof value !== 'string' || !value.trim())
             return fail(path, 'Use an expression in ' + variables.map((n) => GREEK[n] ?? n).join(' and ') + '.');
         try {
@@ -179,6 +192,9 @@ function compileObject(o, index, { v, track, fail }, { ids, surfaceIndex, lookup
     } else if (typeof id !== 'string' || !ID.test(id)) {
         fail(path + '.id', 'Use an id of letters, digits, _ and -, starting with a letter.');
         id = undefined;
+    } else if (RESERVED_IDS.has(id)) {
+        fail(path + '.id', 'The id “' + id + '” is reserved. Use another id.');
+        id = undefined;
     } else if (ids && ids.has(id)) {
         fail(path + '.id', 'The id “' + id + '” is used twice.');
         id = undefined;
@@ -201,6 +217,24 @@ function checkReferences(references, kindOf, fail) {
         const known = kindOf(id);
         if (known === undefined) fail(path, 'No object with id “' + id + '”.');
         else if (!known.includes(kind)) fail(path, 'The object “' + id + '” is not ' + (KIND_NAMES[kind] ?? 'a ' + kind) + '.');
+    }
+}
+
+// The summed `cost` of the compiled objects (BUDGET).
+function specCost(objects) {
+    const total = { vertices: 0, contour: 0 };
+    for (const o of objects) {
+        const c = objectType(o.type).cost?.(o) ?? {};
+        for (const k of Object.keys(total)) if (Number.isFinite(c[k])) total[k] += c[k];
+    }
+    return total;
+}
+
+function validLocale(tag) {
+    try {
+        return Intl.getCanonicalLocales(tag).length === 1;
+    } catch {
+        return false;
     }
 }
 
@@ -353,7 +387,8 @@ export function normalizeSpec(spec, { parse, values } = {}) {
     }
     let locale = 'en';
     if (spec.locale !== undefined) {
-        if (typeof spec.locale !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(spec.locale))
+        // The tag must also be one Intl accepts (en-US-US is not), or mount's number format throws (SCENE-9).
+        if (typeof spec.locale !== 'string' || !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(spec.locale) || !validLocale(spec.locale))
             fail('locale', 'Use a language tag such as en or nb.');
         else locale = spec.locale;
     }
@@ -366,6 +401,7 @@ export function normalizeSpec(spec, { parse, values } = {}) {
 
     // ------------------------------------------------------------------ objects
     const objects = [];
+    let cost = { vertices: 0, contour: 0 };
     if (!Array.isArray(spec.objects) || !spec.objects.length) fail('objects', 'Add at least one object.');
     else if (spec.objects.length > MAX_OBJECTS) fail('objects', 'Use at most ' + MAX_OBJECTS + ' objects.');
     else {
@@ -395,10 +431,25 @@ export function normalizeSpec(spec, { parse, values } = {}) {
             (id) => (ids.has(id) ? kindsOf(ids.get(id), compiled.get(id)) : undefined),
             fail
         );
+        cost = specCost(objects);
+        if (cost.vertices > BUDGET.vertices)
+            fail(
+                'objects',
+                'Use fewer surfaces: at full resolution (' + MAX_RESOLUTION + ' steps, a plane at its own) their meshes have ' +
+                    cost.vertices + ' vertices, at most ' + BUDGET.vertices + '.'
+            );
+        if (cost.contour > BUDGET.contour)
+            fail(
+                'objects',
+                'Use fewer levels or intersections: they contour ' + cost.contour + ' grid cells, at most ' + BUDGET.contour +
+                    ' (a level curve counts ' + MAX_RESOLUTION ** 2 + ' per position, an intersection 8 × resolution²).'
+            );
     }
 
     if (errors.length) return { ok: false, spec: null, errors };
     const out = { box, boxAspect, camera, resolution: sceneResolution, zClip, controls, locale, labels, params, objects };
     Object.defineProperty(out, 'scope', { value: scope });
+    // Not enumerable: the spec's cost against BUDGET.
+    Object.defineProperty(out, 'cost', { value: Object.freeze(cost) });
     return { ok: true, spec: out, errors };
 }

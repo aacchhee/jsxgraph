@@ -22,6 +22,7 @@ import { orbitKeys, quietDefaultAxes } from './panel3d.js';
 import { createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
+import { namespace } from './gl3d/namespace.js';
 
 const RESOLUTIONS = ['auto', 16, 32, 64, 96, 128, 192, 250];
 const ZOOM_MIN = 0.5,
@@ -103,7 +104,8 @@ function autoBox(s, compile) {
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
 export function mount(root, spec = {}) {
-    const JXG = globalThis.JXG,
+    // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
+    const JXG = namespace(),
         G = JXG.GL3D;
     root.explorer?.destroy?.();
     root.classList.add('sx', 'sx-scene');
@@ -113,7 +115,10 @@ export function mount(root, spec = {}) {
     root.replaceChildren(viewEl, controlsEl, errorEl);
 
     const result = normalizeSpec(spec, { parse });
-    const tr = translator(result.spec?.labels ?? (spec && typeof spec.labels === 'object' ? spec.labels : {}));
+    // A spec that fails elsewhere still translates its errors, but only with labels that are an
+    // object of strings, as normalizeSpec requires (SEC-5).
+    const raw = isPlain(spec) ? spec.labels : undefined,
+        tr = translator(result.spec?.labels ?? (isPlain(raw) && Object.values(raw).every((v) => typeof v === 'string') ? raw : {}));
     if (!result.ok) return failed(result.errors);
     // A throw while building (a limit the spec check cannot see, a bug in a type) frees what was
     // built and shows the error like a bad spec; the board, its observers and the GL layer would
@@ -307,6 +312,25 @@ export function mount(root, spec = {}) {
             if (destroyed) return;
             quietly(() => board.update());
         }
+        // Runs fn with board updates suspended, then updates once (nested calls: the outermost). Each
+        // setAttribute updates the board, with every occlusion test: a control over every surface or a
+        // shared state over every object would cost one full update per element (SEC-2).
+        let batching = 0,
+            wasSuspended = false;
+        function batch(fn) {
+            if (batching++ === 0) {
+                wasSuspended = board.isSuspendedUpdate;
+                board.suspendUpdate();
+            }
+            try {
+                return fn();
+            } finally {
+                if (--batching === 0 && !wasSuspended) {
+                    board.isSuspendedUpdate = false;
+                    refresh();
+                }
+            }
+        }
         // One coalesced board update (and GL render) in the next animation frame.
         function scheduleRefresh() {
             if (destroyed || frame) return;
@@ -425,35 +449,38 @@ export function mount(root, spec = {}) {
         }
         function onParams(names, source) {
             if (destroyed) return;
-            Object.assign(scope, params.values());
-            const changed = new Set(names);
-            let failure = null;
-            for (const id of order) {
-                if (!deps.get(id).some((n) => changed.has(n))) continue;
-                const r = compile(id);
-                if (!r.ok) {
-                    failure ??= r.errors[0];
-                    continue;
+            // One board update for every object that follows the parameters (batch, SEC-2).
+            batch(() => {
+                Object.assign(scope, params.values());
+                const changed = new Set(names);
+                let failure = null;
+                for (const id of order) {
+                    if (!deps.get(id).some((n) => changed.has(n))) continue;
+                    const r = compile(id);
+                    if (!r.ok) {
+                        failure ??= r.errors[0];
+                        continue;
+                    }
+                    const previous = specs.get(id),
+                        def = objectType(previous.type),
+                        el = elements.get(id);
+                    specs.set(id, r.object);
+                    // Also for a type that built no element (a readout-only object).
+                    if (def.update) {
+                        const next = def.update(el ?? null, r.object, ctx, previous);
+                        if (next && next !== el) elements.set(id, next);
+                    }
                 }
-                const previous = specs.get(id),
-                    def = objectType(previous.type),
-                    el = elements.get(id);
-                specs.set(id, r.object);
-                // Also for a type that built no element (a readout-only object).
-                if (def.update) {
-                    const next = def.update(el ?? null, r.object, ctx, previous);
-                    if (next && next !== el) elements.set(id, next);
+                if (failure) {
+                    errorEl.textContent = (failure.path ? failure.path + ': ' : '') + tr(failure.message);
+                    paramError = true;
+                } else if (paramError) {
+                    errorEl.textContent = '';
+                    paramError = false;
                 }
-            }
-            if (failure) {
-                errorEl.textContent = (failure.path ? failure.path + ': ' : '') + tr(failure.message);
-                paramError = true;
-            } else if (paramError) {
-                errorEl.textContent = '';
-                paramError = false;
-            }
-            if (source === 'play') lowResolution(changed);
-            refresh();
+                if (source === 'play') lowResolution(changed);
+                refresh();
+            });
             shareChanged();
         }
         params?.subscribe(onParams);
@@ -567,10 +594,11 @@ export function mount(root, spec = {}) {
             }
             resolution = n;
             resolutionSet = true;
-            restoreLowered();
-            each('setResolution', n);
+            batch(() => {
+                restoreLowered();
+                each('setResolution', n);
+            });
             if (resolutionInput) resolutionInput.value = String(n);
-            refresh();
             shareChanged();
         }
         function setZClip(z) {
@@ -582,9 +610,8 @@ export function mount(root, spec = {}) {
                 z = [lo, hi];
             } else if (z !== 'auto') z = false;
             zClip = z;
-            each('setZClip', z);
+            batch(() => each('setZClip', z));
             syncZClip?.();
-            refresh();
             shareChanged();
         }
         function applyOpacity(id, a) {
@@ -609,9 +636,10 @@ export function mount(root, spec = {}) {
             a = clamp(Number(a), 0, 1);
             if (!Number.isFinite(a)) return;
             sceneOpacity = a;
-            for (const o of s.objects) if (isSurface(o)) applyOpacity(o.id, a);
+            batch(() => {
+                for (const o of s.objects) if (isSurface(o)) applyOpacity(o.id, a);
+            });
             if (opacityInput) opacityInput.value = String(a);
-            refresh();
             shareChanged();
         }
         function setVisible(id, visible) {
@@ -627,7 +655,8 @@ export function mount(root, spec = {}) {
         // Objects whose type has `answer` (points) make up the answer.
         const pointIds = s.objects.filter((o) => objectType(o.type).answer).map((o) => o.id);
         function answer() {
-            const points = {};
+            // Null-prototype maps keyed by id: no id can reach Object.prototype (SEC-6).
+            const points = Object.create(null);
             for (const id of pointIds) points[id] = objectType(specs.get(id).type).answer(elements.get(id), specs.get(id));
             return { points };
         }
@@ -808,8 +837,8 @@ export function mount(root, spec = {}) {
         const gliders = () => pointIds.filter((id) => elements.get(id)?.slide);
         function shareState({ spec: withSpec = false } = {}) {
             const c = camera(),
-                pts = {},
-                vis = {};
+                pts = Object.create(null),
+                vis = Object.create(null);
             for (const id of gliders()) {
                 const pos = elements.get(id).position;
                 if (pos && pos.length === 2 && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) pts[id] = [pos[0], pos[1]];
@@ -846,7 +875,15 @@ export function mount(root, spec = {}) {
         board.on('update', () => {
             if (shareListeners.size) shareChanged();
         });
+        // The whole state in one board update (batch), then the answer the gliders now give.
         function applyShareState(state) {
+            if (destroyed) return applyState(state);
+            const result = batch(() => applyState(state));
+            // A shared state never counts as the user's answer.
+            last = JSON.stringify(answer());
+            return result;
+        }
+        function applyState(state) {
             const applied = [],
                 rejected = [];
             if (destroyed || !isPlain(state) || state.v !== 1 || state.k !== 'scene') return { ok: false, applied, rejected: ['k'] };
@@ -972,7 +1009,7 @@ export function mount(root, spec = {}) {
             return null;
         }
         function inspect() {
-            const objects = {};
+            const objects = Object.create(null);
             for (const [id, el] of elements) {
                 const o = specs.get(id),
                     info = {

@@ -47,10 +47,29 @@ function axis(b, to, name) {
     return a;
 }
 
+// attrs.lang (the Quarto block or document) selects the UI strings of scenes.json `labels` and
+// the number format, as for the surface lessons (CRIT-6). Other languages read English.
+function language(lang) {
+    const all = scenes.labels ?? {};
+    return typeof lang === 'string' &&
+        lang !== 'en' &&
+        Object.prototype.hasOwnProperty.call(all, lang)
+        ? { lang, labels: all[lang] }
+        : { lang: 'en', labels: {} };
+}
+
 export function mountTimeLesson(root, name, attrs = {}) {
     const clock = name === 'clock',
         end = clock ? 5 : 2 * Math.PI;
-    const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles;
+    const { lang, labels } = language(attrs.lang);
+    const tr = (s) => labels[s] || s;
+    const fixed = (v) =>
+        (+v.toFixed(2) || 0).toLocaleString(lang, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+            useGrouping: false
+        });
+    const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles.map(tr);
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
     const inputs = {};
@@ -82,9 +101,11 @@ export function mountTimeLesson(root, name, attrs = {}) {
         section.innerHTML = '<h3></h3><div class="sx-map"><div class="sx-board"></div></div>';
         section.firstChild.textContent = title;
         root.firstChild.append(section);
+        // The title also names the board for assistive technology (its aria-label, A11Y-10).
         const g = board(
             section.querySelector('.sx-board'),
-            clock ? [-1.2, 5.5, 5, -1] : [-1, 7, 7, -1.5]
+            clock ? [-1.2, 5.5, 5, -1] : [-1, 7, 7, -1.5],
+            { title }
         );
         const b = g.b;
         b.suspendUpdate();
@@ -120,14 +141,11 @@ export function mountTimeLesson(root, name, attrs = {}) {
     const live = document.createElement('output');
     root.lastChild.append(live);
     function draw() {
-        for (const el of Object.values(inputs)) el.nextSibling.value = (+el.value).toFixed(2);
+        for (const el of Object.values(inputs)) el.nextSibling.value = fixed(+el.value);
         for (const g of plots) g.b.update();
         const values = plots.map((_, i) => (clock ? signal(i) : xy(i, value('t'))[1]));
         live.value =
-            (clock ? 'Signals' : '(V, I)') +
-            ' = (' +
-            values.map((v) => v.toFixed(2)).join(', ') +
-            ')';
+            (clock ? tr('Signals') : '(V, I)') + ' = (' + values.map(fixed).join(', ') + ')';
     }
     draw();
     return {

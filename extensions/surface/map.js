@@ -5,6 +5,7 @@
 // teleports the nearer one under the pointer, then JSXGraph drags it
 // (teleport-then-drag). Selections are batched per animation frame.
 import { board, batched } from './boards.js';
+import { namespace } from './gl3d/namespace.js';
 import {
     contourLevels,
     contourStep,
@@ -117,7 +118,8 @@ export function createContourMap(
     el,
     { domain, fmt, tr = (s) => s, movable, snap = false, select, turn, dragging = null }
 ) {
-    const { JXG } = globalThis;
+    // The installed namespace, not globalThis.JXG (GLRT-4).
+    const JXG = namespace();
     const [[a, b], [c, d]] = domain,
         w = b - a,
         h = d - c;

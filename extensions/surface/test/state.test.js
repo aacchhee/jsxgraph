@@ -207,6 +207,9 @@ test('fmt: −0, no grouping, scientific tiny values, nb decimal comma', () => {
     assert.equal(tr('Height'), 'Høyde');
     assert.equal(tr('Surface'), 'Surface');
     assert.equal(translator()('x'), 'x');
+    // Author strings that name Object.prototype members translate to themselves.
+    for (const name of ['toString', 'constructor', 'hasOwnProperty', '__proto__', 'valueOf'])
+        assert.equal(tr(name), name);
 });
 
 test('initial state and the default explorer', () => {
