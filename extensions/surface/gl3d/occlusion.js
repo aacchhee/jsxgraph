@@ -27,7 +27,10 @@ export const OCCLUSION_DEFAULTS = Object.freeze({
     bias: 4 / 16777215,
     step: 1,
     refine: 2,
-    tag: null
+    tag: null,
+    // (ctx, sample) → boolean: a custom hidden test that replaces on/uv/bias, e.g. a curve that
+    // lies on two surfaces and is hidden only where both hide it (intersection, FEATURES §5.6).
+    test: null
 });
 
 const KEYS = Object.keys(OCCLUSION_DEFAULTS);
@@ -85,6 +88,7 @@ export function sampleOf(entry) {
 
 // The hidden test for one compute: opts.on / opts.uv (a function of the sample) / sample.uv.
 function hiddenFor(ctx, occl) {
+    if (typeof occl.test === 'function') return (s) => !!occl.test(ctx, s);
     const on = occl.on && isGLSurface(occl.on) ? occl.on : null,
         uvf = typeof occl.uv === 'function' ? occl.uv : null,
         bias = occl.bias;

@@ -271,7 +271,10 @@ export function classify(ctx, p, { on = null, uv = null, bias } = {}) {
         if (!(w && Number.isFinite(w[0]) && Number.isFinite(w[1])))
             w = on.kind === 'parametric' ? null : [p[0], p[1]];
         if (w) {
-            const r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: normalizedUV(on, w) });
+            // `wrap`: how the surface glues its parameter edges (periodic / flipped seams), if it
+            // says so; onSurfaceAt then compares params modulo those identifications.
+            const wrap = typeof on.uvWrap === 'function' ? on.uvWrap() : null;
+            const r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: normalizedUV(on, w), wrap });
             if (r !== null) return { occluded: !r, test: 'uv' };
         }
     }
@@ -303,7 +306,6 @@ function refinePick(ctx, el, uv, target) {
         s = at(cur[0], cur[1]);
     if (!s) return uv;
     let err = Math.hypot(s[0] - target[0], s[1] - target[1]);
-    const start = err;
     for (let k = 0; k < 4 && err > 1e-5; k++) {
         const su = at(cur[0] + hu, cur[1]),
             sv = at(cur[0], cur[1] + hv);
@@ -327,8 +329,12 @@ function refinePick(ctx, el, uv, target) {
         s = sn;
         err = e2;
     }
-    // The bilinear pick is within a pixel; a step that ends farther away left the sheet.
-    return err <= Math.max(1.5, start) ? cur : uv;
+    // Guard (fix h): a refined uv that does not reproject onto the pointer (within 0.75 px), or
+    // that lies behind another sheet, left the picked sheet: keep the buffer's bilinear uv.
+    if (cur === uv || !(err <= 0.75)) return uv;
+    const p = el.F(cur[0], cur[1]);
+    if (classify(ctx, p, { on: el, uv: cur }).occluded) return uv;
+    return cur;
 }
 
 function pointerXY(view, where) {
@@ -510,7 +516,8 @@ export function setTag(el2d, tag) {
  * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
- * keyboard off (A3.1), pointer navigation only with navigation 'view3d'.
+ * keyboard off (A3.1), pointer navigation only with navigation 'view3d'. `boxAspect` defaults
+ * to null (the box shown in its true proportions); the explorer passes state.BOX_ASPECT.
  */
 export function createSurfaceView(board, opts = {}) {
     const box = opts.box3D || [
@@ -518,7 +525,7 @@ export function createSurfaceView(board, opts = {}) {
             [-1, 1],
             [-1, 1]
         ],
-        aspect = opts.boxAspect === undefined ? [1, 1, 0.74] : opts.boxAspect,
+        aspect = opts.boxAspect === undefined ? null : opts.boxAspect,
         S = opts.size ?? 2,
         dx = box[0][1] - box[0][0],
         dy = box[1][1] - box[1][0],

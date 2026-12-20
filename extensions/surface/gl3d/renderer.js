@@ -9,7 +9,7 @@
 //   id, version, kind 'surface' | 'lines', opacity, occluder, visible (optional, default true),
 //   mesh()  → surface: Mesh (C2) {positions, params, indices, zRange}
 //             lines:   {positions, indices /* LINES pairs */, triangles? /* optional fill, TRIANGLES */}
-//   style() → {ramp, colorRange, color, colors, clip, wire, lighting, polygonOffset, lineColor, lineWidth}
+//   style() → {ramp, colorRange, color, colors, backColor, clip, wire, lighting, polygonOffset, lineColor, lineWidth}
 // Colours are 0..1 floats; arrays whose largest value exceeds 1 are taken as 0..255.
 // For a lines drawable `color` is the fill colour of `triangles`, `lineColor` the line colour.
 import { link, SHADERS } from './programs.js';
@@ -32,6 +32,27 @@ function unit(values, length) {
     const k = max > 1 ? 1 / 255 : 1;
     for (let i = 0; i < out.length; i++) out[i] = (values[i] ?? 0) * k;
     return out;
+}
+
+// Determinant of a column-major 4×4 matrix. Its sign is the orientation of the projective map
+// in front of the camera (w > 0): det < 0 for the usual right-handed world → GL clip space, where
+// a triangle that winds counter-clockwise around its normal faces the viewer when it winds
+// counter-clockwise in window space (gl_FrontFacing).
+export function det4(m) {
+    const a = (r, c) => m[c * 4 + r];
+    const s0 = a(0, 0) * a(1, 1) - a(1, 0) * a(0, 1),
+        s1 = a(0, 0) * a(1, 2) - a(1, 0) * a(0, 2),
+        s2 = a(0, 0) * a(1, 3) - a(1, 0) * a(0, 3),
+        s3 = a(0, 1) * a(1, 2) - a(1, 1) * a(0, 2),
+        s4 = a(0, 1) * a(1, 3) - a(1, 1) * a(0, 3),
+        s5 = a(0, 2) * a(1, 3) - a(1, 2) * a(0, 3),
+        c5 = a(2, 2) * a(3, 3) - a(3, 2) * a(2, 3),
+        c4 = a(2, 1) * a(3, 3) - a(3, 1) * a(2, 3),
+        c3 = a(2, 1) * a(3, 2) - a(3, 1) * a(2, 2),
+        c2 = a(2, 0) * a(3, 3) - a(3, 0) * a(2, 3),
+        c1 = a(2, 0) * a(3, 2) - a(3, 0) * a(2, 2),
+        c0 = a(2, 0) * a(3, 1) - a(3, 0) * a(2, 1);
+    return s0 * c5 - s1 * c4 + s2 * c3 + s3 * c2 - s4 * c1 + s5 * c0;
 }
 
 function rgb(color, fallback) {
@@ -251,6 +272,9 @@ export function createRenderer(gl, caps = {}) {
             source = 1;
         }
         gl.uniform4f(u.uColor, c[0], c[1], c[2], source);
+        const back = style.backColor ? rgb(style.backColor, null) : null;
+        if (u.uBack) gl.uniform4f(u.uBack, back ? back[0] : 0, back ? back[1] : 0, back ? back[2] : 0, back ? 1 : 0);
+        if (u.uWinding) gl.uniform1f(u.uWinding, det4(matrix) > 0 ? 1 : 0);
         gl.uniform3fv(u.uClip, clipOf(style));
         // No `wire` in the style: no grid. `wire: {}` uses the glsurface3d defaults (24 lines, .29).
         const wire = style.wire || {};

@@ -7,7 +7,11 @@ Please note that the examples given in this directory currently can only be used
 when JSXGraph is loaded as a requirejs module. This means these extensions can
 not be used with jsxgraphcore.js at the moment.
 
-`surface/` is a WebGL surface extension for View3D (explorer, 3D scenes, linked 2D plots). It builds with `make core surface` and is documented in `surface/README.md`.
+`surface/` is a WebGL surface extension for View3D: the surface explorer with critical points and Lagrange
+multipliers, 3D scenes with several surfaces, coordinate graphs, planes, vectors and space curves, parameter
+sliders with animation, shareable links and linked 2D plots. It builds with `make core surface` and is documented in
+`surface/README.md` (the WebGL layer in `surface/gl3d/README.md`). The demo pages are `surface/index.html`,
+`surface/lessons.html` and `surface/scene.html`.
 
 ## Create your own extension
 

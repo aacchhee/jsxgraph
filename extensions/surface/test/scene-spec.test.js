@@ -78,7 +78,7 @@ test('every object type compiles with its variables and defaults; ids default to
     assert.deepEqual(o[7].levels, [0.25, 0.5, 1], 'level lists are sorted');
     assert.equal(o[7].on, 'surface');
     assert.deepEqual(r.spec.controls, CONTROLS, 'control names are case-insensitive');
-    assert.deepEqual(OBJECT_TYPES, ['graph', 'parametric', 'curve', 'vector', 'point', 'levels']);
+    assert.deepEqual(OBJECT_TYPES.slice(0, 6), ['graph', 'parametric', 'curve', 'vector', 'point', 'levels'], 'later packages append types');
 });
 
 test("range ends and numbers accept constant expressions such as '2pi'", () => {
@@ -146,7 +146,10 @@ test('unknown type, bad reference and other errors carry paths', () => {
     assert.equal(r.ok, false);
     assert.equal(r.spec, null);
     const byPath = Object.fromEntries(r.errors.map((e) => [e.path, e.message]));
-    assert.match(byPath['objects[1].type'], /Unknown object type “cone”\. Use graph, parametric, curve, vector, point or levels\./);
+    // The list follows the registry (scene-objects/index.js), which later packages extend.
+    const types = OBJECT_TYPES.slice(0, -1).join(', ') + ' or ' + OBJECT_TYPES.at(-1);
+    assert.ok(OBJECT_TYPES.slice(0, 6).join() === 'graph,parametric,curve,vector,point,levels', String(OBJECT_TYPES));
+    assert.equal(byPath['objects[1].type'], 'Unknown object type “cone”. Use ' + types + '.');
     assert.match(byPath['objects[2].of'], /No object with id “Q”/);
     assert.match(byPath['objects[3].of'], /“C” is not a surface/);
     assert.match(byPath['objects[4].z'], /Unknown symbol “w”\. Use t\./);
@@ -191,4 +194,120 @@ test('the plot3d and parametric presets and the scene3d example normalise', () =
     assert.equal(r.ok, true, JSON.stringify(r.errors));
     assert.deepEqual(r.spec.controls, ['resolution', 'zclip', 'opacity']);
     assert.deepEqual(r.spec.objects[2].t, [0, 2 * Math.PI]);
+});
+
+// U1 (FEATURES §2, §3.3): parameters in scene specs.
+import { normalizeObject } from '../scene-spec.js';
+import { TYPES } from '../scene-objects/index.js';
+
+const wave = {
+    params: [{ name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a', animate: { mode: 'bounce', period: 4 } }],
+    objects: [
+        { id: 'S', type: 'graph', z: 'a*sin(x)*cos(y)', x: [-3, 3], y: [-3, 3] },
+        { id: 'L', type: 'levels', of: 'S', levels: 9, on: 'floor' },
+        { id: 'C', type: 'curve', x: 't', y: '0', z: '0', t: ['-a', 'a+1'] },
+        { id: 'V', type: 'vector', at: [0, 0, 0], v: ['a', 0, '2a'] }
+    ]
+};
+
+test('params are validated first and returned as ParamDefs; the scope is not enumerable', () => {
+    const r = norm(wave);
+    assert.equal(r.ok, true, JSON.stringify(r.errors));
+    assert.equal(r.spec.params.length, 1);
+    assert.deepEqual({ ...r.spec.params[0] }, {
+        name: 'a',
+        min: 0,
+        max: 2,
+        step: 0.05,
+        label: 'a',
+        animate: { mode: 'bounce', period: 4, autoplay: false },
+        value: 1
+    });
+    assert.deepEqual(r.spec.scope, { a: 1 });
+    assert.equal(Object.keys(r.spec).includes('scope'), false);
+    assert.deepEqual(norm({ objects: [graph] }).spec.params, []);
+    // `values` sets the initial values (snapped and clamped).
+    assert.deepEqual(normalizeSpec(wave, { parse, values: { a: 1.33 } }).spec.scope, { a: 1.35 });
+    assert.deepEqual(normalizeSpec(wave, { parse, values: { a: 7 } }).spec.scope, { a: 2 });
+    // Bad params carry their paths.
+    const bad = norm({ ...wave, params: [{ name: 'e', min: 0, max: 1 }] });
+    assert.equal(bad.ok, false);
+    assert.ok(paths(bad).includes('params[0].name'));
+});
+
+test('expressions read parameters live; constants evaluate at the current values; uses and refs', () => {
+    const r = norm(wave);
+    const [S, L, C, V] = r.spec.objects;
+    assert.equal(S.z.f(Math.PI / 2, 0), 1);
+    assert.deepEqual(S.z.uses, ['a']);
+    r.spec.scope.a = 2;
+    assert.equal(S.z.f(Math.PI / 2, 0), 2, 'live through the scope');
+    assert.deepEqual(C.t, [-1, 2], 'constants were evaluated at a = 1');
+    assert.deepEqual(V.v, [1, 0, 2]);
+    assert.deepEqual([S.uses, L.uses, C.uses, V.uses], [['a'], [], ['a'], ['a']]);
+    assert.deepEqual([S.refs, L.refs, C.refs, V.refs], [[], ['S'], [], []]);
+    assert.equal(Object.keys(S).includes('uses') || Object.keys(S).includes('refs'), false, 'not enumerable');
+    // Scene-level constants take no parameters.
+    const box = norm({ ...wave, box: [[-3, 3], [-3, 3], ['-a', 2]] });
+    assert.equal(box.ok, false);
+    assert.match(box.errors[0].message, /Unknown symbol “a”/);
+    // Without params, a parameter letter is an unknown symbol.
+    const none = norm({ objects: [{ type: 'graph', z: 'a x' }] });
+    assert.equal(none.errors[0].message, 'Unknown symbol “a”. Use x and y.');
+});
+
+test('normalizeObject compiles one object again at new parameter values', () => {
+    const r = norm(wave),
+        scope = r.spec.scope,
+        ids = new Map(r.spec.objects.map((o) => [o.id, o]));
+    scope.a = 0.5;
+    const c = normalizeObject(wave.objects[2], 2, { parse, scope, ids });
+    assert.equal(c.ok, true, JSON.stringify(c.errors));
+    assert.deepEqual(c.object.t, [-0.5, 1.5]);
+    assert.deepEqual(c.object.uses, ['a']);
+    // References are checked against `ids`.
+    const l = normalizeObject(wave.objects[1], 1, { parse, scope, ids });
+    assert.equal(l.ok, true);
+    assert.deepEqual(l.object.refs, ['S']);
+    const missing = normalizeObject(wave.objects[1], 1, { parse, scope, ids: new Map() });
+    assert.deepEqual(missing.errors, [{ path: 'objects[1].of', message: 'No object with id “S”.' }]);
+    const wrong = normalizeObject({ type: 'levels', of: 'C' }, 5, { parse, scope, ids });
+    assert.match(wrong.errors[0].message, /not a surface/);
+    // A constant that fails at these values: an error, no object.
+    scope.a = 1.5;
+    const sqrt = normalizeObject({ type: 'vector', v: ['sqrt(1-a)', 0, 0] }, 4, { parse, scope });
+    assert.equal(sqrt.ok, false);
+    assert.equal(sqrt.object, null);
+    assert.deepEqual(paths(sqrt), ['objects[4].v[0]']);
+    scope.a = 0.75;
+    assert.equal(normalizeObject({ type: 'vector', v: ['sqrt(1-a)', 0, 0] }, 4, { parse, scope }).object.v[0], 0.5);
+    assert.throws(() => normalizeObject({}, 0, {}), /parser/);
+});
+
+test('the expression validator accepts Greek variables and prints them in its message', () => {
+    // A throwaway type registered for this test only (the registry is a Map).
+    let seen = null;
+    TYPES.set('probe', {
+        type: 'probe',
+        provides: [],
+        phase: 1,
+        keys: ['z'],
+        normalize(o, v, { path }) {
+            seen = {
+                ok: v.expression(o.z, ['r', 'theta'], path + '.z'),
+                missing: v.expression(undefined, ['theta', 'phi'], path + '.rho')
+            };
+            return {};
+        }
+    });
+    try {
+        const r = norm({ params: [{ name: 'a', min: 0, max: 1, value: 0.5 }], objects: [{ type: 'probe', z: 'a r^2 cos(θ)' }] });
+        assert.equal(seen.ok.text, 'a·r^2·cos(θ)');
+        assert.deepEqual(seen.ok.uses, ['a']);
+        assert.equal(seen.ok.f(2, Math.PI), -2);
+        assert.equal(seen.missing, undefined);
+        assert.deepEqual(r.errors, [{ path: 'objects[0].rho', message: 'Use an expression in θ and φ.' }]);
+    } finally {
+        TYPES.delete('probe');
+    }
 });

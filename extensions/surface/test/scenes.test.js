@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { lessonOptions, sceneNames } from '../presets.js';
+import { normalizeSpec } from '../scene-spec.js';
+import { parse } from '../math.js';
+import { resolveOptions, createState, CONTROL_LABELS } from '../state.js';
 import data from '../scenes.json' with { type: 'json' };
 
 const here = (file) => new URL('../' + file, import.meta.url);
@@ -14,12 +17,17 @@ const sample = {
     angle: '30'
 };
 const value = (key) => sample[key] ?? '1';
+// The CalcPlot3D windows of FEATURES §8.2 (scene specs) and §8.3 (explorer presets).
+const SCENE_WINDOWS = ['mobius', 'intersect', 'vectors', 'wave', 'coordinates', 'planes', 'frenet'];
+const EXPLORER_WINDOWS = ['critical', 'lagrange'];
+const NEW_SCENES = [...SCENE_WINDOWS, ...EXPLORER_WINDOWS];
+const specNames = sceneNames.filter((name) => lessonOptions(name).kind === 'scene');
 
 test('scene keys are the surface presets plus the time scenes', () => {
     assert.deepEqual(Object.keys(scenes).sort(), [...sceneNames, ...timeScenes].sort());
     for (const name of sceneNames) assert.equal(scenes[name].module, 'surface', name);
     assert.deepEqual(timeScenes.sort(), ['circuit', 'clock']);
-    for (const name of ['plot3d', 'parametric']) assert.ok(sceneNames.includes(name));
+    for (const name of ['plot3d', 'parametric', ...NEW_SCENES]) assert.ok(sceneNames.includes(name), name);
 });
 
 test('every attrs key is accepted by lessonOptions', () => {
@@ -131,4 +139,133 @@ test('every horizontal label key is a literal of the explorer sources', () => {
     assert.equal(scenes.horizontal.locale, 'nb');
     assert.equal(scenes.horizontal.lang, 'nb');
     assert.ok(scenes.horizontal.prompt.length > 0);
+});
+
+// ------------------------------------------------------------------ CalcPlot3D windows (FEATURES §8)
+
+test('every scene spec preset normalizes with the real parser, also in nb', () => {
+    assert.deepEqual(specNames, ['plot3d', 'parametric', ...SCENE_WINDOWS]);
+    for (const name of specNames)
+        for (const lang of ['en', 'nb']) {
+            const r = normalizeSpec(lessonOptions(name, { lang }).options, { parse });
+            assert.equal(r.ok, true, name + ' ' + lang + ': ' + JSON.stringify(r.errors));
+        }
+    const ids = (name) => lessonOptions(name).options.objects.map((o) => o.id);
+    assert.deepEqual(ids('mobius'), ['M', 'edge', 'mid', 'P']);
+    assert.deepEqual(ids('intersect'), ['A', 'B', 'AB', 'P']);
+    assert.deepEqual(ids('vectors'), ['S', 'P', 'g', 'n', 'a', 'b', 'axb']);
+    assert.deepEqual(ids('wave'), ['S', 'L']);
+    assert.deepEqual(ids('coordinates'), ['ball', 'dish', 'wx', 'wy']);
+    assert.deepEqual(ids('planes'), ['S', 'Pi', 'T', 'Q', 'nl']);
+    assert.deepEqual(ids('frenet'), ['C', 'F']);
+    for (const name of SCENE_WINDOWS) assert.equal(lessonOptions(name).options.resolution, 'auto', name);
+});
+
+test('the explorer presets critical and lagrange resolve and start', () => {
+    for (const name of EXPLORER_WINDOWS) {
+        const { kind, options } = lessonOptions(name);
+        assert.equal(kind, 'explorer', name);
+        const opts = resolveOptions(options);
+        assert.doesNotThrow(() => createState(opts), name);
+    }
+    const c = lessonOptions('critical').options;
+    assert.deepEqual(c.controls, ['critical', 'gradient', 'plane']);
+    assert.equal(c.examples['Fold family'], 'x^3-3a*x+y^2');
+    const l = lessonOptions('lagrange').options;
+    assert.deepEqual(l.constraint, { g: 'x^2+y^2', c: 1, cRange: [0.25, 2], label: 'x² + y² = c' });
+    assert.deepEqual(l.overlays, ['constraint', 'levelf', 'gradients']);
+});
+
+test('every scene has a description; new scenes have nb descriptions in i18n', () => {
+    for (const [name, scene] of Object.entries(scenes)) {
+        assert.ok(typeof scene.description === 'string' && scene.description.trim(), name);
+        for (const [lang, entry] of Object.entries(scene.i18n ?? {})) {
+            assert.ok(data.messages[lang], name + ' i18n lang ' + lang);
+            assert.ok(entry.description.trim().length > 0, name + ' i18n ' + lang);
+            assert.notEqual(entry.description, scene.description, name + ' i18n ' + lang + ' is translated');
+        }
+    }
+    for (const name of NEW_SCENES) {
+        assert.equal(scenes[name].module, 'surface', name);
+        assert.ok(scenes[name].i18n?.nb?.description?.trim(), name + ' needs i18n.nb.description');
+    }
+    assert.match(scenes.intersect.description, /√17\/4/);
+    assert.match(scenes.frenet.i18n.nb.description, /krumningen κ og torsjonen τ/);
+});
+
+// String literals passed to tr( (and to scene.js's labelled( helper) in the given sources.
+function literals(files, calls = ['tr']) {
+    const out = new Set();
+    for (const file of files) {
+        const text = readFileSync(here(file), 'utf8');
+        for (const call of calls) {
+            const re = new RegExp('\\b' + call + '\\(\\s*([\'"`])((?:(?!\\1)[^\\\\])*)\\1', 'g');
+            for (const m of text.matchAll(re)) out.add(m[2]);
+        }
+    }
+    return out;
+}
+
+test('labels.nb covers every UI string of the scene sources (fix c)', () => {
+    const nb = data.labels.nb;
+    const objects = readdirSync(here('scene-objects')).filter((f) => f.endsWith('.js')).map((f) => 'scene-objects/' + f);
+    const used = literals(['scene.js', 'param-controls.js', 'share.js', ...objects], ['tr', 'labelled']);
+    for (const key of ['Resolution', 'Clip above z', 'Opacity', 'Projection', 'Play', 'Copy link', 'Curvature'])
+        assert.ok(used.has(key), 'the scan finds ' + key);
+    for (const key of used) {
+        assert.ok(Object.hasOwn(nb, key), 'labels.nb lacks: ' + key);
+        assert.ok(nb[key].trim(), 'empty nb label: ' + key);
+    }
+    // The explorer's new analysis strings (U4, U5) and control labels.
+    for (const key of [
+        'Critical points', 'max', 'min', 'saddle', 'inconclusive', 'Not all critical points are shown.',
+        'Constrained max', 'Constrained min', '∇f and ∇g are not parallel here (least-squares λ ≈ {λ}).',
+        ...['critical', 'levelf', 'constraint', 'gradients', 'extrema'].map((k) => CONTROL_LABELS[k])
+    ])
+        assert.ok(nb[key], 'labels.nb lacks: ' + key);
+    assert.ok(nb['∇f and ∇g are not parallel here (least-squares λ ≈ {λ}).'].includes('{λ}'));
+    assert.equal(nb.Play, 'Spill av');
+});
+
+test("lessonOptions(name, {lang: 'nb'}) translates the UI and keeps the preset's own labels", () => {
+    for (const name of specNames) {
+        const o = lessonOptions(name, { lang: 'nb' }).options;
+        assert.equal(o.locale, 'nb', name);
+        assert.equal(o.labels.Play, 'Spill av', name);
+        assert.equal(o.labels.Resolution, 'Oppløsning', name);
+        const en = lessonOptions(name, { lang: 'en' }).options;
+        assert.equal(en.locale, undefined, name);
+        assert.equal(en.labels, undefined, name);
+    }
+    assert.deepEqual(lessonOptions('wave', { lang: 'xx' }).options, lessonOptions('wave').options);
+    const own = lessonOptions('plot3d', { lang: 'nb', spec: JSON.stringify({ labels: { Play: 'Kjør' }, objects: [] }) });
+    assert.equal(own.options.labels.Play, 'Kjør');
+    assert.equal(own.options.labels.Pause, 'Pause');
+    const c = lessonOptions('critical', { lang: 'nb' }).options;
+    assert.equal(c.locale, 'nb');
+    assert.equal(c.labels['Critical points'], 'Kritiske punkter');
+    // horizontal keeps its own locale and labels; nb fills in the rest.
+    const h = lessonOptions('horizontal', { lang: 'nb' }).options;
+    assert.equal(h.labels.Clear, 'Fjern valg');
+    assert.equal(h.labels.Play, 'Spill av');
+    assert.equal(h.locale, 'nb');
+    // The presets themselves are not changed.
+    assert.equal(lessonOptions('wave').options.labels, undefined);
+});
+
+test('parameter attributes set the initial value', () => {
+    assert.deepEqual(scenes.wave.attrs, ['a']);
+    assert.deepEqual(scenes.frenet.attrs, ['s']);
+    const wave = lessonOptions('wave', { a: '1.5' }).options;
+    assert.equal(wave.params[0].value, 1.5);
+    assert.equal(lessonOptions('wave').options.params[0].value, 1, 'pure');
+    assert.equal(lessonOptions('frenet', { s: '2' }).options.params[0].value, 2);
+    assert.throws(() => lessonOptions('wave', { a: 'x' }), /finite number for a/);
+    // Out of range: the scene clamps (normalizeParams).
+    const r = normalizeSpec(lessonOptions('wave', { a: '7' }).options, { parse });
+    assert.equal(r.ok, true);
+    assert.equal(r.spec.params[0].value, 2);
+    // A custom plot3d spec with params takes the same attribute.
+    const spec = JSON.stringify({ params: [{ name: 'a', min: 0, max: 1 }], objects: [] });
+    assert.equal(lessonOptions('plot3d', { spec, a: '0.25' }).options.params[0].value, 0.25);
 });

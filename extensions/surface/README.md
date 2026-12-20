@@ -17,7 +17,7 @@ Browser tests need Playwright (`JXG_TEST_PLAYWRIGHT` can point to it) and Chromi
 
 | bundle | contents | globals |
 |---|---|---|
-| `distrib/jsxgraph-surface.js` | `gl3d/` + explorer + `SurfaceScene` + presets + `scenes.json` | `SurfaceExplorer`, `SurfaceScene`, `mountSurfaceLesson`, `SurfaceMath`, `LinkedBoards`, `SurfaceLessons` |
+| `distrib/jsxgraph-surface.js` | `gl3d/` + explorer + `SurfaceScene` + presets + `scenes.json` + sharing | `SurfaceExplorer`, `SurfaceScene`, `mountSurfaceLesson`, `SurfaceMath`, `LinkedBoards`, `SurfaceLessons`, `SurfaceShare` |
 | `distrib/jsxgraph-time.js` | the 2D time lessons | `mountTimeLesson`, `LinkedBoards` |
 | `distrib/jsxgraph-gl3d.js` | the upstream candidate only (`gl3d/`) | `JXG.GL3D` |
 
@@ -50,7 +50,8 @@ The unit vector is printed numerically. Curve tangents are dashed. The gradient
 arrow shows orientation. Its display length leaves room for the direction
 handle. Read the gradient components from the numerical readout.
 
-The expression parser accepts numbers, x, y (and u, v or t in a `SurfaceScene`), pi, e, +, − (ASCII minus), *, /,
+The expression parser accepts numbers, x, y (and u, v, t, r, `theta`/θ, `phi`/φ or `rho`/ρ in a `SurfaceScene`),
+declared parameters, pi, e, +, − (ASCII minus), *, /,
 right-associative ^, parentheses, implicit products like 7xy or 2(x+y),
 sin, cos, tan, asin, acos, atan, sinh, cosh, tanh, exp, sqrt, abs and natural
 log or ln. Trig inputs in the expression are radians. It builds closures directly
@@ -86,58 +87,190 @@ from a restricted grammar. The formula preview spells out products.
   reads or sets the camera. `graph.inspect()` returns the test hooks (camera, P, arrow,
   visible and hidden pixels per line, `isOccluded`, `pick`, `project`, and the map). Advanced
   handles: `graph.board3d`, `graph.view3d`, `graph.mapBoard`.
-- `lessons.html` runs the fixed examples (the six lesson scenes plus `plot3d` and `parametric`). `time.html` shows clock and circuit
+- `lessons.html` runs the fixed examples (the six lesson scenes, `critical`, `lagrange`, `plot3d` and `parametric`),
+  each with a Copy link button. `scene.html` shows the 3D scene presets. `time.html` shows clock and circuit
   with only JSXGraph, the board helper and the time examples.
+- `params`, `autoParams`, `examples` (name → formula), `constraint` and the analysis control keys are described
+  below. Handles also have `params()`, `play()`, `pause()` and the share methods.
+
+## Critical points and Lagrange multipliers (explorer analysis options)
+
+Two more control keys analyse the formula numerically (`analysis.js`, pure and Node-tested):
+
+- `critical`: the critical points of f in the domain (∇f = 0, Newton from a seed grid), classified by the
+  second-derivative test D = f_xx f_yy − f_xy² as max (▲), min (▼), saddle (✕) or inconclusive (○, D ≈ 0). They
+  are marked on the map and on the surface, and a readout lists them. When the search budget runs out the readout
+  says "Not all critical points are shown."
+- `constraint: {g: 'x^2+y^2', c: 1, cRange: [0.25, 2], label: 'x² + y² = c', snap: true}` adds a constraint
+  g(x, y) = c. P moves on it (snapped). Control keys: `constraint` (the curve on the map, lifted onto the
+  surface), `levelf` (the level curve of f through P), `gradients` (∇f and ∇g at P, one common scale), `extrema`
+  (the constrained extrema, from ∇f = λ∇g, g = c). The readout gives λ, or the least-squares λ when the gradients
+  are not parallel. With `cRange` a slider moves c.
+
+```js
+SurfaceExplorer.mount('#fig', {
+    expression: 'xy', domain: [[-1.6, 1.6], [-1.6, 1.6]], point: [1, 0],
+    constraint: {g: 'x^2+y^2', c: 1, cRange: [0.25, 2], label: 'x² + y² = c'},
+    controls: ['constraint', 'levelf', 'gradients', 'extrema'], overlays: ['constraint', 'levelf', 'gradients']
+});
+```
+
+The analysis is recomputed 150 ms after the last change (not per animation frame). `inspect().analysis` holds the
+points. The presets `critical` and `lagrange` in `presets.js` are complete examples; `lessons.html` shows both.
+
+## Parameters and animation (U1)
+
+Scenes (top-level `params`) and the explorer (option `params`) take up to 6 parameters:
+
+```js
+params: [{name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a',
+          animate: {mode: 'bounce' | 'loop' | 'once', period: 4, autoplay: false}}]
+```
+
+- Names are the letters a–d, f–q, s and w (`PARAM_NAMES`); x, y, z, u, v, t, r, e and the Greek variables stay
+  free for variables and constants. `min`/`max` may be constant expressions (`'4pi'`). `value` defaults to `min`,
+  `step` to (max − min)/100; `animate: true` means bounce over 6 s.
+- Every expression and every number of a scene object may use them: `z: 'a*sin(x)*cos(y)'`, `at: 's'`,
+  `v: [0, 0, 'a']`. Write `a*sin(x)` or `a sin(x)`: `asin(x)` is the arcsine, and `pi` is always π.
+- A slider per parameter, and a Play button when one is animated. Autoplay respects
+  `prefers-reduced-motion`; Play always works. Moving a slider stops the animation. While a parameter plays,
+  surfaces that depend on it render at most 64 × 64.
+- Parameter changes never call `onChange`: the answer is the points. A value that makes an object invalid
+  (`sqrt(a-1)` in a constant at a = 0.5) keeps the previous object and shows the message in `.sx-error`.
+- Explorer: `autoParams: true` turns undeclared letters of a typed formula into parameters ([0, 2], value 1).
+  Sliders show only for parameters the current formula uses.
+- Handles: `params()` (the ParamSet: `get`, `set`, `values`, `setValues`, `subscribe`), `play()`, `pause()`;
+  `inspect().params`, `inspect().playing`.
+- Quarto: a scene attribute named like a parameter sets its initial value (`scene="wave" a="1.5"`).
+
+## Shareable links (U10)
+
+`SurfaceShare.attach(handle, {key, button: true})` keeps the state of a mounted figure in the page URL hash as
+`#sx.<key>=<payload>`, where the payload is base64url JSON: the camera, parameter values, glider positions,
+hidden objects and control settings of a scene (`{v: 1, k: 'scene', cam, par, pts, vis, ctl}`), or the point,
+angle, overlays, parameters, camera, constraint level and an edited formula of an explorer
+(`{v: 1, k: 'explorer', …}`). Other parts of the hash are kept. The URL is updated with `history.replaceState`
+(never a new history entry), debounced by 400 ms. With `button: true` a Copy link button is added to the figure.
+`{spec: true}` also stores the spec of a custom scene.
+
+Restoring is safe by construction: a payload longer than 4000 characters or a hash longer than 8000 is ignored,
+decoding rejects anything but a small plain JSON object (nesting ≤ 6, ≤ 256 keys, strings ≤ 512 characters,
+no `__proto__`), and `applyShareState` validates every field again on its own (camera ranges, parameter ranges,
+known ids, the explorer formula through the restricted parser). A shared spec mounts through `normalizeSpec`, so
+it can contain only the declarative objects above. Bad fields are listed in `rejected` and skipped.
+
+```js
+const scene = SurfaceScene.mount('#fig', spec);
+const share = SurfaceShare.attach(scene, {key: 'wave', button: true});
+share.link();      // the current URL with this figure's entry
+```
+
+`SurfaceShare.encode/decode/read/write` are the pure helpers. `scene.html` and `lessons.html` share every
+figure; the Quarto filter shares blocks with `share="true"` (see the jsxgraph-quarto docs).
 
 ## SurfaceScene: several objects in one 3D view
 
 ```js
 const scene = SurfaceScene.mount('#fig', {
-    box: 'auto',                      // or [[x0,x1],[y0,y1],[z0,z1]]
-    boxAspect: 'box',                 // 'box' = [1,1,0.74] | 'equal' | [ax,ay,az]
+    box: 'auto',                      // or [[x0,x1],[y0,y1],[z0,z1]]; auto rounds to nice ranges
+    boxAspect: 'box',                 // 'box' = the explorer's proportions | 'equal' | [ax,ay,az]
     camera: {azimuth: -0.55, elevation: 0.52, projection: 'parallel', trackball: true},
     resolution: 'auto',               // or n; per object override
     zClip: false,                     // false | 'auto' | [lo,hi]
     controls: ['resolution', 'zclip', 'opacity', 'projection'],   // any subset; [] = none
+    params: [],                       // see Parameters
     locale: 'en', labels: {},
     objects: [
-        {id: 'S', type: 'graph', z: 'sin(x)*cos(y)', x: [-3, 3], y: [-3, 3], opacity: 1, color: 'ramp'},
-        {id: 'L', type: 'levels', of: 'S', levels: 9, on: 'both', color: '#14385c'},
-        {id: 'T', type: 'parametric', x: '(2+cos(v))*cos(u)', y: '(2+cos(v))*sin(u)', z: 'sin(v)',
-         u: [0, '2pi'], v: [0, '2pi'], opacity: 0.6, resolution: [96, 48]},
-        {id: 'C', type: 'curve', x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, '4pi'], color: '#a10e48', width: 2.5},
-        {id: 'n', type: 'vector', at: [1, 0, 0], v: [0, 0, 1.2], color: '#16304f'},
+        {id: 'S', type: 'graph', z: 'sin(x)*cos(y)', x: [-3, 3], y: [-3, 3]},
+        {id: 'L', type: 'levels', of: 'S', levels: 9, on: 'both'},
         {id: 'P', type: 'point', at: {on: 'S', uv: [0.5, 0.5]}, name: 'P'}
     ]
 });
 ```
 
-- Types: `graph`, `parametric`, `curve`, `vector`, `point` and `levels` (level curves of a
-  graph, `on: 'surface' | 'floor' | 'both'`). Range ends may be numbers or constant
-  expressions such as `'2pi'`.
-- Expressions are strings run through the restricted parser, so a scene executes no author
-  JavaScript. This is what makes the Quarto `spec` attribute safe. In JavaScript, functions are also accepted.
+Object types (one module each in `scene-objects/`). Every number may be a constant expression or use a parameter.
+
+| type | example | notes |
+|---|---|---|
+| `graph` | `{type: 'graph', z: 'x^2-y^2', x: [-2, 2], y: [-2, 2]}` | `axis: 'x'` (`x: 'f(y,z)'` over `y`, `z`) or `'y'` (`y: 'f(x,z)'`) for the other graphs |
+| `parametric` | `{type: 'parametric', x: 'cos(u)', y: 'sin(u)', z: 'v', u: [0, '2pi'], v: [0, 1]}` | `seam: 'auto' \| 'none' \| {u, v}` (periodic or flipped edges), `backColor` |
+| `cylindrical` | `{type: 'cylindrical', z: 'r^2/2', r: [0, 2], theta: [0, '2pi']}` | z = f(r, θ); write `theta` or `θ` |
+| `spherical` | `{type: 'spherical', rho: '1+0.1sin(3theta)', theta: [0, '2pi'], phi: [0, 'pi']}` | ρ = f(θ, φ), φ from +z |
+| `plane` | `{type: 'plane', point: [0, 0, 1], normal: [1, 1, 2]}` | cut to the box; `size: s` for a square of half-side s |
+| `curve` | `{type: 'curve', x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, '4pi']}` | or on a surface: `{on: 'S', u: 't', v: '0.5', t: […]}` |
+| `line` | `{type: 'line', point: [0, 0, 1], direction: [1, 1, 2]}` | cut to the box, or `range: [t0, t1]` |
+| `vector` | `{type: 'vector', at: [0, 0, 0], v: [1, 0.5, 0], name: 'a'}` | the head fades when hidden |
+| `point` | `{type: 'point', at: [1, 0, 0]}` or `{type: 'point', at: {on: 'S', uv: [0.5, 0.5]}}` | gliders are draggable and are the answer |
+| `levels` | `{type: 'levels', of: 'S', levels: 9, on: 'surface' \| 'floor' \| 'both'}` | level curves of a surface |
+| `intersection` | `{type: 'intersection', of: ['A', 'B']}` | one side must be a graph or a plane |
+| `gradient` | `{type: 'gradient', of: 'S', at: 'P', position: 'floor' \| 'surface', scale: 1}` | of a graph z = f(x, y), follows the point |
+| `normal` | `{type: 'normal', of: 'S', at: 'P', length: 1}` | the unit normal of any surface |
+| `frame` | `{type: 'frame', of: 'C', at: 's', length: 0.7}` | T, N, B, the osculating circle and a κ/τ readout |
+
+Common keys: `id` (default type + position), `color` (`'ramp'` or a CSS colour; the k-th surface gets a
+distinct default colour), `opacity`, `colorRange: [lo, hi]` (fixed colours while a parameter plays),
+`resolution`, `width`, `dash`, `name`. Hidden parts of curves, vectors, points and level curves fade. Picking
+returns the front-most surface.
+
+- Expressions are strings run through the restricted parser, so a scene executes no author JavaScript. This is
+  what makes the Quarto `spec` attribute and shared specs safe. In JavaScript, functions are also accepted.
 - A bad spec is reported in a `role=alert` element, each message with the path of the offending field.
+- The auto box samples every object (at the ends and the value of each parameter) and widens each axis to a nice
+  range; the axes are labelled with round ticks (`inspect().ticks`).
 - Handle: `view`, `board`, `object(id)`, `setResolution(n|'auto')`, `setZClip(false|[lo,hi])`,
-  `setOpacity(id, a)`, `setVisible(id, bool)`, `setCamera({azimuth, elevation, projection, trackball})`,
-  `answer()` (glider positions `{points:{id:[x,y,z]}}`), `restore(data)`, `onChange(fn)`, `inspect()`, `destroy()`.
-- Presets: `mountSurfaceLesson(node, 'plot3d', {spec})` mounts a scene. `spec` is a JSON string of at most
-  8 KB. Without it the default shows a graph with level curves on the surface and on the floor, a
-  space curve, a vector and the resolution and z-clip controls. `'parametric'` is a translucent torus
-  with a helix and vectors. Both are listed in `scenes.json`.
+  `setOpacity(id, a)`, `setVisible(id, bool)`, `setCamera({azimuth, elevation, zoom, projection, trackball})`,
+  `camera()`, `params()`, `play()`, `pause()`, `answer()` (glider positions `{points:{id:[x,y,z]}}`),
+  `restore(data)`, `onChange(fn)`, the share methods `shareState`, `applyShareState`, `onShareChange`,
+  `shareSlot`, `inspect()`, `destroy()`.
+- Presets (`presets.js`, listed in `scenes.json`): `plot3d` (with an optional `spec` attribute of at most 8 KB),
+  `parametric`, `mobius`, `intersect`, `vectors`, `wave`, `coordinates`, `planes`, `frenet`.
+  `mountSurfaceLesson(node, name, attrs)` mounts one. `scene.html` shows each of them in one window with a
+  Custom spec editor and a Copy link button.
 
 The explorer is not built on `SurfaceScene`. Both use the same element layer in `gl3d/`.
+
+### The object registry and how to add a type
+
+`scene-objects/index.js` registers the types; its header is the normative contract. A type is a plain object:
+
+```js
+export default {
+    type: 'torusknot',            // the spec's `type`
+    provides: ['curve'],          // reference kinds: surface, field, curve, point, plane
+    phase: 1,                     // build order: 0 surfaces, 1 curves/points/vectors, 2 derived objects
+    keys: ['p', 'q', 't', 'color'],
+    normalize(o, v, ctx) {        // pure, never throws: v.fail(path, message) and return the compiled fields
+        return { p: v.constant(o.p ?? 2, ctx.path + '.p'), q: v.constant(o.q ?? 3, ctx.path + '.q'),
+                 t: v.range(o.t ?? [0, '2pi'], ctx.path + '.t'), color: v.color(o.color, ctx.path + '.color', '#a10e48') };
+    },
+    bounds(o, add, { N }) { /* add([x, y, z]) samples for the auto box */ },
+    build(o, ctx) { /* create View3D elements with ctx.view; return the main one */ },
+    update(el, o, ctx, prev) { /* a parameter changed: update el in place */ return el; },
+    path(o) { /* (t) => [x, y, z], so that `frame` can use it */ },
+    range(o) { return o.t; }
+};
+```
+
+Then add one line to `definitions` in `scene-objects/index.js`. `scene-spec.js` validates through
+`normalize` (unknown keys and references are checked for you, error messages list the types), `scene.js` builds,
+updates, inspects and disposes through the hooks, and the share state, controls and auto box work unchanged. Add
+the normalize cases to `test/scene-objects.test.js` and a browser check to `test/browser/objects.browser.js`.
 
 ## Scene data: scenes.json and presets.js
 
 `scenes.json` holds the data of every Quarto scene: module (`surface` or `time`), `lang`, `attrs`
 (the accepted Quarto attributes), the `description` fallback text (optionally a `descriptionTemplate`
-with `{expression}`-style placeholders and their `defaults`), translations (`labels`, `locale`),
-`prompt`, `titles` of the time plots and the per-language loader `messages`. The Quarto Lua filter,
+with `{expression}`-style placeholders and their `defaults`), translated descriptions
+(`i18n: {nb: {description}}`), translations (`labels`, `locale`), `prompt`, `titles` of the time plots
+and the per-language loader `messages`. The top-level `labels.nb` translates the UI strings of scenes,
+sliders, share buttons and the explorer analysis: `lessonOptions(name, {lang: 'nb'})` sets `locale: 'nb'`
+and merges these labels under the preset's own. `test/scenes.test.js` fails when a `tr(…)` string of the
+scene sources has no nb entry. The Quarto Lua filter,
 the loader, `presets.js` and `time.js` all read this one file, so no scene name or lesson string
 lives in the loader. `presets.js` keeps the behaviour (functions) and exports
 `lessonOptions(name, attrs)` (pure), `mountSurfaceLesson(node, name, attrs)` and `sceneNames`.
-Adding a scene means a `scenes.json` entry plus, for explorer lessons, an entry in `presets.js`.
+Adding a scene means a `scenes.json` entry (with `i18n.nb.description` for a new scene) plus an entry in
+`presets.js`: `scenes` for explorer lessons, `sceneSpecs` for 3D scene specs.
 `window.SurfaceLessons = {data, sceneNames, lessonOptions}` gives plain pages the same data.
 `test/scenes.test.js` keeps both in step.
 
@@ -149,8 +282,11 @@ Adding a scene means a `scenes.json` entry plus, for explorer lessons, an entry 
 | `math.js`, `state.js` | restricted parser, sampling, contours; the pure explorer state (Node-tested) |
 | `explorer.js`, `panel3d.js` | explorer controller and the 3D panel |
 | `map.js`, `map-geometry.js`, `heat.js`, `boards.js`, `time.js` | 2D boards, persistent JSXGraph elements, batched drags |
-| `scene.js`, `scene-spec.js` | `SurfaceScene` and its pure spec validation |
+| `scene.js`, `scene-spec.js`, `scene-objects/` | `SurfaceScene`, its pure spec validation and the object types |
+| `params.js`, `param-controls.js`, `share.js` | parameters and Play, the slider DOM, shareable links |
+| `analysis.js`, `curves.js`, `geom3d.js` | critical points and Lagrange multipliers, Frenet frames, plane and line geometry (pure) |
 | `presets.js`, `scenes.json` | lessons and their data |
+| `index.html`, `lessons.html`, `scene.html`, `time.html` | the plain pages |
 | `index-*.js` | the only files that assign globals |
 | `bench/native.py` | the native View3D SVG experiment (Python Playwright) |
 

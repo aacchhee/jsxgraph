@@ -8,8 +8,21 @@
 // to View3D's own navigation instead. Picking and hidden-line tests read the GL layer's depth
 // buffer through view.pick / view.isOccluded, so a tap selects exactly what the GPU drew (B11).
 import { board as makeBoard, batched } from './boards.js';
+import { BOX_ASPECT } from './state.js';
 
-const LINE_KEYS = ['road', 'rim', 'x', 'y', 'direction', 'tangent-x', 'tangent-y', 'tangent-direction'];
+const LINE_KEYS = [
+    'road',
+    'rim',
+    'x',
+    'y',
+    'direction',
+    'tangent-x',
+    'tangent-y',
+    'tangent-direction',
+    // FEATURES §6.3: the constraint g = c lifted onto the surface, the level curve f = f(P).
+    'constraint',
+    'level'
+];
 const EL_MIN = 0.06,
     EL_MAX = 1.56,
     ZOOM_MIN = 0.5,
@@ -101,7 +114,7 @@ export function quietDefaultAxes(view) {
  */
 export function createSurfacePanel(
     el,
-    { select, visibility, fmt = String, movable = false, domain, camera = {} } = {}
+    { select, visibility, fmt = String, movable = false, domain, camera = {}, onCamera = null } = {}
 ) {
     const JXG = globalThis.JXG,
         G = JXG.GL3D;
@@ -135,7 +148,7 @@ export function createSurfacePanel(
             [c, d],
             [-1, 1]
         ],
-        boxAspect: [1, 1, 0.74],
+        boxAspect: BOX_ASPECT.slice(),
         projection: initial.projection,
         navigation: camera.trackball ? 'view3d' : 'own',
         trackball: !!camera.trackball,
@@ -263,6 +276,39 @@ export function createSurfacePanel(
         }
     });
 
+    // Analysis markers (FEATURES §6.2/§6.3): a pool of point3d on the surface, created on first
+    // use, each reading its entry of `marks` ({xyz, face, color}); hidden ones fade.
+    const markPool = [];
+    // One empty list, so that "no marks" is the same value every frame (a new [] would restyle).
+    const NO_MARKS = [];
+    let marks = NO_MARKS;
+    function markOf(i) {
+        if (markPool[i]) return markPool[i];
+        const at = (k) => () => marks[i]?.xyz[k] ?? NaN;
+        const mark = view.create('point3d', [at(0), at(1), at(2)], {
+            name: '',
+            withLabel: false,
+            fixed: true,
+            highlight: false,
+            showInfobox: false,
+            size: 5,
+            face: 'o',
+            strokeWidth: 1.5,
+            layer: 8,
+            fillColor: () => marks[i]?.color ?? '#54697d',
+            strokeColor: () => (marks[i]?.face === 'x' ? marks[i].color : '#ffffff'),
+            visible: () => !!marks[i],
+            occlusion: {
+                opacity: 0.35,
+                on: surface,
+                uv: () => (marks[i] ? [marks[i].xyz[0], marks[i].xyz[1]] : null),
+                tag: 'mark'
+            }
+        });
+        markPool[i] = mark;
+        return mark;
+    }
+
     // Screen geometry of the marker, the directed arrow and the label, once per camera and data.
     // View3D builds a new matrix3D whenever it updates, so the key changes with every update.
     let memo = null;
@@ -356,6 +402,11 @@ export function createSurfacePanel(
         };
         set(arrow, 'arrow');
         set(label, 'P-label');
+        markPool.forEach((mark, i) => {
+            const node = mark.element2D?.rendNode,
+                type = marks[i]?.type ?? '';
+            if (node && node.dataset.type !== type) node.dataset.type = type;
+        });
         set(surface?.element2D, 'wireframe');
         if (arrow.rendNode && arrow.rendNode.getAttribute('paint-order') !== 'stroke')
             arrow.rendNode.setAttribute('paint-order', 'stroke');
@@ -412,9 +463,11 @@ export function createSurfacePanel(
             v = G.toViewAngles({ azimuth, elevation });
         board._change3DView = false;
         view.setView(v.az, v.el);
+        onCamera?.(current());
     }
     orbitKeys(el, view, {
         zoom: (factor) => apply({ zoom: zoom * factor }),
+        onChange: () => onCamera?.(current()),
         signal
     });
 
@@ -471,6 +524,8 @@ export function createSurfacePanel(
             !start.drag &&
             e.isPrimary &&
             Math.hypot(start.x - e.clientX, start.y - e.clientY) <= TAP;
+        // The end of a rotation (own orbit or View3D's trackball) is a camera change.
+        if (start && !tap) onCamera?.(current());
         end();
         // Before View3D's document listener clears the flag: a full update for the selection (A3.2).
         board._change3DView = false;
@@ -513,7 +568,22 @@ export function createSurfacePanel(
         data = { ...next, lines: next?.lines ?? [] };
         dataVersion++;
         const keys = new Set();
-        board.suspendUpdate();
+        // Elements are created under suspendUpdate (its unsuspend is a full update). A plain data
+        // change needs one regular update only: a full one every drag frame cost about 4 ms (fix f).
+        const nextMarks = data.marks?.length ? data.marks : NO_MARKS,
+            restyle = nextMarks !== marks;
+        const creating =
+            data.lines.some((l) => LINE_KEYS.includes(l.key) && !lines.has(l.key)) ||
+            (!!data.plane && !plane.el) ||
+            (restyle && !!surface);
+        if (creating) board.suspendUpdate();
+        if (restyle && surface) {
+            marks = nextMarks;
+            marks.forEach((m, i) => {
+                const e2 = markOf(i).element2D;
+                if (e2 && e2.visProp.face !== m.face) e2.setAttribute({ face: m.face, size: m.face === '<>' ? 6 : 5 });
+            });
+        }
         for (const item of data.lines) {
             if (!LINE_KEYS.includes(item.key)) continue;
             keys.add(item.key);
@@ -533,15 +603,32 @@ export function createSurfacePanel(
                 wireframe: { strokeColor: '#3344a4', strokeWidth: 1, lines: 1 }
             });
         } else if (plane.el) {
-            plane.el.setAttribute({ visible: !!plane.corners });
+            // setAttribute updates the board itself: only on a change.
+            if (plane.el.visProp.visible !== !!plane.corners) plane.el.setAttribute({ visible: !!plane.corners });
             if (plane.corners) plane.el.setData([corner(0), corner(1), corner(2), [0, 1], [0, 1]]);
         }
-        board.unsuspendUpdate();
-        refresh();
+        if (creating) board.unsuspendUpdate();
+        else refresh();
     }
 
     function reset() {
         apply({ ...initial });
+    }
+
+    // Fix f: while the map drags P, the 3D overlay classifies against a quarter-resolution
+    // depth buffer (one cheap readback when a GL drawable such as the tangent plane changes).
+    // Release restores full precision with one regular update in the same task.
+    let mapDrag = false;
+    function dragging(on) {
+        if (destroyed || !!on === mapDrag) return;
+        mapDrag = !!on;
+        if (!layer || layer.destroyed) return;
+        if (mapDrag) {
+            if (!start?.drag) layer.pickScale = 0.25;
+        } else if (!start?.drag && layer.pickScale !== 1) {
+            layer.pickScale = 1;
+            refresh();
+        }
     }
 
     function inspect() {
@@ -555,12 +642,14 @@ export function createSurfacePanel(
         return {
             mode: layer && !layer.destroyed ? layer.mode : 'none',
             camera: cam,
+            gl: layer && !layer.destroyed ? { renderScale: layer.renderScale, pickScale: layer.pickScale } : null,
             point:
                 data.point && g
                     ? { xyz: data.point.slice(0, 3), screen: g.marker, occluded: !!P.occluded }
                     : null,
             arrow: g?.head ? { tip: g.head.tip.slice(), faint: !!g.head.faint } : null,
             lines: out,
+            marks: marks.map((m, i) => ({ xyz: m.xyz.slice(), type: m.type, occluded: !!markPool[i]?.occluded })),
             isOccluded: (xyz) => occluded(xyz),
             pick([sx, sy]) {
                 if (!surface) return null;
@@ -584,6 +673,7 @@ export function createSurfacePanel(
         load,
         overlay,
         reset,
+        dragging,
         camera(next) {
             if (next) apply(next);
             return current();

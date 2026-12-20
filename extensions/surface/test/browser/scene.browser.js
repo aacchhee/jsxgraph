@@ -1,6 +1,6 @@
 // WP6 browser tests: SurfaceScene (scene.js, C12) and scene.html. Run `make surface` first.
 // Run: node --test --test-concurrency=1 'extensions/surface/test/browser/scene.browser.js'
-/* global JXG, SurfaceScene, scenes, scene */ // page globals, read inside page.evaluate
+/* global JXG, SurfaceScene, scene, current */ // page globals, read inside page.evaluate
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, page, skipUnlessPlaywright } from './helpers.js';
@@ -245,38 +245,245 @@ test('a bad spec shows its errors in role=alert and creates no board', async (t)
     noErrors(p);
 });
 
-test('scene.html mounts the plot3d and parametric presets', async (t) => {
+test('scene.html mounts the plot3d and parametric presets in its one window', async (t) => {
     if (skipUnlessPlaywright(t)) return;
+    // scene.html is one window (FEATURES §8.5): the page global is current = {name, handle, share}.
     const p = await page(browser, server.url + '/extensions/surface/scene.html', { viewport: { width: 1000, height: 1700 } });
     t.after(() => p.context().close());
-    await p.waitForFunction(
-        () => typeof scenes !== 'undefined' && Object.values(scenes).every((s) => s.inspect().mode !== 'pending'),
-        null,
-        { timeout: 15000 }
-    );
-    await settle(p);
-    const r = await p.evaluate(() =>
-        Object.fromEntries(
-            Object.entries(scenes).map(([k, s]) => {
-                const i = s.inspect();
-                return [k, { mode: i.mode, objects: Object.keys(i.objects), svg: !!document.querySelector('#' + k + ' .sx-view svg') }];
-            })
-        )
-    );
-    assert.deepEqual(r.plot3d, { mode: 'webgl2', objects: ['S', 'L', 'C', 'n'], svg: true });
-    assert.deepEqual(r.parametric, { mode: 'webgl2', objects: ['T', 'H', 'n1', 'n2', 'n3'], svg: true });
-    // The spec editor remounts plot3d; a bad edit shows the error.
+    const shown = async (name) => {
+        await p.waitForFunction(
+            (n) => typeof current !== 'undefined' && current.name === n && current.handle && current.handle.inspect().mode !== 'pending',
+            name,
+            { timeout: 15000 }
+        );
+        await settle(p);
+        return p.evaluate(() => {
+            const i = current.handle.inspect();
+            return { mode: i.mode, objects: Object.keys(i.objects), svg: !!document.querySelector('#scene .sx-view svg') };
+        });
+    };
+    assert.deepEqual(await shown('plot3d'), { mode: 'webgl2', objects: ['S', 'L', 'C', 'n'], svg: true });
+    await p.selectOption('#preset', 'parametric');
+    assert.deepEqual(await shown('parametric'), { mode: 'webgl2', objects: ['T', 'H', 'n1', 'n2', 'n3'], svg: true });
+    assert.equal(await p.evaluate(() => Object.keys(JXG.boards).length), 1, 'switching presets frees the old board');
+    // The spec editor mounts a custom scene; a bad edit shows the error.
     await p.click('summary');
     await p.fill('#spec', '{"objects":[{"type":"graph","z":"x*y"}],"controls":["projection"]}');
     await p.click('#apply');
-    await p.waitForFunction(() => scenes.plot3d.inspect().mode !== 'pending');
-    assert.deepEqual(Object.keys((await p.evaluate(() => scenes.plot3d.inspect())).objects), ['graph1']);
+    assert.deepEqual((await shown('custom')).objects, ['graph1']);
     await p.fill('#spec', '{"objects":[{"type":"bogus"}]}');
     await p.click('#apply');
-    assert.match(await p.textContent('#plot3d [role=alert]'), /Unknown object type “bogus”/);
-    assert.equal(await p.evaluate(() => Object.keys(JXG.boards).length), 1, 'only the parametric board is left');
+    assert.match(await p.textContent('#scene [role=alert]'), /Unknown object type “bogus”/);
     await p.fill('#spec', '{"objects":[');
     await p.click('#apply');
     assert.match(await p.textContent('#spec-error'), /not valid JSON/);
+    assert.deepEqual(p.errors, []);
+});
+
+test('phone width: tick labels stay inside the view and do not overlap (label pad, label stride)', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    // A tall equal-aspect box (the frenet window) and a flat one with five z ticks (the mobius
+    // window), in a 325 px wide figure as on a 390 px phone.
+    const specs = [
+        {
+            box: [[-1, 3], [-2, 2], [-2.5, 2.5]],
+            boxAspect: 'equal',
+            objects: [{ id: 'C', type: 'curve', x: '1+cos(t)', y: 'sin(t)', z: '2sin(t/2)', t: [0, '4pi'] }]
+        },
+        {
+            boxAspect: 'equal',
+            camera: { azimuth: -0.9, elevation: 0.62 },
+            objects: [{ id: 'M', type: 'parametric', x: '(2+v*cos(u/2))*cos(u)', y: '(2+v*cos(u/2))*sin(u)', z: 'v*sin(u/2)', u: [0, '2pi'], v: [-0.8, 0.8] }]
+        }
+    ];
+    for (const spec of specs) {
+        const p = await open(t, spec);
+        await p.evaluate(() => {
+            document.querySelector('#scene').style.width = '325px';
+            window.dispatchEvent(new Event('resize'));
+        });
+        await p.waitForTimeout(400);
+        await settle(p);
+        const r = await p.evaluate(() => {
+            const v = document.querySelector('#scene .sx-view'),
+                R = v.getBoundingClientRect(),
+                shown = [...v.querySelectorAll('.JXGtext')]
+                    .filter((n) => getComputedStyle(n).visibility !== 'hidden' && n.style.display !== 'none' && n.textContent.trim())
+                    .map((n) => [n.textContent, n.getBoundingClientRect()])
+                    .filter(([, b]) => b.width > 0);
+            const outside = shown.filter(([, b]) => b.left < R.left - 0.5 || b.right > R.right + 0.5 || b.top < R.top - 0.5 || b.bottom > R.bottom + 0.5).map(([s]) => s);
+            const overlaps = [];
+            for (let i = 0; i < shown.length; i++)
+                for (let j = i + 1; j < shown.length; j++) {
+                    const a = shown[i][1],
+                        b = shown[j][1];
+                    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5)
+                        overlaps.push([shown[i][0], shown[j][0]]);
+                }
+            return { width: Math.round(R.width), labels: shown.length, outside, overlaps, z: scene.inspect().ticks[2].length };
+        });
+        assert.ok(r.width <= 330 && r.labels >= 6, JSON.stringify(r));
+        assert.deepEqual(r.outside, [], JSON.stringify(r));
+        assert.deepEqual(r.overlaps, [], JSON.stringify(r));
+        noErrors(p);
+    }
+});
+
+// ---------------------------------------------------------------------------------- SCENE_CORE
+// Fix a (nice ticks), fix g (drag scales), readouts (ctx.readout) and parameter errors.
+
+test('nice ticks: inspect().ticks, the axis labels (nb decimal comma) and the auto box', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const auto = await open(t, { objects: [{ id: 'S', type: 'graph', z: 'sin(x)*cos(y)+1', x: [-3, 3], y: [-3, 3] }] });
+    const a = await inspect(auto);
+    assert.deepEqual(a.box, [
+        [-3, 3],
+        [-3, 3],
+        [0, 2]
+    ]);
+    assert.deepEqual(a.ticks, [
+        [-2, 0, 2],
+        [-2, 0, 2],
+        [0, 0.5, 1, 1.5, 2]
+    ]);
+    const nb = await open(t, {
+        locale: 'nb',
+        box: [
+            [-1, 1],
+            [-1, 1],
+            [-0.3, 0.05]
+        ],
+        objects: [{ id: 'S', type: 'graph', z: '0.05-0.3(x^2+y^2)/2', x: [-1, 1], y: [-1, 1] }]
+    });
+    const i = await inspect(nb);
+    assert.deepEqual(i.ticks, [
+        [-1, -0.5, 0, 0.5, 1],
+        [-1, -0.5, 0, 0.5, 1],
+        [-0.3, -0.2, -0.1, 0]
+    ]);
+    const labels = await nb.evaluate(() => [...document.querySelectorAll('#scene .sx-view svg text')].map((n) => n.textContent));
+    for (const text of ['−0,5', '0,5', '−0,3', '−0,2', '−0,1']) assert.ok(labels.includes(text), text + ' in ' + labels.join(' '));
+    assert.ok(!labels.some((s) => /\d\.\d/.test(s)), 'no decimal points in nb');
+    noErrors(nb);
+});
+
+test('drags lower the GL render and pick scales; a glider dragged at low scales ends on the surface', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
+    const box = await p.locator('#scene .sx-view').boundingBox();
+    // A rotation: low scales while the pointer is down, full scales after pointerup.
+    await p.mouse.move(box.x + 60, box.y + 60);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 90, box.y + 70, { steps: 3 });
+    const during = (await inspect(p)).gl;
+    await p.mouse.up();
+    await settle(p);
+    const after = (await inspect(p)).gl;
+    assert.deepEqual(during, { renderScale: 0.5, pickScale: 0.25 });
+    assert.deepEqual(after, { renderScale: 1, pickScale: 1 });
+    // 150 ms without moves restores them too, with the pointer still down.
+    await p.mouse.move(box.x + 60, box.y + 60);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 70, box.y + 64);
+    await p.waitForTimeout(300);
+    assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
+    await p.mouse.up();
+    // A glider drag at the low scales.
+    const g = await p.evaluate(() => {
+        const i = scene.inspect();
+        return i.project(i.objects.G.xyz);
+    });
+    const seen = [];
+    await p.mouse.move(box.x + g[0], box.y + g[1]);
+    await p.mouse.down();
+    for (let k = 1; k <= 6; k++) {
+        await p.mouse.move(box.x + g[0] - 6 * k, box.y + g[1] + 3 * k);
+        seen.push((await inspect(p)).gl.pickScale);
+    }
+    await p.mouse.up();
+    await settle(p);
+    const end = await inspect(p);
+    assert.ok(seen.every((s) => s === 0.25), JSON.stringify(seen));
+    assert.deepEqual(end.gl, { renderScale: 1, pickScale: 1 });
+    const [x, y, z] = end.objects.G.xyz;
+    assert.ok(Math.hypot(x - 0.5, y + 0.5) > 0.1, 'the glider moved: ' + end.objects.G.xyz);
+    assert.ok(Math.abs(z - (x * x + y * y)) < 1e-9, 'on the bowl: ' + end.objects.G.xyz);
+    noErrors(p);
+});
+
+// ESM sources (A1.6): a probe type registered in the module registry calls ctx.readout.
+const ESM_HTML = `<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+<link rel="stylesheet" href="/distrib/jsxgraph.css"><link rel="stylesheet" href="/extensions/surface/explorer.css">
+<style>body{margin:0;padding:16px;font-family:system-ui} #scene{width:560px}</style>
+<div id="scene"></div>
+<script src="/distrib/jsxgraphcore.js"></script>
+<script src="/distrib/jsxgraph-surface.js"></script>
+<script type="module">
+import { mount } from '/extensions/surface/scene.js';
+import { TYPES } from '/extensions/surface/scene-objects/index.js';
+// A readout of the parameter value; ids and texts as a frame or analysis type would write them.
+TYPES.set('probe', {
+    type: 'probe',
+    provides: [],
+    phase: 2,
+    keys: ['value'],
+    normalize(o, v, { path }) {
+        return { value: v.constant(o.value, path + '.value') };
+    },
+    build(o, ctx) {
+        ctx.readout(o.id, ctx.tr('Curvature') + ' κ = ' + ctx.fmt(o.value));
+        window.ctxKeys = Object.keys(ctx).sort();
+        window.ctxBox = ctx.box();
+        return null;
+    },
+    update(el, o, ctx) {
+        ctx.readout(o.id, o.value > 1.5 ? null : ctx.tr('Curvature') + ' κ = ' + ctx.fmt(o.value));
+        ctx.refresh();
+        return el;
+    }
+});
+window.mountESM = mount;
+window.esmReady = true;
+</script>`;
+
+test('ctx.readout writes .sx-readout paragraphs below the controls; ctx has params, box and refresh', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, null);
+    t.after(() => p.context().close());
+    await p.route('**/__esm.html', (r) => r.fulfill({ contentType: 'text/html', body: ESM_HTML }));
+    await p.goto(server.url + '/__esm.html');
+    await p.waitForFunction(() => window.esmReady === true);
+    await p.evaluate(() => {
+        window.scene = window.mountESM(document.querySelector('#scene'), {
+            locale: 'nb',
+            labels: { Curvature: 'Krumning' },
+            params: [{ name: 'k', min: 0, max: 2, value: 0.5, step: 0.25 }],
+            controls: ['projection'],
+            objects: [
+                { id: 'S', type: 'graph', z: 'x^2+y^2', x: [-1, 1], y: [-1, 1] },
+                { id: 'R', type: 'probe', value: 'k' }
+            ]
+        });
+    });
+    await p.waitForFunction(() => scene.inspect().mode !== 'pending', null, { timeout: 15000 });
+    const read = () =>
+        p.evaluate(() => ({
+            readouts: scene.inspect().readouts,
+            nodes: [...document.querySelectorAll('#scene .sx-readout')].map((n) => [n.dataset.for, n.getAttribute('aria-live'), n.textContent]),
+            last: document.querySelector('#scene .sx-controls').lastElementChild.className
+        }));
+    const first = await read();
+    assert.deepEqual(first.readouts, { R: 'Krumning κ = 0,5' });
+    assert.deepEqual(first.nodes, [['R', 'polite', 'Krumning κ = 0,5']]);
+    assert.equal(first.last, 'sx-readout', 'below the controls');
+    const ctx = await p.evaluate(() => ({ keys: window.ctxKeys, box: window.ctxBox }));
+    for (const k of ['params', 'readout', 'box', 'refresh', 'tr', 'fmt', 'element', 'spec']) assert.ok(ctx.keys.includes(k), k);
+    assert.equal(ctx.box.length, 3);
+    await p.evaluate(() => scene.params().set('k', 1.25));
+    assert.deepEqual((await read()).nodes, [['R', 'polite', 'Krumning κ = 1,25']], 'immediate when not playing');
+    await p.evaluate(() => scene.params().set('k', 2));
+    const gone = await read();
+    assert.deepEqual([gone.readouts, gone.nodes], [{}, []], 'null removes the paragraph');
     assert.deepEqual(p.errors, []);
 });

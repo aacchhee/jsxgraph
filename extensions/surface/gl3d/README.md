@@ -35,7 +35,9 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 |---|---|---|
 | `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
-| `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range |
+| `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
+| `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
+| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
 | `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
@@ -44,14 +46,29 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 | `polygonOffset` | `0` | e.g. `-1` for a tangent plane |
 | `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
 
-Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `projectCoords`,
+Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
 `projectScreenCoords` (a GPU pick, falling back to the core minimiser), `remove()`.
+
+`uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
+`'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests use it: a curve on
+the surface that crosses the seam is compared with the uv values on the other side, so it does not flicker between
+hidden and visible there. Graphs and grids are never wrapped. With `seam: 'auto'` the wrap is detected once per
+mesh by comparing the opposite edges (`mesh.detectWrap`).
 
 ### glbox3d
 
 `view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
 draws the floor and the two back walls (those whose outward normal points away from the camera)
 depth-tested behind everything. It never occludes.
+
+### Box axes and ticks
+
+`JXG.GL3D.createBoxAxes(view, {ticks, fmt, fmtZ, …})` labels the box edges. `ticks: 4` (default) puts labels at
+0, ½ and 1 of each live range (the explorer). `ticks: [xs, ys, zs]` gives the label values per axis, for example
+from `gl3d/ticks.js`: `niceRange([lo, hi])` widens a range to round ends (symmetric when it nearly is), and
+`niceTicks([a, b])` returns round multiples of a 1, 2 or 5 step inside it. SurfaceScene uses both for its box,
+so a sampled range [−3, 4] becomes [−4, 4] with ticks −4, −2, 0, 2, 4. Labels go through `fmt`, so the locale
+decides the decimal separator.
 
 ### polyline3d
 
@@ -106,6 +123,17 @@ One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`,
 6 per window (`GLBudget`), released offscreen with a snapshot, restored after loss, and covered by the SVG
 export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives` and `Uint16` indices.
 
+Two resolution factors, both public properties of the layer:
+
+| property | default | meaning |
+|---|---|---|
+| `pickScale` | `1` | buffer pixels per CSS pixel of the depth/uv pick buffer that `pick`, `isOccluded` and the hidden-line tests read. `0.5` makes each readback 4× cheaper; the depth tolerance adapts to the pixel spacing |
+| `renderScale` | `1` | a factor in (0, 1] on the colour canvas' backing store, relative to CSS px × `min(2, devicePixelRatio)`. Values outside (0, 1] mean 1. A change takes effect at the next render; the canvas is upscaled by CSS. It does not touch the pick buffer, which `pickScale` controls |
+
+Both are lowered while the user drags (the explorer's panel and SurfaceScene set `renderScale = 0.5` and
+`pickScale = 0.25` from pointerdown until pointerup, pointercancel or 150 ms after the last move) and then
+restored to 1 with one more render, so the final picture and the final picks are at full resolution.
+
 ## Upstream proposals
 
 | proposal | shipped as | moving to core would mean |
@@ -122,6 +150,7 @@ export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_de
 
 ## Files
 
-`projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests), `mesh.js`,
-`contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads), `colors.js` are pure and tested in Node.
+`projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests, seam-aware uv test),
+`mesh.js` (sampling, seam detection), `contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads),
+`colors.js` and `ticks.js` (nice ranges and ticks) are pure and tested in Node.
 `programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements.

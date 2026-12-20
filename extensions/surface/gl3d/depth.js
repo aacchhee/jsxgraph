@@ -319,48 +319,143 @@ export function occludedAt(buf, m, p, { bias = 4 / DEPTH_MAX } = {}) {
 // τc = max(min(3·median |Δuv|∞, 3·max(median_h |Δc|, median_v |Δc|)), floor) ≤ τ: the same
 // tolerance where both parameters vary, but a parameter that degenerates on screen (u near
 // the pole of a sphere, where it changes by large steps) no longer widens the tolerance of the
-// other one, so back-sheet points behind a pole stay hidden. Never more visible than C5.
+// other one, so back-sheet points behind a pole stay hidden. Never more visible than C5,
+// except at a rim (`rim`: the point lies on the edge of the parameter domain, and some pixel of
+// the 3×3 does not show the surface, so it is at the edge of what the surface covers on screen;
+// a curve that passes behind a fold stays under C5). A curve along the rim of a surface seen at a
+// grazing angle lies up to about a pixel outside the outermost drawn pixel centre, where its
+// parameter changes fast across the rim and slowly along it; the joint median there follows
+// the slow direction and hid such curves in dashes. At a rim each parameter therefore keeps
+// 3× its own larger rate (no joint cap), taken from the 5×5 when the 3×3 has pairs in one
+// direction only.
 function median(d) {
     if (!d.length) return 0;
     d.sort((a, b) => a - b);
     const h = d.length >> 1;
     return d.length % 2 ? d[h] : (d[h - 1] + d[h]) / 2;
 }
-function tau(buf, ci, cj, id) {
+function tau(buf, ci, cj, id, wrap = null, rim = false) {
+    const floor = Math.max(1e-6, 1 / UV_MAX);
+    let pairs = ratePairs(buf, ci, cj, id, wrap, 1);
+    // At a rim, a silhouette may leave pairs in one direction only (or none) inside the 3×3:
+    // the rate across it is unknown there. Take the rates from the 5×5 instead.
+    if (rim && (!pairs.du[0].length || !pairs.du[1].length)) {
+        const wide = ratePairs(buf, ci, cj, id, wrap, 2);
+        if (wide.du[0].length && wide.du[1].length) pairs = wide;
+    }
+    const { joint, du, dv } = pairs;
+    if (!joint.length) {
+        const t = 2 / Math.min(buf.width, buf.height);
+        return [t, t];
+    }
+    const t = Math.max(3 * median(joint), floor);
+    // Without pairs in both directions the rate of one direction is unknown: keep the joint τ.
+    if (!du[0].length || !du[1].length) return [t, t];
+    const cap = rim ? Infinity : t,
+        per = (d) => Math.max(Math.min(cap, 3 * Math.max(median(d[0]), median(d[1]))), floor);
+    return [per(du), per(dv)];
+}
+
+// |Δu|, |Δv| of the horizontally (dir 0) and vertically (dir 1) adjacent pixel pairs inside the
+// (2r+1)² window around (ci, cj) that both show `id` (any one non-empty id if id is null).
+function ratePairs(buf, ci, cj, id, wrap, r) {
     const joint = [],
         du = [[], []],
         dv = [[], []],
         { width, height, u, v } = buf,
         ok = (k) => (id == null ? buf.id[k] !== 0 : buf.id[k] === id) && u[k] === u[k]; // NaN: no params
-    for (let j = cj - 1; j <= cj + 1; j++)
-        for (let i = ci - 1; i <= ci + 1; i++) {
+    for (let j = cj - r; j <= cj + r; j++)
+        for (let i = ci - r; i <= ci + r; i++) {
             if (i < 0 || j < 0 || i >= width || j >= height) continue;
             const k = j * width + i;
             if (!ok(k)) continue;
             for (let dir = 0; dir < 2; dir++) {
                 const i2 = i + 1 - dir,
                     j2 = j + dir;
-                if (i2 > ci + 1 || j2 > cj + 1 || i2 >= width || j2 >= height) continue;
+                if (i2 > ci + r || j2 > cj + r || i2 >= width || j2 >= height) continue;
                 const k2 = j2 * width + i2;
                 if (!ok(k2) || (id == null && buf.id[k2] !== buf.id[k])) continue;
                 const a = Math.abs(u[k] - u[k2]),
                     b = Math.abs(v[k] - v[k2]);
+                // A pair that straddles a seam of a wrapped surface (u ≈ 0 next to u ≈ 1) says
+                // nothing about the rate of the params: skip it.
+                if (wrap && ((wrapped(wrap.u) && a > 0.5) || (wrapped(wrap.v) && b > 0.5))) continue;
                 joint.push(Math.max(a, b));
                 du[dir].push(a);
                 dv[dir].push(b);
             }
         }
-    if (!joint.length) {
-        const t = 2 / Math.min(width, height);
-        return [t, t];
+    return { joint, du, dv };
+}
+
+// τ per buffer pixel: a curve is classified every CSS px, so neighbouring samples share pixels.
+// The buffer never changes after its readback (a new camera gives a new buffer).
+const TAU_CACHE = new WeakMap(),
+    WRAP_CODE = { none: 0, periodic: 1, flip: 2 };
+function cachedTau(buf, ci, cj, id, wrap, rim) {
+    let cache = TAU_CACHE.get(buf);
+    if (!cache) TAU_CACHE.set(buf, (cache = new Map()));
+    const w = wrap ? 3 * (WRAP_CODE[wrap.u] ?? 0) + (WRAP_CODE[wrap.v] ?? 0) : 0,
+        key = (((cj * buf.width + ci) * 256 + (id == null ? 255 : id)) * 9 + w) * 2 + (rim ? 1 : 0);
+    let t = cache.get(key);
+    if (!t) cache.set(key, (t = tau(buf, ci, cj, id, wrap, rim)));
+    return t;
+}
+
+// Normalised params on the edge of the parameter domain (not on a seam, which is glued).
+const EDGE = 1e-6;
+function onDomainEdge([u, v], wrap) {
+    const edge = (c) => c <= EDGE || c >= 1 - EDGE;
+    return (!(wrap && wrapped(wrap.u)) && edge(u)) || (!(wrap && wrapped(wrap.v)) && edge(v));
+}
+const wrapped = (w) => w === 'periodic' || w === 'flip';
+
+/**
+ * Normalised params reduced into [0, 1) per the surface's seams (FEATURES §5.3): periodic
+ * directions are taken mod 1; a flip seam in u (F(u0, v) = F(u1, v0 + v1 − v), the Möbius
+ * identification) maps v to 1 − v when u moves by an odd number of periods, and the same with
+ * u and v swapped. Directions without a seam stay as they are.
+ */
+export function reduceUV(uv, wrap) {
+    let [u, v] = uv;
+    if (!wrap) return [u, v];
+    if (wrapped(wrap.u)) {
+        const k = Math.floor(u);
+        u -= k;
+        if (wrap.u === 'flip' && k % 2 !== 0) v = 1 - v;
     }
-    const floor = Math.max(1e-6, 1 / UV_MAX),
-        t = Math.max(3 * median(joint), floor);
-    // Without pairs in both directions (a one-pixel strip at a silhouette) the rate of one
-    // direction is unknown: keep the joint τ.
-    if (!du[0].length || !du[1].length) return [t, t];
-    const per = (d) => Math.max(Math.min(t, 3 * Math.max(median(d[0]), median(d[1]))), floor);
-    return [per(du), per(dv)];
+    if (wrapped(wrap.v)) {
+        const k = Math.floor(v);
+        v -= k;
+        if (wrap.v === 'flip' && k % 2 !== 0) u = 1 - u;
+    }
+    return [u, v];
+}
+
+/**
+ * The copies of reduced normalised params under the seam identifications: (u ± 1, v) for a
+ * periodic u, (u ± 1, 1 − v) for a flip in u, likewise for v, and their combinations.
+ */
+export function uvCopies(uv, wrap) {
+    let out = [uv];
+    if (!wrap) return out;
+    if (wrapped(wrap.u)) {
+        const f = wrap.u === 'flip';
+        out = out.flatMap(([u, v]) => [
+            [u, v],
+            [u + 1, f ? 1 - v : v],
+            [u - 1, f ? 1 - v : v]
+        ]);
+    }
+    if (wrapped(wrap.v)) {
+        const f = wrap.v === 'flip';
+        out = out.flatMap(([u, v]) => [
+            [u, v],
+            [f ? 1 - u : u, v + 1],
+            [f ? 1 - u : u, v - 1]
+        ]);
+    }
+    return out;
 }
 
 /**
@@ -370,10 +465,13 @@ function tau(buf, ci, cj, id) {
  * analytic points slightly behind or in front of the piecewise-linear mesh are classified
  * alike, and back-sheet points of a folded surface are hidden. null when the point is outside
  * the buffer, the buffer has no params, nothing at all is drawn around the point, or surface
- * `id` is drawn there only without params (then use occludedAt).
+ * `id` is drawn there only without params (then use occludedAt). `wrap` ({u, v} with 'none',
+ * 'periodic' or 'flip', FEATURES §5.3) makes the test seam-aware: `uv` is reduced into [0, 1)
+ * (reduceUV), a pixel matches any of its identified copies (uvCopies), and τ ignores pixel
+ * pairs that straddle a seam.
  * @returns {boolean|null}
  */
-export function onSurfaceAt(buf, m, p, { id = null, uv } = {}) {
+export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
     if (!buf.u || !uv) return null;
     const at = bufferPos(buf, m, p);
     if (!at) return null;
@@ -384,8 +482,14 @@ export function onSurfaceAt(buf, m, p, { id = null, uv } = {}) {
     const mine = N.filter((k) => (id == null ? buf.id[k] !== 0 : buf.id[k] === id));
     // The surface is drawn here without params (an item with params: null): no uv identity.
     if (mine.length && mine.every((k) => Number.isNaN(buf.u[k]))) return null;
-    const [tu, tv] = tau(buf, ci, cj, id);
-    for (const k of mine) if (Math.abs(buf.u[k] - uv[0]) <= tu && Math.abs(buf.v[k] - uv[1]) <= tv) return true;
+    const reduced = reduceUV(uv, wrap),
+        // A point on the edge of the parameter domain at the edge of what the surface covers on
+        // screen: the rim rule of tau.
+        rim = mine.length < N.length && onDomainEdge(reduced, wrap),
+        [tu, tv] = cachedTau(buf, ci, cj, id, wrap, rim),
+        copies = uvCopies(reduced, wrap);
+    for (const k of mine)
+        for (const c of copies) if (Math.abs(buf.u[k] - c[0]) <= tu && Math.abs(buf.v[k] - c[1]) <= tv) return true;
     return false;
 }
 

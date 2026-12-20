@@ -8,7 +8,8 @@ import {
     sampleParametric,
     autoSteps,
     vertexNormals,
-    clipZ
+    clipZ,
+    detectWrap
 } from '../gl3d/mesh.js';
 import { contourLines } from '../gl3d/contour.js';
 
@@ -262,4 +263,39 @@ test('clipZ keeps exactly the part with z ∈ [lo, hi]', () => {
     // Float64 input stays Float64.
     const f64 = { ...plane, positions: Float64Array.from(plane.positions) };
     assert.ok(clipZ(f64, 0, 1).positions instanceof Float64Array);
+});
+
+test('detectWrap: torus, Möbius strip, sphere, cylinder, graphs and broken samples (FEATURES §5.3)', () => {
+    const TAU = 2 * Math.PI,
+        torus = (u, v) => [(2 + 0.6 * Math.cos(v)) * Math.cos(u), (2 + 0.6 * Math.cos(v)) * Math.sin(u), 0.6 * Math.sin(v)],
+        mobius = (u, v) => [(2 + v * Math.cos(u / 2)) * Math.cos(u), (2 + v * Math.cos(u / 2)) * Math.sin(u), v * Math.sin(u / 2)],
+        sphere = (u, v) => [Math.sin(v) * Math.cos(u), Math.sin(v) * Math.sin(u), Math.cos(v)],
+        // Cylindrical (r, θ) with θ as the second parameter: periodic in v.
+        dish = (r, t) => [r * Math.cos(t), r * Math.sin(t), 0.1 * r * r];
+    assert.deepEqual(detectWrap(torus, [0, TAU], [0, TAU]), { u: 'periodic', v: 'periodic' });
+    assert.deepEqual(detectWrap(mobius, [0, TAU], [-0.8, 0.8]), { u: 'flip', v: 'none' });
+    // The same strip with the parameters swapped flips in v.
+    assert.deepEqual(detectWrap((a, b) => mobius(b, a), [-0.8, 0.8], [0, TAU]), { u: 'none', v: 'flip' });
+    assert.deepEqual(detectWrap(sphere, [0, TAU], [0, Math.PI]), { u: 'periodic', v: 'none' });
+    assert.deepEqual(detectWrap(dish, [0.3, 2.2], [0, TAU]), { u: 'none', v: 'periodic' });
+    // Half a turn is no seam; a graph never is one.
+    assert.deepEqual(detectWrap(torus, [0, Math.PI], [0, TAU]), { u: 'none', v: 'periodic' });
+    assert.deepEqual(detectWrap((x, y) => [x, y, x * y], [-1, 1], [-1, 1]), { u: 'none', v: 'none' });
+    // Within 1e-6·diag: a tiny gap still counts, a visible one does not.
+    const gap = (e) => (u, v) => [Math.cos(u) + e * u, Math.sin(u), v];
+    assert.equal(detectWrap(gap(1e-9), [0, TAU], [0, 1]).u, 'periodic');
+    assert.equal(detectWrap(gap(1e-3), [0, TAU], [0, 1]).u, 'none');
+    // Non-finite or throwing samples: none; a constant map has no diagonal.
+    assert.deepEqual(detectWrap(() => [NaN, 0, 0], [0, 1], [0, 1]), { u: 'none', v: 'none' });
+    assert.deepEqual(
+        detectWrap(
+            () => {
+                throw Error('x');
+            },
+            [0, 1],
+            [0, 1]
+        ),
+        { u: 'none', v: 'none' }
+    );
+    assert.deepEqual(detectWrap(() => [1, 2, 3], [0, 1], [0, 1]), { u: 'none', v: 'none' });
 });

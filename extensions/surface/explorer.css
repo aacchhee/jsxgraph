@@ -423,3 +423,99 @@
 .sx-scene .sx-controls label {
     flex: 0 1 auto;
 }
+/* FEATURES §3.4, §4.6, §5.10 (written by the architect refactor; classes used by later packages):
+   parameter sliders with play buttons, the share button and its fallback link field, and the
+   scene readout lines (curvature, λ, …). */
+.sx-params {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 100%;
+}
+.sx label.sx-param {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 5em auto;
+    align-items: center;
+    gap: 12px;
+}
+.sx-param input[type='range'] {
+    width: 100%;
+}
+.sx-param output {
+    text-align: right;
+}
+.sx .sx-play {
+    min-width: 38px;
+    padding-inline: 8px;
+}
+/* Its natural width in the column of sliders. */
+.sx-params .sx-play {
+    align-self: flex-start;
+}
+.sx .sx-play[aria-pressed='true'] {
+    background: #e6f3f4;
+    border-color: var(--teal);
+}
+.sx .sx-share {
+    margin-left: auto;
+}
+.sx .sx-share-link {
+    flex: 1 1 18em;
+    font-size: 13px;
+}
+.sx-readout {
+    flex: 1 1 100%;
+    white-space: pre-wrap;
+    color: #28445c;
+    font-variant-numeric: tabular-nums;
+}
+.sx-readout:empty {
+    display: none;
+}
+/* Explorer analysis (FEATURES §6.2, §6.3): marker colours (read by explorer.js for the 3D
+   markers too), parameter and level sliders above the point row, the readout below the notes. */
+.sx {
+    --max: #b0302c;
+    --min: #1f5fa8;
+    --saddle: #6b3fa0;
+    --flat: var(--muted);
+    --star: #a5660b;
+}
+.sx-share-slot {
+    display: contents;
+}
+.sx-param-host {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.sx-param-host:empty,
+.sx-param-host:not(:has(> :not([hidden]))) {
+    display: none;
+}
+.sx-controls > .sx-readout {
+    margin: 10px 0 0;
+}
+.sx-map text.sx-mark {
+    font-family: system-ui, sans-serif;
+}
+.sx-mark[data-type='max'] {
+    fill: var(--max);
+}
+.sx-mark[data-type='min'] {
+    fill: var(--min);
+}
+.sx-mark[data-type='saddle'] {
+    fill: var(--saddle);
+}
+.sx-mark[data-type='degenerate'] {
+    fill: var(--flat);
+}
+.sx-mark[data-type^='constrained'] {
+    fill: var(--star);
+}
+.sx-constraint-label {
+    font-family: Georgia, serif;
+    font-style: italic;
+}

@@ -5,26 +5,42 @@
 <title>Linked lessons</title>
 <link rel="stylesheet" href="../../distrib/jsxgraph.css">
 <link rel="stylesheet" href="explorer.css">
-<style>body{font:16px system-ui;color:#163249;background:#f4f7f9;width:94%;max-width:980px;margin:2em auto}a{color:#006764}select{font:inherit;padding:.4em}</style>
+<style>body{font:16px system-ui;color:#163249;background:#f4f7f9;width:94%;max-width:980px;margin:2em auto}a{color:#006764}select{font:inherit;padding:.4em}#about{max-width:72ch;line-height:1.45}</style>
 <a href="index.html">← Surface explorer</a>
 <h1>Linked lessons</h1>
-<label>Lesson <select id="examples"><option>road</option><option>slope</option><option>level</option><option>plane</option><option>saddle</option><option>horizontal</option><option>plot3d</option><option>parametric</option></select></label>
-<a href="time.html">Time plots</a>
+<label>Lesson <select id="examples"><option>road</option><option>slope</option><option>level</option><option>plane</option><option>saddle</option><option>horizontal</option><option value="critical">critical (critical points)</option><option value="lagrange">lagrange (Lagrange multipliers)</option><option>plot3d</option><option>parametric</option></select></label>
+<a href="time.html">Time plots</a> · <a href="scene.html">3D scenes</a>
 <p id="prompt"></p>
 <div id="lesson"></div>
+<p id="about"></p>
 <script src="../../distrib/jsxgraphcore.js"></script>
 <script src="../../distrib/jsxgraph-surface.js"></script>
 <script>
+// Each figure keeps its state in the URL hash under its lesson name (sx.<name>).
 const chooser=document.querySelector('select');
-let current=null;
-chooser.onchange=()=>{
-    document.querySelector('p').textContent=SurfaceLessons.data.scenes[chooser.value]?.prompt??'';
+const names=[...chooser.options].map(o=>o.value);
+let current=null,share=null,shown=null;
+const setHash=hash=>history.replaceState(history.state,'',location.href.replace(/#.*$/,'')+hash);
+function open(name,initial=null){
+    share?.detach();
+    if(shown&&shown!==name)try{setHash(SurfaceShare.write(location.hash,shown,null))}catch{}
+    share=null;
+    chooser.value=name;
+    const scene=SurfaceLessons.data.scenes[name];
+    document.querySelector('#prompt').textContent=scene?.prompt??'';
+    document.querySelector('#about').textContent=scene?.prompt?'':scene?.description??'';
     const node=document.querySelector('#lesson');
     current?.destroy?.();
     node.replaceChildren();
-    try{current=mountSurfaceLesson(node,chooser.value)}
-    catch(e){current=null;node.textContent='Cannot display this figure. '+e.message}
-};
-chooser.onchange();
+    shown=name;
+    try{current=mountSurfaceLesson(node,name)}
+    catch(e){current=null;node.textContent='Cannot display this figure. '+e.message;return}
+    if(typeof current.shareState==='function')
+        share=SurfaceShare.attach(current,{key:name,initial,button:true});
+}
+chooser.onchange=()=>open(chooser.value);
+// On load: the first sx.<name> entry of a lesson on this page.
+const entry=location.hash.replace(/^#/,'').split('&').map(p=>/^sx\.([a-z0-9-]+)=/.exec(p)?.[1]).find(k=>names.includes(k));
+open(entry??chooser.value,entry?SurfaceShare.decode(SurfaceShare.read(location.hash,entry)):null);
 </script>
 </html>

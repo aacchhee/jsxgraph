@@ -2,13 +2,14 @@
 // Owner WP3.
 //
 //   view.create('arrow3d', [from, to], {mode: 'points'|'vector', headSize: 9, strokeColor,
-//                                      strokeWidth: 2, occlusion, halo, tag})
+//                                      strokeWidth: 2, occlusion, halo, tag, name})
 //   from / to: [x,y,z] | () => [x,y,z] | point3d; mode 'vector': the tip is from + to.
 //
 // The head is the legacy arrow polygon (tip, (−14,−6), notch (−11,0), (−14,6) px at headSize 9),
 // scaled by headSize/9 and turned along the projected shaft; the shaft ends at the notch. With
 // `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
-// opacity × occlusion.opacity) when the tip is hidden.
+// opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
+// text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
 import { normalizeOcclusion, attrValue, withoutKeys } from './occlusion.js';
 import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
 
@@ -220,6 +221,30 @@ export function registerArrow(JXG) {
         };
         el.element2D = el.head;
         if (tag !== null && tag !== undefined && tag !== '') setTag(el.head, tag + '-head');
+        const name = attrValue(raw, 'name');
+        el.label = null;
+        if (typeof name === 'string' && name !== '') {
+            // 9 px beyond the tip along the shaft, centred on that point.
+            const at = (k) => () => {
+                const g = el.geometry();
+                if (!g) return NaN;
+                const off = 9 * el._scale() + 4;
+                return userOf(g.ctx, g.sb[0] + off * g.dir[0], g.sb[1] + off * g.dir[1])[k];
+            };
+            el.label = child2D(view, el, 'text', [at(0), at(1), name], {
+                display: 'internal',
+                anchorX: 'middle',
+                anchorY: 'middle',
+                fontSize: 14,
+                strokeColor: () => el.evalVisProp('strokecolor'),
+                strokeOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+                highlight: false,
+                fixed: true,
+                visible: () => el.evalVisProp('visible') !== false && !!el.geometry(),
+                ...(attr.layer !== undefined ? { layer: attr.layer } : {})
+            });
+            if (tag !== null && tag !== undefined && tag !== '') setTag(el.label, tag + '-label');
+        }
         return el;
     }
     create.__gl3dCreator = true;

@@ -319,3 +319,51 @@ export function clipZ(mesh, zlo, zhi) {
         zRange: [Math.max(lo0, zlo), Math.min(hi0, zhi)]
     };
 }
+
+/**
+ * Seams of a parametric surface F(u, v) → [x, y, z] (FEATURES §5.3): {u, v}, each 'none',
+ * 'periodic' (F(u0, v) = F(u1, v)) or 'flip' (F(u0, v) = F(u1, v0 + v1 − v), the Möbius
+ * identification; for v: F(u, v0) = F(u0 + u1 − u, v1)). Tested at 9 values of the other
+ * parameter with tolerance 1e-6·diag, diag being the diagonal of the bounds of a 9 × 9 sample.
+ * Non-finite samples mean 'none'.
+ */
+export function detectWrap(F, [u0, u1], [v0, v1], { samples = 9 } = {}) {
+    const at = (u, v) => {
+        try {
+            const p = F(u, v);
+            return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) ? p : null;
+        } catch (e) {
+            return null;
+        }
+    };
+    const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity],
+        n = samples - 1;
+    for (let i = 0; i <= n; i++)
+        for (let j = 0; j <= n; j++) {
+            const p = at(u0 + ((u1 - u0) * i) / n, v0 + ((v1 - v0) * j) / n);
+            if (!p) continue;
+            for (let k = 0; k < 3; k++) {
+                lo[k] = Math.min(lo[k], p[k]);
+                hi[k] = Math.max(hi[k], p[k]);
+            }
+        }
+    const diag = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+    if (!(diag > 0)) return { u: 'none', v: 'none' };
+    const tol = 1e-6 * diag,
+        close = (a, b) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= tol,
+        every = (test) => {
+            for (let k = 0; k <= n; k++) if (!test(k / n)) return false;
+            return true;
+        };
+    const side = (A, a0, a1, b0, b1) => {
+        // A(a, b): the point with the seam parameter a and the other parameter b.
+        if (every((s) => close(A(a0, b0 + (b1 - b0) * s), A(a1, b0 + (b1 - b0) * s)))) return 'periodic';
+        if (every((s) => close(A(a0, b0 + (b1 - b0) * s), A(a1, b1 - (b1 - b0) * s)))) return 'flip';
+        return 'none';
+    };
+    return {
+        u: side((a, b) => at(a, b), u0, u1, v0, v1),
+        v: side((a, b) => at(b, a), v0, v1, u0, u1)
+    };
+}

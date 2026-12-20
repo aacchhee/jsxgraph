@@ -10,9 +10,12 @@ body{background:#f4f7f9;margin:0;color:#162b42;font-family:system-ui,sans-serif}
 main{max-width:980px;width:94%;margin:clamp(16px,3vw,36px) auto}
 header{display:flex;align-items:baseline;gap:12px;margin-bottom:18px}
 h1{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;font-weight:680}
-h2{font-size:18px;margin:28px 0 10px}
+h2{font-size:18px;margin:22px 0 8px}
 header a,nav a{color:#006764;font-size:14px}
 header nav{margin-left:auto;display:flex;gap:14px}
+label.choose{font-size:15px}
+select{font:inherit;padding:.3em}
+#about{max-width:72ch;line-height:1.45}
 details{margin-top:12px;font-size:14px}
 textarea{width:100%;min-height:16em;font:13px/1.4 ui-monospace,monospace;box-sizing:border-box}
 button{font:inherit;margin-top:6px}
@@ -22,38 +25,128 @@ button{font:inherit;margin-top:6px}
 <h1>3D scenes</h1>
 <nav><a href="index.html">Surface explorer</a><a href="lessons.html">Lessons</a></nav>
 </header>
-<h2>Graph, level lines, curve and vector (<code>plot3d</code>)</h2>
-<div id="plot3d"></div>
-<details>
+<label class="choose">Scene <select id="preset" aria-label="Scene">
+<option value="plot3d">Graph, level curves, curve and vector (plot3d)</option>
+<option value="parametric">Torus, helix and vectors (parametric)</option>
+<option value="mobius">Möbius strip: a parametric surface (mobius)</option>
+<option value="intersect">Two surfaces and their intersection (intersect)</option>
+<option value="vectors">Gradient, normal and vectors (vectors)</option>
+<option value="wave">Parameter slider with Play (wave)</option>
+<option value="coordinates">Cylindrical, spherical and x, y graphs (coordinates)</option>
+<option value="planes">Plane, line and trace curve (planes)</option>
+<option value="frenet">Space curve with its Frenet frame (frenet)</option>
+<option value="custom">Custom spec</option>
+</select></label>
+<h2 id="title"></h2>
+<p id="about"></p>
+<div id="scene"></div>
+<noscript><p>This page needs JavaScript. The scenes are listed in scenes.json with a text description each.</p></noscript>
+<details id="editor">
 <summary>Edit the scene spec</summary>
 <textarea id="spec" spellcheck="false" aria-label="Scene spec (JSON)"></textarea>
-<button id="apply" type="button">Apply</button>
+<button id="apply" type="button">Apply as custom scene</button>
 <p class="sx-error" id="spec-error" role="alert"></p>
 </details>
-<h2>Parametric surface, helix and vectors (<code>parametric</code>)</h2>
-<div id="parametric"></div>
 </main>
 <script src="../../distrib/jsxgraphcore.js"></script>
 <script src="../../distrib/jsxgraph-surface.js"></script>
 <script>
-const scenes = {
-    plot3d: mountSurfaceLesson(document.querySelector('#plot3d'), 'plot3d'),
-    parametric: mountSurfaceLesson(document.querySelector('#parametric'), 'parametric')
-};
+// One window: a preset or a custom spec. Its state lives in the URL hash as sx.<preset> or
+// sx.custom (custom also carries the spec, which mounts through normalizeSpec again).
+const { lessonOptions, data } = SurfaceLessons;
+const chooser = document.querySelector('#preset');
+const node = document.querySelector('#scene');
 const text = document.querySelector('#spec');
-text.value = JSON.stringify(SurfaceLessons.lessonOptions('plot3d').options, null, 2);
-document.querySelector('#apply').onclick = () => {
-    const error = document.querySelector('#spec-error');
-    let spec;
+const error = document.querySelector('#spec-error');
+const presets = [...chooser.options].map((o) => o.value).filter((v) => v !== 'custom');
+// The current window: {name, handle, share}. Tests read it.
+window.current = { name: null, handle: null, share: null };
+
+function setHash(hash) {
+    history.replaceState(history.state, '', location.href.replace(/#.*$/, '') + hash);
+}
+function unmount() {
+    const { name, handle, share } = current;
+    share?.detach();
+    handle?.destroy();
+    if (name)
+        try {
+            setHash(SurfaceShare.write(location.hash, name, null));
+        } catch {
+            // an oversized foreign hash: leave it alone
+        }
+    window.current = { name: null, handle: null, share: null };
+    node.replaceChildren();
+}
+function show(name) {
+    chooser.value = name;
+    const option = chooser.selectedOptions[0];
+    document.querySelector('#title').textContent = option.textContent;
+    document.querySelector('#about').textContent =
+        name === 'custom' ? 'A scene from the spec below. The link carries the spec.' : data.scenes[name].description;
+}
+function attach(name, handle, initial, spec = false) {
+    if (typeof handle.shareState !== 'function') return null;
+    return SurfaceShare.attach(handle, { key: name, initial, button: true, spec });
+}
+function mountPreset(name, initial = null) {
+    unmount();
+    show(name);
+    text.value = JSON.stringify(lessonOptions(name).options, null, 2);
+    let handle;
     try {
-        spec = JSON.parse(text.value);
+        handle = mountSurfaceLesson(node, name);
     } catch (e) {
-        error.textContent = 'The spec is not valid JSON: ' + e.message;
+        node.textContent = 'Cannot display this figure. ' + e.message;
         return;
     }
-    error.textContent = '';
-    scenes.plot3d.destroy();
-    scenes.plot3d = SurfaceScene.mount(document.querySelector('#plot3d'), spec);
+    window.current = { name, handle, share: attach(name, handle, initial) };
+}
+function mountCustom(spec, initial = null) {
+    unmount();
+    show('custom');
+    const handle = SurfaceScene.mount(node, spec);
+    window.current = { name: 'custom', handle, share: attach('custom', handle, initial, true) };
+}
+function readSpec() {
+    try {
+        const spec = JSON.parse(text.value);
+        if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw Error('use a JSON object');
+        error.textContent = '';
+        return spec;
+    } catch (e) {
+        error.textContent = 'The spec is not valid JSON: ' + e.message;
+        return null;
+    }
+}
+chooser.onchange = () => {
+    if (chooser.value !== 'custom') return mountPreset(chooser.value);
+    document.querySelector('#editor').open = true;
+    const spec = readSpec();
+    if (spec) mountCustom(spec);
 };
+document.querySelector('#apply').onclick = () => {
+    const spec = readSpec();
+    if (spec) mountCustom(spec);
+};
+
+// On load: the first sx.<key> entry whose key is a preset name or 'custom'. Every field is
+// validated again: the spec by normalizeSpec when it mounts, the state by applyShareState.
+function restore() {
+    for (const part of location.hash.replace(/^#/, '').split('&')) {
+        const m = /^sx\.([a-z0-9][a-z0-9-]{0,31})=/.exec(part);
+        if (!m || !(presets.includes(m[1]) || m[1] === 'custom')) continue;
+        const state = SurfaceShare.decode(SurfaceShare.read(location.hash, m[1]));
+        if (!state) continue;
+        if (m[1] !== 'custom') return mountPreset(m[1], state);
+        const spec = state.spec;
+        if (!spec || typeof spec !== 'object' || Array.isArray(spec)) continue;
+        text.value = JSON.stringify(spec, null, 2);
+        document.querySelector('#editor').open = true;
+        return mountCustom(spec, state);
+    }
+    mountPreset('plot3d');
+}
+restore();
 </script>
 </html>

@@ -195,7 +195,13 @@ test('tap pick selects the surface point under the pointer (within 1e-3); inspec
         return ['isOccluded', 'pick', 'project'].map((k) => typeof s[k]);
     });
     assert.deepEqual(fns, ['function', 'function', 'function']);
-    assert.deepEqual(Object.keys(i).sort(), ['arrow', 'boards', 'camera', 'lines', 'map', 'mode', 'point'].sort());
+    assert.deepEqual(
+        Object.keys(i).sort(),
+        ['analysis', 'arrow', 'boards', 'camera', 'gl', 'lines', 'map', 'marks', 'mode', 'params', 'playing', 'point'].sort()
+    );
+    assert.deepEqual(i.gl, { renderScale: 1, pickScale: 1 });
+    assert.deepEqual(Object.keys(i.analysis).sort(), ['constraint', 'critical', 'extrema', 'lambda', 'marks']);
+    assert.deepEqual([i.params, i.playing, i.analysis.constraint], [{}, false, null]);
     assert.deepEqual(Object.keys(i.camera).sort(), ['azimuth', 'elevation', 'projection', 'zoom']);
     assert.deepEqual(Object.keys(i.point).sort(), ['occluded', 'screen', 'xyz']);
     assert.equal(i.boards, 2);
@@ -351,5 +357,142 @@ test('export: the 3D board image contains the GL frame', async (t) => {
     assert.ok(uri.startsWith('data:image/svg+xml'), uri.slice(0, 40));
     const svg = decodeURIComponent(escape(atob(uri.split(',')[1])));
     assert.ok(svg.includes('<image'), 'embedded GL frame');
+    noErrors(p);
+});
+
+// Fix f (FEATURES §5): a drag on the contour map picks at quarter resolution in 3D and restores
+// full-resolution picking within two frames of pointerup; the 3D point then sits on the surface.
+test('fix f: map drag lowers the 3D pick scale, pointerup restores it and P is on the surface', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const box = await p.locator('.sx-map').boundingBox(),
+        x0 = box.x + box.width * 0.55,
+        y0 = box.y + box.height * 0.45;
+    await p.mouse.move(x0, y0);
+    await p.mouse.down();
+    await p.mouse.move(x0 + 30, y0 + 20, { steps: 6 });
+    const during = (await inspect(p)).gl;
+    await p.mouse.move(x0 + 40, y0 + 30, { steps: 3 });
+    await p.mouse.up();
+    const after = await p.evaluate(
+        () =>
+            new Promise((r) =>
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() => {
+                        const i = fig.inspect();
+                        r({ gl: i.gl, xyz: i.point.xyz });
+                    })
+                )
+            )
+    );
+    assert.equal(during.pickScale, 0.25, 'quarter-resolution picking while the map is dragged');
+    assert.equal(during.renderScale, 1, 'the colour pass keeps full resolution');
+    assert.equal(after.gl.pickScale, 1, 'pick scale restored within two frames of pointerup');
+    const [x, y, z] = after.xyz;
+    close(z, (7 * x * y) / Math.exp(x * x + y * y), 1e-9, 'z = f(P)');
+    assert.ok(Math.hypot(x - 0, y - 0) > 0.05, 'P moved');
+    // A tap on the map is not a drag: the pick scale never leaves 1.
+    await p.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    assert.equal((await inspect(p)).gl.pickScale, 1);
+    noErrors(p);
+});
+
+// U1: without autoParams an undeclared letter is an error; with it the letter becomes a slider.
+test('autoParams off keeps "Unknown symbol"; on, a free letter gets a [0, 2] slider', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const off = await p.evaluate(async () => {
+        document.querySelector('input[name=formula]').value = 'k*x^2+y';
+        document.querySelector('.sx-go').click();
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return {
+            msg: document.querySelector('.sx-error')?.textContent ?? '',
+            sliders: document.querySelectorAll('.sx-param-host input[type=range]').length,
+            params: fig.params()
+        };
+    });
+    assert.match(off.msg, /Unknown symbol/);
+    assert.equal(off.sliders, 0);
+    assert.equal(off.params, null);
+    const on = await p.evaluate(async () => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', { expression: 'k*x^2+y', autoParams: true });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const ps = fig.params(),
+            input = document.querySelector('.sx-param-host input[type=range]');
+        return {
+            names: ps?.names ?? null,
+            value: ps?.get('k'),
+            range: input ? [+input.min, +input.max, +input.step] : null,
+            msg: document.querySelector('.sx-error')?.textContent ?? ''
+        };
+    });
+    assert.deepEqual(on.names, ['k']);
+    assert.equal(on.value, 1);
+    assert.deepEqual(on.range, [0, 2, 0.01]);
+    assert.doesNotMatch(on.msg, /Unknown symbol/);
+    noErrors(p);
+});
+
+// U1 play: values advance every frame, nothing notifies onChange, share notifications are
+// throttled to one per 250 ms, the analysis waits until the values rest.
+test('parameter play: advances, never notifies, throttles share changes, analyses after pause', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', {
+            expression: 'sin(x+a)cos(y)',
+            domain: [
+                [-3, 3],
+                [-3, 3]
+            ],
+            params: [{ name: 'a', min: 0, max: 6, value: 0, step: 0.01, animate: { mode: 'loop', period: 4 } }],
+            controls: ['critical'],
+            overlays: ['critical']
+        });
+        const frames = (n) => new Promise((done) => (function f(k) { k ? requestAnimationFrame(() => f(k - 1)) : done(); })(n));
+        await frames(4);
+        let changes = 0,
+            shares = [];
+        fig.onChange(() => changes++);
+        fig.onShareChange(() => shares.push(performance.now()));
+        const before = fig.inspect().params.a;
+        const button = document.querySelector('.sx-play');
+        button.click();
+        const t0 = performance.now();
+        await new Promise((done) => setTimeout(done, 1200));
+        const during = fig.inspect();
+        fig.pause();
+        const after = fig.inspect().params.a;
+        await new Promise((done) => setTimeout(done, 400));
+        const rest = fig.inspect();
+        const gaps = shares.slice(1).map((s, i) => s - shares[i]);
+        return {
+            visible: button.getClientRects().length > 0,
+            before,
+            playingA: during.params.a,
+            playing: during.playing,
+            critical: during.analysis.critical,
+            after,
+            restA: rest.params.a,
+            restPlaying: rest.playing,
+            restCritical: rest.analysis.critical?.length ?? null,
+            changes,
+            shares: shares.filter((s) => s > t0).length,
+            minGap: gaps.length ? Math.min(...gaps) : null
+        };
+    });
+    assert.equal(r.visible, true, 'Play button shown for an animated parameter');
+    assert.equal(r.before, 0);
+    assert.ok(r.playingA > 0.5, 'a advanced: ' + r.playingA);
+    assert.equal(r.playing, true);
+    assert.equal(r.critical, null, 'no analysis while playing');
+    assert.equal(r.restA, r.after, 'pause stops the values');
+    assert.equal(r.restPlaying, false);
+    assert.ok(r.restCritical > 0, 'the analysis runs once the values rest');
+    assert.equal(r.changes, 0, 'parameters never notify onChange');
+    assert.ok(r.shares >= 2 && r.shares <= 7, 'share changes throttled: ' + r.shares);
+    assert.ok(r.minGap === null || r.minGap >= 200, 'share gap ' + r.minGap);
     noErrors(p);
 });

@@ -1,23 +1,47 @@
-// SurfaceScene: several 3D objects in one View3D (C12). Owner WP6.
+// SurfaceScene: several 3D objects in one View3D (C12, FEATURES §2). Owner SCENE_CORE.
 //
 // mount(root, spec) validates the spec (scene-spec.js), builds a board with a View3D in the
-// explorer's box layout and creates one element per object: graphs and parametric surfaces as
-// glsurface3d, curves as occlusion-aware polyline3d, vectors as arrow3d, points as point3d
-// (a glider when the point lies on a surface) and level lines as contour3d. The camera uses
+// explorer's box layout and creates every object through its type definition in scene-objects/
+// (graphs and parametric surfaces as glsurface3d, curves as occlusion-aware polyline3d, vectors
+// as arrow3d, points as point3d or gliders, level lines as contour3d, …). The camera uses
 // View3D's own pointer navigation (trackball by default) plus orbitKeys; the controls are plain
 // DOM in `.sx-controls`. A bad spec shows its errors in `.sx-error[role=alert]`.
+//
+// Parameters (U1, FEATURES §3.3): `params` become sliders (param-controls.js) above the other
+// controls; a change re-normalizes every object that depends on a changed name and calls its
+// type's `update`. Shareable links (U10, FEATURES §4.2): the handle's shareState /
+// applyShareState / onShareChange / shareSlot, used by share.js attachShare. The box gets nice
+// ranges and ticks (gl3d/ticks.js, fix a); drags lower the GL render and pick scales (fix g).
 import { parse } from './math.js';
-import { normalizeSpec } from './scene-spec.js';
-import { translator } from './state.js';
+import { normalizeSpec, normalizeObject } from './scene-spec.js';
+import { objectType } from './scene-objects/index.js';
+import { BOUNDS_N } from './scene-objects/common.js';
+import { translator, BOX_ASPECT } from './state.js';
 import { board as makeBoard } from './boards.js';
 import { orbitKeys, quietDefaultAxes } from './panel3d.js';
+import { createParams } from './params.js';
+import { createParamControls } from './param-controls.js';
+import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
 
-const SURFACES = ['graph', 'parametric'];
 const RESOLUTIONS = ['auto', 16, 32, 64, 96, 128, 192, 250];
-const CURVE_SAMPLES = 361;
 const ZOOM_MIN = 0.5,
     ZOOM_MAX = 2;
+// px of the view height kept free for the tick labels below the box (see the board fit).
+const LABEL_PAD = 36;
+// Surfaces that depend on a playing parameter render at most this many steps per axis.
+const PLAY_RESOLUTION = 64;
+// ms without a parameter frame (play) or a pointer move (drag) before full quality returns.
+const IDLE = 150;
+// Readout text updates per second while a parameter plays.
+const READOUT_MS = 250;
+// GL scales during drags (fix g).
+const DRAG_RENDER_SCALE = 0.5,
+    DRAG_PICK_SCALE = 0.25;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const isSurface = (o) => !!objectType(o.type)?.provides?.includes('surface');
+const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const TAU = 2 * Math.PI;
+const wrapPi = (x) => x - TAU * Math.floor((x + Math.PI) / TAU);
 
 function element(tag, className, attrs = {}) {
     const node = document.createElement(tag);
@@ -26,8 +50,21 @@ function element(tag, className, attrs = {}) {
     return node;
 }
 
-// Bounding box of every object, sampled; degenerate or empty ranges become ±1 around the value.
-function autoBox(objects) {
+// Every combination of the parameter values {min, value, max} (cartesian product for up to 3
+// parameters; with more, only the current values): the auto box covers the whole family.
+function parameterSamples(defs, scope) {
+    if (!defs.length || defs.length > 3) return [{ ...scope }];
+    let out = [{}];
+    for (const d of defs) {
+        const values = [...new Set([d.min, scope[d.name], d.max])];
+        out = out.flatMap((o) => values.map((v) => ({ ...o, [d.name]: v })));
+    }
+    return out;
+}
+
+// Bounding box of every object, sampled through the `bounds` of its type at every parameter
+// sample, each axis widened to a nice range (gl3d/ticks.js niceRange).
+function autoBox(s, compile) {
     const lo = [Infinity, Infinity, Infinity],
         hi = [-Infinity, -Infinity, -Infinity];
     const add = (p) => {
@@ -37,45 +74,29 @@ function autoBox(objects) {
             hi[k] = Math.max(hi[k], p[k]);
         }
     };
-    const N = 48;
-    for (const o of objects) {
-        if (o.type === 'graph') {
-            for (const k of [0, 1]) {
-                const r = k ? o.y : o.x;
-                lo[k] = Math.min(lo[k], r[0]);
-                hi[k] = Math.max(hi[k], r[1]);
+    const extend = (k, a, b) => {
+        lo[k] = Math.min(lo[k], a);
+        hi[k] = Math.max(hi[k], b);
+    };
+    const scope = s.scope,
+        saved = { ...scope },
+        samples = parameterSamples(s.params, scope);
+    try {
+        for (const values of samples) {
+            Object.assign(scope, values);
+            for (const o of s.objects) {
+                // Objects that read a parameter are compiled again at these values (ranges and
+                // other constants are evaluated at compile time).
+                const object = o.uses?.length && samples.length > 1 ? compile(o.id) : o;
+                if (object) objectType(o.type)?.bounds?.(object, add, { N: BOUNDS_N, extend });
             }
-            for (let i = 0; i <= N; i++)
-                for (let j = 0; j <= N; j++) {
-                    const x = o.x[0] + ((o.x[1] - o.x[0]) * i) / N,
-                        y = o.y[0] + ((o.y[1] - o.y[0]) * j) / N;
-                    add([x, y, o.z.f(x, y)]);
-                }
-        } else if (o.type === 'parametric') {
-            for (let i = 0; i <= N; i++)
-                for (let j = 0; j <= N; j++) {
-                    const u = o.u[0] + ((o.u[1] - o.u[0]) * i) / N,
-                        v = o.v[0] + ((o.v[1] - o.v[0]) * j) / N;
-                    add([o.x.f(u, v), o.y.f(u, v), o.z.f(u, v)]);
-                }
-        } else if (o.type === 'curve') {
-            for (let i = 0; i <= 4 * N; i++) {
-                const t = o.t[0] + ((o.t[1] - o.t[0]) * i) / (4 * N);
-                add([o.x.f(t), o.y.f(t), o.z.f(t)]);
-            }
-        } else if (o.type === 'vector') {
-            add(o.at);
-            add(o.at.map((a, k) => a + o.v[k]));
-        } else if (o.type === 'point' && o.at) add(o.at);
+        }
+    } finally {
+        Object.assign(scope, saved);
     }
-    return lo.map((l, k) => {
-        if (!Number.isFinite(l) || !Number.isFinite(hi[k])) return [-1, 1];
-        if (hi[k] - l < 1e-9 * (1 + Math.abs(l))) return [l - 1, l + 1];
-        // Ends rounded outward to half a power of ten of the range, so the tick labels are short.
-        const step = 10 ** Math.floor(Math.log10(hi[k] - l)) / 2;
-        return [Math.floor(l / step + 1e-9) * step, Math.ceil(hi[k] / step - 1e-9) * step];
-    });
+    return lo.map((l, k) => niceRange([l, hi[k]]));
 }
+
 
 /**
  * Mounts a scene in `root` (it becomes `.sx.sx-scene`). Never throws for a bad spec: the errors
@@ -102,6 +123,7 @@ export function mount(root, spec = {}) {
             view: null,
             board: null,
             errors: result.errors,
+            tr,
             object: () => null,
             setResolution() {},
             setZClip() {},
@@ -111,6 +133,13 @@ export function mount(root, spec = {}) {
             answer: () => ({ points: {} }),
             restore: () => false,
             onChange: () => () => {},
+            params: () => null,
+            play() {},
+            pause() {},
+            shareState: () => ({ v: 1, k: 'scene' }),
+            applyShareState: () => ({ ok: false, applied: [], rejected: [] }),
+            onShareChange: () => () => {},
+            shareSlot: () => controlsEl,
             inspect: () => ({ mode: 'none', errors: result.errors.slice(), objects: {} }),
             destroy() {
                 root.replaceChildren();
@@ -125,24 +154,47 @@ export function mount(root, spec = {}) {
         locale = s.locale,
         number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }),
         fmt = (v) => number.format(Math.abs(v) < 1e-12 ? 0 : v);
-    const box = s.box === 'auto' ? autoBox(s.objects) : s.box.map((r) => r.slice());
+    // The author's objects and where they stand in the spec (re-normalization, FEATURES §2).
+    const specs = new Map(s.objects.map((o) => [o.id, o])),
+        infos = new Map();
+    {
+        let surfaces = 0;
+        s.objects.forEach((o, index) => {
+            infos.set(o.id, { raw: spec.objects[index], index, surfaceIndex: surfaces });
+            if (isSurface(o)) surfaces++;
+        });
+    }
+    const scope = s.scope;
+    const compile = (id) => {
+        const info = infos.get(id);
+        return normalizeObject(info.raw, info.index, { parse, scope, ids: specs, surfaceIndex: info.surfaceIndex });
+    };
+    const box = s.box === 'auto' ? autoBox(s, (id) => compile(id).object) : s.box.map((r) => r.slice());
+    const ticks = box.map((r) => niceTicks(r));
     const extent = box.map((r) => r[1] - r[0]);
     const aspect = s.boxAspect === 'equal' ? [1, extent[1] / extent[0], extent[2] / extent[0]] : s.boxAspect.map((a) => a / s.boxAspect[0]);
-    // The explorer's scale for the [1, 1, 0.74] box (B9), widened for other proportions so the
+    // The explorer's scale for its BOX_ASPECT box (B9), widened for other proportions so the
     // box fits at any azimuth: horizontal footprint radius and full 3D half-diagonal.
     const rx = Math.hypot(1, aspect[1]),
-        kx = rx / Math.SQRT2,
-        ky = Math.hypot(aspect[2], rx) / Math.hypot(0.74, Math.SQRT2);
+        kx = rx / Math.hypot(BOX_ASPECT[0], BOX_ASPECT[1]),
+        ky = Math.hypot(aspect[2], rx) / Math.hypot(...BOX_ASPECT);
     let zoom = clamp(s.camera.zoom ?? 1, ZOOM_MIN, ZOOM_MAX),
         resolution = s.resolution,
         zClip = s.zClip,
         destroyed = false,
+        // The opacity of every surface once the opacity control (or a shared link) set it.
+        sceneOpacity = null,
         // The resolution and projection controls, when the spec asks for them.
         resolutionInput = null,
+        opacityInput = null,
+        // Moves the z-clip slider to the current clip (shared links).
+        syncZClip = null,
         projection = null;
 
     const handle = makeBoard(viewEl, (w, h) => {
-        const sc = zoom * Math.min(w / (3.31 * kx), h / (3.05 * ky)) || 1;
+        // LABEL_PAD px of the height stay free for the tick labels under the near corner, which
+        // have a fixed size in px (on a phone the box would otherwise push them out of the view).
+        const sc = zoom * Math.min(w / (3.31 * kx), (h - LABEL_PAD) / (3.05 * ky)) || 1;
         return [-w / 2 / sc, h / 2 / sc, w / 2 / sc, -h / 2 / sc];
     });
     const board = handle.b;
@@ -159,93 +211,113 @@ export function mount(root, spec = {}) {
         signal = controller.signal;
 
     board.suspendUpdate();
-    view.create('glbox3d', [], {});
-    G.createBoxAxes(view, { fmt, fmtZ: fmt });
+    view.create('glbox3d', [], { gridLines: box.map((r) => niceGrid(r)) });
+    G.createBoxAxes(view, { fmt, fmtZ: fmt, ticks });
     const layer = view.glLayer();
     const elements = new Map(),
-        specs = new Map(s.objects.map((o) => [o.id, o]));
+        visibility = new Map();
 
-    const curvePath = (o) => {
-        const out = [];
-        for (let i = 0; i < CURVE_SAMPLES; i++) {
-            const t = o.t[0] + ((o.t[1] - o.t[0]) * i) / (CURVE_SAMPLES - 1),
-                p = [o.x.f(t), o.y.f(t), o.z.f(t)];
-            out.push(p.every(Number.isFinite) ? p : null);
+    // ------------------------------------------------------------------ parameters
+    const params = s.params.length ? createParams(s.params.map((d) => ({ ...d, value: scope[d.name] }))) : null;
+    let controls = null;
+    const playing = () => !!controls?.playing();
+
+    // ------------------------------------------------------------------ readouts
+    // <p class="sx-readout" aria-live="polite" data-for="id"> below the controls.
+    const readouts = new Map();
+    let readoutTimer = null,
+        readoutShown = 0;
+    function showReadouts() {
+        readoutTimer = null;
+        readoutShown = Date.now();
+        for (const r of readouts.values()) if (r.node.textContent !== r.text) r.node.textContent = r.text;
+    }
+    function readout(id, text) {
+        if (destroyed) return;
+        if (text === null || text === undefined) {
+            readouts.get(id)?.node.remove();
+            readouts.delete(id);
+            controlsEl.hidden = !controlsEl.childElementCount;
+            return;
         }
+        let r = readouts.get(id);
+        if (!r) {
+            const node = element('p', 'sx-readout', { 'aria-live': 'polite', 'data-for': id });
+            controlsEl.append(node);
+            controlsEl.hidden = false;
+            r = { node, text: '' };
+            readouts.set(id, r);
+        }
+        r.text = String(text);
+        if (!playing()) {
+            clearTimeout(readoutTimer);
+            showReadouts();
+        } else if (!readoutTimer) readoutTimer = setTimeout(showReadouts, Math.max(0, READOUT_MS - (Date.now() - readoutShown)));
+    }
+    // Controls go before the readout lines.
+    const addControl = (node) => controlsEl.insertBefore(node, controlsEl.querySelector(':scope > .sx-readout'));
+
+    // ------------------------------------------------------------------ updates
+    let frame = 0;
+    function refresh() {
+        if (destroyed) return;
+        board._change3DView = false;
+        board.update();
+    }
+    // One coalesced board update (and GL render) in the next animation frame.
+    function scheduleRefresh() {
+        if (destroyed || frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            refresh();
+        });
+    }
+
+    const curveClip = () => (Array.isArray(zClip) ? zClip.slice() : false);
+    // What every type's build/update/set* hook sees (scene-objects/index.js SceneContext).
+    const ctx = {
+        view,
+        board,
+        JXG,
+        G,
+        element: (id) => elements.get(id) ?? null,
+        spec: (id) => specs.get(id) ?? null,
+        get zClip() {
+            return zClip;
+        },
+        get resolution() {
+            return resolution;
+        },
+        curveClip,
+        tr,
+        fmt,
+        readout,
+        params,
+        box: () => view.bbox3D.map((r) => r.slice()),
+        refresh: scheduleRefresh
+    };
+    // Phase by phase (surfaces first: levels and gliders refer to them), spec order within a phase.
+    const phases = [...new Set(s.objects.map((o) => objectType(o.type).phase ?? 1))].sort((x, y) => x - y);
+    const order = phases.flatMap((phase) => s.objects.filter((o) => (objectType(o.type).phase ?? 1) === phase).map((o) => o.id));
+    for (const id of order) {
+        const o = specs.get(id),
+            el = objectType(o.type).build(o, ctx);
+        if (el) elements.set(id, el);
+    }
+    // deps(id) = uses(id) ∪ deps(refs) (FEATURES §2).
+    const deps = new Map();
+    const depsOf = (id, seen = new Set()) => {
+        if (deps.has(id)) return deps.get(id);
+        const o = specs.get(id);
+        if (!o || seen.has(id)) return [];
+        seen.add(id);
+        const names = new Set(o.uses ?? []);
+        for (const r of o.refs ?? []) for (const n of depsOf(r, seen)) names.add(n);
+        const out = [...names].sort();
+        deps.set(id, out);
         return out;
     };
-    const curveClip = () => (Array.isArray(zClip) ? zClip.slice() : false);
-
-    // Surfaces first: levels and gliders refer to them.
-    for (const o of s.objects) {
-        if (!SURFACES.includes(o.type)) continue;
-        const attrs = {
-            name: o.id,
-            resolution: o.resolution ?? resolution,
-            colorMap: o.color,
-            fillOpacity: o.opacity,
-            zClip
-        };
-        const parents =
-            o.type === 'graph'
-                ? [(x, y) => o.z.f(x, y), o.x, o.y]
-                : [(u, v) => o.x.f(u, v), (u, v) => o.y.f(u, v), (u, v) => o.z.f(u, v), o.u, o.v];
-        elements.set(o.id, view.create('glsurface3d', parents, attrs));
-    }
-    for (const o of s.objects) {
-        let el = null;
-        if (o.type === 'curve') {
-            el = view.create('polyline3d', [curvePath(o)], {
-                strokeColor: o.color,
-                strokeWidth: o.width,
-                dash: o.dash || 0,
-                lineCap: 'round',
-                zClip: curveClip(),
-                occlusion: true,
-                tag: o.id
-            });
-        } else if (o.type === 'vector') {
-            el = view.create('arrow3d', [o.at, o.v], {
-                mode: 'vector',
-                strokeColor: o.color,
-                strokeWidth: 2,
-                occlusion: true,
-                tag: o.id
-            });
-        } else if (o.type === 'point') {
-            const surface = o.on ? elements.get(o.on) : null;
-            let xyz = o.at;
-            if (surface) {
-                const [[u0, u1], [v0, v1]] = surface.paramRange(),
-                    uv = o.uv ?? [(u0 + u1) / 2, (v0 + v1) / 2];
-                xyz = surface.F(uv[0], uv[1]);
-            }
-            el = view.create('point3d', surface ? [...xyz, surface] : xyz, {
-                name: o.name,
-                withLabel: !!o.name,
-                label: { display: 'internal', fontSize: 14, strokeColor: '#1d2733', offset: [8, 8] },
-                size: 4,
-                face: 'o',
-                gradient: null,
-                fillColor: o.color,
-                strokeColor: '#ffffff',
-                strokeWidth: 2,
-                highlight: false,
-                fixed: !surface,
-                layer: 9,
-                occlusion: { hiddenFill: 'none', hiddenStroke: o.color, hiddenStrokeWidth: 1.5, tag: o.id }
-            });
-        } else if (o.type === 'levels') {
-            el = view.create('contour3d', [elements.get(o.of)], {
-                levels: o.levels,
-                position: o.on,
-                colorMap: o.color === 'ramp' ? 'ramp' : null,
-                ...(o.color === 'ramp' ? {} : { strokeColor: o.color }),
-                tag: o.id
-            });
-        }
-        if (el) elements.set(o.id, el);
-    }
+    for (const id of order) depsOf(id);
 
     viewEl.setAttribute('role', 'img');
     viewEl.tabIndex = 0;
@@ -257,12 +329,75 @@ export function mount(root, spec = {}) {
     setMode(layer?.mode ?? 'none');
     board.unsuspendUpdate();
 
-    // ------------------------------------------------------------------ updates and camera
-    function refresh() {
-        if (destroyed) return;
-        board._change3DView = false;
-        board.update();
+    // A parameter changed: objects that depend on it are compiled again, in phase order, and
+    // updated in place. A failure keeps the previous element and shows a non-fatal error.
+    let paramError = false;
+    const lowered = new Map();
+    let lowTimer = null;
+    function lowResolution(changed) {
+        for (const id of order) {
+            const o = specs.get(id),
+                el = elements.get(id),
+                def = objectType(o.type);
+            if (!el || lowered.has(id) || !isSurface(o) || !def.setResolution || !deps.get(id).some((n) => changed.has(n))) continue;
+            const full = el.evalVisProp('resolution');
+            lowered.set(id, full);
+            const low = Array.isArray(full)
+                ? full.map((n) => Math.min(Number(n) || PLAY_RESOLUTION, PLAY_RESOLUTION))
+                : Math.min(Number(full) || PLAY_RESOLUTION, PLAY_RESOLUTION);
+            def.setResolution(el, o, low, ctx);
+        }
+        clearTimeout(lowTimer);
+        lowTimer = setTimeout(fullResolution, IDLE);
     }
+    function fullResolution() {
+        clearTimeout(lowTimer);
+        lowTimer = null;
+        if (destroyed || !lowered.size) return;
+        for (const [id, full] of lowered) {
+            const o = specs.get(id),
+                el = elements.get(id);
+            if (el) objectType(o.type).setResolution(el, o, full, ctx);
+        }
+        lowered.clear();
+        refresh();
+    }
+    function onParams(names, source) {
+        if (destroyed) return;
+        Object.assign(scope, params.values());
+        const changed = new Set(names);
+        let failure = null;
+        for (const id of order) {
+            if (!deps.get(id).some((n) => changed.has(n))) continue;
+            const r = compile(id);
+            if (!r.ok) {
+                failure ??= r.errors[0];
+                continue;
+            }
+            const previous = specs.get(id),
+                def = objectType(previous.type),
+                el = elements.get(id);
+            specs.set(id, r.object);
+            // Also for a type that built no element (a readout-only object).
+            if (def.update) {
+                const next = def.update(el ?? null, r.object, ctx, previous);
+                if (next && next !== el) elements.set(id, next);
+            }
+        }
+        if (failure) {
+            errorEl.textContent = (failure.path ? failure.path + ': ' : '') + tr(failure.message);
+            paramError = true;
+        } else if (paramError) {
+            errorEl.textContent = '';
+            paramError = false;
+        }
+        if (source === 'play') lowResolution(changed);
+        refresh();
+        shareChanged();
+    }
+    params?.subscribe(onParams);
+
+    // ------------------------------------------------------------------ camera
     function camera() {
         const { azimuth, elevation } = G.fromViewAngles(view.angles);
         return {
@@ -293,10 +428,63 @@ export function mount(root, spec = {}) {
             a = G.toViewAngles({ azimuth, elevation });
         board._change3DView = false;
         view.setView(a.az, a.el);
+        shareChanged();
     }
     orbitKeys(viewEl, view, { zoom: (factor) => setCamera({ zoom: zoom * factor }), signal });
 
-    const surfaces = () => [...elements].filter(([id]) => SURFACES.includes(specs.get(id).type)).map(([, el]) => el);
+    // ------------------------------------------------------------------ drags (fix g)
+    // Rotations and glider drags render at half resolution and read the pick buffer at a quarter;
+    // full quality returns on pointerup/pointercancel or IDLE ms after the last move.
+    let dragTimer = null,
+        pressed = false;
+    function lowGL() {
+        if (!layer || layer.destroyed) return;
+        layer.renderScale = DRAG_RENDER_SCALE;
+        layer.pickScale = DRAG_PICK_SCALE;
+        clearTimeout(dragTimer);
+        dragTimer = setTimeout(fullGL, IDLE);
+    }
+    function fullGL() {
+        clearTimeout(dragTimer);
+        dragTimer = null;
+        if (destroyed || !layer || layer.destroyed) return;
+        if (layer.renderScale === 1 && layer.pickScale === 1) return;
+        layer.renderScale = 1;
+        layer.pickScale = 1;
+        refresh();
+    }
+    viewEl.addEventListener(
+        'pointerdown',
+        () => {
+            pressed = true;
+            lowGL();
+        },
+        { signal }
+    );
+    viewEl.addEventListener(
+        'pointermove',
+        () => {
+            if (pressed) lowGL();
+        },
+        { signal }
+    );
+    const release = () => {
+        if (!pressed) return;
+        pressed = false;
+        // After JSXGraph's own pointerup handling (the glider's last position).
+        queueMicrotask(fullGL);
+    };
+    viewEl.ownerDocument.addEventListener('pointerup', release, { signal });
+    viewEl.ownerDocument.addEventListener('pointercancel', release, { signal });
+
+    // ------------------------------------------------------------------ controls
+    // Each control goes to every element whose type has the hook (surfaces for resolution, …).
+    function each(hook, ...args) {
+        for (const [id, el] of elements) {
+            const o = specs.get(id);
+            objectType(o.type)[hook]?.(el, o, ...args, ctx);
+        }
+    }
     function setResolution(n) {
         if (destroyed) return;
         if (n !== 'auto') {
@@ -305,9 +493,11 @@ export function mount(root, spec = {}) {
             n = clamp(n, 2, 250);
         }
         resolution = n;
-        for (const el of surfaces()) el.setAttribute({ resolution: n });
+        lowered.clear();
+        each('setResolution', n);
         if (resolutionInput) resolutionInput.value = String(n);
         refresh();
+        shareChanged();
     }
     function setZClip(z) {
         if (destroyed) return;
@@ -318,35 +508,53 @@ export function mount(root, spec = {}) {
             z = [lo, hi];
         } else if (z !== 'auto') z = false;
         zClip = z;
-        for (const el of surfaces()) el.setAttribute({ zClip: z });
-        for (const [id, el] of elements) if (specs.get(id).type === 'curve') el.setAttribute({ zClip: curveClip() });
+        each('setZClip', z);
+        syncZClip?.();
         refresh();
+        shareChanged();
     }
-    function setOpacity(id, a) {
+    function applyOpacity(id, a) {
         const el = elements.get(id),
             o = specs.get(id);
         a = Number(a);
-        if (!el || !Number.isFinite(a)) return;
+        if (!el || !Number.isFinite(a)) return false;
         a = clamp(a, 0, 1);
-        if (SURFACES.includes(o.type)) el.setAttribute({ fillOpacity: a });
+        const def = objectType(o.type);
+        if (def.setOpacity) def.setOpacity(el, o, a, ctx);
         else el.setAttribute({ strokeOpacity: a, fillOpacity: a });
+        return true;
+    }
+    function setOpacity(id, a) {
+        if (applyOpacity(id, a)) {
+            refresh();
+            shareChanged();
+        }
+    }
+    // The opacity control: every surface at once.
+    function setSurfaceOpacity(a) {
+        a = clamp(Number(a), 0, 1);
+        if (!Number.isFinite(a)) return;
+        sceneOpacity = a;
+        for (const o of s.objects) if (isSurface(o)) applyOpacity(o.id, a);
+        if (opacityInput) opacityInput.value = String(a);
         refresh();
+        shareChanged();
     }
     function setVisible(id, visible) {
         const el = elements.get(id);
         if (!el) return;
         el.setAttribute({ visible: !!visible });
+        visibility.set(id, !!visible);
         refresh();
+        shareChanged();
     }
 
     // ------------------------------------------------------------------ answers
-    const pointIds = s.objects.filter((o) => o.type === 'point').map((o) => o.id);
+    // Objects whose type has `answer` (points) make up the answer.
+    const pointIds = s.objects.filter((o) => objectType(o.type).answer).map((o) => o.id);
     function answer() {
         const points = {};
-        for (const id of pointIds) {
-            const c = elements.get(id).coords;
-            points[id] = [c[1] / c[0], c[2] / c[0], c[3] / c[0]];
-        }
+        for (const id of pointIds) points[id] = objectType(specs.get(id).type).answer(elements.get(id), specs.get(id));
         return { points };
     }
     let last = JSON.stringify(answer());
@@ -358,17 +566,20 @@ export function mount(root, spec = {}) {
         for (const fn of listeners) fn(data);
     }
     // A dragged glider ends with a board 'up'.
-    board.on('up', () => queueMicrotask(changed));
+    board.on('up', () =>
+        queueMicrotask(() => {
+            changed();
+            shareChanged();
+        })
+    );
     function restore(data) {
         const points = data && data.points;
         if (!points || typeof points !== 'object') return false;
         let any = false;
         for (const id of pointIds) {
-            const p = points[id],
-                el = elements.get(id);
-            if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite) || el.visProp.fixed) continue;
-            el.setPosition(p, true);
-            any = true;
+            const o = specs.get(id),
+                def = objectType(o.type);
+            if (def.restore?.(elements.get(id), o, points[id])) any = true;
         }
         if (any) {
             refresh();
@@ -384,8 +595,12 @@ export function mount(root, spec = {}) {
         span.textContent = tr(text) + ' ';
         label.append(span, input);
         if (output) label.append(' ', output);
-        controlsEl.append(label);
+        addControl(label);
         return input;
+    }
+    if (params) {
+        controls = createParamControls(controlsEl, params, { tr, fmt, signal });
+        controlsEl.prepend(controls.element);
     }
     for (const name of s.controls) {
         if (name === 'resolution') {
@@ -403,13 +618,16 @@ export function mount(root, spec = {}) {
             const [lo, hi] = box[2],
                 input = element('input', '', { type: 'range', name: 'zclip', min: '0', max: '100', step: '1' }),
                 output = element('output');
-            const top = Array.isArray(zClip) ? zClip[1] : hi;
-            input.value = String(Math.round((100 * (top - lo)) / (hi - lo)));
             const show = () => {
                 const v = Number(input.value);
                 output.textContent = v >= 100 ? tr('off') : fmt(lo + ((hi - lo) * v) / 100);
             };
-            show();
+            syncZClip = () => {
+                const top = Array.isArray(zClip) ? zClip[1] : hi;
+                input.value = String(clamp(Math.round((100 * (top - lo)) / (hi - lo)), 0, 100));
+                show();
+            };
+            syncZClip();
             input.addEventListener(
                 'input',
                 () => {
@@ -421,18 +639,12 @@ export function mount(root, spec = {}) {
             );
             labelled('Clip above z', input, output);
         } else if (name === 'opacity') {
-            const first = s.objects.find((o) => SURFACES.includes(o.type));
+            const first = s.objects.find(isSurface);
             if (!first) continue;
-            const input = element('input', '', { type: 'range', name: 'opacity', min: '0.1', max: '1', step: '0.05' });
-            input.value = String(first.opacity);
-            input.addEventListener(
-                'input',
-                () => {
-                    for (const o of s.objects) if (SURFACES.includes(o.type)) setOpacity(o.id, Number(input.value));
-                },
-                { signal }
-            );
-            labelled('Opacity', input);
+            opacityInput = element('input', '', { type: 'range', name: 'opacity', min: '0.1', max: '1', step: '0.05' });
+            opacityInput.value = String(first.opacity);
+            opacityInput.addEventListener('input', () => setSurfaceOpacity(Number(opacityInput.value)), { signal });
+            labelled('Opacity', opacityInput);
         } else if (name === 'projection') {
             projection = element('select', '', { name: 'projection' });
             projection.add(new Option(tr('Parallel'), 'parallel'));
@@ -443,6 +655,164 @@ export function mount(root, spec = {}) {
         }
     }
     controlsEl.hidden = !controlsEl.childElementCount;
+
+    // ------------------------------------------------------------------ shareable state (U10)
+    const shareListeners = new Set();
+    let shareFrame = 0,
+        lastShared = null;
+    const gliders = () => pointIds.filter((id) => elements.get(id)?.slide);
+    function shareState({ spec: withSpec = false } = {}) {
+        const c = camera(),
+            pts = {},
+            vis = {};
+        for (const id of gliders()) {
+            const pos = elements.get(id).position;
+            if (pos && pos.length === 2 && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) pts[id] = [pos[0], pos[1]];
+        }
+        for (const [id, v] of visibility) if (v === false) vis[id] = false;
+        const ctl = { resolution, zClip: Array.isArray(zClip) ? zClip.slice() : zClip };
+        if (sceneOpacity !== null) ctl.opacity = sceneOpacity;
+        const state = {
+            v: 1,
+            k: 'scene',
+            cam: { azimuth: c.azimuth, elevation: c.elevation, zoom: c.zoom, projection: c.projection },
+            par: params ? params.values() : {},
+            pts,
+            vis,
+            ctl
+        };
+        if (withSpec) state.spec = JSON.parse(JSON.stringify(spec));
+        return state;
+    }
+    // Notifies onShareChange listeners at most once per frame, and only when the state changed.
+    function shareChanged() {
+        if (destroyed || !shareListeners.size || shareFrame) return;
+        shareFrame = requestAnimationFrame(() => {
+            shareFrame = 0;
+            if (destroyed) return;
+            const now = JSON.stringify(shareState());
+            if (now === lastShared) return;
+            lastShared = now;
+            for (const fn of [...shareListeners]) fn();
+        });
+    }
+    // Rotations (pointer, keys) end in board updates.
+    board.on('update', () => {
+        if (shareListeners.size) shareChanged();
+    });
+    function applyShareState(state) {
+        const applied = [],
+            rejected = [];
+        if (destroyed || !isPlain(state) || state.v !== 1 || state.k !== 'scene') return { ok: false, applied, rejected: ['k'] };
+        const ok = (n) => applied.push(n),
+            bad = (n) => rejected.push(n);
+        const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+        for (const key of Object.keys(state)) if (!['v', 'k', 'cam', 'par', 'pts', 'vis', 'ctl', 'spec'].includes(key)) bad(key);
+        if (state.cam !== undefined) {
+            const c = state.cam;
+            if (!isPlain(c)) bad('cam');
+            else {
+                const next = {};
+                // Each camera field on its own: [name, valid, value to apply].
+                const fields = [
+                    ['azimuth', finite(c.azimuth), () => wrapPi(c.azimuth)],
+                    ['elevation', finite(c.elevation), () => clamp(c.elevation, -Math.PI / 2, Math.PI / 2)],
+                    ['zoom', finite(c.zoom), () => clamp(c.zoom, 0.25, 4)],
+                    ['projection', c.projection === 'parallel' || c.projection === 'central', () => c.projection]
+                ];
+                for (const [name, valid, value] of fields) {
+                    if (c[name] === undefined) continue;
+                    if (!valid) {
+                        bad('cam.' + name);
+                        continue;
+                    }
+                    next[name] = value();
+                    ok('cam.' + name);
+                }
+                for (const key of Object.keys(c)) if (!['azimuth', 'elevation', 'zoom', 'projection'].includes(key)) bad('cam.' + key);
+                setCamera(next);
+            }
+        }
+        if (state.par !== undefined) {
+            if (!isPlain(state.par)) bad('par');
+            else {
+                const values = {};
+                for (const [name, x] of Object.entries(state.par)) {
+                    if (params && params.names.includes(name) && finite(x)) {
+                        values[name] = x;
+                        ok('par.' + name);
+                    } else bad('par.' + name);
+                }
+                params?.setValues(values, { source: 'share' });
+            }
+        }
+        if (state.pts !== undefined) {
+            if (!isPlain(state.pts)) bad('pts');
+            else {
+                const ids = gliders();
+                for (const [id, uv] of Object.entries(state.pts)) {
+                    const el = elements.get(id);
+                    if (!ids.includes(id) || !Array.isArray(uv) || uv.length !== 2 || !uv.every(finite)) {
+                        bad('pts.' + id);
+                        continue;
+                    }
+                    const surface = el.slide,
+                        [[u0, u1], [v0, v1]] = surface.paramRange(),
+                        u = clamp(uv[0], u0, u1),
+                        v = clamp(uv[1], v0, v1),
+                        p = surface.F(u, v);
+                    if (!p || !p.every(Number.isFinite)) {
+                        bad('pts.' + id);
+                        continue;
+                    }
+                    el.position = [u, v];
+                    el.setPosition(p, true);
+                    ok('pts.' + id);
+                }
+            }
+        }
+        if (state.vis !== undefined) {
+            if (!isPlain(state.vis)) bad('vis');
+            else
+                for (const [id, v] of Object.entries(state.vis)) {
+                    if (!elements.has(id) || typeof v !== 'boolean') bad('vis.' + id);
+                    else {
+                        setVisible(id, v);
+                        ok('vis.' + id);
+                    }
+                }
+        }
+        if (state.ctl !== undefined) {
+            const c = state.ctl;
+            if (!isPlain(c)) bad('ctl');
+            else {
+                if (c.resolution !== undefined) {
+                    if (c.resolution === 'auto' || (finite(c.resolution) && c.resolution >= 2)) {
+                        setResolution(c.resolution);
+                        ok('ctl.resolution');
+                    } else bad('ctl.resolution');
+                }
+                if (c.zClip !== undefined) {
+                    const z = c.zClip;
+                    if (z === false || z === 'auto' || (Array.isArray(z) && z.length === 2 && z.every(finite) && z[0] < z[1])) {
+                        setZClip(z);
+                        ok('ctl.zClip');
+                    } else bad('ctl.zClip');
+                }
+                if (c.opacity !== undefined) {
+                    if (finite(c.opacity) && c.opacity >= 0 && c.opacity <= 1) {
+                        setSurfaceOpacity(c.opacity);
+                        ok('ctl.opacity');
+                    } else bad('ctl.opacity');
+                }
+                for (const key of Object.keys(c)) if (!['resolution', 'zClip', 'opacity'].includes(key)) bad('ctl.' + key);
+            }
+        }
+        refresh();
+        // A shared state never counts as the user's answer.
+        last = JSON.stringify(answer());
+        return { ok: true, applied, rejected };
+    }
 
     // ------------------------------------------------------------------ test hooks
     function project(p) {
@@ -458,36 +828,29 @@ export function mount(root, spec = {}) {
         const objects = {};
         for (const [id, el] of elements) {
             const o = specs.get(id),
-                info = { type: o.type, visible: el.evalVisProp('visible') !== false };
-            if (SURFACES.includes(o.type)) {
-                const m = el.mesh();
-                info.vertices = m.positions.length / 3;
-                info.opacity = Number(el.evalVisProp('fillopacity'));
-                info.zClip = el.evalVisProp('zclip');
-            } else if (o.type === 'curve') info.stats = { ...(el.occlusionStats || {}) };
-            else if (o.type === 'levels') {
-                const sum = (list, k) => list.reduce((acc, c) => acc + (c.occlusionStats?.[k] || 0), 0);
-                info.levels = el.levels.slice();
-                info.surface = { visible: sum(el.curves.surface, 'visible'), hidden: sum(el.curves.surface, 'hidden') };
-                info.floor = { visible: sum(el.curves.floor, 'visible'), hidden: sum(el.curves.floor, 'hidden') };
-            } else if (o.type === 'point') {
-                info.xyz = answer().points[id];
-                info.occluded = !!el.occluded;
-                info.glider = !!el.slide;
-            }
+                info = {
+                    type: o.type,
+                    visible: el.evalVisProp('visible') !== false,
+                    ...(objectType(o.type).inspect?.(el, o, ctx) ?? {})
+                };
             objects[id] = info;
         }
         return {
             mode: layer?.mode ?? 'none',
             camera: camera(),
             box: view.bbox3D.map((r) => r.slice()),
+            ticks: ticks.map((t) => t.slice()),
             resolution,
             zClip,
             objects,
+            params: params ? params.values() : {},
+            playing: playing(),
+            readouts: Object.fromEntries([...readouts].map(([id, r]) => [id, r.text])),
+            gl: { renderScale: layer?.renderScale ?? 1, pickScale: layer?.pickScale ?? 1 },
             isOccluded: (p, opts) => view.isOccluded(p, opts),
             pick([sx, sy]) {
                 const hit = view.pick([sx, sy]);
-                return hit ? { id: idOf(hit.element), uv: hit.uv.slice(), xyz: hit.xyz.slice() } : null;
+                return hit ? { id: idOf(hit.element), uv: hit.uv ? hit.uv.slice() : null, xyz: hit.xyz ? hit.xyz.slice() : null } : null;
             },
             project
         };
@@ -496,6 +859,7 @@ export function mount(root, spec = {}) {
     const api = {
         view,
         board,
+        tr,
         object: (id) => elements.get(id) ?? null,
         setResolution,
         setZClip,
@@ -509,12 +873,37 @@ export function mount(root, spec = {}) {
             listeners.add(fn);
             return () => listeners.delete(fn);
         },
+        params: () => params,
+        play: () => controls?.play(),
+        pause: () => controls?.pause(),
+        shareState,
+        applyShareState,
+        onShareChange(fn) {
+            if (!shareListeners.size) lastShared = JSON.stringify(shareState());
+            shareListeners.add(fn);
+            return () => shareListeners.delete(fn);
+        },
+        shareSlot() {
+            controlsEl.hidden = false;
+            return controlsEl;
+        },
         inspect,
         destroy() {
             if (destroyed) return;
             destroyed = true;
+            controls?.destroy();
             controller.abort();
             listeners.clear();
+            shareListeners.clear();
+            cancelAnimationFrame(frame);
+            cancelAnimationFrame(shareFrame);
+            clearTimeout(lowTimer);
+            clearTimeout(dragTimer);
+            clearTimeout(readoutTimer);
+            for (const [id, el] of elements) {
+                const o = specs.get(id);
+                objectType(o.type).dispose?.(el, o, ctx);
+            }
             if (layer && !layer.destroyed) layer.destroy();
             handle.destroy();
             root.replaceChildren();

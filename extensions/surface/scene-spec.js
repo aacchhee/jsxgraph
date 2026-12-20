@@ -1,18 +1,21 @@
-// Pure scene spec validation and compilation for SurfaceScene (C12). Owner WP6.
+// Pure scene spec validation and compilation for SurfaceScene (C12, FEATURES §2). Owner SCENE_CORE.
 //
-// normalizeSpec(spec, {parse}) checks a JSON scene spec, fills in the defaults and compiles every
+// normalizeSpec(spec, {parse, values}) checks a JSON scene spec, fills in the defaults and compiles every
 // expression with the restricted parser of math.js (injected, so this module stays pure). It
 // never throws for a bad spec: the answer is {ok, spec, errors: [{path, message}]}, and `spec` is
 // null unless `ok`. Paths read like `objects[2].z`.
+//
+// Scene-level settings are validated here; each object is validated by the `normalize` of its
+// type in scene-objects/ (the registry), with the validators `v` built below.
+import { OBJECT_TYPES, KIND_NAMES, objectType, provides, kindsOf } from './scene-objects/index.js';
+import { BOX_ASPECT } from './state.js';
+import { normalizeParams, snapValue } from './params.js';
 
-export const OBJECT_TYPES = ['graph', 'parametric', 'curve', 'vector', 'point', 'levels'];
+export { OBJECT_TYPES };
 export const CONTROLS = ['resolution', 'zclip', 'opacity', 'projection'];
 export const MAX_RESOLUTION = 250;
 export const MAX_OBJECTS = 32;
-const BOX_ASPECT = [1, 1, 0.74];
 const CAMERA = { azimuth: -0.55, elevation: 0.52, projection: 'parallel', trackball: true };
-const COLORS = { curve: '#a10e48', vector: '#16304f', point: '#db285d', levels: '#14385c' };
-const VARIABLES = { graph: ['x', 'y'], parametric: ['u', 'v'], curve: ['t'] };
 const ID = /^[A-Za-z_][\w-]{0,63}$/;
 // CSS colours: names, hex, rgb()/hsl() forms. No url(), no expressions.
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]{1,60}\))$/i;
@@ -20,31 +23,37 @@ const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|(rgb|rgba|hsl|hsla)\([\d\s.,%/+-]{1,
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const list = (names) => names.slice(0, -1).join(', ') + ' or ' + names.at(-1);
 
-/**
- * @param {object} spec  the author's spec (JSON)
- * @param {{parse: Function}} options  math.parse
- * @returns {{ok: boolean, spec: object|null, errors: Array<{path: string, message: string}>}}
- */
-export function normalizeSpec(spec, { parse } = {}) {
-    if (typeof parse !== 'function') throw Error('normalizeSpec needs the expression parser.');
-    const errors = [];
+// Greek variable names print as letters in messages (FEATURES §5.4).
+const GREEK = { theta: 'θ', phi: 'φ', rho: 'ρ' };
+
+// The validators `v` handed to every type's `normalize` (scene-objects/index.js), with the
+// error list, the parameter getters and per-object trackers of the parameters an object uses
+// (`uses`) and the ids it references (`refs`).
+function validators({ parse, getters, errors }) {
     const fail = (path, message) => {
         errors.push({ path, message });
         return undefined;
     };
+    const parameters = getters && Object.keys(getters).length ? getters : null;
+    let uses = null,
+        refList = null;
+    const used = (names) => {
+        if (uses) for (const n of names ?? []) uses.add(n);
+    };
 
-    // A number, or a constant expression such as '2pi' or 'sqrt(2)/2'.
+    // A number, or a constant expression such as '2pi', 'sqrt(2)/2' or (with parameters) '2a',
+    // evaluated with the current parameter values.
     function constant(value, path) {
         if (typeof value === 'number') return Number.isFinite(value) ? value : fail(path, 'Use a finite number.');
         if (typeof value === 'string' && value.trim()) {
-            let f;
+            let r;
             try {
-                // No variable is meant: an expression that uses q evaluates to NaN.
-                f = parse(value, { variables: ['q'] }).f;
+                r = parse(value, { variables: [], parameters });
             } catch (e) {
                 return fail(path, e.message);
             }
-            const v = f(NaN);
+            used(r.uses);
+            const v = r.f();
             return Number.isFinite(v) ? v : fail(path, 'Use a number or a constant expression such as 2pi.');
         }
         return fail(path, 'Use a number or a constant expression such as 2pi.');
@@ -61,13 +70,15 @@ export function normalizeSpec(spec, { parse } = {}) {
         const out = value.map((v, k) => constant(v, path + '[' + k + ']'));
         return out.every((v) => v !== undefined) ? out : undefined;
     }
+    // A compiled expression in `variables` whose closure reads the parameters live.
     function expression(value, variables, path) {
         if (typeof value === 'number' && Number.isFinite(value)) value = String(value);
         if (typeof value !== 'string' || !value.trim())
-            return fail(path, 'Use an expression in ' + variables.join(' and ') + '.');
+            return fail(path, 'Use an expression in ' + variables.map((n) => GREEK[n] ?? n).join(' and ') + '.');
         try {
-            const { f, text } = parse(value, { variables });
-            return { f, text, source: value };
+            const { f, text, uses: u } = parse(value, { variables, parameters });
+            used(u);
+            return { f, text, source: value, uses: u ?? [] };
         } catch (e) {
             return fail(path, e.message);
         }
@@ -101,16 +112,164 @@ export function normalizeSpec(spec, { parse } = {}) {
         for (const key of Object.keys(object))
             if (!allowed.includes(key)) fail(path ? path + '.' + key : key, 'Unknown property “' + key + '”.');
     }
+    function dash(value, path) {
+        if (value === true) return [6, 4];
+        if (Array.isArray(value) && value.length === 2 && value.every((x) => typeof x === 'number' && x > 0)) return value.slice();
+        if (value !== undefined && value !== false && value !== 0) fail(path, 'Use true, false or [on, off] in px.');
+        return 0;
+    }
+    // References between objects, checked once every id is known: [id, path, kind].
+    const references = [];
+    function ref(id, path, kind = 'surface') {
+        references.push([id, path, kind]);
+        if (refList && typeof id === 'string' && !refList.includes(id)) refList.push(id);
+    }
+    const v = Object.freeze({
+        fail,
+        isObject,
+        unknownKeys,
+        constant,
+        range,
+        triple,
+        expression,
+        resolution,
+        opacity,
+        color,
+        dash,
+        ref
+    });
+    return {
+        v,
+        fail,
+        references,
+        /** Runs `fn` while tracking the parameters and references of one object. */
+        track(fn) {
+            uses = new Set();
+            refList = [];
+            try {
+                const out = fn();
+                return { out, uses: [...uses].sort(), refs: refList.slice() };
+            } finally {
+                uses = null;
+                refList = null;
+            }
+        }
+    };
+}
+
+// Validates and compiles object `o` at `index` through its type definition. `ids` (Map id →
+// type, or null) receives the id. Returns the compiled object or undefined.
+// `lookup` ({typeOf, object}): the types and the author's objects of the other ids, for rules
+// that look at the objects they reference (intersection, normal; FEATURES §5.6/§5.7).
+function compileObject(o, index, { v, track, fail }, { ids, surfaceIndex, lookup = {} }) {
+    const path = 'objects[' + index + ']';
+    if (!isObject(o)) return fail(path, 'Each object must be an object.');
+    const def = objectType(o.type);
+    if (!def) return fail(path + '.type', 'Unknown object type “' + o.type + '”. Use ' + list(OBJECT_TYPES) + '.');
+    let id = o.id;
+    if (id === undefined) id = o.type + (index + 1);
+    else if (typeof id !== 'string' || !ID.test(id)) {
+        fail(path + '.id', 'Use an id of letters, digits, _ and -, starting with a letter.');
+        id = undefined;
+    } else if (ids && ids.has(id)) {
+        fail(path + '.id', 'The id “' + id + '” is used twice.');
+        id = undefined;
+    }
+    if (id !== undefined && ids) ids.set(id, o.type);
+    v.unknownKeys(o, ['id', 'type', ...def.keys], path);
+    // surfaceIndex: how many surfaces come before this object (default colours, FEATURES §5.1).
+    const { out, uses, refs } = track(() => def.normalize(o, v, { path, index, surfaceIndex, ...lookup }));
+    if (!out || id === undefined) return undefined;
+    const object = { id, type: o.type, ...out };
+    // Not enumerable: the parameters the object reads and the ids it references (FEATURES §2).
+    Object.defineProperty(object, 'uses', { value: Object.freeze(uses) });
+    Object.defineProperty(object, 'refs', { value: Object.freeze(refs) });
+    return object;
+}
+
+// The reference checks of one validator run against the known objects.
+function checkReferences(references, kindOf, fail) {
+    for (const [id, path, kind] of references) {
+        const known = kindOf(id);
+        if (known === undefined) fail(path, 'No object with id “' + id + '”.');
+        else if (!known.includes(kind)) fail(path, 'The object “' + id + '” is not ' + (KIND_NAMES[kind] ?? 'a ' + kind) + '.');
+    }
+}
+
+// Getters over a scope object: closures compiled with them read the scope live.
+function scopeGetters(scope) {
+    return Object.fromEntries(Object.keys(scope).map((n) => [n, () => scope[n]]));
+}
+
+/**
+ * Validates and compiles one author's object again (a parameter changed, FEATURES §2/§3.3).
+ * @param {object} raw  the author's object
+ * @param {number} index  its position in spec.objects (for paths and default ids)
+ * @param {{parse: Function, scope?: object, ids?: Map, surfaceIndex?: number}} options
+ *   scope: the spec's parameter scope (spec.scope); ids: Map id → compiled object (or type name)
+ *   of the other objects, for the reference checks.
+ * @returns {{ok: boolean, object: object|null, errors: Array<{path: string, message: string}>}}
+ */
+export function normalizeObject(raw, index, { parse, scope = {}, ids = new Map(), surfaceIndex = 0 } = {}) {
+    if (typeof parse !== 'function') throw Error('normalizeObject needs the expression parser.');
+    const errors = [],
+        run = validators({ parse, getters: scopeGetters(scope), errors });
+    const typeOf = (id) => {
+        const other = ids.get(id);
+        return typeof other === 'string' ? other : other?.type;
+    };
+    const object = compileObject(raw, index, run, { ids: null, surfaceIndex, lookup: { typeOf } });
+    checkReferences(
+        run.references,
+        (id) => {
+            if (!ids.has(id)) return undefined;
+            const other = ids.get(id);
+            return typeof other === 'string' ? kindsOf(other) : kindsOf(other.type, other);
+        },
+        run.fail
+    );
+    if (errors.length || !object) return { ok: false, object: null, errors };
+    return { ok: true, object, errors };
+}
+
+/**
+ * @param {object} spec  the author's spec (JSON)
+ * @param {{parse: Function, values?: object}} options  math.parse; `values` sets the initial
+ *   parameter values (default: each parameter's `value`), clamped and snapped.
+ * @returns {{ok: boolean, spec: object|null, errors: Array<{path: string, message: string}>}}
+ *   spec.params: ParamDefs (params.js); spec.scope (not enumerable): {name: value}, read live by
+ *   every compiled closure.
+ */
+export function normalizeSpec(spec, { parse, values } = {}) {
+    if (typeof parse !== 'function') throw Error('normalizeSpec needs the expression parser.');
+    const errors = [];
+    const fail = (path, message) => {
+        errors.push({ path, message });
+        return undefined;
+    };
+    // Scene-level settings are constants without parameters: they are evaluated once.
+    const fixed = validators({ parse, getters: null, errors });
+    const { constant, range, resolution } = fixed.v;
 
     if (!isObject(spec)) {
         fail('', 'The scene spec must be an object.');
         return { ok: false, spec: null, errors };
     }
-    unknownKeys(
+    fixed.v.unknownKeys(
         spec,
-        ['box', 'boxAspect', 'camera', 'resolution', 'zClip', 'controls', 'locale', 'labels', 'objects'],
+        ['box', 'boxAspect', 'camera', 'resolution', 'zClip', 'controls', 'locale', 'labels', 'params', 'objects'],
         ''
     );
+
+    // ------------------------------------------------------------------ parameters (first)
+    const p = normalizeParams(spec.params, { parse });
+    errors.push(...p.errors);
+    const params = p.params,
+        scope = {};
+    for (const def of params) {
+        const wanted = values && Object.hasOwn(values, def.name) ? Number(values[def.name]) : def.value;
+        scope[def.name] = Number.isFinite(wanted) ? snapValue(def, wanted) : def.value;
+    }
 
     // ------------------------------------------------------------------ scene settings
     let box = 'auto';
@@ -136,7 +295,7 @@ export function normalizeSpec(spec, { parse } = {}) {
         if (!isObject(spec.camera)) fail('camera', 'Use an object {azimuth, elevation, projection, trackball}.');
         else {
             const c = spec.camera;
-            unknownKeys(c, ['azimuth', 'elevation', 'projection', 'trackball', 'zoom'], 'camera');
+            fixed.v.unknownKeys(c, ['azimuth', 'elevation', 'projection', 'trackball', 'zoom'], 'camera');
             for (const key of ['azimuth', 'elevation']) {
                 if (c[key] === undefined) continue;
                 const v = constant(c[key], 'camera.' + key);
@@ -189,149 +348,40 @@ export function normalizeSpec(spec, { parse } = {}) {
     }
 
     // ------------------------------------------------------------------ objects
-    const objects = [],
-        refs = [];
+    const objects = [];
     if (!Array.isArray(spec.objects) || !spec.objects.length) fail('objects', 'Add at least one object.');
     else if (spec.objects.length > MAX_OBJECTS) fail('objects', 'Use at most ' + MAX_OBJECTS + ' objects.');
     else {
-        const ids = new Map();
+        const run = validators({ parse, getters: scopeGetters(scope), errors }),
+            ids = new Map(),
+            compiled = new Map(),
+            raws = new Map();
+        // The author's objects by id (first wins), for rules that look at referenced objects.
         spec.objects.forEach((o, i) => {
-            const path = 'objects[' + i + ']';
-            if (!isObject(o)) return fail(path, 'Each object must be an object.');
-            if (!OBJECT_TYPES.includes(o.type))
-                return fail(path + '.type', 'Unknown object type “' + o.type + '”. Use ' + list(OBJECT_TYPES) + '.');
-            let id = o.id;
-            if (id === undefined) id = o.type + (i + 1);
-            else if (typeof id !== 'string' || !ID.test(id)) {
-                fail(path + '.id', 'Use an id of letters, digits, _ and -, starting with a letter.');
-                id = undefined;
-            } else if (ids.has(id)) {
-                fail(path + '.id', 'The id “' + id + '” is used twice.');
-                id = undefined;
-            }
-            if (id !== undefined) ids.set(id, o.type);
-            const out = compile(o, path);
-            if (out && id !== undefined) objects.push({ id, type: o.type, ...out });
+            if (!isObject(o)) return;
+            const id = o.id === undefined ? o.type + (i + 1) : o.id;
+            if (typeof id === 'string' && !raws.has(id)) raws.set(id, o);
         });
-        // References (levels.of, point.at.on) must name a surface of this scene.
-        for (const [ref, path] of refs) {
-            const type = ids.get(ref);
-            if (type === undefined) fail(path, 'No object with id “' + ref + '”.');
-            else if (type !== 'graph' && type !== 'parametric') fail(path, 'The object “' + ref + '” is not a surface.');
-        }
-    }
-
-    function compile(o, path) {
-        const common = ['id', 'type'];
-        switch (o.type) {
-            case 'graph': {
-                unknownKeys(o, [...common, 'z', 'x', 'y', 'opacity', 'color', 'resolution'], path);
-                const z = expression(o.z, VARIABLES.graph, path + '.z'),
-                    x = range(o.x ?? [-2, 2], path + '.x'),
-                    y = range(o.y ?? [-2, 2], path + '.y');
-                return {
-                    z,
-                    x,
-                    y,
-                    opacity: opacity(o.opacity, path + '.opacity'),
-                    color: color(o.color, path + '.color', 'ramp', { ramp: true }),
-                    resolution: o.resolution === undefined ? null : resolution(o.resolution, path + '.resolution', { pair: true })
-                };
+        const lookup = { typeOf: (id) => raws.get(id)?.type, object: (id) => raws.get(id) };
+        let surfaces = 0;
+        spec.objects.forEach((o, i) => {
+            const object = compileObject(o, i, run, { ids, surfaceIndex: surfaces, lookup });
+            if (isObject(o) && provides(o.type, 'surface')) surfaces++;
+            if (object) {
+                compiled.set(object.id, object);
+                objects.push(object);
             }
-            case 'parametric': {
-                unknownKeys(o, [...common, 'x', 'y', 'z', 'u', 'v', 'opacity', 'color', 'resolution'], path);
-                return {
-                    x: expression(o.x, VARIABLES.parametric, path + '.x'),
-                    y: expression(o.y, VARIABLES.parametric, path + '.y'),
-                    z: expression(o.z, VARIABLES.parametric, path + '.z'),
-                    u: range(o.u, path + '.u'),
-                    v: range(o.v, path + '.v'),
-                    opacity: opacity(o.opacity, path + '.opacity'),
-                    color: color(o.color, path + '.color', 'ramp', { ramp: true }),
-                    resolution: o.resolution === undefined ? null : resolution(o.resolution, path + '.resolution', { pair: true })
-                };
-            }
-            case 'curve': {
-                unknownKeys(o, [...common, 'x', 'y', 'z', 't', 'color', 'width', 'dash'], path);
-                let dash = 0;
-                if (o.dash === true) dash = [6, 4];
-                else if (Array.isArray(o.dash) && o.dash.length === 2 && o.dash.every((v) => typeof v === 'number' && v > 0))
-                    dash = o.dash.slice();
-                else if (o.dash !== undefined && o.dash !== false && o.dash !== 0)
-                    fail(path + '.dash', 'Use true, false or [on, off] in px.');
-                let width = 2;
-                if (o.width !== undefined) {
-                    if (typeof o.width !== 'number' || !(o.width > 0 && o.width <= 20)) fail(path + '.width', 'Use a width between 0 and 20.');
-                    else width = o.width;
-                }
-                return {
-                    x: expression(o.x, VARIABLES.curve, path + '.x'),
-                    y: expression(o.y, VARIABLES.curve, path + '.y'),
-                    z: expression(o.z, VARIABLES.curve, path + '.z'),
-                    t: range(o.t, path + '.t'),
-                    color: color(o.color, path + '.color', COLORS.curve),
-                    width,
-                    dash
-                };
-            }
-            case 'vector': {
-                unknownKeys(o, [...common, 'at', 'v', 'color'], path);
-                return {
-                    at: o.at === undefined ? [0, 0, 0] : triple(o.at, path + '.at'),
-                    v: triple(o.v, path + '.v'),
-                    color: color(o.color, path + '.color', COLORS.vector)
-                };
-            }
-            case 'point': {
-                unknownKeys(o, [...common, 'at', 'name', 'color'], path);
-                let name = '';
-                if (o.name !== undefined) {
-                    if (typeof o.name !== 'string' || o.name.length > 32) fail(path + '.name', 'Use a short name.');
-                    else name = o.name;
-                }
-                const c = color(o.color, path + '.color', COLORS.point);
-                if (isObject(o.at)) {
-                    unknownKeys(o.at, ['on', 'uv'], path + '.at');
-                    if (typeof o.at.on !== 'string') return fail(path + '.at.on', 'Name the surface the point lies on.');
-                    let uv = null;
-                    if (o.at.uv !== undefined) {
-                        if (!Array.isArray(o.at.uv) || o.at.uv.length !== 2) fail(path + '.at.uv', 'Use [u, v].');
-                        else uv = o.at.uv.map((v, k) => constant(v, path + '.at.uv[' + k + ']'));
-                    }
-                    refs.push([o.at.on, path + '.at.on']);
-                    return { on: o.at.on, uv, name, color: c };
-                }
-                return { at: triple(o.at, path + '.at'), name, color: c };
-            }
-            case 'levels': {
-                unknownKeys(o, [...common, 'of', 'levels', 'on', 'color'], path);
-                if (typeof o.of !== 'string') fail(path + '.of', 'Name the surface whose levels are drawn.');
-                else refs.push([o.of, path + '.of']);
-                let levels = 12;
-                if (Array.isArray(o.levels)) {
-                    const v = o.levels.map((x, k) => constant(x, path + '.levels[' + k + ']'));
-                    if (!v.length || v.length > 64) fail(path + '.levels', 'Use 1 to 64 levels.');
-                    else levels = v.slice().sort((a, b) => a - b);
-                } else if (o.levels !== undefined) {
-                    if (typeof o.levels !== 'number' || !(o.levels >= 1 && o.levels <= 64))
-                        fail(path + '.levels', 'Use a number of levels between 1 and 64 or a list of heights.');
-                    else levels = Math.round(o.levels);
-                }
-                let on = 'surface';
-                if (o.on !== undefined) {
-                    if (!['surface', 'floor', 'both'].includes(o.on)) fail(path + '.on', "Use 'surface', 'floor' or 'both'.");
-                    else on = o.on;
-                }
-                return { of: o.of, levels, on, color: color(o.color, path + '.color', COLORS.levels, { ramp: true }) };
-            }
-        }
-        return undefined;
+        });
+        // References (levels.of, point.at.on, …) must name an object of the right kind.
+        checkReferences(
+            run.references,
+            (id) => (ids.has(id) ? kindsOf(ids.get(id), compiled.get(id)) : undefined),
+            fail
+        );
     }
 
     if (errors.length) return { ok: false, spec: null, errors };
-    return {
-        ok: true,
-        spec: { box, boxAspect, camera, resolution: sceneResolution, zClip, controls, locale, labels, objects },
-        errors
-    };
+    const out = { box, boxAspect, camera, resolution: sceneResolution, zClip, controls, locale, labels, params, objects };
+    Object.defineProperty(out, 'scope', { value: scope });
+    return { ok: true, spec: out, errors };
 }

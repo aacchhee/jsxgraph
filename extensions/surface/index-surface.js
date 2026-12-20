@@ -5,6 +5,7 @@ import { mount as mountScene } from './scene.js';
 import { mountSurfaceLesson, lessonOptions, sceneNames } from './presets.js';
 import { parse, unit, dot, at, sample, section } from './math.js';
 import { board } from './boards.js';
+import { attachShare, encodeState, decodeState, readShare, writeShare } from './share.js';
 import scenes from './scenes.json' with { type: 'json' };
 
 const JXG = globalThis.JXG;
@@ -16,3 +17,5 @@ window.mountSurfaceLesson = mountSurfaceLesson;
 window.SurfaceMath = { parse, unit, dot, at, sample, section };
 window.LinkedBoards = { board };
 window.SurfaceLessons = { data: scenes, sceneNames, lessonOptions };
+// Shareable links (U10): the Quarto loader and plain pages attach them to mounted handles.
+window.SurfaceShare = { attach: attachShare, encode: encodeState, decode: decodeState, read: readShare, write: writeShare };

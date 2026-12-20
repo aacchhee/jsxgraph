@@ -16,8 +16,19 @@ import {
     toggleOverlay,
     restoreAnswer,
     answer,
-    derive
+    derive,
+    ANALYSIS_KEYS,
+    OVERLAY_KEYS,
+    normalizeConstraint,
+    formulaParameters,
+    replot,
+    setAnalysis,
+    setConstraintLevel,
+    snapToConstraint,
+    shareStateOf,
+    checkShare
 } from '../state.js';
+import { criticalPoints, constrainedExtrema } from '../analysis.js';
 
 const ALL = ['x', 'y', 'plane', 'gradient', 'direction'];
 const fixed = { editable: false, movable: false, controls: [] };
@@ -597,4 +608,289 @@ test('translated notes use the labels', () => {
     assert.equal(e.live, 'Velg et punkt for å svare.');
     e.select([0.5, 0.25]);
     assert.equal(e.scene().zText, 'f(P) = 0,64');
+});
+
+// ------------------------------------------------------------------ FEATURES §3.5, §4.2, §6 (EXPLORER)
+
+const LAGRANGE = {
+    expression: 'xy',
+    domain: [
+        [-1.6, 1.6],
+        [-1.6, 1.6]
+    ],
+    point: [1, 0],
+    constraint: { g: 'x^2+y^2', c: 1, cRange: [0.25, 2], label: 'x² + y² = c' },
+    controls: ['constraint', 'levelf', 'gradients', 'extrema'],
+    overlays: ['constraint', 'levelf', 'gradients'],
+    editable: true,
+    movable: true
+};
+const near = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
+// A plotted state for `options` (formula parameters as live getters).
+function plotted(options, parameters = null) {
+    const opts = resolveOptions(options);
+    const r = applyFormula(createState(opts), opts, opts.expression, { parameters, resolution: 48 });
+    assert.equal(r.ok, true, r.error);
+    const f = formatter(opts);
+    const scene = (state) => derive(state, opts, { ...f, tr: translator(opts.labels) });
+    return { opts, state: r.state, scene };
+}
+
+test('ANALYSIS_KEYS: valid controls and overlays; constraint keys need the constraint option', () => {
+    assert.deepEqual([...ANALYSIS_KEYS], ['critical', 'levelf', 'constraint', 'gradients', 'extrema']);
+    assert.deepEqual([...OVERLAY_KEYS], ['x', 'y', 'plane', 'gradient', 'direction'], 'unchanged');
+    // The default controls are unchanged.
+    assert.deepEqual(resolveOptions({}).controls, [...OVERLAY_KEYS]);
+    const plain = resolveOptions({
+        controls: ['critical', 'bogus', 'constraint', 'gradients', 'extrema', 'levelf', 'critical', 'plane'],
+        overlays: ['critical', 'extrema', 'nope', 'levelf']
+    });
+    assert.deepEqual(plain.controls, ['critical', 'levelf', 'plane']);
+    assert.deepEqual(plain.overlays, ['critical', 'levelf']);
+    assert.equal(plain.constraint, null);
+    const withC = resolveOptions(LAGRANGE);
+    assert.deepEqual(withC.controls, ['constraint', 'levelf', 'gradients', 'extrema']);
+    assert.deepEqual(withC.overlays, ['constraint', 'levelf', 'gradients']);
+    assert.deepEqual(withC.params, []);
+    assert.equal(withC.autoParams, false);
+    assert.equal(resolveOptions({ autoParams: true }).autoParams, true);
+    assert.equal(resolveOptions({ autoParams: 'yes' }).autoParams, false, 'only true switches it on');
+});
+
+test('constraint option parsing', () => {
+    assert.equal(normalizeConstraint(undefined), null);
+    assert.equal(normalizeConstraint(null), null);
+    assert.deepEqual(normalizeConstraint({ g: 'x^2+y^2', c: 1 }), { g: 'x^2+y^2', c: 1, cRange: null, label: null, snap: true });
+    assert.deepEqual(normalizeConstraint(LAGRANGE.constraint), {
+        g: 'x^2+y^2',
+        c: 1,
+        cRange: [0.25, 2],
+        label: 'x² + y² = c',
+        snap: true
+    });
+    assert.equal(normalizeConstraint({ g: 'x+y', c: '2', snap: false }).snap, false);
+    assert.equal(normalizeConstraint({ g: 'x+y', c: '2' }).c, 2, 'numeric strings are numbers');
+    assert.equal(normalizeConstraint({ g: 'x+y', c: 5, cRange: [0, 3] }).c, 3, 'c is clamped to cRange');
+    for (const bad of [{ c: 1 }, { g: '', c: 1 }, { g: 'x', c: 'a' }, { g: 'x' }, 'x^2', [1], { g: 'x'.repeat(300), c: 1 }])
+        assert.throws(() => normalizeConstraint(bad), /constraint/, JSON.stringify(bad));
+    assert.throws(() => normalizeConstraint({ g: 'x', c: 1, cRange: [2, 1] }), /cRange/);
+    assert.throws(() => normalizeConstraint({ g: 'x', c: 1, cRange: [0] }), /cRange/);
+    assert.throws(() => normalizeConstraint({ g: 'x', c: 1, label: 3 }), /label/);
+    assert.throws(() => resolveOptions({ constraint: { g: 'x' } }), /constraint/);
+});
+
+test('formulaParameters: declared params, autoParams for free letters, at most 4 automatic', () => {
+    const decl = [{ name: 'a', min: -1, max: 1, value: 0.5, step: 0.05, label: 'a' }];
+    const off = resolveOptions({}),
+        on = resolveOptions({ autoParams: true });
+    assert.deepEqual(formulaParameters(off, 'k*x+y', decl).defs, decl, 'autoParams off: only the declared ones');
+    const r = formulaParameters(on, 'k*x^2+a*y+b', decl);
+    assert.deepEqual(
+        r.defs.map((d) => [d.name, d.min, d.max, d.value, d.step]),
+        [
+            ['a', -1, 1, 0.5, 0.05],
+            ['b', 0, 2, 1, 0.01],
+            ['k', 0, 2, 1, 0.01]
+        ]
+    );
+    assert.deepEqual(formulaParameters(on, 'x^2+y^2').defs, [], 'no free letters');
+    // The constraint's free letters count too.
+    const cons = resolveOptions({ autoParams: true, constraint: { g: 'x^2+k*y^2', c: 1 } });
+    assert.deepEqual(
+        formulaParameters(cons, 'x*y').defs.map((d) => d.name),
+        ['k']
+    );
+    assert.deepEqual(
+        formulaParameters(on, 'a*x+b*y+k+m').defs.map((d) => d.name),
+        ['a', 'b', 'k', 'm']
+    );
+    assert.deepEqual(formulaParameters(on, 'a*x+b*y+k+m+n'), { error: 'Use at most 6 parameters.' });
+    const four = ['b', 'c', 'd', 'k'].map((name) => ({ name, min: 0, max: 1, value: 0, step: 0.1, label: name }));
+    assert.deepEqual(formulaParameters(on, 'b+c+d+k+m*x+n*y+p', four), { error: 'Use at most 6 parameters.' });
+});
+
+test('applyFormula with live parameters, replot keeps P and never notifies', () => {
+    let a = 0.5;
+    const opts = resolveOptions({ expression: 'x^3-3a*x+y^2', autoParams: true });
+    const r = applyFormula(createState(opts), opts, opts.expression, { parameters: { a: () => a }, resolution: 32 });
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.state.uses, ['a']);
+    assert.equal(r.state.grid.n, 32);
+    const z0 = r.state.f(1, 0);
+    near(z0, 1 - 1.5, 1e-12, 'f(1, 0) at a = 0.5');
+    let s = setAnalysis(r.state, { critical: criticalPoints(r.state.f, opts.domain) });
+    assert.equal(s.analysis.critical.points.length, 2);
+    a = 0;
+    const q = replot(s, opts, { resolution: 64 });
+    assert.equal(q.ok, true);
+    assert.equal(q.state.notify, undefined);
+    assert.deepEqual(q.state.point, [0.5, 0.25], 'P stays');
+    assert.equal(q.state.grid.n, 64);
+    assert.equal(q.state.analysis.critical, null, 'the analysis waits for a recompute');
+    near(q.state.f(1, 0), 1, 1e-12, 'the same closure reads the new a');
+    // Without a formula there is nothing to replot.
+    assert.equal(replot(createState(opts), opts).ok, false);
+    // A parse failure of the constraint names it.
+    const bad = resolveOptions({ expression: 'x', constraint: { g: 'x+', c: 1 } });
+    const e = applyFormula(createState(bad), bad, 'x');
+    assert.equal(e.ok, false);
+    assert.match(e.error, /^Constraint: /);
+});
+
+test('constraint state: paths, snapping, the c level', () => {
+    const { opts, state } = plotted(LAGRANGE);
+    assert.equal(state.c, 1);
+    assert.ok(state.constraint.map.length > 50 && state.constraint.lifted.length > 50);
+    for (let i = 0; i + 1 < state.constraint.map.length; i += 2) {
+        const [x, y] = [state.constraint.map[i], state.constraint.map[i + 1]];
+        if (Number.isFinite(x)) near(Math.hypot(x, y), 1, 2e-3, 'map path on the circle');
+    }
+    for (const q of state.constraint.lifted) if (q) near(q[2], q[0] * q[1], 1e-12, 'lifted z = f');
+    // Snap: radial projection; off when the overlay is off or snap is false.
+    const p = snapToConstraint(state, opts, [0.5, 0.5]);
+    near(Math.hypot(...p), 1, 1e-12, '|P|');
+    near(p[0], Math.SQRT1_2, 1e-12, 'x');
+    assert.deepEqual(snapToConstraint(toggleOverlay(state, 'constraint', false), opts, [0.5, 0.5]), [0.5, 0.5]);
+    const loose = resolveOptions({ ...LAGRANGE, constraint: { ...LAGRANGE.constraint, snap: false } });
+    assert.deepEqual(snapToConstraint(state, loose, [0.5, 0.5]), [0.5, 0.5]);
+    assert.equal(snapToConstraint(state, opts, [0, 0]), null, 'no projection from the centre (∇g = 0)');
+    // c follows the slider, clamped to cRange; the extrema wait for a recompute.
+    const withX = setAnalysis(state, { extrema: constrainedExtrema(state.f, state.g, 1, opts.domain) });
+    const s2 = setConstraintLevel(withX, opts, 2);
+    assert.equal(s2.c, 2);
+    assert.equal(s2.analysis.extrema, null);
+    for (const q of s2.constraint.lifted) if (q) near(Math.hypot(q[0], q[1]), Math.SQRT2, 3e-3, 'new circle');
+    assert.equal(setConstraintLevel(state, opts, 9).c, 2);
+    assert.equal(setConstraintLevel(state, opts, 0).c, 0.25);
+    assert.equal(setConstraintLevel(state, resolveOptions({ ...LAGRANGE, constraint: { g: 'x', c: 1 } }), 2), state, 'no cRange');
+});
+
+test('derive: critical marks and readout', () => {
+    const { opts, state, scene } = plotted({
+        expression: 'x^3-3x-y^3+3y',
+        controls: ['critical', 'gradient', 'plane'],
+        overlays: ['critical']
+    });
+    assert.equal(scene(state).readout, '', 'nothing before the analysis');
+    assert.equal(scene(state).map.marks, null);
+    const s = setAnalysis(state, { critical: criticalPoints(state.f, opts.domain) });
+    const sc = scene(s);
+    assert.equal(sc.readout, 'Critical points: max (-1, 1); min (1, -1); saddle (-1, -1), (1, 1).');
+    assert.deepEqual(
+        sc.map.marks.map((m) => [m.type, m.glyph]),
+        [
+            ['saddle', '✕'],
+            ['max', '▲'],
+            ['min', '▼'],
+            ['saddle', '✕']
+        ]
+    );
+    assert.equal(sc.map.marks[1].title, 'max (-1, 1)');
+    assert.deepEqual(
+        sc.view.marks.map((m) => m.xyz),
+        s.analysis.critical.points.map((q) => [q.x, q.y, q.z])
+    );
+    assert.equal(scene(s).map.marks, sc.map.marks, 'memoised per analysis result');
+    // Overlay off: no marks, no readout.
+    const off = scene(toggleOverlay(s, 'critical', false));
+    assert.equal(off.map.marks, null);
+    assert.equal(off.readout, '');
+    // Degenerate, none, incomplete.
+    const deg = { points: [{ x: 0, y: 0, z: 0, type: 'degenerate', D: 0 }], complete: true };
+    assert.equal(scene(setAnalysis(s, { critical: deg })).readout, 'Critical points: inconclusive (0, 0).');
+    assert.equal(scene(setAnalysis(s, { critical: { points: [], complete: true } })).readout, 'Critical points: none.');
+    assert.equal(
+        scene(setAnalysis(s, { critical: { ...deg, complete: false } })).readout,
+        'Critical points: inconclusive (0, 0). Not all critical points are shown.'
+    );
+});
+
+test('derive: λ readout, gradient pair, constrained extrema', () => {
+    const { opts, state, scene } = plotted(LAGRANGE);
+    let sc = scene(state);
+    assert.equal(sc.lambda, 0);
+    assert.equal(sc.readout, '∇f and ∇g are not parallel here (least-squares λ ≈ 0.000).');
+    assert.ok(sc.map.constraint && sc.map.levelf && sc.map.pair);
+    assert.deepEqual(
+        sc.view.lines.map((l) => l.key).filter((k) => k === 'level' || k === 'constraint').sort(),
+        ['constraint', 'level']
+    );
+    const r = Math.SQRT1_2;
+    const at = selectPoint(state, opts, [r, r]).state;
+    sc = scene(at);
+    near(sc.lambda, 0.5, 1e-6, 'λ');
+    assert.equal(sc.readout, 'λ = 0.500 (∇f = λ ∇g)');
+    // ∇f = (y, x) and ∇g = (2x, 2y) are parallel: same direction, ∇g twice as long.
+    const { f: gf, g: gg } = sc.map.pair;
+    near(Math.atan2(gf[1], gf[0]), Math.atan2(gg[1], gg[0]), 1e-6, 'parallel arrows');
+    near(Math.hypot(...gg) / Math.hypot(...gf), 2, 1e-4, '|∇g| / |∇f|');
+    const ex = setAnalysis(toggleOverlay(at, 'extrema', true), {
+        extrema: constrainedExtrema(at.f, at.g, at.c, opts.domain)
+    });
+    sc = scene(ex);
+    assert.equal(
+        sc.readout.split('\n')[1],
+        'Constrained max (-0.707, -0.707), λ = 0.5, (0.707, 0.707), λ = 0.5; min (-0.707, 0.707), λ = -0.5, (0.707, -0.707), λ = -0.5.'
+    );
+    assert.deepEqual(sc.map.marks.map((m) => m.glyph), ['★', '★', '★', '★']);
+    assert.deepEqual(
+        sc.view.marks.map((m) => m.type).sort(),
+        ['constrained-max', 'constrained-max', 'constrained-min', 'constrained-min']
+    );
+    assert.equal(
+        scene(setAnalysis(ex, { extrema: { points: [], complete: true } })).readout.split('\n')[1],
+        'Constrained extrema: none.'
+    );
+    // Without the constraint option the constraint keys are ignored.
+    const plain = plotted({ expression: 'xy', overlays: ['constraint', 'gradients', 'extrema'] });
+    assert.equal(plain.scene(plain.state).readout, '');
+    assert.equal(plain.scene(plain.state).lambda, null);
+});
+
+test('share state: the pure fields and their checks', () => {
+    const { opts, state } = plotted(LAGRANGE);
+    assert.deepEqual(shareStateOf(state, opts), {
+        v: 1,
+        k: 'explorer',
+        p: [1, 0],
+        a: 45,
+        o: ['constraint', 'levelf', 'gradients'],
+        c: 1
+    });
+    const edited = applyFormula(state, opts, 'x+y').state;
+    assert.equal(shareStateOf(edited, opts).f, 'x+y', 'f only when it differs from the initial expression');
+    assert.equal('f' in shareStateOf(edited, { ...opts, editable: false }), false);
+    assert.equal('c' in shareStateOf(plotted({ expression: 'xy' }).state, resolveOptions({ expression: 'xy' })), false);
+    assert.equal(shareStateOf(createState(opts), opts).p, null, 'no surface, no point');
+
+    const ok = checkShare(opts, {
+        a: 30,
+        o: ['constraint', 'extrema', 'extrema'],
+        c: 9,
+        cam: { azimuth: -1, elevation: 3, zoom: 10, projection: 'central' },
+        f: 'x*y',
+        p: [0.6, 0.8],
+        par: { a: 0.25 }
+    });
+    assert.deepEqual(ok, {
+        a: 30,
+        o: ['constraint', 'extrema'],
+        c: 2,
+        cam: { azimuth: 2 * Math.PI - 1, elevation: Math.PI / 2, zoom: 4, projection: 'central' },
+        f: 'x*y',
+        p: [0.6, 0.8],
+        par: { a: 0.25 }
+    });
+    const bad = checkShare(opts, {
+        a: 'x',
+        o: ['plane'],
+        c: 'big',
+        cam: { projection: 'fisheye' },
+        f: 'x'.repeat(300),
+        p: [1],
+        par: [1]
+    });
+    for (const k of ['a', 'o', 'c', 'cam', 'f', 'p', 'par']) assert.equal(bad[k], undefined, k);
+    assert.deepEqual(checkShare(opts, { p: null }), { p: null });
+    assert.equal(checkShare(resolveOptions({}), { c: 1 }).c, undefined, 'no cRange, no c');
 });

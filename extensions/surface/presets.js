@@ -103,6 +103,42 @@ const scenes = {
         clear: true,
         locale: data.scenes.horizontal.locale,
         labels: data.scenes.horizontal.labels
+    },
+    // U4: critical points of f(x, y), classified by the second-derivative test (FEATURES §8.3).
+    critical: {
+        expression: 'x^3-3x-y^3+3y',
+        domain: [
+            [-2, 2],
+            [-2, 2]
+        ],
+        point: [0.5, 0.25],
+        controls: ['critical', 'gradient', 'plane'],
+        overlays: ['critical'],
+        // The slider for a appears only for the examples that use it (Fold family).
+        params: [{ name: 'a', min: -1, max: 1, value: 0.5, step: 0.05 }],
+        autoParams: true,
+        examples: {
+            'Two saddles': 'x^3-3x-y^3+3y',
+            Hills: '7xy/e^(x^2+y^2)',
+            'Egg crate': 'sin(x)cos(y)',
+            'Monkey saddle': 'x^3-3xy^2',
+            'Flat bowl': 'x^4+y^4',
+            'Fold family': 'x^3-3a*x+y^2'
+        }
+    },
+    // U5: extrema of f on the constraint g(x, y) = c with Lagrange multipliers (FEATURES §8.3).
+    lagrange: {
+        expression: 'xy',
+        domain: [
+            [-1.6, 1.6],
+            [-1.6, 1.6]
+        ],
+        point: [1, 0],
+        constraint: { g: 'x^2+y^2', c: 1, cRange: [0.25, 2], label: 'x² + y² = c' },
+        controls: ['constraint', 'levelf', 'gradients', 'extrema'],
+        overlays: ['constraint', 'levelf', 'gradients'],
+        editable: true,
+        movable: true
     }
 };
 
@@ -146,7 +182,155 @@ const parametric = {
         { id: 'n3', type: 'vector', at: [-1, 0, 0], v: [0, 0, 1], color: '#16304f' }
     ]
 };
-const sceneSpecs = { plot3d, parametric };
+// CalcPlot3D-style windows (FEATURES §8.2). The common camera unless a preset sets its own.
+const camera = { azimuth: -0.55, elevation: 0.52, projection: 'parallel', trackball: true };
+// W1: a one-sided surface, two-sided shading, curves across the seam.
+const mobius = {
+    box: 'auto',
+    boxAspect: 'equal',
+    zClip: false,
+    resolution: 'auto',
+    controls: ['resolution', 'opacity', 'projection'],
+    camera: { azimuth: -0.9, elevation: 0.62, projection: 'parallel', trackball: true },
+    objects: [
+        {
+            id: 'M',
+            type: 'parametric',
+            x: '(2+v*cos(u/2))*cos(u)',
+            y: '(2+v*cos(u/2))*sin(u)',
+            z: 'v*sin(u/2)',
+            u: [0, '2pi'],
+            v: [-0.8, 0.8],
+            resolution: [144, 24],
+            color: '#4f7cc4',
+            backColor: '#e08a3c',
+            seam: 'auto'
+        },
+        { id: 'edge', type: 'curve', on: 'M', u: 't', v: '0.8', t: [0, '4pi'], color: '#a10e48', width: 2.5 },
+        { id: 'mid', type: 'curve', on: 'M', u: 't', v: '0', t: [0, '2pi'], color: '#16304f', width: 2, dash: true },
+        { id: 'P', type: 'point', at: { on: 'M', uv: [1, 0.4] }, name: 'P' }
+    ]
+};
+// W2: two graphs in one scene and the curve where they meet.
+const intersect = {
+    box: [
+        [-1.6, 1.6],
+        [-1.6, 1.6],
+        [0, 2.6]
+    ],
+    boxAspect: 'box',
+    zClip: [0, 2.6],
+    resolution: 'auto',
+    camera,
+    controls: ['opacity', 'zclip', 'projection'],
+    objects: [
+        { id: 'A', type: 'graph', z: 'x^2+y^2', x: [-1.6, 1.6], y: [-1.6, 1.6], color: '#4f7cc4' },
+        { id: 'B', type: 'graph', z: '1+x/2', x: [-1.6, 1.6], y: [-1.6, 1.6], color: '#e08a3c', opacity: 0.85 },
+        { id: 'AB', type: 'intersection', of: ['A', 'B'], color: '#a10e48', width: 3 },
+        { id: 'P', type: 'point', at: { on: 'A', uv: [0.5, -0.8] }, name: 'P' }
+    ]
+};
+// W3: gradient and normal at a glider, and a small vector set.
+const vectors = {
+    box: 'auto',
+    boxAspect: 'box',
+    zClip: false,
+    resolution: 'auto',
+    camera,
+    controls: ['opacity', 'projection'],
+    objects: [
+        { id: 'S', type: 'graph', z: '1.5exp(-(x^2+y^2)/2)', x: [-2, 2], y: [-2, 2] },
+        { id: 'P', type: 'point', at: { on: 'S', uv: [0.6, -0.4] }, name: 'P' },
+        { id: 'g', type: 'gradient', of: 'S', at: 'P', position: 'floor', scale: 0.8, name: '∇f' },
+        { id: 'n', type: 'normal', of: 'S', at: 'P', length: 0.8, name: 'n' },
+        { id: 'a', type: 'vector', at: [-1.5, -1.5, 0.3], v: [1, 0.5, 0], color: '#4aa36c', name: 'a' },
+        { id: 'b', type: 'vector', at: [-1.5, -1.5, 0.3], v: [0.2, 1, 0.4], color: '#9467bd', name: 'b' },
+        { id: 'axb', type: 'vector', at: [-1.5, -1.5, 0.3], v: [0.2, -0.4, 0.9], color: '#8c8c3a', name: 'a×b' }
+    ]
+};
+// U1: a parameter slider with Play.
+const wave = {
+    box: [
+        [-3, 3],
+        [-3, 3],
+        [-2, 2]
+    ],
+    boxAspect: 'box',
+    zClip: false,
+    resolution: 'auto',
+    camera,
+    controls: ['resolution', 'projection'],
+    params: [{ name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a', animate: { mode: 'bounce', period: 4 } }],
+    objects: [
+        { id: 'S', type: 'graph', z: 'a*sin(x)*cos(y)', x: [-3, 3], y: [-3, 3], colorRange: [-2, 2] },
+        { id: 'L', type: 'levels', of: 'S', levels: 9, on: 'floor' }
+    ]
+};
+// U2: spherical, cylindrical and x = f(y, z), y = f(x, z) graphs.
+const coordinates = {
+    box: [
+        [-2.5, 2.5],
+        [-2.5, 2.5],
+        [-1.5, 2]
+    ],
+    boxAspect: 'equal',
+    zClip: false,
+    resolution: 'auto',
+    camera,
+    controls: ['opacity', 'projection'],
+    objects: [
+        {
+            id: 'ball',
+            type: 'spherical',
+            rho: '0.9+0.12sin(4theta)sin(3phi)',
+            theta: [0, '2pi'],
+            phi: [0, 'pi'],
+            resolution: [96, 48]
+        },
+        { id: 'dish', type: 'cylindrical', z: '-1.4+0.12r^2+0.08r*cos(3theta)', r: [0.3, 2.2], theta: [0, '2pi'] },
+        { id: 'wx', type: 'graph', axis: 'x', x: '2.4+0.1sin(2y)cos(2z)', y: [-2.2, 2.2], z: [-1.4, 1.8] },
+        { id: 'wy', type: 'graph', axis: 'y', y: '2.4+0.1cos(2x)sin(2z)', x: [-2.2, 2.2], z: [-1.4, 1.8], opacity: 0.7 }
+    ]
+};
+// U3: a plane by point and normal, a line by point and direction, and the trace curve.
+const planes = {
+    box: [
+        [-2, 2],
+        [-2, 2],
+        [-1, 4]
+    ],
+    boxAspect: 'box',
+    zClip: [-1, 4],
+    resolution: 'auto',
+    camera,
+    controls: ['opacity', 'zclip', 'projection'],
+    objects: [
+        { id: 'S', type: 'graph', z: '4-x^2-y^2', x: [-2, 2], y: [-2, 2], color: '#4f7cc4' },
+        { id: 'Pi', type: 'plane', point: [0, 0, 2], normal: [1, 1, 2], color: '#e08a3c', opacity: 0.6 },
+        { id: 'T', type: 'intersection', of: ['S', 'Pi'], color: '#a10e48', width: 3 },
+        { id: 'Q', type: 'point', at: [0.5, 0.5, 1.5], name: 'Q' },
+        { id: 'nl', type: 'line', point: [0.5, 0.5, 1.5], direction: [1, 1, 2], color: '#16304f', dash: true }
+    ]
+};
+// U6: a space curve with its moving Frenet frame, osculating circle and κ/τ readout.
+const frenet = {
+    box: [
+        [-1, 3],
+        [-2, 2],
+        [-2.5, 2.5]
+    ],
+    boxAspect: 'equal',
+    zClip: false,
+    resolution: 'auto',
+    camera,
+    controls: ['projection'],
+    params: [{ name: 's', min: 0, max: '4pi', value: 1, step: 0.01, label: 't', animate: { mode: 'loop', period: 16 } }],
+    objects: [
+        { id: 'C', type: 'curve', x: '1+cos(t)', y: 'sin(t)', z: '2sin(t/2)', t: [0, '4pi'], color: '#a10e48', width: 2.5 },
+        { id: 'F', type: 'frame', of: 'C', at: 's', length: 0.7 }
+    ]
+};
+const sceneSpecs = { plot3d, parametric, mobius, intersect, vectors, wave, coordinates, planes, frenet };
 const MAX_SPEC = 8192;
 
 function number(attrs, key) {
@@ -160,9 +344,20 @@ function hasOwn(object, key) {
     return Object.prototype.hasOwnProperty.call(object, key);
 }
 
+// The UI strings of a language other than English (scenes.json `labels`), or null.
+function labelsFor(lang) {
+    const all = data.labels ?? {};
+    return typeof lang === 'string' && lang !== 'en' && hasOwn(all, lang) ? all[lang] : null;
+}
+
 // Resolve a lesson name and Quarto attributes to explorer or scene options.
-// Pure. Unknown names fall back to the default explorer.
+// Pure. Unknown names fall back to the default explorer. `attrs.lang` (from the Quarto block or
+// document) selects the translated UI strings of scenes.json `labels` (fix c); the preset's own
+// labels win. For scene specs with `params`, an attribute named like a parameter sets its
+// initial value (the scene clamps and snaps it to the slider).
 export function lessonOptions(name, attrs = {}) {
+    const lang = attrs.lang,
+        labels = labelsFor(lang);
     if (hasOwn(sceneSpecs, name)) {
         let spec = structuredClone(sceneSpecs[name]);
         if (name === 'plot3d' && attrs.spec != null && String(attrs.spec).trim()) {
@@ -176,9 +371,23 @@ export function lessonOptions(name, attrs = {}) {
             if (!spec || typeof spec !== 'object' || Array.isArray(spec))
                 throw Error('The spec attribute must be a JSON object.');
         }
+        if (Array.isArray(spec.params))
+            spec.params = spec.params.map((p) =>
+                p && typeof p.name === 'string' && hasOwn(attrs, p.name) && attrs[p.name] != null
+                    ? { ...p, value: number(attrs, p.name) }
+                    : p
+            );
+        if (labels) {
+            spec.locale = lang;
+            spec.labels = { ...labels, ...(spec.labels && typeof spec.labels === 'object' ? spec.labels : {}) };
+        }
         return { kind: 'scene', options: spec };
     }
     const options = { ...(hasOwn(scenes, name) ? scenes[name] : undefined) };
+    if (labels) {
+        options.locale ??= lang;
+        options.labels = { ...labels, ...options.labels };
+    }
     if (options.slider) {
         const s = options.slider,
             k = s.angle ? 'angle' : s.label;

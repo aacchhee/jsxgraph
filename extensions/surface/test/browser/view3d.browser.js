@@ -1335,6 +1335,163 @@ test('glsurface3d: renderer:"webgl" aliases, resolution (n, [nu,nv], cap, auto),
     noErrors(p);
 });
 
+// --------------------------------------------------------------------------------- SCENE_OBJECTS attributes
+
+test('glsurface3d: backColor (front = side of F_u × F_v, from above and below), seam/uvWrap, colorRange in the ramp', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const out = {};
+        const { board, view } = T.mount({ camera: { azimuth: -0.55, elevation: 0.6 } });
+        // A graph: F_u × F_v = (−f_x, −f_y, 1) points up.
+        const g = view.create('glsurface3d', [(x, y) => 0.1 * (x * x + y * y), [-2, 2], [-2, 2]], {
+            colorMap: '#ff0000', backColor: '#0000ff', wire: { visible: false }, lighting: false });
+        await T.live(view);
+        board.update();
+        await T.settle();
+        const layer = view.glLayer(), c = T.scr(view, [0, 0, 0]);
+        out.above = T.pixel(layer, c[0], c[1]);
+        view.setView(view.angles.az, 2 * Math.PI - 0.6);
+        board.update();
+        await T.settle();
+        const c2 = T.scr(view, [0, 0, 0]);
+        out.below = T.pixel(layer, c2[0], c2[1]);
+        out.style = g.style().backColor;
+        // Central projection: the same sides.
+        view.setAttribute({ projection: 'central' });
+        view.setView(view.angles.az, 0.6);
+        board.update();
+        await T.settle();
+        const c3 = T.scr(view, [0, 0, 0]);
+        out.centralAbove = T.pixel(layer, c3[0], c3[1]);
+        view.setView(view.angles.az, 2 * Math.PI - 0.6);
+        board.update();
+        await T.settle();
+        const c4 = T.scr(view, [0, 0, 0]);
+        out.centralBelow = T.pixel(layer, c4[0], c4[1]);
+        view.setAttribute({ projection: 'parallel' });
+        board.update();
+        g.setAttribute({ backColor: null });
+        board.update();
+        out.noBack = T.pixel(layer, c2[0], c2[1]);
+        out.styleNull = g.style().backColor;
+        // Seams.
+        const torus = [(u, v) => (2 + 0.5 * Math.cos(v)) * Math.cos(u), (u, v) => (2 + 0.5 * Math.cos(v)) * Math.sin(u),
+            (u, v) => 0.5 * Math.sin(v), [0, 2 * Math.PI], [0, 2 * Math.PI]];
+        const mob = [(u, v) => (2 + v * Math.cos(u / 2)) * Math.cos(u), (u, v) => (2 + v * Math.cos(u / 2)) * Math.sin(u),
+            (u, v) => v * Math.sin(u / 2), [0, 2 * Math.PI], [-0.8, 0.8]];
+        const T1 = view.create('glsurface3d', torus, { seam: 'auto', visible: false }),
+            T2 = view.create('glsurface3d', torus, { visible: false }),
+            M = view.create('glsurface3d', mob, { seam: 'auto', visible: false }),
+            E = view.create('glsurface3d', mob, { seam: { u: 'periodic' }, visible: false });
+        out.wrap = [T1.uvWrap(), T2.uvWrap(), M.uvWrap(), E.uvWrap(), g.uvWrap()];
+        g.setAttribute({ seam: 'auto' });
+        out.graphAuto = g.uvWrap();
+        // New data: detected again.
+        M.setData([(u, v) => Math.cos(u), (u, v) => Math.sin(u), (u, v) => v, [0, Math.PI], [0, 1]]);
+        out.wrapAfter = M.uvWrap();
+        // colorRange: fixed ramp range in style() (what the shader gets as uColorRange).
+        g.setAttribute({ colorMap: 'ramp', colorRange: [-2, 2] });
+        out.colorRange = g.style().colorRange;
+        g.setAttribute({ colorRange: 'auto' });
+        out.colorAuto = g.style().colorRange.map((v) => Math.round(v * 1e6) / 1e6);
+        return out;
+    });
+    const red = (px) => px[0] > 200 && px[2] < 60,
+        blue = (px) => px[2] > 200 && px[0] < 60;
+    assert.ok(red(r.above), 'front colour from above ' + r.above);
+    assert.ok(blue(r.below), 'back colour from below ' + r.below);
+    assert.ok(red(r.noBack), 'without backColor the front colour on both sides ' + r.noBack);
+    assert.ok(red(r.centralAbove) && blue(r.centralBelow), 'central projection ' + r.centralAbove + ' / ' + r.centralBelow);
+    assert.deepEqual(r.style, [0, 0, 1]);
+    assert.equal(r.styleNull, null);
+    assert.deepEqual(r.wrap, [
+        { u: 'periodic', v: 'periodic' },
+        { u: 'none', v: 'none' },
+        { u: 'flip', v: 'none' },
+        { u: 'periodic', v: 'none' },
+        { u: 'none', v: 'none' }
+    ]);
+    assert.deepEqual(r.graphAuto, { u: 'none', v: 'none' });
+    assert.deepEqual(r.wrapAfter, { u: 'none', v: 'none' });
+    assert.deepEqual(r.colorRange, [-2, 2]);
+    assert.deepEqual(r.colorAuto, [0, 0.8]);
+    noErrors(p);
+});
+
+test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same class for (u, v) and (u + 2π, −v)', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const { board, view } = T.mount({ box: [[-3, 3], [-3, 3], [-1, 1]], camera: { azimuth: -0.9, elevation: 0.62 } });
+        const X = (u, v) => (2 + v * Math.cos(u / 2)) * Math.cos(u), Y = (u, v) => (2 + v * Math.cos(u / 2)) * Math.sin(u),
+            Z = (u, v) => v * Math.sin(u / 2);
+        const M = view.create('glsurface3d', [X, Y, Z, [0, 2 * Math.PI], [-0.8, 0.8]], { seam: 'auto', resolution: [144, 24] });
+        await T.live(view);
+        board.update();
+        await T.settle();
+        const out = { mismatch: 0, checked: 0, hidden: 0 };
+        for (let k = 0; k <= 400; k++) {
+            const u = (2 * Math.PI * k) / 400, v = 0.8 * Math.cos(7 * k);
+            const q = [X(u, v), Y(u, v), Z(u, v)];
+            const a = view.isOccluded(q, { on: M, uv: [u, v] }), b = view.isOccluded(q, { on: M, uv: [u + 2 * Math.PI, -v] });
+            out.checked++;
+            if (a !== b) out.mismatch++;
+            if (a) out.hidden++;
+        }
+        // The edge u = t, v = 0.8 for t ∈ [0, 4π] (two turns): hidden runs pair up across the turns.
+        const N = 721, path = [];
+        for (let i = 0; i < N; i++) {
+            const tt = (4 * Math.PI * i) / (N - 1);
+            path.push([X(tt, 0.8), Y(tt, 0.8), Z(tt, 0.8), tt, 0.8]);
+        }
+        const edge = view.create('polyline3d', [path], { occlusion: { on: M } });
+        board.update();
+        await T.settle();
+        out.edge = edge.occlusionStats;
+        // Without the wrap the second turn is never on the surface: all of it reads hidden.
+        M.setAttribute({ seam: 'none' });
+        edge.setPath(path.slice());
+        board.update();
+        await T.settle();
+        out.edgeNoSeam = edge.occlusionStats;
+        return out;
+    });
+    assert.ok(r.checked === 401 && r.hidden > 20 && r.hidden < 380, JSON.stringify(r));
+    assert.equal(r.mismatch, 0);
+    assert.ok(r.edge.visible > 2 * r.edge.hidden, JSON.stringify(r.edge));
+    assert.ok(r.edgeNoSeam.hidden > r.edge.hidden + 200, JSON.stringify(r.edgeNoSeam));
+    noErrors(p);
+});
+
+test('arrow3d name: a label beyond the tip that fades with the head', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const { board, view } = T.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], {});
+        await T.live(view);
+        const A = view.create('arrow3d', [[0.5, 0.5, 0.2], [0, 0, 0.6]], { mode: 'vector', occlusion: { opacity: 0.3 }, name: 'a', tag: 'va' });
+        const B = view.create('arrow3d', [[-0.5, -0.5, 0.8], [0, 0, -1.4]], { mode: 'vector', occlusion: { opacity: 0.3 }, name: 'b' });
+        const C = view.create('arrow3d', [[0, 0, 0], [1, 0, 0]], { mode: 'vector' });
+        board.update();
+        await T.settle();
+        const tip = T.scr(view, A.tip()), lab = A.label, b = board;
+        const lx = b.origin.scrCoords[1] + lab.X() * b.unitX, ly = b.origin.scrCoords[2] - lab.Y() * b.unitY;
+        return {
+            text: [A.label.plaintext, B.label.plaintext, C.label],
+            dist: Math.hypot(lx - tip[0], ly - tip[1]),
+            tag: lab.rendNode.dataset.sx,
+            opacity: [lab.evalVisProp('strokeopacity'), B.label.evalVisProp('strokeopacity'), Number(T.attr(B.head, 'fill-opacity'))]
+        };
+    });
+    assert.deepEqual(r.text, ['a', 'b', null]);
+    assert.ok(r.dist > 5 && r.dist < 20, String(r.dist));
+    assert.equal(r.tag, 'va-label');
+    assert.deepEqual(r.opacity, [1, 0.3, 0.3]);
+    noErrors(p);
+});
+
 // --------------------------------------------------------------------------------- CPU wireframe
 
 test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no WebGL → cpu wireframe, picks and occlusion still answer', async (t) => {

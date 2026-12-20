@@ -2,13 +2,15 @@
 // depth test (a `lines` drawable with a wall fill). Owner WP3.
 //
 //   view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor: '#f6f9fb',
-//                               fillOpacity: 1, strokeColor: '#d7e1ea', strokeWidth: 0.85})
+//                               fillOpacity: 1, strokeColor: '#d7e1ea', strokeWidth: 0.85,
+//                               gridLines: null | [xs, ys, zs]})
 //
 // walls 'auto': the two walls whose outward normal points away from the camera: x = x0 when the
 // view axis toward the viewer (matrix3DRot[3]) has a positive x component, else x = x1; the same
 // for y. In central projection the camera sits at c + r·Rot3 with r > 0, which gives the same
 // signs. walls: false draws no wall; ['x', 'y'] (or ['x']) restricts the auto walls to those axes.
-// It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
+// gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
+// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
 import { GLLayer } from './layer.js';
 import { viewContext, screenOf, userOf, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
 import { rgb01 } from './glsurface3d.js';
@@ -17,6 +19,7 @@ export const GLBOX_DEFAULTS = {
     walls: 'auto',
     floor: true,
     grid: 8,
+    gridLines: null,
     fillColor: '#f6f9fb',
     fillOpacity: 1,
     strokeColor: '#d7e1ea',
@@ -53,8 +56,17 @@ export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
     };
 }
 
+// Grid positions of one axis: the n + 1 equal steps, or the explicit values inside (lo, hi)
+// plus both ends.
+function axisLines(lo, hi, n, values) {
+    if (!Array.isArray(values)) return Array.from({ length: n + 1 }, (_, k) => lo + ((hi - lo) * k) / n);
+    const eps = 1e-9 * (hi - lo);
+    const inner = values.filter((x) => Number.isFinite(x) && x > lo + eps && x < hi - eps).sort((a, b) => a - b);
+    return [lo, ...inner, hi];
+}
+
 /** Lines mesh of the walls: {positions, indices, triangles, outlines, segments}. */
-export function boxMesh(view, sel, n) {
+export function boxMesh(view, sel, n, lines3 = null) {
     const b = view.bbox3D,
         [x0, x1] = b[0],
         [y0, y1] = b[1],
@@ -77,7 +89,7 @@ export function boxMesh(view, sel, n) {
         tris.push(i[0], i[1], i[2], i[0], i[2], i[3]);
         outlines.push(corners);
     };
-    const at = (lo, hi, k) => lo + ((hi - lo) * k) / n;
+    const L = [0, 1, 2].map((k) => axisLines(b[k][0], b[k][1], n, lines3 ? lines3[k] : null));
     if (sel.floor !== null) {
         const z = sel.floor;
         wall([
@@ -86,10 +98,8 @@ export function boxMesh(view, sel, n) {
             [x1, y1, z],
             [x0, y1, z]
         ]);
-        for (let k = 0; k <= n; k++) {
-            seg([at(x0, x1, k), y0, z], [at(x0, x1, k), y1, z]);
-            seg([x0, at(y0, y1, k), z], [x1, at(y0, y1, k), z]);
-        }
+        for (const x of L[0]) seg([x, y0, z], [x, y1, z]);
+        for (const y of L[1]) seg([x0, y, z], [x1, y, z]);
     }
     if (sel.x !== null) {
         const X = sel.x;
@@ -99,10 +109,8 @@ export function boxMesh(view, sel, n) {
             [X, y1, z1],
             [X, y0, z1]
         ]);
-        for (let k = 0; k <= n; k++) {
-            seg([X, at(y0, y1, k), z0], [X, at(y0, y1, k), z1]);
-            seg([X, y0, at(z0, z1, k)], [X, y1, at(z0, z1, k)]);
-        }
+        for (const y of L[1]) seg([X, y, z0], [X, y, z1]);
+        for (const z of L[2]) seg([X, y0, z], [X, y1, z]);
     }
     if (sel.y !== null) {
         const Y = sel.y;
@@ -112,10 +120,8 @@ export function boxMesh(view, sel, n) {
             [x1, Y, z1],
             [x0, Y, z1]
         ]);
-        for (let k = 0; k <= n; k++) {
-            seg([at(x0, x1, k), Y, z0], [at(x0, x1, k), Y, z1]);
-            seg([x0, Y, at(z0, z1, k)], [x1, Y, at(z0, z1, k)]);
-        }
+        for (const x of L[0]) seg([x, Y, z0], [x, Y, z1]);
+        for (const z of L[2]) seg([x0, Y, z], [x1, Y, z]);
     }
     return {
         positions: Float32Array.from(pos),
@@ -143,6 +149,11 @@ export function registerGLBox(JXG) {
     };
 
     defineElement(JXG, GLBox3D, {
+        _gridLines() {
+            const g = this.evalVisProp('gridlines');
+            return Array.isArray(g) && g.length === 3 && g.every((a) => !a || Array.isArray(a)) ? g : null;
+        },
+
         _grid() {
             const g = Math.round(Number(this.evalVisProp('grid')));
             return Number.isFinite(g) && g >= 1 ? Math.min(64, g) : 8;
@@ -157,11 +168,12 @@ export function registerGLBox(JXG) {
         _refresh() {
             const sel = this.walls(),
                 n = this._grid(),
-                key = [JSON.stringify(this.view.bbox3D), sel.x, sel.y, sel.floor, n].join('|');
+                lines3 = this._gridLines(),
+                key = [JSON.stringify(this.view.bbox3D), sel.x, sel.y, sel.floor, n, JSON.stringify(lines3)].join('|');
             if (key !== this._key || !this._mesh) {
                 this._key = key;
                 this._sel = sel;
-                this._mesh = boxMesh(this.view, sel, n);
+                this._mesh = boxMesh(this.view, sel, n, lines3);
                 this.version++;
             }
             return this._mesh;

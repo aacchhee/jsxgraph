@@ -7,7 +7,8 @@
 // z labels sit on the vertical edge [X, y[iy], z] with X = x[1 − ix], left or right of it by
 // the side of the canvas the edge is on. `grid` (8) is the number of grid intervals per axis
 // (glbox3d's grid) and `ticks` (4) the label step in grid intervals: labels at 0, ½ and 1 of
-// each range by default, as in the legacy explorer. `fmt` formats the x and y labels, `fmtZ`
+// each range by default, as in the legacy explorer. `ticks` may instead be [xs, ys, zs], explicit
+// label values per axis (SurfaceScene's nice ticks, FEATURES §7a); null keeps the fractions. `fmt` formats the x and y labels, `fmtZ`
 // (default `fmt`) the z labels.
 import { viewContext, screenOf, userOf } from './view-ext.js';
 
@@ -26,6 +27,9 @@ const NS_DEFAULTS = {
     edgeColor: '#486980',
     edgeWidth: 1
 };
+
+// px between a tick label's centre and the top or bottom of the view, at least.
+const LABEL_EDGE = 8;
 
 /** The near/far edge indices of a view for the current camera. */
 export function axesEdges(view) {
@@ -49,6 +53,26 @@ export function axesEdges(view) {
 }
 
 /**
+ * The smallest stride (1, 2, 3, …) at which the labels at screen points `pts` of axis k do not
+ * crowd: the z labels stand on one vertical edge, so their vertical spacing must exceed 1.5
+ * line heights; the x and y labels sit along the floor edges, so their spacing along the edge
+ * must exceed about four digits of the label font.
+ */
+export function labelStride(pts, k, style = NS_DEFAULTS.labelStyle) {
+    const size = Number(style && style.fontSize) || 11;
+    let gap = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0],
+            dy = pts[i][1] - pts[i - 1][1];
+        if (!(Number.isFinite(dx) && Number.isFinite(dy))) continue;
+        gap = Math.min(gap, k === 2 ? Math.abs(dy) : Math.hypot(dx, dy));
+    }
+    const need = k === 2 ? 1.5 * size : 2.4 * size;
+    if (!(gap > 0) || gap === Infinity) return 1;
+    return Math.max(1, Math.min(Math.ceil(need / gap), Math.max(1, pts.length - 1)));
+}
+
+/**
  * Creates the box axes of a view.
  * @returns {{elements: object[], labels: {x: object[], y: object[], z: object[]}, names: object[],
  *            edges: object, state: () => object, remove: () => void}}
@@ -60,7 +84,8 @@ export function createBoxAxes(view, opts = {}) {
         // z tick labels may use their own formatter (the legacy explorer used fmt(z, 1)).
         fmtZ = typeof o.fmtZ === 'function' ? o.fmtZ : fmt,
         grid = Math.max(1, Math.round(Number(o.grid) || 8)),
-        step = Math.max(1, Math.round(Number(o.ticks) || 4)),
+        explicit = Array.isArray(o.ticks) && o.ticks.length === 3 && o.ticks.every(Array.isArray) ? o.ticks : null,
+        step = Math.max(1, Math.round(Number(explicit ? 4 : o.ticks) || 4)),
         names = Array.isArray(o.names) ? o.names : NS_DEFAULTS.names,
         labelStyle = { ...NS_DEFAULTS.labelStyle, ...(opts.labelStyle || {}) },
         nameStyle = { ...NS_DEFAULTS.nameStyle, ...(opts.nameStyle || {}) },
@@ -70,6 +95,14 @@ export function createBoxAxes(view, opts = {}) {
     const fractions = [];
     for (let i = 0; i <= grid; i += step) fractions.push(i / grid);
     if (fractions[fractions.length - 1] !== 1) fractions.push(1);
+    // Label value getters per axis: fixed values (explicit ticks) or fractions of the live range.
+    const along = (k, f) => () => {
+        const r = view.bbox3D[k];
+        return r[0] + (r[1] - r[0]) * f;
+    };
+    const values = [0, 1, 2].map((k) =>
+        explicit ? explicit[k].filter(Number.isFinite).map((x) => () => x) : fractions.map((f) => along(k, f))
+    );
 
     // Memoised per query context (camera): edges and the screen side of the z edge.
     let memo = null;
@@ -79,19 +112,33 @@ export function createBoxAxes(view, opts = {}) {
         const e = axesEdges(view),
             zEdge = screenOf(ctx, [e.farX, e.nearY, (e.lo + e.hi) / 2]);
         e.zLeft = zEdge[0] < ctx.W / 2;
+        // Label strides: every label where they fit on screen, else every 2nd, 3rd, … one.
+        e.stride = [0, 1, 2].map((k) => labelStride(values[k].map((value) => screenOf(ctx, labelAt(k, value(), e))), k, labelStyle));
         memo = { ctx, bbox: JSON.stringify(view.bbox3D), value: e };
         return e;
     };
+    // The world point of the label of axis k with value x (see the label positions below).
+    const labelAt = (k, x, e) => (k === 0 ? [x, e.nearY, e.lo] : k === 1 ? [e.nearX, x, e.lo] : [e.farX, e.nearY, x]);
+    // Whether label i of axis k shows at the current stride: the labels at the anchor (the value
+    // 0, else the first) and every stride-th one from it.
+    const anchor = [0, 1, 2].map((k) => {
+        const i = values[k].findIndex((value) => value() === 0);
+        return i < 0 ? 0 : i;
+    });
+    const strided = (k, i) => (i - anchor[k]) % state().stride[k] === 0;
     const at = (k, f) => {
         const r = view.bbox3D[k];
         return r[0] + (r[1] - r[0]) * f;
     };
-    // User coordinates of a world point moved by (dx, dy) px.
+    // User coordinates of a world point moved by (dx, dy) px, kept LABEL_EDGE px inside the top
+    // and bottom of the view: in a small view (a phone) the label under the near corner would
+    // otherwise be cut off by the bottom edge.
     const place = (p, off) => {
         const ctx = viewContext(view),
             s = screenOf(ctx, p()),
-            d = off();
-        return userOf(ctx, s[0] + d[0], s[1] + d[1]);
+            d = off(),
+            y = s[1] + d[1];
+        return userOf(ctx, s[0] + d[0], ctx.H > 4 * LABEL_EDGE ? Math.min(Math.max(y, LABEL_EDGE), ctx.H - LABEL_EDGE) : y);
     };
     const text = (p, off, txt, style, extra = {}) => {
         let cache = null;
@@ -117,51 +164,56 @@ export function createBoxAxes(view, opts = {}) {
         return t;
     };
 
-    for (const f of fractions) {
+    values[0].forEach((value, i) =>
         // x labels on the near y edge, at the floor.
         labels.x.push(
             text(
                 () => {
                     const e = state();
-                    return [at(0, f), e.nearY, e.lo];
+                    return [value(), e.nearY, e.lo];
                 },
                 () => [0, 15],
-                () => fmt(at(0, f)),
-                labelStyle
+                () => fmt(value()),
+                labelStyle,
+                { visible: () => strided(0, i) }
             )
-        );
+        )
+    );
+    values[1].forEach((value, i) =>
         // y labels on the near x edge, except at the corner shared with the x labels.
         labels.y.push(
             text(
                 () => {
                     const e = state();
-                    return [e.nearX, at(1, f), e.lo];
+                    return [e.nearX, value(), e.lo];
                 },
                 () => [0, 15],
-                () => fmt(at(1, f)),
+                () => fmt(value()),
                 labelStyle,
                 {
                     visible: () => {
                         const e = state();
-                        return at(1, f) !== e.nearY;
+                        return value() !== e.nearY && strided(1, i);
                     }
                 }
             )
-        );
+        )
+    );
+    values[2].forEach((value, i) =>
         // z labels on the vertical edge [X, y[iy], z].
         labels.z.push(
             text(
                 () => {
                     const e = state();
-                    return [e.farX, e.nearY, at(2, f)];
+                    return [e.farX, e.nearY, value()];
                 },
                 () => [state().zLeft ? -13 : 13, 3],
-                () => fmtZ(at(2, f)),
+                () => fmtZ(value()),
                 labelStyle,
-                { anchorX: () => (state().zLeft ? 'right' : 'left') }
+                { anchorX: () => (state().zLeft ? 'right' : 'left'), visible: () => strided(2, i) }
             )
-        );
-    }
+        )
+    );
 
     if (names[0] !== null && names[0] !== undefined && names[0] !== '')
         nameEls.push(

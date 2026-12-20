@@ -7,7 +7,9 @@ explorer layout) at several resolutions and measures:
 
   build   creating the element and the first board.update (mesh, upload, first frame)
   frame   one camera step: setView + board.update (GL draw + occlusion state), median and p95
-  pick    view.pick at the screen position of a known surface point, with its uv error
+  pick    view.pick at the screen positions of known surface points that are visible
+          (isOccluded false) and not grazing after the rotation, with the largest uv error,
+          which must be <= 1e-3 (fix h; the script fails otherwise)
 
 Run from the repository root after `make surface`:
     python3 extensions/surface/bench/native.py
@@ -73,17 +75,28 @@ GL = """async(resolutions)=>{
       frames.push(performance.now()-start);
     }
     await new Promise(requestAnimationFrame);
-    const p=[1,0.5,F(1,0.5)], q=v.project3DTo2D(p);
-    const scr=[b.origin.scrCoords[1]+q[1]/q[0]*b.unitX,b.origin.scrCoords[2]-q[2]/q[0]*b.unitY];
+    // Fix h: pick only at targets that are visible after the rotation (isOccluded false); the
+    // old fixed target (1, 0.5) ends up occluded or grazing, where the front sheet is the answer.
+    // Grazing targets (the surface seen almost edge-on: the screen images of the x and y
+    // directions nearly parallel) pin uv down only to the pixel, so they are skipped as well.
+    const scrOf=(p)=>{const q=v.project3DTo2D(p);return [q[1]/q[0]*b.unitX,-q[2]/q[0]*b.unitY];};
+    const facing=([x,y])=>{const h=1e-4,c=scrOf([x,y,F(x,y)]),a=scrOf([x+h,y,F(x+h,y)]),d=scrOf([x,y+h,F(x,y+h)]);
+      const ux=a[0]-c[0],uy=a[1]-c[1],vx=d[0]-c[0],vy=d[1]-c[1];
+      return Math.abs(ux*vy-uy*vx)/(Math.hypot(ux,uy)*Math.hypot(vx,vy));};
+    const candidates=[[1,0.5],[0,0],[0.7,0.7],[-0.5,0.5],[0.5,-0.5],[-1.2,0.3],[1.5,-1.5],[-0.7,-0.7],[0.3,1.2],[-1.5,1]];
+    const targets=candidates.filter((c)=>facing(c)>=0.25).map(([x,y])=>[x,y,F(x,y)])
+      .filter((p)=>!v.isOccluded(p,{on:S,uv:[p[0],p[1]]})).slice(0,5);
     const picks=[];
     for(let i=0;i<10;i++){
+      const p=targets[i%targets.length], q=v.project3DTo2D(p);
+      const scr=[b.origin.scrCoords[1]+q[1]/q[0]*b.unitX,b.origin.scrCoords[2]-q[2]/q[0]*b.unitY];
       if(i%2) v.setView(v.angles.az,v.angles.el); // alternate: cached buffer and a fresh readback
       start=performance.now();
       const hit=v.pick(scr,{element:S});
-      picks.push({ms:performance.now()-start,error:hit?Math.hypot(hit.uv[0]-1,hit.uv[1]-0.5):null});
+      picks.push({ms:performance.now()-start,error:hit?Math.max(Math.abs(hit.uv[0]-p[0]),Math.abs(hit.uv[1]-p[1])):null});
     }
     out.push({resolution:n,mode:layer.mode,vertices:S.mesh().positions.length/3,build,frame:stat(frames),
-      pick:{...stat(picks.map(x=>x.ms)),uvError:Math.max(...picks.map(x=>x.error??Infinity))}});
+      pick:{...stat(picks.map(x=>x.ms)),targets:targets.length,skipped:candidates.length-targets.length,uvError:Math.max(...picks.map(x=>x.error??Infinity))}});
     JXG.JSXGraph.freeBoard(b);
   }
   return out;
@@ -100,5 +113,10 @@ with sync_playwright() as pw:
     print(json.dumps(page.evaluate(NATIVE), indent=1))
     page.add_script_tag(path=DISTRIB / 'jsxgraph-gl3d.js')
     print('glsurface3d (WebGL layer):')
-    print(json.dumps(page.evaluate(GL, [40, 96, 250]), indent=1))
+    results = page.evaluate(GL, [40, 96, 250])
+    print(json.dumps(results, indent=1))
+    for r in results:
+        assert r['pick']['targets'] >= 3, 'too few visible pick targets: %r' % r
+        assert r['pick']['uvError'] <= 1e-3, 'pick uv error %g > 1e-3 at resolution %d' % (r['pick']['uvError'], r['resolution'])
+    print('pick uv error <= 1e-3 at every resolution')
     browser.close()

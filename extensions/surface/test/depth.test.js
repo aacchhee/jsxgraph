@@ -16,7 +16,9 @@ import {
     rasterize,
     occludedAt,
     onSurfaceAt,
-    pickAt
+    pickAt,
+    reduceUV,
+    uvCopies
 } from '../gl3d/depth.js';
 
 const VIEWS = JSON.parse(readFileSync(new URL('./fixtures/views.json', import.meta.url), 'utf8'));
@@ -797,6 +799,202 @@ test('onSurfaceAt: null outside the buffer, without params or with nothing drawn
     assert.equal(onSurfaceAt(mixed, m, [1, 0.5, hills(1, 0.5)], { id: 3, uv: [0.75, 0.625] }), null);
     // Without an id any non-empty pixel counts.
     assert.equal(onSurfaceAt(buf, m, [1, 0.5, hills(1, 0.5)], { uv: [0.75, 0.625] }), true);
+});
+
+// --------------------------------------------------------------------------- seams (FEATURES §5.3)
+
+test('reduceUV and uvCopies: periodic and flipped identifications', () => {
+    assert.deepEqual(reduceUV([1.25, 0.3], null), [1.25, 0.3]);
+    assert.deepEqual(reduceUV([1.25, 0.3], { u: 'periodic', v: 'none' }), [0.25, 0.3]);
+    assert.deepEqual(reduceUV([-0.25, 0.3], { u: 'periodic', v: 'none' }), [0.75, 0.3]);
+    const near = (a, b) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-12, `${a} vs ${b}`));
+    // Möbius: one period in u flips v; two periods do not.
+    near(reduceUV([1.25, 0.3], { u: 'flip', v: 'none' }), [0.25, 0.7]);
+    near(reduceUV([2.25, 0.3], { u: 'flip', v: 'none' }), [0.25, 0.3]);
+    near(reduceUV([-0.75, 0.3], { u: 'flip', v: 'none' }), [0.25, 0.7]);
+    near(reduceUV([0.4, 1.5], { u: 'none', v: 'flip' }), [0.6, 0.5]);
+    near(reduceUV([1, 1], { u: 'periodic', v: 'periodic' }), [0, 0]);
+    assert.deepEqual(uvCopies([0.2, 0.3], null), [[0.2, 0.3]]);
+    const p = uvCopies([0.2, 0.3], { u: 'periodic', v: 'none' }).map((c) => c.map((x) => +x.toFixed(12)));
+    assert.deepEqual(p, [
+        [0.2, 0.3],
+        [1.2, 0.3],
+        [-0.8, 0.3]
+    ]);
+    const f = uvCopies([0.2, 0.3], { u: 'flip', v: 'none' }).map((c) => c.map((x) => +x.toFixed(12)));
+    assert.deepEqual(f, [
+        [0.2, 0.3],
+        [1.2, 0.7],
+        [-0.8, 0.7]
+    ]);
+    assert.equal(uvCopies([0.2, 0.3], { u: 'periodic', v: 'periodic' }).length, 9);
+});
+
+// Sphere with its u seam (u = 0 ≡ 2π) and the Möbius strip of the `mobius` preset.
+const SPHERE = { c: [0, 0, 2], R: 1.5 };
+const sphereAt = (u, v) => [
+    SPHERE.c[0] + SPHERE.R * Math.sin(v) * Math.cos(u),
+    SPHERE.c[1] + SPHERE.R * Math.sin(v) * Math.sin(u),
+    SPHERE.c[2] + SPHERE.R * Math.cos(v)
+];
+const mobiusAt = (u, v) => [(2 + v * Math.cos(u / 2)) * Math.cos(u), (2 + v * Math.cos(u / 2)) * Math.sin(u), v * Math.sin(u / 2)];
+
+test('onSurfaceAt with wrap: points on a periodic seam agree with the truth, copies beyond the range too', () => {
+    const mesh = sampleParametric(
+            (u, v) => sphereAt(u, v)[0],
+            (u, v) => sphereAt(u, v)[1],
+            (u, v) => sphereAt(u, v)[2],
+            [0, 2 * Math.PI],
+            [0, Math.PI],
+            { nu: 120, nv: 60 }
+        ),
+        wrap = { u: 'periodic', v: 'none' },
+        r = rng(17);
+    let checked = 0,
+        beyondWithout = 0;
+    for (const v of VIEWS.filter((e) => !e.params.boxAspect)) {
+        const state = v.state,
+            m = glMatrix(state),
+            mi = inv4(glMatrix(state, { float64: true })),
+            buf = rasterize([{ id: 5, positions: mesh.positions, params: mesh.params, indices: mesh.indices }], m, state.W, state.H, 1, v.name);
+        for (let n = 0; n < 120; n++) {
+            const un = n < 4 ? [0, 0.0015, 0.9985, 1][n] : r() < 0.5 ? 0.02 * r() : 1 - 0.02 * r(),
+                vn = 0.12 + 0.76 * r(),
+                p = sphereAt(2 * Math.PI * un, Math.PI * vn);
+            const [sx, sy] = toScreen(m, p, state.W, state.H),
+                [F, N] = sightLine(state, mi, sx, sy),
+                toward = N.map((x, k) => x - F[k]),
+                normal = p.map((x, k) => (x - SPHERE.c[k]) / SPHERE.R),
+                cos = normal.reduce((s, x, k) => s + x * toward[k], 0) / Math.hypot(...toward);
+            if (Math.abs(cos) < 0.25) continue;
+            assert.equal(onSurfaceAt(buf, m, p, { id: 5, uv: [un, vn], wrap }), cos > 0, `${v.name}: ${un} ${vn}`);
+            // The same point given one period further on (e.g. a curve u = t for t > 2π).
+            assert.equal(onSurfaceAt(buf, m, p, { id: 5, uv: [un + 1, vn], wrap }), cos > 0);
+            assert.equal(onSurfaceAt(buf, m, p, { id: 5, uv: [un - 2, vn], wrap }), cos > 0);
+            if (cos > 0 && onSurfaceAt(buf, m, p, { id: 5, uv: [un + 1, vn] }) === false) beyondWithout++;
+            checked++;
+        }
+    }
+    assert.ok(checked > 400, String(checked));
+    // Without the wrap those copies are never found on the surface.
+    assert.ok(beyondWithout > 100, String(beyondWithout));
+});
+
+test('onSurfaceAt with a flip seam: the Möbius strip classifies (u, v) and (u + 1, 1 − v) alike', () => {
+    const vr = [-0.8, 0.8],
+        mesh = sampleParametric(
+            (u, v) => mobiusAt(u, v)[0],
+            (u, v) => mobiusAt(u, v)[1],
+            (u, v) => mobiusAt(u, v)[2],
+            [0, 2 * Math.PI],
+            vr,
+            { nu: 144, nv: 24 }
+        ),
+        wrap = { u: 'flip', v: 'none' },
+        r = rng(23);
+    let checked = 0,
+        visible = 0,
+        hidden = 0;
+    for (const v of VIEWS.filter((e) => !e.params.boxAspect)) {
+        const state = v.state,
+            m = glMatrix(state),
+            buf = rasterize([{ id: 2, positions: mesh.positions, params: mesh.params, indices: mesh.indices }], m, state.W, state.H, 1, v.name);
+        for (let n = 0; n < 200; n++) {
+            // Half of the samples within 2 % of the seam.
+            const un = n % 2 ? r() : r() < 0.5 ? 0.02 * r() : 1 - 0.02 * r(),
+                vn = 0.05 + 0.9 * r(),
+                p = mobiusAt(2 * Math.PI * un, vr[0] + (vr[1] - vr[0]) * vn);
+            const a = onSurfaceAt(buf, m, p, { id: 2, uv: [un, vn], wrap });
+            if (a === null) continue;
+            assert.equal(onSurfaceAt(buf, m, p, { id: 2, uv: [un + 1, 1 - vn], wrap }), a, `${v.name} ${un} ${vn}`);
+            assert.equal(onSurfaceAt(buf, m, p, { id: 2, uv: [un - 1, 1 - vn], wrap }), a);
+            assert.equal(onSurfaceAt(buf, m, p, { id: 2, uv: [un + 2, vn], wrap }), a);
+            a ? visible++ : hidden++;
+            checked++;
+        }
+    }
+    assert.ok(checked > 500 && visible > 100 && hidden > 50, `${checked} ${visible} ${hidden}`);
+});
+
+test('onSurfaceAt with a flip seam: points right at the seam on the front are visible', () => {
+    // Seen from above (+z) at the seam u = 0 the strip lies flat (z = v sin(u/2) ≈ 0), so
+    // every seam point within the strip is visible; without the wrap the identified copy
+    // (u = 1, 1 − v) of the far side of the seam is missed.
+    const W = 400,
+        H = 400,
+        m = new Float64Array([0.3, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, -0.1, 0, -0.6, 0, 0.5, 1]),
+        vr = [-0.8, 0.8],
+        mesh = sampleParametric(
+            (u, v) => mobiusAt(u, v)[0],
+            (u, v) => mobiusAt(u, v)[1],
+            (u, v) => mobiusAt(u, v)[2],
+            [0, 2 * Math.PI],
+            vr,
+            { nu: 144, nv: 24 }
+        ),
+        buf = rasterize([{ id: 2, positions: mesh.positions, params: mesh.params, indices: mesh.indices }], m, W, H, 1, 'top');
+    let ok = 0;
+    for (let k = 1; k < 20; k++) {
+        const vn = k / 20,
+            p = mobiusAt(0, vr[0] + 1.6 * vn);
+        // On the far side of the seam the same point has normalised params (1, 1 − vn).
+        assert.equal(onSurfaceAt(buf, m, p, { id: 2, uv: [1, 1 - vn], wrap: { u: 'flip', v: 'none' } }), true, String(vn));
+        assert.equal(onSurfaceAt(buf, m, p, { id: 2, uv: [0, vn], wrap: { u: 'flip', v: 'none' } }), true, String(vn));
+        // A curve u = t, v = c that runs past 2π (the edge of the `mobius` preset) reaches the
+        // same point as (1.03, 1 − vn): found with the wrap only.
+        const q = mobiusAt(2 * Math.PI * 1.03, vr[0] + 1.6 * (1 - vn));
+        assert.equal(onSurfaceAt(buf, m, q, { id: 2, uv: [1.03, 1 - vn], wrap: { u: 'flip', v: 'none' } }), true);
+        if (onSurfaceAt(buf, m, q, { id: 2, uv: [1.03, 1 - vn] }) === false) ok++;
+    }
+    assert.ok(ok >= 10, String(ok));
+});
+
+test('onSurfaceAt at a rim: a curve along a grazing silhouette stays visible, other sheets stay hidden', () => {
+    // The numbers of the Möbius edge in the gallery view: below the rim row (row 4) the strip
+    // is foreshortened, v falls by 0.0086 per row and u grows by 0.0007 per column. The edge
+    // v = 1 lies 1.2 px above the first drawn pixel centre. The 3×3 around it holds pairs in
+    // one direction only, whose joint median (the slow u rate) hid it in dashes before.
+    const W = 12,
+        H = 12,
+        buf = {
+            width: W,
+            height: H,
+            scale: 1,
+            depth: new Float32Array(W * H).fill(Infinity),
+            id: new Uint8Array(W * H),
+            u: new Float32Array(W * H).fill(NaN),
+            v: new Float32Array(W * H).fill(NaN),
+            key: 'rim',
+            source: 'cpu'
+        },
+        m = screenMatrix(W, H);
+    for (let j = 4; j < H; j++)
+        for (let i = 0; i < W; i++) {
+            const k = j * W + i;
+            buf.id[k] = 2;
+            buf.depth[k] = 0.5;
+            buf.u[k] = 0.1 + 0.0007 * (i + 0.5);
+            buf.v[k] = 0.9958 - 0.0086 * (j - 4);
+        }
+    for (const [x, y] of [
+        [3.5, 3.3],
+        [6.2, 3.6],
+        [8.9, 4.1]
+    ]) {
+        const uv = [0.1 + 0.0007 * x, 1];
+        assert.equal(onSurfaceAt(buf, m, [x, y, 0], { id: 2, uv }), true, `rim ${x}, ${y}`);
+        // Another sheet (the other edge, or the far side of a fold) stays hidden.
+        assert.equal(onSurfaceAt(buf, m, [x, y, 0], { id: 2, uv: [uv[0], 0.9] }), false);
+        assert.equal(onSurfaceAt(buf, m, [x, y, 0], { id: 2, uv: [uv[0] + 0.05, 1] }), false);
+    }
+    // A curve inside the parameter domain that passes just behind a fold (same screen picture,
+    // v shifted into the interior) keeps the C5 tolerance and stays hidden.
+    for (let k = 0; k < W * H; k++) if (buf.id[k]) buf.v[k] -= 0.4;
+    assert.equal(onSurfaceAt(buf, m, [3.5, 3.3, 0], { id: 2, uv: [0.1 + 0.0007 * 3.5, 0.6] }), false);
+    for (let k = 0; k < W * H; k++) if (buf.id[k]) buf.v[k] += 0.4;
+    // Inside the drawn area (no rim) the C5 tolerance is unchanged: a point 3 rows off in v is hidden.
+    assert.equal(onSurfaceAt(buf, m, [5.5, 8.5, 0], { id: 2, uv: [0.1 + 0.0007 * 5.5, 0.9958 - 0.0086 * 7.5] }), false);
+    assert.equal(onSurfaceAt(buf, m, [5.5, 8.5, 0], { id: 2, uv: [0.1 + 0.0007 * 5.5, 0.9958 - 0.0086 * 4.5] }), true);
 });
 
 // --------------------------------------------------------------------------- pickAt

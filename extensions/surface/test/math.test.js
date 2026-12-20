@@ -210,3 +210,102 @@ test('contours never cross a gap of the shared grid', (t) => {
     for (const line of points)
         for (const [x, y] of line.points) assert.ok(Math.abs(Math.hypot(x, y) - Math.sqrt(0.75)) < 0.02);
 });
+
+// U1 (FEATURES §3.1): parameters, zero variables, Greek variables, token priority.
+import { PARAM_NAMES, freeParameters } from '../math.js';
+
+test('parameters are live getters and `uses` lists the ones that occur', () => {
+    let a = 1;
+    const p = parse('a*sin(x)*cos(y) + b', { parameters: { a: () => a, b: () => 0.5, c: () => 9 } });
+    assert.deepEqual(p.uses, ['a', 'b']);
+    assert.equal(p.text, 'a·sin(x)·cos(y)+b');
+    close(p.f(Math.PI / 2, 0), 1.5);
+    a = 2;
+    close(p.f(Math.PI / 2, 0), 2.5, 'the closure reads the getter on every call');
+    assert.deepEqual(parse('x+y').uses, [], 'no parameters: uses is []');
+    assert.deepEqual(parse('x', { parameters: { a: () => 1 } }).uses, []);
+    // Implicit products with parameters.
+    close(parse('2a x', { parameters: { a: () => 3 } }).f(2, 0), 12);
+    close(parse('ka', { parameters: { k: () => 2, a: () => 5 } }).f(), 10);
+});
+
+test('pi, function names and asin win over parameter letters', () => {
+    const g = { p: () => 7, i: () => 11, s: () => 3, a: () => 2 };
+    close(parse('pi', { parameters: { p: g.p, i: g.i } }).f(), Math.PI);
+    close(parse('p*i', { parameters: { p: g.p, i: g.i } }).f(), 77);
+    close(parse('sqrt(4)s', { parameters: { s: g.s } }).f(), 6);
+    close(parse('asin(1)', { parameters: { a: g.a } }).f(), Math.PI / 2, 'asin is the arcsine');
+    close(parse('a sin(pi/2)', { parameters: { a: g.a } }).f(), 2);
+    close(parse('a*sin(x)', { parameters: { a: g.a } }).f(Math.PI / 2, 0), 2);
+    close(parse('abs(-a)', { parameters: { a: g.a } }).f(), 2);
+});
+
+test('zero variables compile constants; Greek variables and their aliases', () => {
+    const c = parse('2pi', { variables: [] });
+    close(c.f(), 2 * Math.PI);
+    assert.equal(c.f.length <= 3, true);
+    close(parse('sqrt(2)/2', { variables: [] }).f(), Math.SQRT1_2);
+    const s = parse('rho sin(phi) cos(theta)', { variables: ['theta', 'phi', 'rho'] });
+    assert.equal(s.text, 'ρ·sin(φ)·cos(θ)');
+    close(s.f(0, Math.PI / 2, 2), 2);
+    const alias = parse('ρ sin(ϕ) + φ - θ', { variables: ['theta', 'phi', 'rho'] });
+    assert.equal(alias.text, 'ρ·sin(φ)+φ-θ');
+    close(alias.f(1, 0.5, 2), 2 * Math.sin(0.5) + 0.5 - 1);
+    const cyl = parse('r^2 cos(3theta)', { variables: ['r', 'theta'] });
+    assert.equal(cyl.text, 'r^2·cos(3·θ)');
+    close(cyl.f(2, Math.PI / 3), -4);
+    close(parse('0.9+0.12sin(4theta)sin(3phi)', { variables: ['theta', 'phi'] }).f(Math.PI / 8, Math.PI / 6), 1.02);
+    assert.throws(() => parse('theta', { variables: ['x'] }), { message: 'Unknown symbol “theta”. Use x.' });
+    assert.throws(() => parse('x', { variables: ['r', 'theta'] }), { message: 'Unknown symbol “x”. Use r and θ.' });
+    assert.throws(() => parse('1', { variables: ['alpha'] }), { message: 'Use one to three different single-letter variables.' });
+    assert.throws(() => parse('1', { variables: ['x', 'y', 'z', 'u'] }));
+});
+
+test('error strings with parameters and with zero variables', () => {
+    const ab = { a: () => 1, b: () => 2 };
+    assert.throws(() => parse('q', { parameters: ab }), { message: 'Unknown symbol “q”. Use x and y or the parameters a and b.' });
+    assert.throws(() => parse('q', { parameters: { a: () => 1 } }), { message: 'Unknown symbol “q”. Use x and y or the parameter a.' });
+    assert.throws(() => parse('x', { variables: [], parameters: ab }), {
+        message: 'Unknown symbol “x”. Use a number, pi, e or the parameters a and b.'
+    });
+    assert.throws(() => parse('x', { variables: [] }), { message: 'Unknown symbol “x”. Use a number, pi or e.' });
+    const bad = 'Use at most 6 parameters named with the letters a–d, f–q, s or w.';
+    assert.throws(() => parse('x', { parameters: { e: () => 1 } }), { message: bad });
+    assert.throws(() => parse('x', { parameters: { x: () => 1 } }), { message: bad });
+    assert.throws(() => parse('x', { parameters: { a: 1 } }), { message: bad });
+    assert.throws(() => parse('x', { parameters: Object.fromEntries('abcdfgh'.split('').map((n) => [n, () => 1])) }), { message: bad });
+    assert.throws(() => parse('u', { variables: ['u', 'v'], parameters: { u: () => 1 } }), { message: bad });
+    // Every other message is unchanged.
+    assert.throws(() => parse('sin x', { parameters: ab }), { message: 'Use sin(…).' });
+    assert.throws(() => parse('a 2', { parameters: ab }), { message: 'Insert an operator before 2.' });
+});
+
+test('PARAM_NAMES and freeParameters', () => {
+    assert.deepEqual(PARAM_NAMES, ['a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 's', 'w']);
+    assert.ok(Object.isFrozen(PARAM_NAMES));
+    assert.deepEqual(freeParameters('a*sin(x)*cos(y)'), ['a']);
+    assert.deepEqual(freeParameters('sqrt(1-x^2-y^2)'), []);
+    assert.deepEqual(freeParameters('pi*k x'), ['k']);
+    assert.deepEqual(freeParameters('x^3-3a*x+y^2'), ['a']);
+    assert.deepEqual(freeParameters('b x + a y + asin(c)'), ['a', 'b', 'c']);
+    assert.deepEqual(freeParameters('t + s', { variables: ['t'] }), ['s']);
+    assert.deepEqual(freeParameters('x + z'), [], 'z is no parameter letter: a parse error gives []');
+    assert.deepEqual(freeParameters('(x'), []);
+    assert.deepEqual(freeParameters(42), []);
+});
+
+test('default behaviour is unchanged without parameters', () => {
+    for (const [source, text] of [
+        ['7xy/e^(x^2+y^2)', '7·x·y/e^(x^2+y^2)'],
+        ['pix', 'pi·x'],
+        ['2(x+y) + sin(pi/2) - 2^3^2', '2·(x+y)+sin(pi/2)-2^3^2'],
+        ['sqrt(1-x^2-y^2)', 'sqrt(1-x^2-y^2)'],
+        ['exp(x)y', 'exp(x)·y']
+    ]) {
+        const p = parse(source);
+        assert.equal(p.text, text);
+        assert.deepEqual(p.uses, []);
+    }
+    assert.throws(() => parse('a*x'), { message: 'Unknown symbol “a”. Use x and y.' });
+    assert.throws(() => parse('ex'), { message: 'Unknown symbol “ex”. Use x and y.' });
+});

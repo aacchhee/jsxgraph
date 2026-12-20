@@ -9,8 +9,13 @@
 // The element is a C7 drawable (`el.drawable`) of the view's GLLayer; its element2D is a hook
 // curve (visProp.element3d, so it runs while the view rotates) that keeps the drawable in step
 // and, in layer modes 'cpu' and 'lost', draws an SVG hidden-line wireframe.
+//
+// Attributes beyond the core surface ones: colorMap ('ramp' | css | (x, y, z, u, v) → rgb),
+// colorRange ('auto' | [lo, hi], the ramp's z range), backColor (null | css: flat colour of the
+// back faces, the side opposite F_u × F_v), seam ('none' | 'auto' | {u, v}: see uvWrap(), used
+// by the seam-aware hidden-line tests), zClip, wire, lighting, occluder, polygonOffset.
 import { GLLayer } from './layer.js';
-import { sampleGraph, sampleParametric, fromGrid, autoSteps, MAX_STEPS } from './mesh.js';
+import { sampleGraph, sampleParametric, fromGrid, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import { viewContext, classify, screenOf, ensureOptions, defineElement, construct3D, child2D, xyzOf } from './view-ext.js';
@@ -20,6 +25,12 @@ export const GLSURFACE_DEFAULTS = {
     resolution: 96,
     colorMap: 'ramp',
     colorRange: 'auto',
+    // The colour of the back faces (the side opposite F_u × F_v): a CSS colour, or null for the
+    // front colouring on both sides (FEATURES §5.2).
+    backColor: null,
+    // How the parameter edges are glued (FEATURES §5.3): 'none', 'auto' (detected from the data,
+    // parametric surfaces only) or {u, v} with 'none' | 'periodic' | 'flip'. See uvWrap().
+    seam: 'none',
     fillOpacity: 1,
     zClip: false,
     wire: { visible: true, lines: 24, strength: 0.29 },
@@ -101,6 +112,7 @@ export function registerGLSurface(JXG) {
         this._style = null;
         this._colors = null;
         this._sig = null;
+        this._wrap = null;
         this._wf = null;
         this._wireOn = false;
         this.layer = null;
@@ -150,6 +162,26 @@ export function registerGLSurface(JXG) {
         Z(u, v) {
             if (this.kind === 'parametric') return this._Z(u, v);
             return this._f ? this._f(u, v) : this._meshPoint(u, v)[2];
+        },
+
+        /**
+         * How the parameter edges are glued: {u, v}, each 'none', 'periodic' or 'flip' (FEATURES
+         * §5.3). From the `seam` attribute; 'auto' detects it from F (mesh.detectWrap) once per
+         * data and range. Graphs and grids are never wrapped.
+         */
+        uvWrap() {
+            const seam = this.evalVisProp('seam'),
+                none = { u: 'none', v: 'none' };
+            if (this.kind !== 'parametric' || !seam || seam === 'none') return none;
+            const ok = (w) => (w === 'periodic' || w === 'flip' ? w : 'none');
+            if (typeof seam === 'object') return { u: ok(seam.u), v: ok(seam.v) };
+            if (seam !== 'auto') return none;
+            // `version` bumps with every new mesh (data, ranges, resolution).
+            if (!this._wrap || this._wrap.key !== this.version) {
+                const ranges = this.paramRange();
+                this._wrap = { key: this.version, value: Object.freeze(detectWrap((u, v) => this.F(u, v), ranges[0], ranges[1])) };
+            }
+            return this._wrap.value;
         },
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
@@ -275,6 +307,7 @@ export function registerGLSurface(JXG) {
             const m = this.mesh(),
                 cm = this.visProp.colormap,
                 cr = this.evalVisProp('colorrange'),
+                bc = this.evalVisProp('backcolor'),
                 zc = this.evalVisProp('zclip'),
                 wire = this.evalVisProp('wire') || {},
                 lighting = this.evalVisProp('lighting') !== false,
@@ -295,7 +328,7 @@ export function registerGLSurface(JXG) {
                     strength: Number.isFinite(Number(wire.strength)) ? Number(wire.strength) : 0.29
                 },
                 colorKey = typeof cm === 'function' ? 'fn' : String(cm),
-                key = [this.version, colorKey, colorRange, clip, w.visible, w.lines, w.strength, lighting, po].join('|');
+                key = [this.version, colorKey, colorRange, clip, w.visible, w.lines, w.strength, lighting, po, bc].join('|');
             if (this._style && this._style.__key === key && (typeof cm !== 'function' || this._colorFn === cm)) return this._style;
             let color = null,
                 colors = null;
@@ -306,6 +339,7 @@ export function registerGLSurface(JXG) {
                 colorRange,
                 color,
                 colors,
+                backColor: bc ? rgb01(JXG, bc) : null,
                 clip,
                 wire: w,
                 lighting,

@@ -17,6 +17,10 @@
 //   uColorRange vec2      [lo, hi]: ramp parameter t = 4(z − lo)/(hi − lo)
 //   uRamp[5] vec3         the 5 ramp stops, 0..1
 //   uColor vec4           rgb 0..1; w = colour source: 0 ramp, 1 uniform rgb, 2 per-vertex aColor
+//   uBack vec4            back-face colour rgb 0..1; w = on (FEATURES §5.2). The front is the side
+//                         of F_u × F_v: the mesh triangles wind counter-clockwise in (u, v)
+//   uWinding float        1 when uMatrix reverses orientation (det > 0: a counter-clockwise
+//                         triangle in window space faces away), else 0; see renderer.js
 //   uClip vec3            (zlo, zhi, enabled): fragments with world z outside are discarded
 //   uWire vec3            (lines, strength, on): parameter-space grid, `lines` cells across [0, 1]
 //   uLight vec4           (L.xyz in display space, normalised; w = on): light = .80 + .26·|n·L|
@@ -88,6 +92,8 @@ varying vec3 vColor;
 uniform vec2 uColorRange;
 uniform vec3 uRamp[5];
 uniform vec4 uColor;
+uniform vec4 uBack;
+uniform float uWinding;
 uniform vec3 uWire;
 uniform vec4 uLight;
 uniform float uOpacity;
@@ -116,6 +122,8 @@ void main() {
     } else {
         c = vColor;
     }
+    // Two-sided colouring: the side opposite F_u × F_v takes the flat back colour.
+    if (uBack.w > 0.5 && (gl_FrontFacing == (uWinding > 0.5))) c = uBack.rgb;
     float light = 1.0;
 #ifdef NO_DERIVATIVES
     float len = length(vNormal);

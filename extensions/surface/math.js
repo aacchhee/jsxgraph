@@ -17,37 +17,60 @@ const ops = {
 // Closures take up to three arguments in the order of `variables`.
 const argument = [(a) => a, (a, b) => b, (a, b, c) => c];
 const names = Object.keys(functions).sort((a, b) => b.length - a.length);
+// Spelled-out Greek variables (FEATURES §3.1); θ, φ/ϕ and ρ in the source are aliases.
+const GREEK = { theta: 'θ', phi: 'φ', rho: 'ρ' };
+const ALIASES = { θ: 'theta', φ: 'phi', ϕ: 'phi', ρ: 'rho' };
+const MAX_PARAMETERS = 6; // params.js MAX_PARAMS (kept here so math.js imports nothing from it)
 function listed(variables) {
     return variables.length > 1
         ? variables.slice(0, -1).join(', ') + ' and ' + variables.at(-1)
         : variables[0];
 }
-function parse(source, { variables = ['x', 'y'] } = {}) {
+const printed = (name) => GREEK[name] ?? name;
+
+// The parser behind parse() and freeParameters(): `parameters` maps names to live getters.
+function compile(source, variables, parameters) {
     if (
         !Array.isArray(variables) ||
-        !variables.length ||
         variables.length > 3 ||
         new Set(variables).size !== variables.length ||
-        !variables.every((v) => /^[a-df-z]$/.test(v))
+        !variables.every((v) => /^[a-df-z]$/.test(v) || Object.hasOwn(GREEK, v))
     )
         throw Error('Use one to three different single-letter variables.');
     if (typeof source !== 'string' || source.length > 256) throw Error('Use up to 256 characters.');
-    // Function names that start with a variable letter (tan for t) must win
-    // over the single-letter variable token. For x and y there are none, so the
-    // default token rule is the original one.
-    const prefixed = names.filter((name) => variables.includes(name[0]));
+    const params = parameters ? Object.keys(parameters) : [];
+    const letters = [...variables, ...params].filter((v) => v.length === 1),
+        greek = variables.filter((v) => v.length > 1);
+    // Tokens, longest match first (FEATURES §3.1): numbers; function names and pi that start with
+    // a declared letter (so tan wins over t, sqrt over s and pi over p); declared Greek names;
+    // the declared letters; pi and exp; other words (unknown symbols); any other character. For
+    // x and y alone this is the original rule.
+    const prefixed = [...names, 'pi']
+        .filter((name) => letters.includes(name[0]))
+        .sort((a, b) => b.length - a.length);
     const token = new RegExp(
         String.raw`\s+|\d+(?:\.\d*)?|\.\d+|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
-            '[' +
-            variables.join('') +
-            ']|pi|exp|[a-z]+|.',
-        'gy'
+            (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
+            (letters.length ? '[' + letters.join('') + ']|' : '') +
+            'pi|exp|[a-z]+|.',
+        'gyu'
     );
-    const tokens = (source.toLowerCase().match(token) || []).filter((t) => t.trim());
+    const tokens = (source.toLowerCase().match(token) || [])
+        .filter((t) => t.trim())
+        .map((t) => (Object.hasOwn(ALIASES, t) && greek.includes(ALIASES[t]) ? ALIASES[t] : t));
+    const uses = new Set();
     let i = 0;
     function close() {
         if (tokens[i++] !== ')') throw Error('Expected a closing parenthesis.');
+    }
+    function unknown(t) {
+        const p = params.length
+            ? (params.length > 1 ? 'the parameters ' : 'the parameter ') + listed(params.slice().sort())
+            : '';
+        if (!variables.length)
+            return Error('Unknown symbol “' + t + '”. Use a number, pi' + (p ? ', e or ' + p : ' or e') + '.');
+        return Error('Unknown symbol “' + t + '”. Use ' + listed(variables.map(printed)) + (p ? ' or ' + p : '') + '.');
     }
     function expression(min = 0) {
         const t = tokens[i++];
@@ -67,8 +90,15 @@ function parse(source, { variables = ['x', 'y'] } = {}) {
             f = (x, y, z) => (t === '-' ? -a.f(x, y, z) : a.f(x, y, z));
             text = t + wrap(a, 3);
             strength = 3;
-        } else if (variables.includes(t)) f = argument[variables.indexOf(t)];
-        else if (t === 'e') f = () => Math.E;
+        } else if (variables.includes(t)) {
+            f = argument[variables.indexOf(t)];
+            text = printed(t);
+        } else if (params.includes(t)) {
+            // Live: the getter runs on every evaluation.
+            const get = parameters[t];
+            f = () => get();
+            uses.add(t);
+        } else if (t === 'e') f = () => Math.E;
         else if (t === 'pi') f = () => Math.PI;
         else if (Number.isFinite(+t)) f = () => +t;
         else if (Object.hasOwn(functions, t)) {
@@ -77,7 +107,7 @@ function parse(source, { variables = ['x', 'y'] } = {}) {
             close();
             f = (x, y, z) => functions[t](a.f(x, y, z));
             text = t + '(' + a.text + ')';
-        } else throw Error('Unknown symbol “' + t + '”. Use ' + listed(variables) + '.');
+        } else throw unknown(t);
         while (i < tokens.length && tokens[i] !== ')') {
             const next = tokens[i],
                 implicit = !Object.hasOwn(ops, next);
@@ -99,7 +129,30 @@ function parse(source, { variables = ['x', 'y'] } = {}) {
     }
     const result = expression();
     if (i !== tokens.length) throw Error('Unexpected closing parenthesis.');
-    return result;
+    return { ...result, uses: [...uses].sort() };
+}
+
+/**
+ * Compiles `source` with the restricted grammar (FEATURES §3.1).
+ * @param {string} source
+ * @param {{variables?: string[], parameters?: Object<string, () => number>|null}} [options]
+ *   variables: 0–3 names, single letters [a-df-z] or theta/phi/rho, in the closure's argument
+ *   order. parameters: live getters named with PARAM_NAMES letters (at most 6, none a variable).
+ * @returns {{f: Function, text: string, strength: number, uses: string[]}}
+ */
+function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
+    if (parameters !== null && parameters !== undefined) {
+        const keys = typeof parameters === 'object' && !Array.isArray(parameters) ? Object.keys(parameters) : null;
+        if (
+            !keys ||
+            keys.length > MAX_PARAMETERS ||
+            !keys.every((k) => PARAM_NAMES.includes(k) && typeof parameters[k] === 'function') ||
+            (Array.isArray(variables) && keys.some((k) => variables.includes(k)))
+        )
+            throw Error('Use at most 6 parameters named with the letters a–d, f–q, s or w.');
+        if (!keys.length) parameters = null;
+    } else parameters = null;
+    return compile(source, variables, parameters);
 }
 
 function unit(angle) {
@@ -282,4 +335,21 @@ function section(f, grid, p, u, range) {
     return path;
 }
 
-export { parse, unit, dot, at, sample, section };
+// Parameter names (U1, FEATURES §3.1): single letters that are never a variable of any object
+// type (x y z u v t r) and not the constant e.
+const PARAM_NAMES = Object.freeze('abcdfghijklmnopqsw'.split(''));
+/**
+ * The parameter letters `source` uses when every PARAM_NAMES letter that is not a variable is a
+ * parameter, sorted. Never throws: [] on any parse error.
+ */
+function freeParameters(source, { variables = ['x', 'y'] } = {}) {
+    try {
+        const free = PARAM_NAMES.filter((n) => !variables.includes(n)),
+            getters = Object.fromEntries(free.map((n) => [n, () => NaN]));
+        return compile(source, variables, getters).uses;
+    } catch {
+        return [];
+    }
+}
+
+export { parse, unit, dot, at, sample, section, PARAM_NAMES, freeParameters };

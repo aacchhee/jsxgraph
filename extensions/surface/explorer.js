@@ -1,18 +1,17 @@
 import { RAMP } from './gl3d/colors.js';
 import { createSurfacePanel } from './panel3d.js';
 import { createContourMap, createProfile } from './map.js';
+import { parse, freeParameters } from './math.js';
+import { normalizeParams, createParams } from './params.js';
+import { createParamControls } from './param-controls.js';
+import { criticalPoints, constrainedExtrema } from './analysis.js';
 import * as S from './state.js';
 
 // The explorer DOM shell: builds the DOM, wires events to the pure reducers of
 // state.js and writes each derived Scene into the page, the 3D panel and the
-// map (C9, C10). All answer and note logic lives in state.js.
-const overlays = {
-    x: 'x tangent',
-    y: 'y tangent',
-    plane: 'Tangent plane',
-    gradient: 'Gradient',
-    direction: 'Directional derivative'
-};
+// map (C9, C10). All answer and note logic lives in state.js. Parameters (U1),
+// the analysis overlays (U4, U5) and the share handle (U10) are FEATURES §3.5,
+// §6 and §4.2.
 const icons = {
     reset: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>',
     surface: '<path d="m2 8 10-5 10 5v9l-10 5-10-5zM2 8l10 5 10-5M12 13v9M7 5.5l10 5"/>',
@@ -24,15 +23,28 @@ const icon = (name) =>
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
     icons[name] +
     '</svg>';
+// Analysis runs this long after the last formula, parameter or level change (not per frame).
+const ANALYSIS_DELAY = 150;
+// While a parameter plays the surface is sampled at most this fine (FEATURES §3.5).
+const PLAY_RESOLUTION = 64;
+const SHARE_THROTTLE = 250;
+const MARK_VARS = { max: '--max', min: '--min', saddle: '--saddle', degenerate: '--flat', extremum: '--star' };
+
 export function mount(root, options = {}) {
     if (typeof root === 'string') root = document.querySelector(root);
     root.explorer?.destroy();
     const opts = S.resolveOptions(options);
-    const { domain, editable, movable, controls, slider, profile } = opts;
+    const { domain, editable, movable, controls, slider, profile, constraint } = opts;
     const tr = S.translator(opts.labels);
-    const { fmt, pair } = S.formatter(opts);
+    const { fmt, pair, fixed } = S.formatter(opts);
     let state = S.createState(opts);
-    const listeners = new Set();
+    const listeners = new Set(),
+        shareListeners = new Set();
+    // Share notifications (U10): suppressed while a shared state is applied.
+    let applying = false,
+        shareFrame = 0,
+        shareLast = 0,
+        shareTimer = 0;
     const $ = (s) => root.querySelector(s);
     const controller = new AbortController();
     const on = (el, type, fn) => el?.addEventListener(type, fn, { signal: controller.signal });
@@ -47,6 +59,13 @@ export function mount(root, options = {}) {
         ' step="' +
         step +
         '" required>';
+    const check = (k) =>
+        '<label><input type="checkbox" name="' +
+        k +
+        '">' +
+        label(S.CONTROL_LABELS[k]) +
+        (k === 'constraint' && constraint.label ? ' <span class="sx-constraint-label"></span>' : '') +
+        '</label>';
     root.classList.add('sx');
     root.innerHTML = `
       <div class="sx-head">
@@ -61,6 +80,7 @@ export function mount(root, options = {}) {
         </form>
         ${editable ? `<select aria-label="Examples"><option value="">${'Examples'}</option></select>` : ''}
         <button class="sx-reset">${icon('reset')}${label('Reset view')}</button>
+        <span class="sx-share-slot"></span>
       </div>
       <div class="sx-error" role="alert"></div>
       ${editable ? '<div class="sx-interpreted">' + label('Interpreted as') + ' <span></span></div>' : ''}
@@ -75,6 +95,7 @@ export function mount(root, options = {}) {
       <div class="sx-scale">${label('Height')}<span></span><i></i><span></span></div>
       <div class="sx-controls">
         ${slider ? `<label class="sx-slide"><span></span><input type="range"><output></output></label>` : ''}
+        <div class="sx-param-host"></div>
         <div class="sx-point">
           ${
               movable
@@ -86,20 +107,31 @@ export function mount(root, options = {}) {
           <output class="sx-z"></output>
           ${opts.clear ? '<button class="sx-clear">' + label('Clear') + '</button>' : ''}
         </div>
-        ${controls.length ? `<div class="sx-checks">${controls.map((k) => '<label><input type="checkbox" name="' + k + '">' + label(overlays[k]) + '</label>').join('')}</div>` : ''}
+        ${controls.length ? `<div class="sx-checks">${controls.map(check).join('')}</div>` : ''}
         <label class="sx-angle" hidden>θ ${numeric('angle', null, 'any')}°</label>
         <div class="sx-live" aria-live="polite" aria-atomic="true"></div>
+        <p class="sx-readout" aria-live="polite"></p>
       </div>`;
     root.querySelectorAll('[data-label]').forEach((el) => (el.textContent = tr(el.dataset.label)));
+    if ($('.sx-constraint-label')) $('.sx-constraint-label').textContent = constraint.label;
     const viewEl = $('.sx-view'),
         errorEl = $('.sx-error'),
-        rotate = $('.sx-rotate');
+        rotate = $('.sx-rotate'),
+        readoutEl = $('.sx-readout');
     const viewLabel = tr('Surface. Arrow keys rotate. Plus and minus zoom.');
     viewEl.ariaLabel = viewLabel;
     $('.sx-scale i').style.background =
         'linear-gradient(90deg,' + RAMP.map((c) => 'rgb(' + c + ')').join(',') + ')';
     const hint = tr(movable ? 'Drag to rotate · Tap to select' : 'Drag to rotate');
     rotate.textContent = hint;
+    // Marker colours: the CSS variables of explorer.css when the page has them.
+    const colors = { ...S.MARK_COLORS };
+    try {
+        const css = getComputedStyle(root);
+        for (const [k, v] of Object.entries(MARK_VARS)) colors[k] = css.getPropertyValue(v).trim() || colors[k];
+    } catch {
+        // detached root: keep the fallbacks
+    }
     let shown = [false, false];
     // Hint under the surface heading (EM §2.6). Without WebGL the panel draws
     // a wireframe and says so, unless P itself is hidden.
@@ -125,7 +157,8 @@ export function mount(root, options = {}) {
             movable,
             domain,
             camera: opts.camera,
-            resolution: opts.resolution
+            resolution: opts.resolution,
+            onCamera: () => shareChanged()
         });
         // initBoard may rewrite the container attributes (B18).
         viewEl.setAttribute('role', 'img');
@@ -153,7 +186,16 @@ export function mount(root, options = {}) {
     }
     const map = profile
         ? createProfile($('.sx-map'), { fmt, tr })
-        : createContourMap($('.sx-map'), { domain, fmt, tr, movable, snap: opts.snap, select, turn });
+        : createContourMap($('.sx-map'), {
+              domain,
+              fmt,
+              tr,
+              movable,
+              snap: opts.snap,
+              select,
+              turn,
+              dragging: (on) => panel.dragging?.(on)
+          });
     const coords = $('.sx-coords'),
         input = $('[name=formula]'),
         angleInput = $('[name=angle]');
@@ -169,26 +211,188 @@ export function mount(root, options = {}) {
         const text = tr(state.error.text);
         if (errorEl.textContent !== text) errorEl.textContent = text;
     }
-    function select(p, draft = false) {
+
+    // ------------------------------------------------------------------ parameters (U1)
+    // The author's parameters, validated once; automatic ones join per formula (autoParams).
+    const declared = normalizeParams(opts.params, { parse });
+    const paramError = declared.ok ? '' : declared.errors[0].path + ': ' + declared.errors[0].message;
+    // Live values behind the parser's getters. A ParamSet is rebuilt when the set of names
+    // changes; the getters read this map, so closures of older formulas stay valid.
+    const values = new Map(),
+        getters = {};
+    const getter = (name) => (getters[name] ??= () => values.get(name) ?? NaN);
+    let params = null,
+        paramUI = null,
+        unsubscribe = null,
+        playing = false,
+        lowRes = false,
+        idleTimer = 0;
+    const paramHost = $('.sx-param-host');
+    function ensureParams(defs) {
+        const names = defs.map((d) => d.name).join();
+        if (params && params.names.join() === names) return;
+        unsubscribe?.();
+        paramUI?.destroy();
+        params = paramUI = unsubscribe = null;
+        if (!defs.length) return;
+        params = createParams(defs.map((d) => ({ ...d, value: values.has(d.name) ? values.get(d.name) : d.value })));
+        for (const [k, v] of Object.entries(params.values())) values.set(k, v);
+        unsubscribe = params.subscribe(onParams);
+        paramUI = createParamControls(paramHost, params, { tr, fmt, signal: controller.signal });
+        // The constraint slider stays last.
+        if (levelUI) paramHost.append(levelUI);
+    }
+    // Sliders only for the parameters the formula and the constraint use.
+    function showUsedParams() {
+        if (!paramUI) return;
+        const used = new Set([...state.uses, ...(constraint ? freeParameters(constraint.g) : [])]);
+        let any = false,
+            animated = false;
+        for (const def of params.defs) {
+            const el = paramUI.element.querySelector('[name="param-' + def.name + '"]')?.closest('label');
+            const show = used.has(def.name);
+            if (el) el.hidden = !show;
+            any ||= show;
+            animated ||= show && !!def.animate;
+        }
+        paramUI.element.hidden = !any;
+        const play = paramUI.element.querySelector('.sx-play');
+        if (play) play.hidden = !animated;
+    }
+    function onParams(names, source) {
+        for (const name of names) values.set(name, params.get(name));
+        if (source === 'play') playing = true;
+        else if (!paramUI?.playing()) playing = false;
+        replotLater();
+        clearTimeout(idleTimer);
+        // Full resolution and a fresh analysis once the values rest (pause, end of a slider drag).
+        idleTimer = setTimeout(() => {
+            if (paramUI?.playing()) return;
+            playing = false;
+            if (lowRes) replotNow();
+            analyzeSoon(0);
+        }, ANALYSIS_DELAY);
+        shareChanged(true);
+    }
+    let replotFrame = 0;
+    function replotLater() {
+        if (!replotFrame) replotFrame = requestAnimationFrame(replotNow);
+    }
+    function replotNow() {
+        if (replotFrame) cancelAnimationFrame(replotFrame);
+        replotFrame = 0;
+        if (controller.signal.aborted) return;
+        lowRes = playing && (opts.resolution ?? 96) > PLAY_RESOLUTION;
+        const result = S.replot(state, opts, { resolution: lowRes ? PLAY_RESOLUTION : undefined });
+        commit(result.state);
+        if (!result.ok) return;
+        load();
+        render();
+    }
+
+    // ------------------------------------------------------------------ constraint level c (U5)
+    let levelUI = null;
+    if (constraint?.cRange) {
+        const [lo, hi] = constraint.cRange;
+        levelUI = document.createElement('div');
+        levelUI.className = 'sx-params';
+        levelUI.setAttribute('role', 'group');
+        levelUI.ariaLabel = tr('Constraint');
+        levelUI.innerHTML =
+            '<label class="sx-param"><span>c</span><input type="range" name="param-c-level"><output></output></label>';
+        const el = levelUI.querySelector('input');
+        if (constraint.label) levelUI.querySelector('label').title = constraint.label;
+        // A decimal step (0.01 for [0.25, 2]) so that round values of c are reachable.
+        Object.assign(el, { min: lo, max: hi, step: 10 ** Math.floor(Math.log10((hi - lo) / 100)), value: state.c });
+        const show = () => {
+            levelUI.querySelector('output').textContent = fmt(state.c);
+            el.setAttribute('aria-valuetext', 'c = ' + fmt(state.c));
+        };
+        on(el, 'input', () => {
+            setLevel(el.valueAsNumber);
+            show();
+        });
+        levelUI.show = () => {
+            if (Number(el.value) !== state.c) el.value = String(state.c);
+            show();
+        };
+        levelUI.show();
+        paramHost.append(levelUI);
+    }
+    function setLevel(c) {
+        state = S.setConstraintLevel(state, opts, c);
+        // P follows the moved curve when it snaps to it.
+        const p = state.point && S.snapToConstraint(state, opts, state.point);
+        if (p && (p[0] !== state.point[0] || p[1] !== state.point[1])) select(p, false, { snapped: true });
+        else render();
+        analyzeSoon();
+        shareChanged();
+    }
+
+    // ------------------------------------------------------------------ analysis (U4, U5)
+    let analysisTimer = 0;
+    function analyzeSoon(delay = ANALYSIS_DELAY) {
+        clearTimeout(analysisTimer);
+        analysisTimer = setTimeout(analyze, delay);
+    }
+    // Computes the results the switched-on overlays need and the surface does not have yet.
+    function analyze() {
+        clearTimeout(analysisTimer);
+        if (controller.signal.aborted || !state.grid || playing) return;
+        const part = {},
+            has = (k) => state.overlays.has(k);
+        if (has('critical') && !state.analysis.critical) part.critical = criticalPoints(state.f, domain);
+        if (has('extrema') && state.g && !state.analysis.extrema)
+            part.extrema = constrainedExtrema(state.f, state.g, state.c, domain);
+        if (!Object.keys(part).length) return;
+        state = S.setAnalysis(state, part);
+        render();
+    }
+
+    // ------------------------------------------------------------------ point, angle, formula
+    function select(p, draft = false, { snapped = false, quiet = false } = {}) {
+        // A constraint that snaps moves P onto g = c; when that fails, P stays (FEATURES §6.3).
+        if (p && !draft && !snapped) {
+            const q = S.snapToConstraint(state, opts, p);
+            if (!q) return false;
+            p = q;
+        }
         const result = S.selectPoint(state, opts, p, { draft });
         commit(result.state);
         if (!result.ok) return false;
         render();
-        if (result.notify) notify();
+        if (result.notify && !quiet) notify();
+        if (result.changed) shareChanged();
         return true;
     }
     function turn(value) {
         state = S.setAngle(state, value);
         render();
+        shareChanged();
     }
-    function plot(source) {
-        const result = S.applyFormula(state, opts, source);
+    function load() {
+        $('.sx-scale span:nth-child(2)').textContent = fmt(state.grid.lo);
+        $('.sx-scale span:last-child').textContent = fmt(state.grid.hi);
+        panel.load(state.grid);
+        map.load?.(state.grid);
+    }
+    function plot(source, { quiet = false } = {}) {
+        const fp = paramError ? { error: paramError } : S.formulaParameters(opts, source, declared.params);
+        if (fp.error) {
+            commit({ ...state, error: { kind: 'formula', text: fp.error } });
+            return false;
+        }
+        for (const d of fp.defs) if (!values.has(d.name)) values.set(d.name, d.value);
+        const parameters = fp.defs.length ? Object.fromEntries(fp.defs.map((d) => [d.name, getter(d.name)])) : null;
+        const result = S.applyFormula(state, opts, source, { parameters });
         if (!result.ok) {
             commit(result.state);
-            return;
+            return false;
         }
         // The error line is written after render, as before (lost point text).
         state = result.state;
+        ensureParams(fp.defs);
+        showUsedParams();
         if (input) {
             input.value = source;
             $('.sx-interpreted span:last-child').textContent = result.parsedText;
@@ -196,30 +400,42 @@ export function mount(root, options = {}) {
             const label = opts.formulaLabel || source;
             $('.sx-fixed').replaceChildren(typeof label === 'function' ? label() : label);
         }
-        $('.sx-scale span:nth-child(2)').textContent = fmt(state.grid.lo);
-        $('.sx-scale span:last-child').textContent = fmt(state.grid.hi);
-        panel.load(state.grid);
-        map.load?.(state.grid);
+        load();
         render();
         commit(state);
-        if (result.notify) notify();
+        if (result.notify && !quiet) notify();
+        analyzeSoon();
+        shareChanged();
+        return true;
     }
     // Write a derived Scene into the DOM, then the panel and the map (EM §2.5).
+    let scene = null;
+    // Looked up once: render runs every drag frame.
+    const angleField = $('.sx-angle'),
+        tipEl = $('.sx-tip'),
+        zEl = $('.sx-z'),
+        liveEl = $('.sx-live');
     function render() {
-        const scene = S.derive(state, opts, { fmt, pair, tr });
+        scene = S.derive(state, opts, { fmt, pair, tr, fixed, colors });
         if (!scene) return;
-        $('.sx-angle').hidden = !scene.angleFieldVisible;
-        if (document.activeElement !== angleInput) angleInput.value = scene.angleValue;
+        // Unchanged text is not rewritten (each write would invalidate the layout).
+        const put = (el, text) => {
+            if (el.textContent !== text) el.textContent = text;
+        };
+        if (angleField.hidden !== !scene.angleFieldVisible) angleField.hidden = !scene.angleFieldVisible;
+        if (document.activeElement !== angleInput && angleInput.value !== String(scene.angleValue))
+            angleInput.value = scene.angleValue;
         if (coords && scene.fieldValues)
             for (const [i, name] of ['x', 'y'].entries()) coords.elements[name].value = scene.fieldValues[i];
-        $('.sx-tip').textContent = scene.tip;
-        $('.sx-z').textContent = scene.zText;
+        put(tipEl, scene.tip);
+        put(zEl, scene.zText);
         if (!profile) map.update(scene.map);
         else if (scene.profile) map.update(scene.profile);
         else map.clear();
         panel.overlay(scene.view);
-        $('.sx-live').textContent = scene.live;
-        $('.sx-z').ariaLabel = scene.zAria;
+        put(liveEl, scene.live);
+        if (zEl.ariaLabel !== scene.zAria) zEl.ariaLabel = scene.zAria;
+        if (readoutEl.textContent !== scene.readout) readoutEl.textContent = scene.readout;
     }
     function slide(v) {
         const result = S.setParameter(state, opts, v);
@@ -266,11 +482,20 @@ export function mount(root, options = {}) {
     action(coords, () => select(['x', 'y'].map((k) => coords.elements[k].valueAsNumber)));
     on($('.sx-clear'), 'click', () => select(null));
     on($('.sx-reset'), 'click', () => panel.reset());
-    for (const el of root.querySelectorAll('[type=checkbox]')) {
+    function setOverlays(next) {
+        state = { ...state, overlays: next };
+        for (const el of root.querySelectorAll('.sx-checks [type=checkbox]')) el.checked = next.has(el.name);
+    }
+    for (const el of root.querySelectorAll('.sx-checks [type=checkbox]')) {
         el.checked = state.overlays.has(el.name);
         on(el, 'change', () => {
             state = S.toggleOverlay(state, el.name, el.checked);
-            render();
+            // Switching the constraint on moves P onto it (snap).
+            const p = el.name === 'constraint' && el.checked && state.point && S.snapToConstraint(state, opts, state.point);
+            if (p && (p[0] !== state.point[0] || p[1] !== state.point[1])) select(p, false, { snapped: true });
+            else render();
+            analyze();
+            shareChanged();
         });
     }
     on(angleInput, 'input', () => {
@@ -288,12 +513,112 @@ export function mount(root, options = {}) {
         slide(el.valueAsNumber);
     }
     plot(opts.expression);
+    analyze();
+
+    // ------------------------------------------------------------------ share handle (U10)
+    // onShareChange listeners run at most once per frame, and at most every 250 ms while a
+    // parameter plays.
+    function shareChanged(throttled = false) {
+        if (applying || !shareListeners.size || controller.signal.aborted) return;
+        if (throttled && playing) {
+            const wait = SHARE_THROTTLE - (performance.now() - shareLast);
+            if (wait > 0) {
+                if (!shareTimer)
+                    shareTimer = setTimeout(() => {
+                        shareTimer = 0;
+                        shareChanged();
+                    }, wait);
+                return;
+            }
+        }
+        if (shareFrame) return;
+        shareFrame = requestAnimationFrame(() => {
+            shareFrame = 0;
+            // This notification covers a throttled one still waiting (a late timer).
+            clearTimeout(shareTimer);
+            shareTimer = 0;
+            shareLast = performance.now();
+            for (const fn of [...shareListeners]) fn();
+        });
+    }
+    function shareState() {
+        const out = S.shareStateOf(state, opts);
+        if (params && params.names.length) out.par = params.values();
+        const cam = panel.camera?.();
+        if (cam) out.cam = cam;
+        return out;
+    }
+    function applyShareState(share) {
+        if (!share || typeof share !== 'object' || share.v !== 1 || share.k !== 'explorer')
+            return { ok: false, applied: [], rejected: ['k'] };
+        const ok = S.checkShare(opts, share),
+            applied = [],
+            rejected = [];
+        const result = (key, good) => (good ? applied : rejected).push(key);
+        applying = true;
+        try {
+            if ('f' in share) result('f', editable && ok.f !== undefined && plot(ok.f, { quiet: true }));
+            if ('par' in share) {
+                const good = ok.par !== undefined && !!params && Object.keys(ok.par).every((k) => params.names.includes(k));
+                if (good) {
+                    params.setValues(ok.par, { source: 'share' });
+                    replotNow();
+                }
+                result('par', good);
+            }
+            if ('p' in share) {
+                const good = ok.p !== undefined && (ok.p === null || S.validPoint(state, opts, ok.p));
+                // The shared point was already on the constraint: no snapping, no onChange.
+                result('p', good && select(ok.p, false, { snapped: true, quiet: true }));
+            }
+            if ('a' in share) {
+                if (ok.a !== undefined) state = S.setAngle(state, ok.a);
+                result('a', ok.a !== undefined);
+            }
+            if ('o' in share) {
+                if (ok.o !== undefined)
+                    setOverlays(new Set([...[...state.overlays].filter((k) => !controls.includes(k)), ...ok.o]));
+                result('o', ok.o !== undefined);
+            }
+            if ('c' in share) {
+                if (ok.c !== undefined) {
+                    state = S.setConstraintLevel(state, opts, ok.c);
+                    levelUI?.show();
+                }
+                result('c', ok.c !== undefined);
+            }
+            if ('cam' in share) {
+                if (ok.cam !== undefined) panel.camera?.(ok.cam);
+                result('cam', ok.cam !== undefined);
+            }
+            render();
+            analyze();
+        } finally {
+            applying = false;
+        }
+        return { ok: true, applied, rejected };
+    }
+
     // C11 test hooks. A panel that failed to mount (error text in .sx-view) has no 3D part.
     function inspect() {
         const part = panel.inspect?.() ?? null;
         const boards = [panel.board, map.board].filter(Boolean).length;
         const mapPart = map.inspect?.() ?? null;
-        if (part) return { ...part, boards, map: mapPart };
+        const a = state.analysis;
+        const extra = {
+            params: params ? params.values() : {},
+            playing: !!paramUI?.playing(),
+            analysis: {
+                critical: a.critical ? a.critical.points.map(({ x, y, z, type }) => ({ x, y, z, type })) : null,
+                extrema: a.extrema
+                    ? a.extrema.points.map(({ x, y, z, lambda, type }) => ({ x, y, z, lambda, type }))
+                    : null,
+                lambda: scene?.lambda ?? null,
+                constraint: constraint ? { g: constraint.g, c: state.c } : null,
+                marks: { map: mapPart?.marks ?? 0, view: part?.marks?.length ?? 0 }
+            }
+        };
+        if (part) return { ...part, boards, map: mapPart, ...extra };
         return {
             mode: panel.mode,
             boards,
@@ -301,13 +626,15 @@ export function mount(root, options = {}) {
             point: null,
             arrow: null,
             lines: {},
-            map: mapPart
+            map: mapPart,
+            gl: null,
+            ...extra
         };
     }
     const api = {
         answer,
         clear: () => select(null),
-        restore: (data) => !!data && select(data.point),
+        restore: (data) => !!data && select(data.point, false, { snapped: true }),
         onChange(fn) {
             listeners.add(fn);
             return () => listeners.delete(fn);
@@ -316,6 +643,18 @@ export function mount(root, options = {}) {
         // Never notifies.
         camera: (next) => panel.camera?.(next) ?? null,
         inspect,
+        // U1: the ParamSet of the current formula (null without parameters), play and pause.
+        params: () => params,
+        play: () => paramUI?.play(),
+        pause: () => paramUI?.pause(),
+        // U10 (FEATURES §4.2): shareable state, never notifying onChange.
+        shareState,
+        applyShareState,
+        onShareChange(fn) {
+            shareListeners.add(fn);
+            return () => shareListeners.delete(fn);
+        },
+        shareSlot: () => $('.sx-share-slot'),
         // Advanced: the JSXGraph boards and the View3D behind the figure.
         get board3d() {
             return panel.board;
@@ -329,7 +668,15 @@ export function mount(root, options = {}) {
         destroy() {
             if (controller.signal.aborted) return;
             controller.abort();
+            clearTimeout(analysisTimer);
+            clearTimeout(idleTimer);
+            clearTimeout(shareTimer);
+            if (replotFrame) cancelAnimationFrame(replotFrame);
+            if (shareFrame) cancelAnimationFrame(shareFrame);
+            unsubscribe?.();
+            paramUI?.destroy();
             listeners.clear();
+            shareListeners.clear();
             panel.destroy();
             map.destroy();
             root.replaceChildren();
