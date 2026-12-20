@@ -381,8 +381,10 @@ test('frame on a helix: κ and τ readout, orthonormal frame, osculating circle;
         objects: [
             { id: 'C', type: 'curve', x: '1.5cos(t)', y: '1.5sin(t)', z: '0.5t', t: [0, 8] },
             { id: 'F', type: 'frame', of: 'C', at: 1, length: 0.7 },
-            { id: 'L', type: 'curve', x: 't', y: '0', z: '1', t: [-1, 1] },
-            { id: 'G', type: 'frame', of: 'L', at: 0, show: ['point', 'T', 'N'] }
+            { id: 'L', type: 'curve', x: '1+0.1t', y: '2-0.2t', z: '0.5t', t: [0, 2] },
+            { id: 'G', type: 'frame', of: 'L', at: 0.7 },
+            { id: 'R', type: 'curve', x: 'cos(2000t)', y: 'sin(2000t)', z: '3', t: [0, 0.01] },
+            { id: 'K', type: 'frame', of: 'R', at: 0.005 }
         ]
     });
     const i = await inspect(p);
@@ -397,9 +399,10 @@ test('frame on a helix: κ and τ readout, orthonormal frame, osculating circle;
     if (dom.length) assert.deepEqual(dom.find((d) => d[0] === 'F'), ['F', 'Curvature κ = 0.6, torsion τ = 0.2, t = 1']);
     const G = i.objects.G;
     assert.equal(G.degenerate, 'straight');
-    assert.equal(G.readout, 'Curvature κ = 0, torsion τ = —, t = 0');
+    assert.equal(G.readout, 'Curvature κ = 0, torsion τ = —, t = 0.7');
     assert.deepEqual(G.arrows, { T: { visible: true }, N: { visible: false }, B: { visible: false } });
     assert.equal(G.radius, null);
+    assert.ok(Math.abs(i.objects.K.kappa - 1) < 1e-6, 'the frame uses the short parameter range');
     // The circle and arrows are drawn as tagged SVG.
     const tags = await p.evaluate(() => ['F-T-head', 'F-N-head', 'F-B-head', 'F-circle'].map((t) => !!document.querySelector('[data-sx="' + t + '"]')));
     assert.deepEqual(tags, [true, true, true, true]);

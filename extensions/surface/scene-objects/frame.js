@@ -4,8 +4,8 @@
 //   {id, type: 'frame', of: 'C' (a curve), at: t (a constant or a parameter expression, e.g. 's'),
 //    show: ['point', 'T', 'N', 'B', 'circle'], length: 0.8,
 //    colors: {T: '#c9534f', N: '#4aa36c', B: '#4f7cc4', circle: '#9467bd', point: '#db285d'}}
-// Degenerate: speed < 1e-12 hides T, N, B and the circle (κ = —, τ = —); κ < 1e-9 hides N, B
-// and the circle (κ = 0, τ = —); a radius above 10 box diagonals hides the circle.
+// Speed < 1e-12 hides T, N, B and the circle (κ = —, τ = —). Unresolvable curvature hides
+// N, B and the circle (κ = 0, τ = —). A radius above 10 box diagonals hides the circle.
 import { ARROW_HIDDEN_OPACITY, boxOf } from './common.js';
 import { objectType } from './registry.js';
 import { frenetFrame, osculatingCircle } from '../curves.js';
@@ -56,17 +56,15 @@ export default {
     },
     build(o, ctx) {
         const state = { o, t: o.at, key: null, value: null };
-        const curve = () => {
-            const spec = ctx.spec(state.o.of),
-                def = spec && objectType(spec.type);
-            return def?.path ? def.path(spec, ctx) : null;
-        };
         // {frame, circle}, memoised per t and compiled object (the curve's spec object too).
         const current = () => {
             const spec = ctx.spec(state.o.of);
             if (state.value && state.key === state.t && state.lastO === state.o && state.spec === spec) return state.value;
-            const r = curve(),
-                frame = r ? frenetFrame(r, state.t) : { p: [NaN, NaN, NaN], T: null, N: null, B: null, kappa: null, tau: null, degenerate: 'speed' };
+            const def = spec && objectType(spec.type),
+                r = def?.path?.(spec, ctx),
+                frame = r
+                    ? frenetFrame(r, state.t, { range: def.range?.(spec) })
+                    : { p: [NaN, NaN, NaN], T: null, N: null, B: null, kappa: null, tau: null, degenerate: 'speed' };
             let circle = osculatingCircle(frame);
             const box = boxOf(ctx);
             if (circle && box && circle.radius > 10 * Math.hypot(...box.map((b) => b[1] - b[0]))) circle = null;

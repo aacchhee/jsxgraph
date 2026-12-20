@@ -26,6 +26,20 @@ test('helix: κ = 0.6 within 1e-6 and τ = 0.2 within 1e-4 at t ∈ {0, 1, 5, 20
     }
 });
 
+test('moving the parameter origin preserves curvature and torsion', () => {
+    const r = (t) => [1.2 * Math.cos(t), 1.2 * Math.sin(t), 0.3 * t];
+    for (const t of [100, 1000, 10000, -10000]) {
+        const f = frenetFrame(r, t);
+        assert.ok(Math.abs(f.kappa - 1.2 / 1.53) < 1e-6, `κ(${t}) = ${f.kappa}`);
+        assert.ok(Math.abs(f.tau - 0.3 / 1.53) < 1e-5, `τ(${t}) = ${f.tau}`);
+        const { d3 } = derivatives(r, t);
+        assert.ok(Math.abs(d3[0] - 1.2 * Math.sin(t)) < 1e-6);
+    }
+    const circle = (k) => (t) => [Math.cos(k * t), Math.sin(k * t), 0];
+    assert.ok(Math.abs(frenetFrame(circle(20), 50).kappa - 1) < 1e-6);
+    assert.ok(Math.abs(frenetFrame(circle(2000), 0.005, { range: [0, 0.01] }).kappa - 1) < 1e-6);
+});
+
 test('the frame is orthonormal within 1e-9 and right-handed', () => {
     for (const r of [helix, (t) => [1 + Math.cos(t), Math.sin(t), 2 * Math.sin(t / 2)], (t) => [t, t * t, t ** 3]])
         for (const t of [0.3, 1, 2.5, 4]) {
@@ -59,6 +73,22 @@ test('degenerate frames: straight line and constant curve', () => {
     assert.equal(still.kappa, null);
     assert.equal(osculatingCircle(line), null);
     assert.equal(osculatingCircle(still), null);
+});
+
+test('roundoff on an affine line produces neither a normal nor torsion', () => {
+    for (const offset of [1, 1e4, 1e6]) {
+        const line = frenetFrame((t) => [offset + 0.1 * t, 2 * offset - 0.2 * t, 0.5 * t], 0.7);
+        assert.equal(line.degenerate, 'straight');
+        assert.equal(line.kappa, 0);
+        assert.equal(line.tau, null);
+        assert.equal(line.N, null);
+        assert.equal(line.B, null);
+        assert.ok(Math.abs(norm3(line.T) - 1) < 1e-12);
+    }
+    // A small curvature can still be resolved on a large circle.
+    const circle = frenetFrame((t) => [1e10 * Math.cos(t), 1e10 * Math.sin(t), 0], 0.7);
+    assert.equal(circle.degenerate, false);
+    assert.ok(Math.abs(circle.kappa - 1e-10) < 1e-16);
 });
 
 test('osculating circle of the helix: radius 1/κ, starts at p, lies in the T–N plane', () => {
