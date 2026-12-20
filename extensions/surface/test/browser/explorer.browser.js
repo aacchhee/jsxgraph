@@ -280,6 +280,86 @@ test('level lesson: world-space occlusion at reset and from above; rim hidden le
     noErrors(p);
 });
 
+test('A9: hollow P contrasts with the lit surface while occluded', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', { expression: 'x^2+y^2', point: [0, 0], overlays: [] });
+    });
+    await ready(p);
+    assert.equal((await inspect(p)).mode, 'webgl2');
+    const marker = p.locator('.sx-view [data-sx=P]');
+    const rings = p.locator('.sx-view [data-sx=P], .sx-view [data-sx=P-outline]');
+
+    for (const point of [
+        [0, 0],
+        [0, 1]
+    ]) {
+        await p.evaluate((point) => fig.restore({ point }), point);
+        await settle(p);
+        assert.equal((await inspect(p)).point.occluded, true);
+        assert.match(await p.textContent('.sx-rotate'), /P is hidden/);
+        const { x, y, width, height } = await marker.boundingBox();
+        const cx = x + width / 2,
+            cy = y + height / 2,
+            clip = { x: Math.floor(cx) - 10, y: Math.floor(cy) - 10, width: 21, height: 21 };
+        const withMarker = (await p.screenshot({ clip })).toString('base64');
+        await rings.evaluateAll((nodes) => nodes.forEach((node) => (node.style.visibility = 'hidden')));
+        const background = (await p.screenshot({ clip })).toString('base64');
+        await rings.evaluateAll((nodes) => nodes.forEach((node) => node.style.removeProperty('visibility')));
+
+        // Compare corresponding rendered pixels, including lighting, compositing and antialiasing.
+        // Each octant needs a contrasting part of the ring and the centre must remain clear.
+        const result = await p.evaluate(async ({ withMarker, background, center }) => {
+            async function imageData(png) {
+                const image = new Image();
+                image.src = 'data:image/png;base64,' + png;
+                await image.decode();
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0);
+                return ctx.getImageData(0, 0, canvas.width, canvas.height);
+            }
+            const [marked, bare] = await Promise.all([imageData(withMarker), imageData(background)]);
+            const luminance = (pixels, i) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+                const c = pixels[i + channel] / 255;
+                return sum + weight * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+            }, 0);
+            const octants = Array(8).fill(1);
+            let clear = true;
+            for (let iy = 0; iy < marked.height; iy++) {
+                for (let ix = 0; ix < marked.width; ix++) {
+                    const offset = 4 * (iy * marked.width + ix),
+                        dx = (ix + 0.5) / devicePixelRatio - center[0],
+                        dy = (iy + 0.5) / devicePixelRatio - center[1],
+                        r = Math.hypot(dx, dy),
+                        a = luminance(marked.data, offset),
+                        b = luminance(bare.data, offset);
+                    if (r < 3) clear &&= a === b;
+                    if (r < 4 || r > 9) continue;
+                    const octant = Math.floor(((Math.atan2(dy, dx) + Math.PI) / Math.PI) * 4) % 8;
+                    octants[octant] = Math.max(octants[octant], (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+                }
+            }
+            return { clear, contrast: Math.min(...octants) };
+        }, { withMarker, background, center: [cx - clip.x, cy - clip.y] });
+        assert.equal(result.clear, true, `P at ${point} stays hollow`);
+        assert.ok(result.contrast >= 3, `P at ${point} has ${result.contrast.toFixed(2)}:1 contrast in its weakest octant`);
+        t.diagnostic(`P at ${point} had at least ${result.contrast.toFixed(2)}:1 contrast in each octant`);
+    }
+
+    await p.evaluate(() => fig.camera({ elevation: 1.1 }));
+    await settle(p);
+    assert.equal((await inspect(p)).point.occluded, false);
+    assert.equal(await marker.getAttribute('fill'), '#db285d');
+    assert.equal(await p.locator('.sx-view [data-sx=P-outline]').isVisible(), false);
+    assert.doesNotMatch(await p.textContent('.sx-rotate'), /P is hidden/);
+    noErrors(p);
+});
+
 test('slope lesson: the arrow points along θ on screen; P and arrow colours', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'slope' });

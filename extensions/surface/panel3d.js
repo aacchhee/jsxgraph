@@ -292,8 +292,8 @@ export function createSurfacePanel(
         { strokeColor: '#334158', strokeWidth: 1.3, dash: [4, 4], lineCap: 'butt', layer: 6, tag: 'drop' }
     );
 
-    const coord = (k) => () => (data.point ? data.point[k] : NaN);
-    P = view.create('point3d', [coord(0), coord(1), coord(2)], {
+    const pointCoords = [0, 1, 2].map((k) => () => data.point?.[k] ?? NaN);
+    const pointStyle = {
         name: '',
         withLabel: false,
         fixed: true,
@@ -302,19 +302,32 @@ export function createSurfacePanel(
         // JSXGraph draws a circle of radius size + 1: 6.5 px as before.
         size: 5.5,
         face: 'o',
-        gradient: null,
+        gradient: null
+    };
+    P = view.create('point3d', pointCoords, {
+        ...pointStyle,
         fillColor: '#db285d',
         strokeColor: '#ffffff',
         strokeWidth: 2.5,
         layer: 9,
         occlusion: {
-            opacity: 0.55,
+            opacity: 1,
             uv: () => (data.point ? [data.point[0], data.point[1]] : null),
             hiddenFill: 'none',
-            hiddenStroke: '#db285d',
-            hiddenStrokeWidth: 1.5,
+            hiddenStroke: '#650728',
+            hiddenStrokeWidth: 2,
             tag: 'P'
         }
+    });
+    // A thin, hollow ring distinguishes hidden P, with white on either side of its
+    // dark stroke so it reads against both dark and light parts of the surface.
+    const pointOutline = view.create('point3d', pointCoords, {
+        ...pointStyle,
+        fillColor: 'none',
+        strokeColor: '#ffffff',
+        strokeWidth: 4,
+        layer: 8,
+        visible: () => !!data.point && P.occluded
     });
 
     // Analysis markers (FEATURES §6.2/§6.3): a pool of point3d on the surface, created on first
@@ -443,6 +456,7 @@ export function createSurfacePanel(
         };
         set(arrow, 'arrow');
         set(label, 'P-label');
+        set(pointOutline.element2D, 'P-outline');
         markPool.forEach((mark, i) => {
             const node = mark.element2D?.rendNode,
                 type = marks[i]?.type ?? '';
@@ -451,7 +465,7 @@ export function createSurfacePanel(
         set(surface?.element2D, 'wireframe');
         if (arrow.rendNode && arrow.rendNode.getAttribute('paint-order') !== 'stroke')
             arrow.rendNode.setAttribute('paint-order', 'stroke');
-        for (const e of [label, ...axes.elements])
+        for (const e of [label, pointOutline.element2D, ...axes.elements])
             if (e.rendNode && e.rendNode.getAttribute('aria-hidden') !== 'true') e.rendNode.setAttribute('aria-hidden', 'true');
     };
 
