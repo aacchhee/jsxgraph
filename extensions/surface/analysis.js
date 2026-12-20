@@ -43,9 +43,11 @@ const hessianStep = (x, y) => 1e-4 * Math.max(1, Math.abs(x), Math.abs(y));
 
 /** [[fxx, fxy], [fxy, fyy]] by central differences, or null when a value is not finite. */
 export function hessian(f, [x, y], { h } = {}) {
-    h ??= hessianStep(x, y);
-    const z = f(x, y),
-        h2 = h * h,
+    return hessianAt(f, x, y, f(x, y), h ?? undefined);
+}
+
+function hessianAt(f, x, y, z, h = hessianStep(x, y)) {
+    const h2 = h * h,
         fxx = (f(x + h, y) - 2 * z + f(x - h, y)) / h2,
         fyy = (f(x, y + h) - 2 * z + f(x, y - h)) / h2,
         fxy = (f(x + h, y + h) - f(x + h, y - h) - f(x - h, y + h) + f(x - h, y - h)) / (4 * h2);
@@ -67,8 +69,9 @@ export function classify(H, uncertainty = 0) {
 // A flat quartic instead produces an O(h²) Hessian, and a cubic (monkey saddle)
 // can displace the numerical root by O(h). Compare both errors in Hessian units.
 function curvatureUncertainty(f, p, z, H) {
-    const h = hessianStep(...p),
-        wider = hessian(f, p, { h: 2 * h }),
+    const [x, y] = p,
+        h = hessianStep(x, y),
+        wider = hessianAt(f, x, y, z, 2 * h),
         g = gradient(f, p, { h });
     if (!wider || !g) return Infinity;
     return Math.max(
@@ -142,49 +145,55 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
         roots = [],
         expired = timeLimit(budget);
     let complete = true;
-    const accept = (g, z) => hyp(g) <= 1e-8 * (1 + Math.abs(z));
+    const accept = (norm, z) => norm <= 1e-8 * (1 + Math.abs(z));
     // Newton from one seed; returns {x, y, g} or null.
     function newton(p, limit = maxIter) {
         let g = gradient(f, p),
             z = f(p[0], p[1]);
         if (!g || !Number.isFinite(z)) return null;
         let mu = null,
-            mark = hyp(g);
+            H = null,
+            norm = hyp(g),
+            mark = norm;
         for (let it = 0; it < limit; it++) {
-            if (accept(g, z)) return { p, g, z };
+            if (accept(norm, z)) return { p, g, z };
             // Stalled (a flat tail, a slow walk off the domain): |∇f| did not halve in 10 steps.
             // Newton converges at least linearly near an isolated root (x⁴: ×0.42 per step).
             if (it && it % 10 === 0) {
-                if (hyp(g) > 0.5 * mark) return null;
-                mark = hyp(g);
+                if (norm > 0.5 * mark) return null;
+                mark = norm;
             }
-            const H = hessian(f, p);
+            // Rejected trials change the damping but leave p and its Hessian in place.
+            H ??= hessianAt(f, p[0], p[1], z);
             if (!H) return null;
             const s = Math.max(Math.abs(H[0][0]), Math.abs(H[1][1]), Math.abs(H[0][1]));
             mu ??= 1e-3 * (1 + s);
             const delta = solve2(H[0][0] + mu, H[0][1], H[1][0], H[1][1] + mu, -g[0], -g[1]);
-            const q = delta && [p[0] + delta[0], p[1] + delta[1]];
-            const gq = q && gradient(f, q),
-                zq = q && f(q[0], q[1]);
             // A step far outside the domain is not followed (flat tails run off to infinity).
-            if (gq && Number.isFinite(zq) && B.inside(q, 0.25 * B.diag) && hyp(gq) < hyp(g)) {
+            const q = delta && [p[0] + delta[0], p[1] + delta[1]],
+                gq = q && B.inside(q, 0.25 * B.diag) && gradient(f, q),
+                zq = gq && f(q[0], q[1]),
+                nextNorm = gq && hyp(gq);
+            if (gq && Number.isFinite(zq) && nextNorm < norm) {
                 p = q;
                 g = gq;
                 z = zq;
+                H = null;
+                norm = nextNorm;
                 mu /= 10;
             } else {
                 mu *= 10;
                 if (mu > 1e12 * (1 + s)) return null;
             }
         }
-        return accept(g, z) ? { p, g, z } : null;
+        return accept(norm, z) ? { p, g, z } : null;
     }
     // A few more Newton steps after acceptance, while |∇f| still drops: the acceptance test is
     // loose where |f| is large (an offset such as 10⁶ + x² + y²), and degenerate roots
     // converge only linearly.
     function polish({ p, g, z }) {
         for (let k = 0; k < POLISH; k++) {
-            const H = hessian(f, p);
+            const H = hessianAt(f, p[0], p[1], z);
             if (!H) break;
             const mu = 1e-12 * (1 + Math.max(Math.abs(H[0][0]), Math.abs(H[1][1]), Math.abs(H[0][1])));
             const delta = solve2(H[0][0] + mu, H[0][1], H[1][0], H[1][1] + mu, -g[0], -g[1]);
@@ -260,7 +269,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
             if (roots.some(near)) continue;
             const r = polish(found);
             if (!B.inside(r.p)) continue;
-            const H = hessian(f, r.p);
+            const H = hessianAt(f, r.p[0], r.p[1], r.z);
             if (!H) continue;
             // Not a root, only a flat stretch (see predictedDistance).
             if (!(predictedDistance(r.g, H) <= 1e-4 * B.diag)) continue;
@@ -301,7 +310,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
                 const q = k ? [p[0], 0] : [0, p[1]],
                     g = gradient(f, q),
                     zq = f(q[0], q[1]);
-                if (g && Number.isFinite(zq) && B.inside(q) && accept(g, zq)) {
+                if (g && Number.isFinite(zq) && B.inside(q) && accept(hyp(g), zq)) {
                     p = q;
                     z = zq;
                 }
@@ -427,12 +436,11 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         expired = timeLimit(budget),
         found = [];
     let complete = true;
-    function F(x, y, lambda) {
-        const gf = gradient(f, [x, y]),
-            gg = gradient(g, [x, y]),
-            r = g(x, y) - c;
+    function F(x, y, lambda, gf = gradient(f, [x, y]), gg = gradient(g, [x, y])) {
+        const constraintValue = g(x, y),
+            r = constraintValue - c;
         if (!gf || !gg || !Number.isFinite(r)) return null;
-        return { v: [gf[0] - lambda * gg[0], gf[1] - lambda * gg[1], r], gf, gg };
+        return { v: [gf[0] - lambda * gg[0], gf[1] - lambda * gg[1], r], gf, gg, constraintValue };
     }
     const size = (v) => Math.max(Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
     const accepted = (e) => size(e.v) <= 1e-10 * (1 + hyp(e.gf) + hyp(e.gg));
@@ -440,11 +448,11 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         const start = lagrangeAt(f, g, [x, y]);
         if (start.lambda === null) return null;
         let lambda = start.lambda,
-            e = F(x, y, lambda);
+            e = F(x, y, lambda, start.gradF, start.gradG);
         for (let it = 0; e && it < maxIter; it++) {
             if (accepted(e)) return { x, y, lambda, e };
             const Hf = hessian(f, [x, y]),
-                Hg = hessian(g, [x, y]);
+                Hg = hessianAt(g, x, y, e.constraintValue);
             if (!Hf || !Hg) return null;
             const J = [
                 [Hf[0][0] - lambda * Hg[0][0], Hf[0][1] - lambda * Hg[0][1], -e.gg[0]],
@@ -500,7 +508,7 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         if (found.some((q) => Math.hypot(q.x - r.x, q.y - r.y) <= 1e-4 * B.diag)) continue;
         const Hf = hessian(f, [r.x, r.y]),
-            Hg = hessian(g, [r.x, r.y]);
+            Hg = hessianAt(g, r.x, r.y, r.e.constraintValue);
         if (!Hf || !Hg) continue;
         const [gx, gy] = r.e.gg,
             Lxx = Hf[0][0] - r.lambda * Hg[0][0],
