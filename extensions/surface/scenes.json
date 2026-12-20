@@ -121,6 +121,16 @@
         "expression": "7xy/exp(x²+y²)",
         "x": "0.5",
         "y": "0.25"
+      },
+      "i18n": {
+        "nb": {
+          "description": "På [−2, 2]² er f(x,y) = 7xy/exp(x²+y²). I punktet (0,5; 0,25) er høyden omtrent 0,640 og gradienten omtrent (0,640; 2,241). Projiser gradienten på en enhetsvektor for å finne stigningen.",
+          "descriptionTemplate": "Undersøk nivåkurvene til f(x,y) = {expression}. Finn stigningen i en enhetsretning i punktet ({x}; {y}).",
+          "defaults": {
+            "x": "0,5",
+            "y": "0,25"
+          }
+        }
       }
     },
     "road": {
@@ -129,7 +139,16 @@
       "attrs": [
         "x"
       ],
-      "description": "The road y = 2 − x on the bowl lifts to z = 2(x − 1)² + 2. At (1, 1) the level circle is tangent to the road. The minimum distance is √2 km."
+      "description": "The road y = 2 − x on the bowl lifts to z = 2(x − 1)² + 2. At (1, 1) the level circle is tangent to the road. The minimum distance is √2 km.",
+      "readout": "Road  y = 2 − x    Distance = {distance} km    Squared distance = {squared} km²",
+      "tangent": "The circle touches the road.",
+      "i18n": {
+        "nb": {
+          "description": "Veien y = 2 − x får høyden z = 2(x − 1)² + 2 på skåla. I (1, 1) tangerer nivåsirkelen veien. Den minste avstanden er √2 km.",
+          "readout": "Vei  y = 2 − x    Avstand = {distance} km    Kvadrert avstand = {squared} km²",
+          "tangent": "Sirkelen tangerer veien."
+        }
+      }
     },
     "slope": {
       "module": "surface",
@@ -137,7 +156,12 @@
       "attrs": [
         "angle"
       ],
-      "description": "For z = sin(xy) at (2, −1), the profile along u is sin((2 + t cos θ)(−1 + t sin θ)). Its slope at t = 0 is cos(−2)(−cos θ + 2 sin θ)."
+      "description": "For z = sin(xy) at (2, −1), the profile along u is sin((2 + t cos θ)(−1 + t sin θ)). Its slope at t = 0 is cos(−2)(−cos θ + 2 sin θ).",
+      "i18n": {
+        "nb": {
+          "description": "For z = sin(xy) i punktet (2, −1) er profilen langs u gitt ved sin((2 + t cos θ)(−1 + t sin θ)). Stigningen ved t = 0 er cos(−2)(−cos θ + 2 sin θ)."
+        }
+      }
     },
     "saddle": {
       "module": "surface",
@@ -145,7 +169,13 @@
       "attrs": [
         "angle"
       ],
-      "description": "Through the saddle at the origin the profile is t² cos(2θ). It bends up at 0°, is flat at 45° and bends down at 90°."
+      "description": "Through the saddle at the origin the profile is t² cos(2θ). It bends up at 0°, is flat at 45° and bends down at 90°.",
+      "readout": "z(t) = t² cos(2θ)",
+      "i18n": {
+        "nb": {
+          "description": "Profilen gjennom sadelpunktet i origo er t² cos(2θ). Den krummer oppover ved 0°, er flat ved 45° og krummer nedover ved 90°."
+        }
+      }
     },
     "plane": {
       "module": "surface",
@@ -153,7 +183,14 @@
       "attrs": [
         "a"
       ],
-      "description": "On the hemisphere the diagonal has height √(9 − 2a²). At a = 2 the parameter slope is −4 and the unit slope is −2√2."
+      "description": "On the hemisphere the diagonal has height √(9 − 2a²). At a = 2 the parameter slope is −4 and the unit slope is −2√2.",
+      "readout": "Diagonal parameter slope ≈ {slope}    Unit slope ≈ {unit}",
+      "i18n": {
+        "nb": {
+          "description": "På halvkulen har diagonalen høyden √(9 − 2a²). Ved a = 2 er stigningen per parameterenhet −4 og stigningen per lengdeenhet −2√2.",
+          "readout": "Stigning per parameterenhet ≈ {slope}    Stigning per lengdeenhet ≈ {unit}"
+        }
+      }
     },
     "level": {
       "module": "surface",
@@ -161,7 +198,13 @@
       "attrs": [
         "c"
       ],
-      "description": "Intersect z = x² + y² with z = c. The radius is √c for c > 0 and the intersection is the origin for c = 0."
+      "description": "Intersect z = x² + y² with z = c. The radius is √c for c > 0 and the intersection is the origin for c = 0.",
+      "readout": "Radius = {radius}",
+      "i18n": {
+        "nb": {
+          "description": "Skjær z = x² + y² med planet z = c. For c > 0 får vi en sirkel med radius √c. For c = 0 er skjæringen origo."
+        }
+      }
     },
     "horizontal": {
       "module": "surface",

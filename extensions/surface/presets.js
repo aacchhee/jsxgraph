@@ -20,13 +20,9 @@ const scenes = {
         path: (x) => [x, 2 - x],
         level: ({ z }) => z,
         units: 'km²',
-        describe: ({ p, z, fmt }) =>
-            'Road  y = 2 − x    Distance = ' +
-            fmt(Math.sqrt(z)) +
-            ' km    Squared distance = ' +
-            fmt(z) +
-            ' km²' +
-            (p[0] === 1 ? '    The circle touches the road.' : '')
+        describe: ({ p, z, fmt }, text) =>
+            text.readout.replace('{distance}', fmt(Math.sqrt(z))).replace('{squared}', fmt(z)) +
+            (p[0] === 1 ? '    ' + text.tangent : '')
     },
     slope: {
         ...fixed,
@@ -51,7 +47,7 @@ const scenes = {
         slider: { ...angle, value: 0 },
         overlays: ['direction'],
         linked: 'profile',
-        describe: () => 'z(t) = t² cos(2θ)'
+        describe: (_, text) => text.readout
     },
     plane: {
         ...fixed,
@@ -74,11 +70,10 @@ const scenes = {
         linked: 'profile',
         profileRange: [-4, 3],
         overlays: ['plane', 'direction'],
-        describe: ({ gradient, fmt }) =>
-            'Diagonal parameter slope ≈ ' +
-            fmt(gradient[0] + gradient[1]) +
-            '    Unit slope ≈ ' +
-            fmt((gradient[0] + gradient[1]) / Math.SQRT2)
+        describe: ({ gradient, fmt }, text) => {
+            const slope = gradient[0] + gradient[1];
+            return text.readout.replace('{slope}', fmt(slope)).replace('{unit}', fmt(slope / Math.SQRT2));
+        }
     },
     level: {
         ...fixed,
@@ -88,7 +83,7 @@ const scenes = {
         slider: { ...slider, label: 'c', value: 1 },
         level: ({ parameter }) => parameter,
         levelPoint: (h) => (h === 0 ? [0, 0] : null),
-        describe: ({ parameter, fmt }) => 'Radius = ' + fmt(Math.sqrt(parameter))
+        describe: ({ parameter, fmt }, text) => text.readout.replace('{radius}', fmt(Math.sqrt(parameter)))
     },
     horizontal: {
         editable: false,
@@ -386,6 +381,11 @@ export function lessonOptions(name, attrs = {}) {
         return { kind: 'scene', options: spec };
     }
     const options = { ...(hasOwn(scenes, name) ? scenes[name] : undefined) };
+    if (options.describe) {
+        const lesson = data.scenes[name], describe = options.describe;
+        const text = labels ? { ...lesson, ...lesson.i18n?.[lang] } : lesson;
+        options.describe = (values) => describe(values, text);
+    }
     if (labels) {
         options.locale ??= lang;
         options.labels = { ...labels, ...options.labels };

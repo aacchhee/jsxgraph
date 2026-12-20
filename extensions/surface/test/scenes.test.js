@@ -4,7 +4,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { lessonOptions, sceneNames } from '../presets.js';
 import { normalizeSpec } from '../scene-spec.js';
 import { parse } from '../math.js';
-import { resolveOptions, createState, CONTROL_LABELS, EXAMPLES, NUMBER_ERROR } from '../state.js';
+import { resolveOptions, createState, formatter, CONTROL_LABELS, EXAMPLES, NUMBER_ERROR } from '../state.js';
 import data from '../scenes.json' with { type: 'json' };
 
 const here = (file) => new URL('../' + file, import.meta.url);
@@ -28,6 +28,26 @@ test('scene keys are the surface presets plus the time scenes', () => {
     for (const name of sceneNames) assert.equal(scenes[name].module, 'surface', name);
     assert.deepEqual(timeScenes.sort(), ['circuit', 'clock']);
     for (const name of ['plot3d', 'parametric', ...NEW_SCENES]) assert.ok(sceneNames.includes(name), name);
+});
+
+test('A9: Norwegian descriptions and live readouts cover the original explorer lessons', () => {
+    const describe = (name, lang, values) => {
+        const options = lessonOptions(name, { lang }).options;
+        return options.describe({ ...values, fmt: formatter(options).fmt });
+    };
+    const tangent = { p: [1, 1], z: 2 };
+    assert.equal(describe('road', 'nb', tangent),
+        'Vei  y = 2 − x    Avstand = 1,414 km    Kvadrert avstand = 2 km²    Sirkelen tangerer veien.');
+    assert.doesNotMatch(describe('road', 'nb', { p: [2, 0], z: 4 }), /tangerer/);
+    assert.match(describe('road', 'en', tangent), /Distance = 1\.414 km.*The circle touches the road\./);
+    assert.equal(describe('plane', 'nb', { gradient: [-2, -2] }),
+        'Stigning per parameterenhet ≈ −4    Stigning per lengdeenhet ≈ −2,828');
+    assert.equal(describe('level', 'nb', { parameter: 2 }), 'Radius = 1,414');
+    for (const name of ['explorer', 'road', 'slope', 'saddle', 'plane', 'level'])
+        assert.ok(scenes[name].i18n?.nb?.description, name);
+    const translated = scenes.explorer.i18n.nb;
+    for (const key of ['expression', 'x', 'y']) assert.ok(translated.descriptionTemplate.includes('{' + key + '}'));
+    assert.deepEqual(translated.defaults, { x: '0,5', y: '0,25' });
 });
 
 test('every attrs key is accepted by lessonOptions', () => {
