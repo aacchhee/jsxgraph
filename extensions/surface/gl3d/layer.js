@@ -109,6 +109,8 @@ export class GLLayer {
         this.renderScale = 1;
         this.motion = false;
         this.previewDepth = false;
+        this._fences = [];
+        this._settling = false;
         this.snapshotURL = null;
         this.destroyed = false;
         this.error = null;
@@ -270,11 +272,26 @@ export class GLLayer {
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
     setMotion(active, { overlayOnly = false } = {}) {
+        if (this.motion && (!active || overlayOnly)) {
+            // The newest draw may not even have been submitted yet. Check a
+            // draw two frames back, once, without waiting for the GL queue.
+            const gl = this.gl;
+            this._settling = this._fences.length === 3 && !gl.isContextLost() &&
+                gl.clientWaitSync(this._fences[0], 0, 0) === gl.TIMEOUT_EXPIRED;
+            this._clearFences();
+        }
         this.motion = active && !overlayOnly;
         this.previewDepth = active;
         this.renderScale = this.motion ? 0.5 : 1;
         this.pickScale = active ? 0.25 : 1;
         if (!active) this._previewDepth = null;
+    }
+
+    _clearFences() {
+        if (this.gl && !this.gl.isContextLost()) {
+            for (const sync of this._fences) this.gl.deleteSync(sync);
+        }
+        this._fences.length = 0;
     }
 
     /** Synchronous colour draw (no-op unless the mode is webgl2 or webgl1). */
@@ -291,6 +308,12 @@ export class GLLayer {
         if (this.canvas.height !== h) this.canvas.height = h;
         if (!(w > 0 && h > 0)) return;
         this.renderer.drawColor(this, this.matrix(state), w, h);
+        if (this.motion && this.caps.webgl2) {
+            const gl = this.gl;
+            if (this._fences.length === 3) gl.deleteSync(this._fences.shift());
+            const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (sync) this._fences.push(sync);
+        }
         this._rendered = cameraKey(state, this._dataVersion(false)) + '|' + w + 'x' + h;
         this._dirty = false;
     }
@@ -310,7 +333,9 @@ export class GLLayer {
         let buf = null;
         // readPixels waits for all previous GL work. At preview size the CPU twin
         // can classify the current frame without a fence or one-frame picking lag.
-        if (!this.previewDepth && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+        // A backlogged queue can also stall release. In that case rasterise
+        // the restored mesh at full size and cache it for this pose only.
+        if (!this.previewDepth && !this._settling && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));
             let raw = null;
@@ -430,6 +455,7 @@ export class GLLayer {
 
     _setMode(mode) {
         if (this.mode === mode) return;
+        this._settling = false;
         this.mode = mode;
         this._depth = this._previewDepth = null;
         syncDprTimer();
@@ -462,6 +488,7 @@ export class GLLayer {
     }
 
     _update() {
+        this._settling = false;
         if (this.destroyed || !this.live) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
@@ -629,6 +656,7 @@ export class GLLayer {
     _dropContext() {
         const gl = this.gl;
         if (!gl) return;
+        this._clearFences();
         this.canvas.removeEventListener('webglcontextlost', this._onLost);
         this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
         try {
@@ -646,6 +674,7 @@ export class GLLayer {
     _lost(e) {
         e.preventDefault();
         if (this.destroyed) return;
+        this._fences.length = 0;
         this.renderer = null;
         this._setMode('lost');
         this._emit('glcontextlost', [this]);

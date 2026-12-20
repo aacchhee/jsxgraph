@@ -43,6 +43,8 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
             }));
             el.setPointerCapture = () => {};
             const before = surface.mesh().indices.length;
+            // Exercise the ready-queue path deterministically even on SwiftShader.
+            gl.clientWaitSync = () => gl.CONDITION_SATISFIED;
             const play = action === 'play';
             if (play) h.play();
             else send('pointerdown', 40);
@@ -73,6 +75,53 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         assert.deepEqual(p.errors, []);
     });
 }
+
+test('a busy GL queue never blocks release and the next pose resumes GPU picking', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/scene.html');
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => current.handle.inspect().mode === 'webgl2');
+    const result = await p.evaluate(() => {
+        const h = current.handle, s = h.object('S'), layer = s.layer, gl = layer.gl;
+        const read = gl.readPixels.bind(gl), fence = gl.fenceSync.bind(gl), drop = gl.deleteSync.bind(gl);
+        const live = new Set(), waits = [];
+        let reads = 0, max = 0;
+        gl.readPixels = (...args) => { reads++; return read(...args); };
+        gl.fenceSync = (...args) => {
+            const sync = fence(...args);
+            live.add(sync);
+            max = Math.max(max, live.size);
+            return sync;
+        };
+        gl.deleteSync = (sync) => { live.delete(sync); drop(sync); };
+        gl.clientWaitSync = (sync, flags, timeout) => {
+            waits.push([flags, timeout]);
+            return gl.TIMEOUT_EXPIRED;
+        };
+        const full = s.mesh(), az = h.camera().azimuth;
+        layer.setMotion(true);
+        for (let i = 1; i <= 8; i++) h.setCamera({ azimuth: az + i * 0.02 });
+        layer.setMotion(false);
+        h.board.update();
+        const buf = layer.depth(), r = {
+            reads, waits, max, leaks: live.size, full: s.drawable.mesh() === full,
+            scale: buf.scale, source: buf.source, covered: buf.id.includes(s.drawable.id),
+            reused: buf === layer.depth()
+        };
+        h.setCamera({ azimuth: az });
+        r.next = layer.depth().source;
+        return r;
+    });
+    assert.equal(result.reads, 0);
+    assert.deepEqual(result.waits, [[0, 0]]);
+    assert.ok(result.max > 0 && result.max <= 3);
+    assert.equal(result.leaks, 0);
+    assert.ok(result.full && result.covered && result.reused);
+    assert.equal(result.scale, 1);
+    assert.equal(result.source, 'cpu');
+    assert.equal(result.next, 'gpu');
+    assert.deepEqual(p.errors, []);
+});
 
 test('changing the colour map during motion invalidates the matching mesh and depth together', async (t) => {
     if (skipUnlessPlaywright(t)) return;
@@ -120,6 +169,7 @@ test('animated explorer reuses contours and updates the 3D board once per grid',
     await p.waitForFunction(() => window.anim.inspect().mode === 'webgl2');
     const stats = await p.evaluate(async () => {
         const h = window.anim, l = h.view3d._glLayer;
+        l.gl.clientWaitSync = () => l.gl.CONDITION_SATISFIED;
         const next = () => new Promise(requestAnimationFrame);
         h.play();
         for (let i = 0; i < 5; i++) await next();
