@@ -101,7 +101,6 @@ export function unpackGPU(rgbaDepthId, rgbaUV, width, height, scale, key, { W, H
 // ------------------------------------------------------------------------------ rasterize
 
 // Vertex record: [cx, cy, cz, cw, u, v, zWorld] (clip space and attributes).
-const lerpV = (a, b, t) => a.map((x, k) => x + t * (b[k] - x));
 const PLANES = [
     (q) => q[2] + q[3], // near: ndc z ≥ −1
     (q) => q[3] - q[2], // far:  ndc z ≤ 1
@@ -110,26 +109,61 @@ const PLANES = [
     (q) => GUARD * q[3] - q[1],
     (q) => GUARD * q[3] + q[1]
 ];
-function clipPolygon(poly) {
+function insideAll(q) {
+    for (let i = 0; i < PLANES.length; i++) if (!(PLANES[i](q) >= 0)) return false;
+    return true;
+}
+
+// Alternate two lists of vertex references and reuse the intersection records
+// across triangles. A vertex may remain in the polygon across several planes.
+function clipPolygon(poly, out, intersections) {
+    let used = 0;
     for (const plane of PLANES) {
-        const out = [];
+        out.length = 0;
         for (let k = 0; k < poly.length; k++) {
             const A = poly[k],
                 B = poly[(k + 1) % poly.length],
                 da = plane(A),
                 db = plane(B);
             if (da >= 0) out.push(A);
-            if (da >= 0 !== db >= 0) out.push(lerpV(A, B, da / (da - db)));
+            if (da >= 0 !== db >= 0) {
+                const v = (intersections[used++] ||= []),
+                    t = da / (da - db);
+                for (let i = 0; i < A.length; i++) v[i] = A[i] + t * (B[i] - A[i]);
+                out.push(v);
+            }
         }
+        const swap = poly;
         poly = out;
+        out = swap;
         if (poly.length < 3) return poly;
     }
     return poly;
 }
-const insideAll = (q) => {
-    for (const plane of PLANES) if (!(plane(q) >= 0)) return false;
-    return true;
-};
+
+// Screen records are packed as x, y (in 1/256 px), window depth, 1/w, u/w, v/w, zWorld/w.
+const STRIDE = 7;
+function project(out, i, v, width, height) {
+    const iw = 1 / v[3];
+    out[i] = Math.round(((v[0] * iw + 1) / 2) * width * SUB);
+    out[i + 1] = Math.round(((1 - v[1] * iw) / 2) * height * SUB);
+    out[i + 2] = (v[2] * iw + 1) / 2;
+    out[i + 3] = iw;
+    out[i + 4] = v[4] * iw;
+    out[i + 5] = v[5] * iw;
+    out[i + 6] = v[6] * iw;
+}
+
+// E(p) = (b−a)×(p−a). Step by one whole pixel in either direction. A centre exactly
+// on the edge is inside only for an upward edge or one running right along the top.
+function setEdge(edge, sv, a, b, px, py) {
+    const dx = sv[b] - sv[a],
+        dy = sv[b + 1] - sv[a + 1];
+    edge.e0 = dx * (py - sv[a + 1]) - dy * (px - sv[a]);
+    edge.sx = -dy * SUB;
+    edge.sy = dx * SUB;
+    edge.bias = dy < 0 || (dy === 0 && dx > 0) ? 0 : 1;
+}
 
 /**
  * CPU twin of the GPU depth/id/uv passes. Triangles of each item are clipped to the near and
@@ -160,87 +194,97 @@ export function rasterize(items, matrix, W, H, scale, key) {
             I = item.indices,
             clip = item.clip || null,
             n = P.length / 3,
-            verts = new Array(n);
-        for (let k = 0; k < n; k++) {
+            // Each shared vertex is transformed and snapped once on the in-bounds path.
+            // Keep three extra records for the fan of a triangle crossing a clip plane.
+            base = n * STRIDE,
+            sv = new Float64Array(base + 3 * STRIDE),
+            status = new Uint8Array(n), // 0 invalid, 1 inside, 2 needs clipping
+            vertex = [],
+            E0 = {},
+            E1 = {},
+            E2 = {};
+        let clipping;
+
+        function transform(k, out) {
             const x = P[3 * k],
                 y = P[3 * k + 1],
                 z = P[3 * k + 2];
-            if (!Number.isFinite(x + y + z)) continue;
-            verts[k] = [
-                m[0] * x + m[4] * y + m[8] * z + m[12],
-                m[1] * x + m[5] * y + m[9] * z + m[13],
-                m[2] * x + m[6] * y + m[10] * z + m[14],
-                m[3] * x + m[7] * y + m[11] * z + m[15],
-                T ? T[2 * k] : NaN,
-                T ? T[2 * k + 1] : NaN,
-                z
-            ];
-        }
-        for (let t = 0; t + 2 < I.length; t += 3) {
-            const a = verts[I[t]],
-                b = verts[I[t + 1]],
-                c = verts[I[t + 2]];
-            if (!a || !b || !c) continue;
-            if (insideAll(a) && insideAll(b) && insideAll(c)) {
-                fill(a, b, c);
-                continue;
-            }
-            const poly = clipPolygon([a, b, c]);
-            for (let k = 1; k + 1 < poly.length; k++) fill(poly[0], poly[k], poly[k + 1]);
+            if (!Number.isFinite(x + y + z)) return null;
+            out[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
+            out[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+            out[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+            out[3] = m[3] * x + m[7] * y + m[11] * z + m[15];
+            out[4] = T ? T[2 * k] : NaN;
+            out[5] = T ? T[2 * k + 1] : NaN;
+            out[6] = z;
+            return out;
         }
 
-        function fill(A, B, C) {
-            // Screen position in 1/256 buffer px (y down), window depth, 1/w.
-            const sv = [A, B, C].map((q) => {
-                const iw = 1 / q[3];
-                return [
-                    Math.round(((q[0] * iw + 1) / 2) * width * SUB),
-                    Math.round(((1 - q[1] * iw) / 2) * height * SUB),
-                    (q[2] * iw + 1) / 2,
-                    iw,
-                    q[4] * iw,
-                    q[5] * iw,
-                    q[6] * iw
-                ];
-            });
-            let [p0, p1, p2] = sv;
-            let area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p1[1] - p0[1]) * (p2[0] - p0[0]);
+        for (let k = 0; k < n; k++) {
+            if (!transform(k, vertex)) continue;
+            if (insideAll(vertex)) {
+                status[k] = 1;
+                project(sv, k * STRIDE, vertex, width, height);
+            } else status[k] = 2;
+        }
+        for (let t = 0; t + 2 < I.length; t += 3) {
+            const a = I[t],
+                b = I[t + 1],
+                c = I[t + 2];
+            if (!status[a] || !status[b] || !status[c]) continue;
+            if (status[a] === 1 && status[b] === 1 && status[c] === 1) fill(a * STRIDE, b * STRIDE, c * STRIDE);
+            else fillClipped(a, b, c);
+        }
+
+        // Clip in homogeneous coordinates. Recreate just these vertices to avoid
+        // retaining a second copy of the whole mesh in clip space.
+        function fillClipped(a, b, c) {
+            clipping ||= { input: [], output: [], intersections: [], a: [], b: [], c: [] };
+            const { input, output, intersections } = clipping;
+            input.length = 3;
+            input[0] = transform(a, clipping.a);
+            input[1] = transform(b, clipping.b);
+            input[2] = transform(c, clipping.c);
+            const poly = clipPolygon(input, output, intersections);
+            if (poly.length < 3) return;
+            project(sv, base, poly[0], width, height);
+            let prev = base + STRIDE,
+                next = prev + STRIDE;
+            project(sv, prev, poly[1], width, height);
+            for (let k = 2; k < poly.length; k++) {
+                project(sv, next, poly[k], width, height);
+                fill(base, prev, next);
+                const swap = prev;
+                prev = next;
+                next = swap;
+            }
+        }
+
+        function fill(p0, p1, p2) {
+            let area = (sv[p1] - sv[p0]) * (sv[p2 + 1] - sv[p0 + 1]) - (sv[p1 + 1] - sv[p0 + 1]) * (sv[p2] - sv[p0]);
             if (area === 0 || !Number.isFinite(area)) return;
             if (area < 0) {
-                [p1, p2] = [p2, p1];
+                const swap = p1;
+                p1 = p2;
+                p2 = swap;
                 area = -area;
             }
-            const minX = Math.min(p0[0], p1[0], p2[0]),
-                maxX = Math.max(p0[0], p1[0], p2[0]),
-                minY = Math.min(p0[1], p1[1], p2[1]),
-                maxY = Math.max(p0[1], p1[1], p2[1]),
+            const minX = Math.min(sv[p0], sv[p1], sv[p2]),
+                maxX = Math.max(sv[p0], sv[p1], sv[p2]),
+                minY = Math.min(sv[p0 + 1], sv[p1 + 1], sv[p2 + 1]),
+                maxY = Math.max(sv[p0 + 1], sv[p1 + 1], sv[p2 + 1]),
                 i0 = Math.max(0, Math.ceil((minX - SUB / 2) / SUB)),
                 i1 = Math.min(width - 1, Math.floor((maxX - SUB / 2) / SUB)),
                 j0 = Math.max(0, Math.ceil((minY - SUB / 2) / SUB)),
                 j1 = Math.min(height - 1, Math.floor((maxY - SUB / 2) / SUB));
             if (i0 > i1 || j0 > j1) return;
-            // Edge e opposite vertex e: E_e(p) = (b−a)×(p−a) for the edge a→b; inside: all ≥ 0.
-            // Top-left rule: a pixel centre exactly on an edge counts only for edges that go up
-            // (dy < 0) or right along the top (dy = 0, dx > 0).
-            const edges = [
-                [p1, p2],
-                [p2, p0],
-                [p0, p1]
-            ].map(([q, r]) => {
-                const dx = r[0] - q[0],
-                    dy = r[1] - q[1],
-                    px = i0 * SUB + SUB / 2,
-                    py = j0 * SUB + SUB / 2;
-                return {
-                    e0: dx * (py - q[1]) - dy * (px - q[0]), // at (i0, j0)
-                    sx: -dy * SUB,
-                    sy: dx * SUB,
-                    bias: dy < 0 || (dy === 0 && dx > 0) ? 0 : 1
-                };
-            });
-            const [E0, E1, E2] = edges,
+            const px = i0 * SUB + SUB / 2,
+                py = j0 * SUB + SUB / 2,
                 inv = 1 / area,
                 id = item.id;
+            setEdge(E0, sv, p1, p2, px, py);
+            setEdge(E1, sv, p2, p0, px, py);
+            setEdge(E2, sv, p0, p1, px, py);
             for (let j = j0; j <= j1; j++) {
                 let w0 = E0.e0 + (j - j0) * E0.sy,
                     w1 = E1.e0 + (j - j0) * E1.sy,
@@ -250,12 +294,12 @@ export function rasterize(items, matrix, W, H, scale, key) {
                     const l0 = w0 * inv,
                         l1 = w1 * inv,
                         l2 = w2 * inv,
-                        zw = l0 * p0[2] + l1 * p1[2] + l2 * p2[2],
+                        zw = l0 * sv[p0 + 2] + l1 * sv[p1 + 2] + l2 * sv[p2 + 2],
                         k = j * width + i;
                     if (!(zw < zbuf[k])) continue;
-                    const q = l0 * p0[3] + l1 * p1[3] + l2 * p2[3];
+                    const q = l0 * sv[p0 + 3] + l1 * sv[p1 + 3] + l2 * sv[p2 + 3];
                     if (clip) {
-                        const z = (l0 * p0[6] + l1 * p1[6] + l2 * p2[6]) / q;
+                        const z = (l0 * sv[p0 + 6] + l1 * sv[p1 + 6] + l2 * sv[p2 + 6]) / q;
                         if (z < clip[0] || z > clip[1]) continue;
                     }
                     zbuf[k] = zw;
@@ -263,8 +307,8 @@ export function rasterize(items, matrix, W, H, scale, key) {
                     buf.id[k] = id;
                     if (withUV) {
                         if (T) {
-                            buf.u[k] = quantizeUnit16((l0 * p0[4] + l1 * p1[4] + l2 * p2[4]) / q);
-                            buf.v[k] = quantizeUnit16((l0 * p0[5] + l1 * p1[5] + l2 * p2[5]) / q);
+                            buf.u[k] = quantizeUnit16((l0 * sv[p0 + 4] + l1 * sv[p1 + 4] + l2 * sv[p2 + 4]) / q);
+                            buf.v[k] = quantizeUnit16((l0 * sv[p0 + 5] + l1 * sv[p1 + 5] + l2 * sv[p2 + 5]) / q);
                         } else buf.u[k] = buf.v[k] = NaN;
                     }
                 }
