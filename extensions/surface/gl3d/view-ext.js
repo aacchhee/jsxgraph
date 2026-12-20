@@ -179,11 +179,13 @@ function dataStamp(layer) {
  * layer's DepthBuffer. Cached per camera (View3D builds new matrix arrays on each update) and
  * per drawable data, so per-sample queries cost no more than the depth tests themselves.
  */
-export function viewContext(view) {
+export function viewContext(view, screenOnly = false) {
     const board = view.board,
         layer = layerOf(view),
         o = board.origin.scrCoords,
-        stamp = dataStamp(layer);
+        // An axis label needs just x, y and w. The drawn data can change
+        // the depth range, but it never changes these projection rows.
+        stamp = screenOnly ? null : dataStamp(layer);
     let c = view.__gl3dCtx;
     if (
         c &&
@@ -197,7 +199,7 @@ export function viewContext(view) {
         c.unitX === board.unitX &&
         c.unitY === board.unitY &&
         c.layer === layer &&
-        c.stamp === stamp
+        (screenOnly || c.stamp === stamp)
     )
         return c;
     const state = viewState(view),
@@ -213,7 +215,7 @@ export function viewContext(view) {
         unitX: board.unitX,
         unitY: board.unitY,
         layer,
-        stamp,
+        stamp: stamp ?? dataStamp(layer),
         state,
         m64,
         clipW: state.projection === 'central'

@@ -111,7 +111,7 @@ export function createBoxAxes(view, opts = {}) {
     // Memoised per query context (camera): edges and the screen side of the z edge.
     let memo = null;
     const state = () => {
-        const ctx = viewContext(view);
+        const ctx = viewContext(view, true);
         if (memo && memo.ctx === ctx && memo.bbox === JSON.stringify(view.bbox3D)) return memo.value;
         const e = axesEdges(view),
             zEdge = screenOf(ctx, [e.farX, e.nearY, (e.lo + e.hi) / 2]);
@@ -137,9 +137,8 @@ export function createBoxAxes(view, opts = {}) {
     // User coordinates of a world point moved by (dx, dy) px, kept LABEL_EDGE px inside the top
     // and bottom of the view: in a small view (a phone) the label under the near corner would
     // otherwise be cut off by the bottom edge.
-    const place = (p, off) => {
-        const ctx = viewContext(view),
-            s = screenOf(ctx, p()),
+    const place = (ctx, p, off) => {
+        const s = screenOf(ctx, p()),
             d = off(),
             y = s[1] + d[1];
         return userOf(ctx, s[0] + d[0], ctx.H > 4 * LABEL_EDGE ? Math.min(Math.max(y, LABEL_EDGE), ctx.H - LABEL_EDGE) : y);
@@ -147,8 +146,8 @@ export function createBoxAxes(view, opts = {}) {
     const text = (p, off, txt, style, extra = {}) => {
         let cache = null;
         const pos = () => {
-            const ctx = viewContext(view);
-            if (!cache || cache.ctx !== ctx || cache.tick !== board.__gl3dTick?.n) cache = { ctx, tick: board.__gl3dTick?.n, u: place(p, off) };
+            const ctx = viewContext(view, true);
+            if (!cache || cache.ctx !== ctx || cache.tick !== board.__gl3dTick?.n) cache = { ctx, tick: board.__gl3dTick?.n, u: place(ctx, p, off) };
             return cache.u;
         };
         const t = view.create('text', [() => pos()[0], () => pos()[1], txt], {
@@ -271,7 +270,7 @@ export function createBoxAxes(view, opts = {}) {
     edges.updateDataArray = function () {
         const e = state(),
             b = view.bbox3D,
-            ctx = viewContext(view),
+            ctx = viewContext(view, true),
             X = [],
             Y = [];
         const put = (p) => {

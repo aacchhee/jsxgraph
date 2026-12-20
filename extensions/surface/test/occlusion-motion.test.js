@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachRuns, computeRuns } from '../gl3d/occlusion.js';
+import { createBoxAxes } from '../gl3d/axes3d.js';
+import { viewContext } from '../gl3d/view-ext.js';
 
 // One world unit projects to one CSS pixel. Keep both scales low throughout to
 // distinguish a drag from an application choosing a smaller backing store.
@@ -14,6 +16,29 @@ function fixture() {
         bbox3D: [[0, 256], [0, 256], [-1, 1]]
     };
 }
+
+test('projecting the box axes reuses the camera without inspecting surface bounds at each label', () => {
+    let bounds = 0;
+    const view = fixture();
+    view._glLayer.dataBounds = () => { bounds++; return null; };
+    view.board.update = () => {};
+    view.create = (type, parents) => ({ parents });
+    const axes = createBoxAxes(view);
+    const initial = viewContext(view);
+    bounds = 0;
+    const xs = () => axes.labels.x.map((label) => label.parents[0]());
+    const before = xs();
+    axes.edges.updateDataArray();
+    assert.equal(bounds, 0);
+    view.matrix3D = view.matrix3D.map((row) => row.slice());
+    view.matrix3D[1][0] += 12;
+    assert.deepEqual(xs(), before.map((x) => x + 12));
+    assert.notEqual(viewContext(view), initial);
+    const previous = viewContext(view);
+    view._glLayer.motion = true;
+    xs();
+    assert.notEqual(viewContext(view), previous, 'depth still tracks drawable changes');
+});
 
 test('motion probes follow screen distance across dense vertices and restore all runs at the same camera', () => {
     const view = fixture(), samples = [];
