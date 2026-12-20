@@ -495,8 +495,8 @@ export function createContourMap(
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
     doc.addEventListener('pointercancel', release, { signal: ctrl.signal });
 
-    let contours = [],
-        labels = [],
+    const contours = [], labels = [];
+    let placements = [],
         levelLines = [],
         labelDigitsNow = 2,
         labelKey = '';
@@ -504,7 +504,7 @@ export function createContourMap(
     function relabel(force) {
         // Not while P or the handle is dragged: the labels would jump under the
         // pointer on every frame. release() places them once at the end.
-        if (!levelLines.length || (pointer && !force)) return;
+        if (!force && (!levelLines.length || pointer)) return;
         const avoid = {
             points: [model.p, place.handle],
             curves: [model.road, model.rim]
@@ -512,8 +512,6 @@ export function createContourMap(
         const key = JSON.stringify(avoid);
         if (!force && key === labelKey) return;
         labelKey = key;
-        if (labels.length) B.removeObject(labels);
-        labels = [];
         const [[a, b], [c, d]] = domain,
             w = b - a,
             h = d - c;
@@ -521,22 +519,28 @@ export function createContourMap(
             [a + w * 0.08, b - w * 0.08],
             [c + h * 0.08, d - h * 0.08]
         ];
-        for (const { level, point } of placeLabels(levelLines, inset, 0.16, [w, h], avoid))
-            labels.push(
-                text(B, point[0], point[1], fmt(level, labelDigitsNow), {
+        // load() already suspends updates. A point change outside load also
+        // needs a single full update for the static labels in their new positions.
+        const suspended = B.isSuspendedUpdate;
+        if (!suspended) B.suspendUpdate();
+        placements = placeLabels(levelLines, inset, 0.16, [w, h], avoid);
+        if (labels.length > placements.length) B.removeObject(labels.splice(placements.length));
+        while (labels.length < placements.length) {
+            const i = labels.length;
+            labels.push(text(B, () => placements[i].point[0], () => placements[i].point[1],
+                () => fmt(placements[i].level, labelDigitsNow), {
                     fontSize: 11,
                     layer: 8,
                     cssStyle: HALO + 'font-weight:600',
                     ...STATIC
-                })
-            );
+                }));
+        }
+        if (!suspended) B.unsuspendUpdate();
     }
-    function load(grid) {
+    function load(grid, preview = false) {
         const { lo, hi } = grid;
         B.suspendUpdate();
-        if (contours.length) B.removeObject(contours);
-        contours = [];
-        heatURL = heatDataURL(rasterHeat(grid));
+        heatURL = heatDataURL(rasterHeat(grid, preview ? 3 : 5));
         const levels = contourLevels(lo, hi),
             digits = labelDigits(contourStep(lo, hi));
         const lines = [];
@@ -544,14 +548,14 @@ export function createContourMap(
             const path = grid.contour(z);
             if (!path.some(Boolean)) continue;
             lines.push({ level: z, path });
-            contours.push(
-                tag(
-                    curve(B, () => path, '#14385c', 1.05, 0, { layer: 3, ...STATIC }),
-                    'contour'
-                )
-            );
         }
         levelLines = lines;
+        // Keep the native curves when only their sampled positions change.
+        if (contours.length > lines.length) B.removeObject(contours.splice(lines.length));
+        while (contours.length < lines.length) {
+            const i = contours.length;
+            contours.push(tag(curve(B, () => levelLines[i]?.path, '#14385c', 1.05, 0, { layer: 3, ...STATIC }), 'contour'));
+        }
         labelDigitsNow = digits;
         relabel(true);
         B.unsuspendUpdate();

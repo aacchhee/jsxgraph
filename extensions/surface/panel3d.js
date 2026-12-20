@@ -566,7 +566,7 @@ export function createSurfacePanel(
         start = null;
         rotate.flush();
         if (dragged && layer && !layer.destroyed && (layer.pickScale !== 1 || layer.renderScale !== 1)) {
-            layer.setMotion(false);
+            layer.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
             refresh();
         }
     }
@@ -600,8 +600,11 @@ export function createSurfacePanel(
         for (const line of lines.values()) line.setPath([]);
     }
 
-    function load(next) {
+    let animating = false;
+    function load(next, preview = false) {
         if (destroyed) return;
+        animating = preview;
+        if (!start?.drag) layer?.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
         // Old curves belong to the previous height scale (EM invariant 9): clear them first.
         clearPaths();
         grid = next;
@@ -615,9 +618,11 @@ export function createSurfacePanel(
             for (const line of onSurfaceLines) line.occlusion.on = surface;
         } else surface.setData([grid]);
         if (plane.el) plane.el.setAttribute({ visible: false });
-        board.unsuspendUpdate();
         board._change3DView = false;
-        board.fullUpdate();
+        // During playback overlay() follows immediately. Its single regular
+        // update projects the new height range and the matching overlays together.
+        if (preview) board.isSuspendedUpdate = false;
+        else board.unsuspendUpdate();
     }
 
     function overlay(next) {
@@ -673,19 +678,15 @@ export function createSurfacePanel(
     }
 
     // Fix f: while the map drags P, the 3D overlay classifies against a quarter-resolution
-    // depth buffer (one cheap readback when a GL drawable such as the tangent plane changes).
+    // CPU depth buffer. A stationary camera can reuse the full GPU buffer on release.
     // Release restores full precision with one regular update in the same task.
     let mapDrag = false;
     function dragging(on) {
         if (destroyed || !!on === mapDrag) return;
         mapDrag = !!on;
-        if (!layer || layer.destroyed) return;
-        if (mapDrag) {
-            if (!start?.drag) layer.pickScale = 0.25;
-        } else if (!start?.drag && layer.pickScale !== 1) {
-            layer.pickScale = 1;
-            refresh();
-        }
+        if (!layer || layer.destroyed || start?.drag || animating) return;
+        layer.setMotion(mapDrag, { overlayOnly: true });
+        if (!mapDrag) refresh();
     }
 
     function inspect() {

@@ -58,7 +58,9 @@ export function heatDataURL(raster) {
     const canvas = doc.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    // This detached canvas is only an encoder. Keep the pixels in system
+    // memory so toDataURL never has to wait on the WebGL command queue.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return '';
     ctx.putImageData(new ImageData(rgba, width, height), 0, 0);
     return canvas.toDataURL('image/png');

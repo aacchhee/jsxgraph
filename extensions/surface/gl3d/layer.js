@@ -108,13 +108,14 @@ export class GLLayer {
         /** Factor on the colour canvas' backing store (× min(2, devicePixelRatio)); 0.5 during drags. */
         this.renderScale = 1;
         this.motion = false;
+        this.previewDepth = false;
         this.snapshotURL = null;
         this.destroyed = false;
         this.error = null;
         this._ids = new Map();
         this._epoch = 0;
         this._dirty = true;
-        this._depth = null;
+        this._depth = this._previewDepth = null;
         this._visible = false;
         this._waiting = false;
         this._lastVisible = -Infinity;
@@ -268,10 +269,12 @@ export class GLLayer {
     }
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
-    setMotion(active) {
-        this.motion = active;
-        this.renderScale = active ? 0.5 : 1;
+    setMotion(active, { overlayOnly = false } = {}) {
+        this.motion = active && !overlayOnly;
+        this.previewDepth = active;
+        this.renderScale = this.motion ? 0.5 : 1;
         this.pickScale = active ? 0.25 : 1;
+        if (!active) this._previewDepth = null;
     }
 
     /** Synchronous colour draw (no-op unless the mode is webgl2 or webgl1). */
@@ -288,15 +291,18 @@ export class GLLayer {
         if (this.canvas.height !== h) this.canvas.height = h;
         if (!(w > 0 && h > 0)) return;
         this.renderer.drawColor(this, this.matrix(state), w, h);
-        this._rendered = this.key(state) + '|' + w + 'x' + h;
+        this._rendered = cameraKey(state, this._dataVersion(false)) + '|' + w + 'x' + h;
         this._dirty = false;
     }
 
     /** The depth/id/uv buffer for the current key (cached). */
     depth() {
         const state = this.viewState(),
-            key = this.key(state);
-        if (this._depth && this._depth.key === key) return this._depth;
+            key = this.key(state),
+            // Keep the stationary full-resolution buffer across an overlay drag.
+            // The key still invalidates it on camera, geometry and mode changes.
+            cache = this.previewDepth ? '_previewDepth' : '_depth';
+        if (this[cache]?.key === key) return this[cache];
         const m = this.matrix(state),
             scale = this.pickScale,
             W = state.W ?? this.board.canvasWidth,
@@ -304,7 +310,7 @@ export class GLLayer {
         let buf = null;
         // readPixels waits for all previous GL work. At preview size the CPU twin
         // can classify the current frame without a fence or one-frame picking lag.
-        if (!this.motion && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+        if (!this.previewDepth && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));
             let raw = null;
@@ -319,7 +325,7 @@ export class GLLayer {
             if (raw && !this.gl.isContextLost()) buf = unpackGPU(raw.rgbaDepthId, raw.rgbaUV, w, h, scale, key, { W, H });
         }
         if (!buf) buf = rasterize(this._cpuItems(), m, W, H, scale, key);
-        this._depth = buf;
+        this[cache] = buf;
         return buf;
     }
 
@@ -361,7 +367,7 @@ export class GLLayer {
         if (this.view._glLayer === this) delete this.view._glLayer;
         this.drawables = [];
         this._ids.clear();
-        this._depth = null;
+        this._depth = this._previewDepth = null;
         this.mode = 'released';
         resumeWaiting();
     }
@@ -391,11 +397,12 @@ export class GLLayer {
     _changed() {
         this._epoch++;
         this._dirty = true;
-        this._depth = null;
+        this._depth = this._previewDepth = null;
     }
 
-    _dataVersion() {
-        let s = this._epoch + '|' + (this.live && this.caps.highp && this.caps.readback ? 'g' : 'c') + this.pickScale;
+    _dataVersion(depth = true) {
+        let s = this._epoch + '|';
+        if (depth) s += (!this.previewDepth && this.live && this.caps.highp && this.caps.readback ? 'g' : 'c') + this.pickScale;
         for (const d of this.drawables) {
             s += ';' + d.id + ':' + d.version;
             if (isOccluder(d)) {
@@ -424,7 +431,7 @@ export class GLLayer {
     _setMode(mode) {
         if (this.mode === mode) return;
         this.mode = mode;
-        this._depth = null;
+        this._depth = this._previewDepth = null;
         syncDprTimer();
         this._emit('glmode', [mode, this]);
     }
@@ -458,7 +465,7 @@ export class GLLayer {
         if (this.destroyed || !this.live) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
-        if (this._dirty || this._rendered !== this.key() + '|' + w + 'x' + h) this.render();
+        if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
     }
 
     _intersect(entry) {

@@ -26,7 +26,7 @@ const icon = (name) =>
 // Analysis runs this long after the last formula, parameter or level change (not per frame).
 const ANALYSIS_DELAY = 150;
 // While a parameter plays the surface is sampled at most this fine (FEATURES §3.5).
-const PLAY_RESOLUTION = 64;
+const PLAY_RESOLUTION = 32;
 const SHARE_THROTTLE = 250;
 // The screen reader hears P, f(P) and the notes once they rest this long (A11Y-7).
 const ANNOUNCE_MS = 400;
@@ -291,11 +291,13 @@ export function mount(root, options = {}) {
         if (replotFrame) cancelAnimationFrame(replotFrame);
         replotFrame = 0;
         if (controller.signal.aborted) return;
-        lowRes = playing && (opts.resolution ?? 96) > PLAY_RESOLUTION;
-        const result = S.replot(state, opts, { resolution: lowRes ? PLAY_RESOLUTION : undefined });
+        lowRes = playing;
+        const result = S.replot(state, opts, {
+            resolution: lowRes ? Math.min(opts.resolution ?? 96, PLAY_RESOLUTION) : undefined
+        });
         commit(result.state);
         if (!result.ok) return;
-        load();
+        load(lowRes);
         render();
     }
 
@@ -379,11 +381,11 @@ export function mount(root, options = {}) {
         render();
         shareChanged();
     }
-    function load() {
+    function load(preview = false) {
         $('.sx-scale span:nth-child(2)').textContent = fmt(state.grid.lo);
         $('.sx-scale span:last-child').textContent = fmt(state.grid.hi);
-        panel.load(state.grid);
-        map.load?.(state.grid);
+        panel.load(state.grid, preview);
+        map.load?.(state.grid, preview);
     }
     function plot(source, { quiet = false } = {}) {
         const fp = paramError ? { error: paramError } : S.formulaParameters(opts, source, declared.params);

@@ -84,3 +84,89 @@ test('hidden rear planes do not construct a shaded polyhedron per wall', async (
     }));
     assert.deepEqual(planes, Array(3).fill([false, false, false]));
 });
+
+test('animated explorer reuses contours and updates the 3D board once per grid', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html');
+    t.after(() => p.context().close());
+    await p.evaluate(() => {
+        figure.destroy();
+        window.anim = window.SurfaceExplorer.mount('#figure', {
+            expression: 'a*x*y', point: [0.5, 0.5],
+            params: [{ name: 'a', min: 1, max: 1.1, step: 0.01, animate: { mode: 'bounce', period: 4 } }]
+        });
+    });
+    await p.waitForFunction(() => window.anim.inspect().mode === 'webgl2');
+    const stats = await p.evaluate(async () => {
+        const h = window.anim, l = h.view3d._glLayer;
+        const next = () => new Promise(requestAnimationFrame);
+        h.play();
+        for (let i = 0; i < 5; i++) await next();
+        const path = document.querySelector('.sx-map [data-sx=contour]');
+        const labels = [...document.querySelectorAll('.sx-map svg text')];
+        const encode = HTMLCanvasElement.prototype.toDataURL;
+        const heat = [];
+        HTMLCanvasElement.prototype.toDataURL = function (...args) {
+            const ctx = this.getContext('2d');
+            if (ctx) heat.push(ctx.getContextAttributes().willReadFrequently);
+            return encode.apply(this, args);
+        };
+        const before = h.inspect().point.xyz[2];
+        let updates = 0;
+        h.board3d.on('update', () => updates++);
+        const times = [];
+        for (let i = 0; i < 8; i++) {
+            const t = performance.now();
+            await next();
+            times.push(Math.round(performance.now() - t));
+        }
+        const r = { heat, labels: labels.every((el) => el.isConnected), times, updates, source: l.depth().source, before, after: h.inspect().point.xyz[2], reused: !!path?.isConnected };
+        HTMLCanvasElement.prototype.toDataURL = encode;
+        h.pause();
+        return r;
+    });
+    t.diagnostic(JSON.stringify(stats));
+    assert.notEqual(stats.before, stats.after);
+    assert.equal(stats.source, 'cpu');
+    assert.equal(stats.updates, 8);
+    assert.ok(stats.reused);
+    assert.deepEqual(stats.heat, Array(8).fill(true));
+    assert.ok(stats.labels, 'reuse the native map labels');
+    await p.waitForFunction(() => window.anim.view3d._glLayer.depth().source === 'gpu');
+    assert.deepEqual(p.errors, []);
+});
+
+test('a stationary camera reuses its depth through a map drag and invalidates on orbit', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html');
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => figure.inspect().mode === 'webgl2');
+    const result = await p.evaluate(async () => {
+        const layer = figure.view3d._glLayer, before = layer.depth(),
+            el = document.querySelector('.sx-map'), rect = el.getBoundingClientRect(),
+            read = layer.gl.readPixels.bind(layer.gl);
+        let reads = 0;
+        layer.gl.readPixels = (...args) => {
+            reads++;
+            return read(...args);
+        };
+        const send = (type, x) => el.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, pointerId: 1, isPrimary: true,
+            clientX: rect.left + x * rect.width, clientY: rect.top + 0.45 * rect.height
+        }));
+        send('pointerdown', 0.4);
+        send('pointermove', 0.55);
+        await new Promise(requestAnimationFrame);
+        const moving = layer.depth().key;
+        send('pointerup', 0.6);
+        const after = layer.depth();
+        const mapReads = reads;
+        figure.camera({ azimuth: 1 });
+        return { mapReads, moving, before: before.key, restored: after === before, fresh: layer.depth() !== before };
+    });
+    assert.equal(result.mapReads, 0);
+    assert.equal(result.restored, true);
+    assert.notEqual(result.moving, result.before);
+    assert.equal(result.fresh, true);
+    assert.deepEqual(p.errors, []);
+});
