@@ -1,7 +1,7 @@
 // gl3d/contour.js (C3): marching triangles chained into polylines.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contourLines, toNaNSeparated, niceStep, levelsFor } from '../gl3d/contour.js';
+import { contourLines, contourLinesForLevels, toNaNSeparated, niceStep, levelsFor } from '../gl3d/contour.js';
 
 // A math.sample-style grid as a Float64 mesh: (n+1)² vertices row by row, two triangles per
 // cell (p, p+1, p+n+1) and (p+1, p+n+2, p+n+1). `keep(i, j, k)` can drop triangles.
@@ -154,6 +154,17 @@ test('floor copies: z option, parameters unchanged', () => {
         assert.equal(p[2], -3);
         assert.deepEqual([p[0], p[1], p[3], p[4]], [top[0].points[i][0], top[0].points[i][1], top[0].points[i][3], top[0].points[i][4]]);
     });
+});
+
+test('batched contours preserve level order and skip triangles with non-finite heights', () => {
+    const mesh = {
+            positions: new Float64Array([0, 0, -1, 1, 0, 0, 0, 1, 1, 1, 1, NaN]),
+            indices: new Uint16Array([0, 1, 2, 1, 3, 2])
+        },
+        levels = [0.5, NaN, 0, Infinity, -0, 0.5, -1, 1, -2],
+        lines = contourLinesForLevels(mesh, levels);
+    assert.deepEqual(lines, levels.map((level) => contourLines(mesh, level)));
+    assert.notEqual(lines[0][0].points[0], lines[5][0].points[0]);
 });
 
 test('parametric meshes: de-normalised (u, v) and loops joined across the parameter seam', () => {

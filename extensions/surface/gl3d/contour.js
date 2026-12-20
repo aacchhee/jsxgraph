@@ -18,8 +18,76 @@
  *   surface parameters (de-normalised; x, y for graphs); closed loops repeat point 0 at the end.
  */
 export function contourLines(mesh, level, { z = null } = {}) {
+    if (!Number.isFinite(level)) return [];
+    const { positions: P, indices: I } = mesh,
+        builder = contourBuilder(mesh, level, z);
+    for (let t = 0; t + 2 < I.length; t += 3) {
+        const a = I[t],
+            b = I[t + 1],
+            c = I[t + 2],
+            za = P[3 * a + 2],
+            zb = P[3 * b + 2],
+            zc = P[3 * c + 2];
+        if (!(Number.isFinite(za) && Number.isFinite(zb) && Number.isFinite(zc))) continue;
+        const A = za >= level,
+            B = zb >= level,
+            C = zc >= level;
+        if (A === B && B === C) continue;
+        builder.add(a, b, c, A, B, C);
+    }
+    return builder.lines();
+}
+
+/** Traces multiple levels in one pass through the triangles, returning line arrays in input order. */
+export function contourLinesForLevels(mesh, levels) {
+    if (levels.length === 1) return [contourLines(mesh, levels[0])];
+    const result = Array.from(levels, () => []),
+        ordered = [];
+    for (let i = 0; i < levels.length; i++) {
+        const level = levels[i];
+        if (Number.isFinite(level)) ordered.push({ level, i, builder: contourBuilder(mesh, level, null) });
+    }
+    if (!ordered.length) return result;
+    ordered.sort((a, b) => a.level - b.level);
+
+    const { positions: P, indices: I } = mesh,
+        bands = new Int32Array(P.length / 3);
+    // Each vertex records the number of levels at or below its height. The triangles
+    // can then select exactly the levels they cross without testing them one by one.
+    for (let i = 0; i < bands.length; i++) {
+        const height = P[3 * i + 2];
+        if (!Number.isFinite(height)) {
+            bands[i] = -1;
+            continue;
+        }
+        let lo = 0,
+            hi = ordered.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            if (ordered[mid].level <= height) lo = mid + 1;
+            else hi = mid;
+        }
+        bands[i] = lo;
+    }
+    for (let t = 0; t + 2 < I.length; t += 3) {
+        const a = I[t],
+            b = I[t + 1],
+            c = I[t + 2],
+            A = bands[a],
+            B = bands[b],
+            C = bands[c];
+        if (A === B && B === C) continue;
+        const first = Math.min(A, B, C);
+        if (!(first >= 0)) continue;
+        const end = Math.max(A, B, C);
+        for (let k = first; k < end; k++) ordered[k].builder.add(a, b, c, A > k, B > k, C > k);
+    }
+    for (const { i, builder } of ordered) result[i] = builder.lines();
+    return result;
+}
+
+function contourBuilder(mesh, level, z) {
     const P = mesh.positions,
-        I = mesh.indices,
         T = mesh.params,
         graph = mesh.kind === 'graph' || !T,
         [u0, u1] = mesh.uRange || [0, 1],
@@ -30,7 +98,6 @@ export function contourLines(mesh, level, { z = null } = {}) {
         points = [],
         segA = [],
         segB = []; // segment s joins crossings segA[s] and segB[s]
-    if (!Number.isFinite(level)) return [];
 
     function crossing(i, j) {
         if (i > j) [i, j] = [j, i];
@@ -50,27 +117,17 @@ export function contourLines(mesh, level, { z = null } = {}) {
         return k;
     }
 
-    for (let t = 0; t + 2 < I.length; t += 3) {
-        const a = I[t],
-            b = I[t + 1],
-            c = I[t + 2],
-            za = P[3 * a + 2],
-            zb = P[3 * b + 2],
-            zc = P[3 * c + 2];
-        if (!(Number.isFinite(za) && Number.isFinite(zb) && Number.isFinite(zc))) continue;
-        const A = za >= level,
-            B = zb >= level,
-            C = zc >= level;
-        if (A === B && B === C) continue;
+    function add(a, b, c, A, B, C) {
         // Exactly two edges cross; keep the triangle's edge order (ab, bc, ca).
-        const ends = [];
-        if (A !== B) ends.push(crossing(a, b));
-        if (B !== C) ends.push(crossing(b, c));
-        if (C !== A) ends.push(crossing(c, a));
-        segA.push(ends[0]);
-        segB.push(ends[1]);
+        if (A !== B) {
+            segA.push(crossing(a, b));
+            segB.push(B !== C ? crossing(b, c) : crossing(c, a));
+        } else {
+            segA.push(crossing(b, c));
+            segB.push(crossing(c, a));
+        }
     }
-    return chain(points, segA, segB);
+    return { add, lines: () => chain(points, segA, segB) };
 }
 
 // Chains segments that share crossing indices into polylines. Open chains start at

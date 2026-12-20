@@ -5,14 +5,14 @@
 //       colorMap: 'ramp'|null, strokeColor: '#14385c', strokeWidth: 1.2, occlusion: true, halo, tag})
 //
 // levels: a count (contour.levelsFor over the surface's clip range, else its mesh zRange), an
-// array, or (lo, hi) => array. The points come from contourLines(surface.mesh(), level) and are
+// array, or (lo, hi) => array. The points come from contourLinesForLevels(surface.mesh(), levels) and are
 // recomputed when the surface `version`, the levels or the box floor change.
 // Occlusion: surface curves use the uv test against their own surface (entries are
 // [x,y,z,u,v]); floor copies (z = bbox3D[2][0]) use the depth test.
 // colorMap 'ramp' colours each level with the surface ramp over its colour range; on the
 // surface the ramp colour is darkened (×0.55) so the line stays visible on the ramp-coloured
 // surface. colorMap null (or any non-'ramp' value) uses strokeColor.
-import { contourLines, levelsFor } from './contour.js';
+import { contourLinesForLevels, levelsFor } from './contour.js';
 import { rampColor } from './colors.js';
 import { batchCurves, normalizeOcclusion } from './occlusion.js';
 import { ensureOptions, defineElement, construct3D, isGLSurface } from './view-ext.js';
@@ -91,16 +91,16 @@ export function registerContour(JXG) {
             const levels =
                 Number.isFinite(r.z[0]) && Number.isFinite(r.z[1]) ? levelsFor(r.z[0], r.z[1], spec ?? 12) : [];
             const mesh = s.mesh(),
+                linesByLevel = contourLinesForLevels(mesh, levels),
                 surfacePaths = [],
                 floorPaths = [],
                 colors = [];
-            for (const level of levels) {
-                const lines = contourLines(mesh, level),
-                    sp = [],
+            for (let i = 0; i < levels.length; i++) {
+                const sp = [],
                     fp = [];
-                for (const line of lines) {
+                for (const line of linesByLevel[i]) {
                     for (const p of line.points) {
-                        sp.push([p[0], p[1], p[2], p[3], p[4]]);
+                        sp.push(p);
                         fp.push([p[0], p[1], floor]);
                     }
                     sp.push(null);
@@ -108,7 +108,7 @@ export function registerContour(JXG) {
                 }
                 surfacePaths.push(sp);
                 floorPaths.push(fp);
-                const t = (level - r.color[0]) / (r.color[1] - r.color[0]);
+                const t = (levels[i] - r.color[0]) / (r.color[1] - r.color[0]);
                 colors.push(rampColor(Number.isFinite(t) ? t : 0));
             }
             this.levels = levels;
