@@ -534,20 +534,24 @@ export function createSurfacePanel(
         view.setView(v.az, v.el);
     });
     const own = !camera.trackball;
-    touchOrbit(el, view, signal, end);
+    touchOrbit(el, view, signal, () => {
+        if (start?.touch) end();
+    });
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
+    // Mouse, touch and pen may each have a primary pointer at the same time.
+    const ownsPointer = (e) => start && start.id === e.pointerId;
     listen('pointerdown', (e) => {
         // touchOrbit ends one-finger rotation on a pinch, restoring its scales (EXPL-6).
-        if (!e.isPrimary) return;
+        if (!e.isPrimary || (start && !ownsPointer(e))) return;
         if (e.button !== 0) {
             if (start) end();
             return;
         }
         if (own) el.setPointerCapture?.(e.pointerId);
-        start = { x: e.clientX, y: e.clientY, ...current() };
+        start = { id: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, ...current() };
     });
     listen('pointermove', (e) => {
-        if (!start || !e.isPrimary) return;
+        if (!ownsPointer(e) || !e.isPrimary) return;
         const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
         if (Math.hypot(dx, dy) > TAP && !start.drag) {
@@ -570,12 +574,13 @@ export function createSurfacePanel(
             refresh();
         }
     }
-    listen('pointercancel', () => {
+    listen('pointercancel', (e) => {
+        if (!ownsPointer(e)) return;
         board._change3DView = false;
         end();
     });
     listen('pointerup', (e) => {
-        if (!e.isPrimary) return;
+        if (!ownsPointer(e) || !e.isPrimary) return;
         const tap =
             start &&
             !start.drag &&
@@ -604,7 +609,7 @@ export function createSurfacePanel(
     function load(next, preview = false) {
         if (destroyed) return;
         animating = preview;
-        if (!start?.drag) layer?.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
+        if (!own || !start?.drag) layer?.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
         // Old curves belong to the previous height scale (EM invariant 9): clear them first.
         clearPaths();
         grid = next;
@@ -617,7 +622,9 @@ export function createSurfacePanel(
             P.visProp.occlusion.on = surface;
             for (const line of onSurfaceLines) line.occlusion.on = surface;
         } else surface.setData([grid]);
-        if (plane.el) plane.el.setAttribute({ visible: false });
+        // A preview has no intermediate redraw. Leave the plane in place
+        // until overlay supplies its new corners and visibility together.
+        if (plane.el && !preview) plane.el.setAttribute({ visible: false });
         board._change3DView = false;
         // During playback overlay() follows immediately. Its single regular
         // update projects the new height range and the matching overlays together.
@@ -634,11 +641,12 @@ export function createSurfacePanel(
         // change needs one regular update only: a full one every drag frame cost about 4 ms (fix f).
         const nextMarks = data.marks?.length ? data.marks : NO_MARKS,
             restyle = nextMarks !== marks;
-        const creating =
+        const suspend =
             data.lines.some((l) => LINE_KEYS.includes(l.key) && !lines.has(l.key)) ||
             (!!data.plane && !plane.el) ||
+            (plane.el && plane.el.visProp.visible !== !!data.plane) ||
             (restyle && !!surface);
-        if (creating) board.suspendUpdate();
+        if (suspend) board.suspendUpdate();
         if (restyle && surface) {
             marks = nextMarks;
             marks.forEach((m, i) => {
@@ -669,7 +677,7 @@ export function createSurfacePanel(
             if (plane.el.visProp.visible !== !!plane.corners) plane.el.setAttribute({ visible: !!plane.corners });
             if (plane.corners) plane.el.setData([corner(0), corner(1), corner(2), [0, 1], [0, 1]]);
         }
-        if (creating) board.unsuspendUpdate();
+        if (suspend) board.unsuspendUpdate();
         else refresh();
     }
 
@@ -684,7 +692,7 @@ export function createSurfacePanel(
     function dragging(on) {
         if (destroyed || !!on === mapDrag) return;
         mapDrag = !!on;
-        if (!layer || layer.destroyed || start?.drag || animating) return;
+        if (!layer || layer.destroyed || (own && start?.drag) || animating) return;
         layer.setMotion(mapDrag, { overlayOnly: true });
         if (!mapDrag) refresh();
     }

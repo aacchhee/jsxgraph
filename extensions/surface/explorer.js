@@ -225,15 +225,16 @@ export function mount(root, options = {}) {
     // The author's parameters, validated once; automatic ones join per formula (autoParams).
     const declared = normalizeParams(opts.params, { parse });
     const paramError = declared.ok ? '' : declared.errors[0].path + ': ' + declared.errors[0].message;
-    // Live values behind the parser's getters. A ParamSet is rebuilt when the set of names
-    // changes; the getters read this map, so closures of older formulas stay valid.
+    // Keep the controls' latest values separate from the sample on screen. A rejected
+    // parameter must leave the old surface, its overlays and its picks in agreement.
     const values = new Map(),
         getters = {};
-    const getter = (name) => (getters[name] ??= () => values.get(name) ?? NaN);
+    let sampled = new Map();
+    const getter = (name) => (getters[name] ??= () => sampled.get(name) ?? NaN);
     let params = null,
         paramUI = null,
         unsubscribe = null,
-        playing = false,
+        previewing = false,
         lowRes = false,
         idleTimer = 0;
     const paramHost = $('.sx-param-host');
@@ -247,7 +248,16 @@ export function mount(root, options = {}) {
         params = createParams(defs.map((d) => ({ ...d, value: values.has(d.name) ? values.get(d.name) : d.value })));
         for (const [k, v] of Object.entries(params.values())) values.set(k, v);
         unsubscribe = params.subscribe(onParams);
-        paramUI = createParamControls(paramHost, params, { tr, fmt, signal: controller.signal });
+        paramUI = createParamControls(paramHost, params, {
+            tr, fmt, signal: controller.signal,
+            onPause(source) {
+                if (!previewing || controller.signal.aborted) return;
+                // The first slider input may leave the value unchanged, so even
+                // without a parameter notification it must have an idle restore.
+                if (source === 'input') settleLater();
+                else settle();
+            }
+        });
         // The constraint slider stays last.
         if (levelUI) paramHost.append(levelUI);
     }
@@ -270,18 +280,24 @@ export function mount(root, options = {}) {
     }
     function onParams(names, source) {
         for (const name of names) values.set(name, params.get(name));
-        if (source === 'play') playing = true;
-        else if (!paramUI?.playing()) playing = false;
+        previewing = source === 'play' || source === 'input' || !!paramUI?.playing();
         replotLater();
-        clearTimeout(idleTimer);
-        // Full resolution and a fresh analysis once the values rest (pause, end of a slider drag).
-        idleTimer = setTimeout(() => {
-            if (paramUI?.playing()) return;
-            playing = false;
-            if (lowRes) replotNow();
-            analyzeSoon(0);
-        }, ANALYSIS_DELAY);
+        if (!paramUI?.playing()) settleLater();
         shareChanged(true);
+    }
+    function settleLater() {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(settle, ANALYSIS_DELAY);
+    }
+    function settle() {
+        if (controller.signal.aborted || paramUI?.playing()) return;
+        clearTimeout(idleTimer);
+        // A narrow finite domain can disappear from the preview grid. Retry
+        // the final value even when no preview frame was successfully loaded.
+        const restore = previewing || lowRes || replotFrame;
+        previewing = false;
+        if (restore) replotNow();
+        analyzeSoon(0);
     }
     let replotFrame = 0;
     function replotLater() {
@@ -291,12 +307,21 @@ export function mount(root, options = {}) {
         if (replotFrame) cancelAnimationFrame(replotFrame);
         replotFrame = 0;
         if (controller.signal.aborted) return;
-        lowRes = playing;
+        const previous = sampled;
+        sampled = new Map(values);
         const result = S.replot(state, opts, {
-            resolution: lowRes ? Math.min(opts.resolution ?? 96, PLAY_RESOLUTION) : undefined
+            resolution: previewing ? Math.min(opts.resolution ?? 96, PLAY_RESOLUTION) : undefined
         });
         commit(result.state);
-        if (!result.ok) return;
+        if (!result.ok) {
+            sampled = previous;
+            if (previewing || !lowRes) return;
+            // The last valid frame may itself be a preview. Restore full detail
+            // from its values, keeping the error for the rejected controls.
+            const restored = S.replot(state, opts);
+            if (restored.ok) state = { ...restored.state, error: state.error };
+        }
+        lowRes = previewing;
         load(lowRes);
         render();
     }
@@ -349,7 +374,7 @@ export function mount(root, options = {}) {
     // Computes the results the switched-on overlays need and the surface does not have yet.
     function analyze() {
         clearTimeout(analysisTimer);
-        if (controller.signal.aborted || !state.grid || playing) return;
+        if (controller.signal.aborted || !state.grid || previewing) return;
         const part = {},
             has = (k) => state.overlays.has(k);
         if (has('critical') && !state.analysis.critical) part.critical = criticalPoints(state.f, domain);
@@ -395,11 +420,20 @@ export function mount(root, options = {}) {
         }
         for (const d of fp.defs) if (!values.has(d.name)) values.set(d.name, d.value);
         const parameters = fp.defs.length ? Object.fromEntries(fp.defs.map((d) => [d.name, getter(d.name)])) : null;
+        const previous = sampled;
+        sampled = new Map(values);
         const result = S.applyFormula(state, opts, source, { parameters });
         if (!result.ok) {
+            sampled = previous;
             commit(result.state);
             return false;
         }
+        // The new formula is already fully sampled. Retire any queued update
+        // for the old one before replacing its controls (which can call onPause).
+        if (replotFrame) cancelAnimationFrame(replotFrame);
+        replotFrame = 0;
+        clearTimeout(idleTimer);
+        previewing = lowRes = false;
         // The error line is written after render, as before (lost point text).
         state = result.state;
         ensureParams(fp.defs);
@@ -437,7 +471,7 @@ export function mount(root, options = {}) {
         announceTimer = 0;
         const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
         if (announced === null) announced = text;
-        if (playing || mapPressed || text === announced) return;
+        if (previewing || mapPressed || text === announced) return;
         announceTimer = setTimeout(() => {
             announceTimer = 0;
             if (controller.signal.aborted) return;
@@ -570,7 +604,7 @@ export function mount(root, options = {}) {
     // parameter plays.
     function shareChanged(throttled = false) {
         if (applying || !shareListeners.size || controller.signal.aborted) return;
-        if (throttled && playing) {
+        if (throttled && paramUI?.playing()) {
             const wait = SHARE_THROTTLE - (performance.now() - shareLast);
             if (wait > 0) {
                 if (!shareTimer)

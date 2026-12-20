@@ -413,15 +413,21 @@ export function createContourMap(
         // point leaves the model unchanged. Restore the point under the glyphs.
         if (ok === false || (model.p && (P.X() !== model.p[0] || P.Y() !== model.p[1]))) render();
     });
-    const turnLater = batched((e) => {
+    function handleAngle() {
         const p = model.p;
-        if (!p) return;
-        if (e) handle.coords.setCoordinates(JXG.COORDS_BY_SCREEN, B.getMousePosition(e));
         const s = pointer?.control === 'handle' ? pointer.side : place.side;
-        turn((Math.atan2((handle.Y() - p[1]) * s, (handle.X() - p[0]) * s) * 180) / Math.PI);
+        return (Math.atan2((handle.Y() - p[1]) * s, (handle.X() - p[0]) * s) * 180) / Math.PI;
+    }
+    const turnLater = batched((e, angle) => {
+        if (!model.p) return;
+        if (e) handle.coords.setCoordinates(JXG.COORDS_BY_SCREEN, B.getMousePosition(e));
+        turn(angle ?? handleAngle());
     });
     P.on('drag', () => selectLater(null, clampPoint()));
-    handle.on('drag', () => turnLater());
+    // A queued replot can move the handle back before the next frame.
+    handle.on('drag', () => {
+        if (model.p) turnLater(null, handleAngle());
+    });
     function follow(e) {
         if (pointer.control === 'P') selectLater(e);
         else turnLater(e);
