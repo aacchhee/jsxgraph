@@ -145,7 +145,7 @@ export function mountTimeLesson(root, name, attrs = {}) {
         for (const g of plots) g.b.update();
         const values = plots.map((_, i) => (clock ? signal(i) : xy(i, value('t'))[1]));
         live.value =
-            (clock ? tr('Signals') : '(V, I)') + ' = (' + values.map(fixed).join(', ') + ')';
+            (clock ? tr('Signals') : '(V, I)') + ' = (' + values.map(fixed).join(lang === 'nb' ? '; ' : ', ') + ')';
     }
     draw();
     return {

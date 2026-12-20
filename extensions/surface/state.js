@@ -121,7 +121,8 @@ export function formatter({ locale = 'en', precision = 3 } = {}) {
             useGrouping: false
         });
     };
-    const pair = (v) => '(' + v.map((n) => fmt(n)).join(', ') + ')';
+    const separator = fmt(0.5, 1).includes(',') ? '; ' : ', ';
+    const pair = (v) => '(' + v.map((n) => fmt(n)).join(separator) + ')';
     // Exactly k decimals (the λ readout: 0.500).
     const fixed = (n, k = precision) =>
         Number.isFinite(n)

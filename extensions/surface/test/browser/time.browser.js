@@ -172,10 +172,10 @@ test('lang: Norwegian titles, readout and numbers; boards named by their titles'
     assert.deepEqual(nb.clock.titles, ['Signal · t', 'Forskjøvet signal · t − a']);
     assert.deepEqual(nb.clock.names, nb.clock.titles);
     assert.deepEqual(nb.clock.outputs, ['1,00', '2,00']);
-    assert.equal(nb.clock.summary, 'Signaler = (2,00, 1,00)');
+    assert.equal(nb.clock.summary, 'Signaler = (2,00; 1,00)');
     assert.deepEqual(nb.circuit.titles, ['Spenning · V(t)', 'Fasediagram · (V, I)']);
     assert.deepEqual(nb.circuit.names, nb.circuit.titles);
-    assert.match(nb.circuit.summary, /^\(V, I\) = \(\d,\d\d, \d,\d\d\)$/);
+    assert.match(nb.circuit.summary, /^\(V, I\) = \(\d,\d\d; \d,\d\d\)$/);
     for (const lang of ['en', 'xx', undefined]) {
         const en = await read(lang);
         assert.deepEqual(en.clock.titles, ['Signal · t', 'Shifted signal · t − a'], String(lang));

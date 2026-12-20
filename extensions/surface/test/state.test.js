@@ -199,6 +199,7 @@ test('fmt: −0, no grouping, scientific tiny values, nb decimal comma', () => {
     assert.equal(fmt(1 / 3, 20), '0.333333333333');
     assert.equal(pair([-0.9659258, 0.2588190]), '(-0.966, 0.259)');
     const nb = formatter({ locale: 'nb', precision: 3 });
+    assert.equal(nb.pair([0.5, 0.25]), '(0,5; 0,25)');
     assert.equal(nb.fmt(0.5), '0,5');
     assert.equal(nb.fmt(-1.25), '−1,25');
     assert.equal(nb.fmt(12345), '12345');
