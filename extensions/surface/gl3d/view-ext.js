@@ -585,6 +585,11 @@ export function createSurfaceView(board, opts = {}) {
         own = (opts.navigation ?? 'own') !== 'view3d',
         sliders = !!opts.sliders,
         hidden = { visible: false },
+        // Core otherwise builds and reprojects 300 shaded faces for the three
+        // hidden rear planes, even with axesPosition 'none'. Keep the six native
+        // planes, bounding their invisible grid work for large coordinate ranges.
+        span = Math.max(...box.map(([lo, hi]) => Math.ceil(hi) - Math.floor(lo)), 1),
+        plane = { visible: false, type: 'wireframe', mesh3d: { visible: false, stepWidthU: span, stepWidthV: span } },
         nav = (enabled) => ({
             slider: { visible: sliders },
             pointer: { enabled, key: 'none' },
@@ -594,12 +599,12 @@ export function createSurfaceView(board, opts = {}) {
         projection: opts.projection || 'parallel',
         boxAspect: aspect,
         axesPosition: 'none',
-        xPlaneRear: hidden,
-        yPlaneRear: hidden,
-        zPlaneRear: hidden,
-        xPlaneFront: hidden,
-        yPlaneFront: hidden,
-        zPlaneFront: hidden,
+        xPlaneRear: plane,
+        yPlaneRear: plane,
+        zPlaneRear: plane,
+        xPlaneFront: plane,
+        yPlaneFront: plane,
+        zPlaneFront: plane,
         xPlaneRearYAxis: hidden,
         xPlaneRearZAxis: hidden,
         yPlaneRearXAxis: hidden,

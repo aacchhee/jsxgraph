@@ -57,6 +57,44 @@ export function fromGrid(grid) {
     };
 }
 
+// An orbit changes only the projection. Reuse a subset of the same samples in
+// both passes without re-evaluating the function, changing its colour range or
+// invalidating the full mesh used by contours. Never bridge missing triangles.
+const previews = new WeakMap();
+export function motionMesh(mesh) {
+    const nu = Math.min(mesh.nu, 32),
+        nv = Math.min(mesh.nv, 32);
+    if ((nu === mesh.nu && nv === mesh.nv) || mesh.indices.length !== 6 * mesh.nu * mesh.nv) return mesh;
+    if (previews.has(mesh)) return previews.get(mesh);
+    const w = nu + 1,
+        n = w * (nv + 1),
+        positions = new Float32Array(3 * n),
+        params = new Float32Array(2 * n),
+        indices = new Uint16Array(6 * nu * nv);
+    let t = 0;
+    for (let j = 0; j <= nv; j++) {
+        const row = Math.round((j * mesh.nv) / nv) * (mesh.nu + 1);
+        for (let i = 0; i <= nu; i++) {
+            const p = row + Math.round((i * mesh.nu) / nu),
+                k = j * w + i;
+            for (let c = 0; c < 3; c++) positions[3 * k + c] = mesh.positions[3 * p + c];
+            params[2 * k] = mesh.params[2 * p];
+            params[2 * k + 1] = mesh.params[2 * p + 1];
+            if (i < nu && j < nv) {
+                indices[t++] = k;
+                indices[t++] = k + 1;
+                indices[t++] = k + w;
+                indices[t++] = k + 1;
+                indices[t++] = k + w + 1;
+                indices[t++] = k + w;
+            }
+        }
+    }
+    const preview = { ...mesh, nu, nv, positions, params, indices };
+    previews.set(mesh, preview);
+    return preview;
+}
+
 // Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice.
 function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
     const N = (nu + 1) * (nv + 1),

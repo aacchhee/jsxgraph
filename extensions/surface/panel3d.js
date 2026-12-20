@@ -126,7 +126,7 @@ export function touchOrbit(el, view, signal, cancelTap) {
 
 /**
  * The core View3D creator always builds its default axes3d (six planes, their meshes and some
- * 700 elements in all); createSurfaceView hides them. Hidden, they still cost about 4 ms of every
+ * their auxiliary elements). createSurfaceView hides them. To save work on every
  * camera frame, so they leave the regular update (`needsRegularUpdate: false`, a JSXGraph
  * attribute); a full update (resize, zoom, z range) still refreshes them.
  */
@@ -552,11 +552,10 @@ export function createSurfacePanel(
             dy = e.clientY - start.y;
         if (Math.hypot(dx, dy) > TAP && !start.drag) {
             start.drag = true;
-            // Cheaper frames while rotating (§11 drag gate): a quarter-resolution depth readback and a
+            // Cheaper frames while rotating (§11 drag gate): a quarter-resolution depth buffer and a
             // half-resolution colour pass. Both are restored, with a full redraw, at release.
             if (own && layer && !layer.destroyed) {
-                layer.pickScale = 0.25;
-                layer.renderScale = 0.5;
+                layer.setMotion(true);
             }
         }
         if (!start.drag || !own) return;
@@ -567,8 +566,7 @@ export function createSurfacePanel(
         start = null;
         rotate.flush();
         if (dragged && layer && !layer.destroyed && (layer.pickScale !== 1 || layer.renderScale !== 1)) {
-            layer.pickScale = 1;
-            layer.renderScale = 1;
+            layer.setMotion(false);
             refresh();
         }
     }

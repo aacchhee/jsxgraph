@@ -107,6 +107,7 @@ export class GLLayer {
         this.pickScale = 1;
         /** Factor on the colour canvas' backing store (× min(2, devicePixelRatio)); 0.5 during drags. */
         this.renderScale = 1;
+        this.motion = false;
         this.snapshotURL = null;
         this.destroyed = false;
         this.error = null;
@@ -266,6 +267,13 @@ export class GLLayer {
         return cameraKey(state, this._dataVersion());
     }
 
+    /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
+    setMotion(active) {
+        this.motion = active;
+        this.renderScale = active ? 0.5 : 1;
+        this.pickScale = active ? 0.25 : 1;
+    }
+
     /** Synchronous colour draw (no-op unless the mode is webgl2 or webgl1). */
     render() {
         if (!this.live || this.gl.isContextLost()) return;
@@ -294,7 +302,9 @@ export class GLLayer {
             W = state.W ?? this.board.canvasWidth,
             H = state.H ?? this.board.canvasHeight;
         let buf = null;
-        if (this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+        // readPixels waits for all previous GL work. At preview size the CPU twin
+        // can classify the current frame without a fence or one-frame picking lag.
+        if (!this.motion && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));
             let raw = null;

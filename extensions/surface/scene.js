@@ -29,15 +29,12 @@ const ZOOM_MIN = 0.5,
     ZOOM_MAX = 2;
 // px of the view height kept free for the tick labels below the box (see the board fit).
 const LABEL_PAD = 36;
-// Surfaces that depend on a playing parameter render at most this many steps per axis.
+// Resolution passed to derived objects such as intersections during playback.
 const PLAY_RESOLUTION = 64;
 // ms without a parameter frame (play) or a pointer move (drag) before full quality returns.
 const IDLE = 150;
 // Readout text updates per second while a parameter plays.
 const READOUT_MS = 250;
-// GL scales during drags (fix g).
-const DRAG_RENDER_SCALE = 0.5,
-    DRAG_PICK_SCALE = 0.25;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const isSurface = (o) => !!objectType(o.type)?.provides?.includes('surface');
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -422,10 +419,11 @@ export function mount(root, spec = {}) {
                 lowered.set(id, { full });
                 const mesh = full === 'auto' ? el.mesh() : null;
                 const steps = mesh ? [mesh.nu, mesh.nv] : full;
-                const cap = (n) => Math.min(n, PLAY_RESOLUTION);
+                const cap = (n) => Math.min(n, 32);
                 const low = Array.isArray(steps) ? steps.map(cap) : cap(steps);
                 def.setResolution(el, o, low, ctx);
             }
+            layer?.setMotion(true);
             clearTimeout(lowTimer);
             lowTimer = setTimeout(fullResolution, IDLE);
         }
@@ -433,6 +431,7 @@ export function mount(root, spec = {}) {
         function restoreLowered({ surfaces = false } = {}) {
             clearTimeout(lowTimer);
             lowTimer = null;
+            if (!dragTimer) layer?.setMotion(false);
             for (const [id, low] of lowered) {
                 const o = specs.get(id),
                     el = elements.get(id),
@@ -444,11 +443,8 @@ export function mount(root, spec = {}) {
             lowered.clear();
         }
         function fullResolution() {
-            clearTimeout(lowTimer);
-            lowTimer = null;
-            if (destroyed || !lowered.size) return;
-            restoreLowered({ surfaces: true });
-            refresh();
+            if (destroyed || !lowTimer) return;
+            batch(() => restoreLowered({ surfaces: true }));
         }
         function onParams(names, source) {
             if (destroyed) return;
@@ -456,6 +452,8 @@ export function mount(root, spec = {}) {
             batch(() => {
                 Object.assign(scope, params.values());
                 const changed = new Set(names);
+                // setData samples immediately, so cap the mesh before the very first update.
+                if (source === 'play' || source === 'input') lowResolution(changed);
                 for (const id of order) {
                     if (!deps.get(id).some((n) => changed.has(n))) continue;
                     const r = compile(id);
@@ -477,7 +475,6 @@ export function mount(root, spec = {}) {
                 const failure = paramErrors.values().next().value;
                 const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
                 if (errorEl.textContent !== message) errorEl.textContent = message;
-                if (source === 'play') lowResolution(changed);
                 refresh();
             });
             shareChanged();
@@ -543,8 +540,7 @@ export function mount(root, spec = {}) {
         let dragTimer = null;
         function lowGL() {
             if (!layer || layer.destroyed) return;
-            layer.renderScale = DRAG_RENDER_SCALE;
-            layer.pickScale = DRAG_PICK_SCALE;
+            layer.setMotion(true);
             clearTimeout(dragTimer);
             dragTimer = setTimeout(fullGL, IDLE);
         }
@@ -552,9 +548,8 @@ export function mount(root, spec = {}) {
             clearTimeout(dragTimer);
             dragTimer = null;
             if (destroyed || !layer || layer.destroyed) return;
-            if (layer.renderScale === 1 && layer.pickScale === 1) return;
-            layer.renderScale = 1;
-            layer.pickScale = 1;
+            if (lowTimer || !layer.motion) return;
+            layer.setMotion(false);
             refresh();
         }
         viewEl.addEventListener(
@@ -781,7 +776,7 @@ export function mount(root, spec = {}) {
             return input;
         }
         if (params) {
-            controls = createParamControls(controlsEl, params, { tr, fmt, signal });
+            controls = createParamControls(controlsEl, params, { tr, fmt, signal, onPause: fullResolution });
             controlsEl.prepend(controls.element);
         }
         for (const name of s.controls) {

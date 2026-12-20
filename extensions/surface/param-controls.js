@@ -22,7 +22,7 @@ const MAX_DT = 0.1; // s: a long frame (tab switch, debugger) does not jump the 
  *   onInput(name, value) after a slider moved (the ParamSet has already been set).
  * @returns {{element: HTMLElement, play(): void, pause(): void, toggle(): void, playing(): boolean, destroy(): void}}
  */
-export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput } = {}) {
+export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput, onPause } = {}) {
     const doc = container.ownerDocument,
         win = doc.defaultView ?? globalThis,
         el = (tag, attrs = {}) => {
@@ -133,8 +133,10 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     function pause() {
         if (frame) win.cancelAnimationFrame(frame);
         frame = 0;
+        const wasRunning = running;
         running = false;
         setPressed(false);
+        if (wasRunning) onPause?.();
     }
     function toggle() {
         if (playing()) pause();

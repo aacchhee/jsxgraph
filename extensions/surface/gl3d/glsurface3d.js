@@ -15,7 +15,7 @@
 // back faces, the side opposite F_u × F_v), seam ('none' | 'auto' | {u, v}: see uvWrap(), used
 // by the seam-aware hidden-line tests), zClip, wire, lighting, occluder, polygonOffset.
 import { GLLayer } from './layer.js';
-import { sampleGraph, sampleParametric, fromGrid, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
+import { sampleGraph, sampleParametric, fromGrid, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import {
@@ -570,7 +570,9 @@ export function registerGLSurface(JXG) {
             element: el,
             kind: 'surface',
             get version() {
-                return el.version;
+                // The renderer caches uploads by drawable version. Switching detail
+                // must invalidate that upload even when the source mesh is unchanged.
+                return el.layer?.motion ? el.version + ':motion' : el.version;
             },
             get occluder() {
                 const o = el.evalVisProp('occluder');
@@ -583,7 +585,11 @@ export function registerGLSurface(JXG) {
             get visible() {
                 return el.evalVisProp('visible') !== false;
             },
-            mesh: () => el.mesh(),
+            mesh() {
+                const mesh = el.mesh();
+                // A custom colour array is indexed by the original vertex number.
+                return el.layer?.motion && typeof el.visProp.colormap !== 'function' ? motionMesh(mesh) : mesh;
+            },
             bounds: () => el.dataBounds(),
             style: () => el.style(),
             paramRange: () => el.paramRange(),
