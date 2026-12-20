@@ -440,6 +440,31 @@ test('GLRT-3: 12 visible surfaces respect the budget, show wireframes and regain
     assert.deepEqual(p.errors, []);
 });
 
+test('GLRT-7: device scale changes resize a live canvas without a board update', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const cdp = await p.context().newCDPSession(p);
+    await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.live);
+        T.layer = s.layer;
+        await T.frames(3);
+    });
+    // Keep the CSS viewport fixed for the silent change, then trigger media
+    // query notifications by changing the viewport but not the board.
+    for (const [dpr, width] of [[2, 1100], [1.5, 1101], [1, 1100]]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+            mobile: false, width, height: 900, deviceScaleFactor: dpr
+        });
+        const size = await p.evaluate(async (dpr) => {
+            await T.until(() => T.layer.canvas.width === 480 * dpr);
+            return [devicePixelRatio, T.layer.canvas.width, T.layer.canvas.height];
+        }, dpr);
+        assert.deepEqual(size, [dpr, 480 * dpr, 400 * dpr]);
+    }
+    assert.deepEqual(p.errors, []);
+});
+
 test('offscreen timeout: a view offscreen for GLBudget.offscreenMs is released', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div><div id="b"></div>' });

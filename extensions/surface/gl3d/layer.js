@@ -28,6 +28,22 @@ const SVGNS = 'http://www.w3.org/2000/svg',
 // Every layer that has not been destroyed (one registry per window and bundle).
 const layers = new Set();
 let maxContexts = 6;
+let dprTimer = null;
+
+// Chromium can change devicePixelRatio without firing resize or a media query
+// change. Share a slow fallback check, only while there are live contexts.
+function syncDprTimer() {
+    if (!GLBudget.live()) {
+        clearInterval(dprTimer);
+        dprTimer = null;
+    } else {
+        dprTimer ??= setInterval(() => {
+            for (const layer of layers) {
+                if (layer.live && layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
+            }
+        }, 500);
+    }
+}
 
 // A lost context keeps its slot: the browser may restore it at any time.
 const holders = () => Array.from(layers).filter((layer) => layer.gl);
@@ -115,6 +131,13 @@ export class GLLayer {
 
         this._onUpdate = () => this._update();
         this.board.on('update', this._onUpdate);
+        // Moving between displays can change the backing size without resizing the board.
+        this._onDpr = () => {
+            if (this.destroyed) return;
+            this._watchDpr();
+            this._update();
+        };
+        this._watchDpr();
         this._wrapExport();
         // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
         // print blank. A layer that was never on screen is acquired for it.
@@ -310,6 +333,7 @@ export class GLLayer {
         this.destroyed = true;
         if (this._observer) this._observer.disconnect();
         if (this._mutations) this._mutations.disconnect();
+        this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
         try {
             this.board.off('update', this._onUpdate);
@@ -323,6 +347,7 @@ export class GLLayer {
         this.canvas.remove();
         if (this.img) this.img.remove();
         layers.delete(this);
+        syncDprTimer();
         if (this.view._glLayer === this) delete this.view._glLayer;
         this.drawables = [];
         this._ids.clear();
@@ -344,6 +369,13 @@ export class GLLayer {
     _dpr() {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
         return Math.min(2, this.window.devicePixelRatio || 1) * r;
+    }
+
+    _watchDpr() {
+        this._resolution?.removeEventListener('change', this._onDpr);
+        this._watchedDpr = this.window.devicePixelRatio;
+        this._resolution = this.window.matchMedia?.(`(resolution: ${this._watchedDpr || 1}dppx)`);
+        this._resolution?.addEventListener('change', this._onDpr);
     }
 
     _changed() {
@@ -383,6 +415,7 @@ export class GLLayer {
         if (this.mode === mode) return;
         this.mode = mode;
         this._depth = null;
+        syncDprTimer();
         this._emit('glmode', [mode, this]);
     }
 
