@@ -608,6 +608,9 @@ export function createSurfacePanel(
     let animating = false;
     function load(next, preview = false) {
         if (destroyed) return;
+        // Include the first full grid after playback. An intermediate colour
+        // draw would consume the busy-queue check before overlay asks for depth.
+        const batch = preview || animating;
         animating = preview;
         if (!own || !start?.drag) layer?.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
         // Old curves belong to the previous height scale (EM invariant 9): clear them first.
@@ -622,13 +625,13 @@ export function createSurfacePanel(
             P.visProp.occlusion.on = surface;
             for (const line of onSurfaceLines) line.occlusion.on = surface;
         } else surface.setData([grid]);
-        // A preview has no intermediate redraw. Leave the plane in place
+        // A batched load has no intermediate redraw. Leave the plane in place
         // until overlay supplies its new corners and visibility together.
-        if (plane.el && !preview) plane.el.setAttribute({ visible: false });
+        if (plane.el && !batch) plane.el.setAttribute({ visible: false });
         board._change3DView = false;
-        // During playback overlay() follows immediately. Its single regular
+        // During playback and on pause overlay() follows immediately. Its single regular
         // update projects the new height range and the matching overlays together.
-        if (preview) board.isSuspendedUpdate = false;
+        if (batch) board.isSuspendedUpdate = false;
         else board.unsuspendUpdate();
     }
 

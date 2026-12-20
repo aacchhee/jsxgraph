@@ -207,6 +207,54 @@ test('animated explorer reuses contours and updates the 3D board once per grid',
     assert.deepEqual(p.errors, []);
 });
 
+test('pausing an animated explorer with a busy GL queue restores grid and overlays in one update', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html');
+    t.after(() => p.context().close());
+    await p.evaluate(() => {
+        figure.destroy();
+        window.anim = window.SurfaceExplorer.mount('#figure', {
+            expression: 'a*x*y', point: [0.5, 0.5], resolution: 80,
+            params: [{ name: 'a', min: 1, max: 2, step: 0.01, animate: { mode: 'bounce', period: 4 } }]
+        });
+    });
+    await p.waitForFunction(() => window.anim.inspect().mode === 'webgl2');
+    const result = await p.evaluate(async () => {
+        const h = window.anim, layer = h.view3d._glLayer, gl = layer.gl;
+        const surface = layer.drawables.find((d) => d.kind === 'surface');
+        let waits = 0, reads = 0, updates = 0;
+        const read = gl.readPixels.bind(gl);
+        gl.readPixels = (...args) => { reads++; return read(...args); };
+        gl.clientWaitSync = () => { waits++; return gl.TIMEOUT_EXPIRED; };
+        h.play();
+        for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+        const preview = surface.mesh().nu;
+        h.board3d.on('update', () => updates++);
+        h.pause();
+        const depth = layer.depth();
+        const stats = {
+            reads, waits, updates, preview, full: surface.mesh().nu, scale: depth.scale,
+            source: depth.source, covered: depth.id.includes(surface.id),
+            z: h.inspect().point.xyz[2], expected: 0.25 * h.params().get('a')
+        };
+        h.camera({ azimuth: 1 });
+        stats.next = layer.depth().source;
+        return stats;
+    });
+    t.diagnostic(JSON.stringify(result));
+    assert.equal(result.waits, 1);
+    assert.equal(result.reads, 0);
+    assert.equal(result.updates, 1);
+    assert.equal(result.preview, 32);
+    assert.equal(result.full, 80);
+    assert.equal(result.scale, 1);
+    assert.equal(result.source, 'cpu');
+    assert.ok(result.covered);
+    assert.ok(Math.abs(result.z - result.expected) < 1e-8);
+    assert.equal(result.next, 'gpu');
+    assert.deepEqual(p.errors, []);
+});
+
 test('a stationary camera reuses its depth through a map drag and invalidates on orbit', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, server.url + '/extensions/surface/index.html');
