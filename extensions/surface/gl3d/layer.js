@@ -9,7 +9,7 @@
 //   pending   no context yet; acquired on the first IntersectionObserver hit
 //   webgl2    WebGL2 context
 //   webgl1    WebGL1 (+ OES_standard_derivatives when present, else per-vertex normals)
-//   cpu       no WebGL at all; depth() rasterises on the CPU, render() is a no-op
+//   cpu       no WebGL or waiting for a slot; depth() rasterises on the CPU
 //   lost      the browser took the context (board event 'glcontextlost'); waits for
 //             'webglcontextrestored', then rebuilds from the drawables ('glcontextrestored')
 //   released  the layer gave its context back (budget, 30 s offscreen) and shows
@@ -27,10 +27,34 @@ const SVGNS = 'http://www.w3.org/2000/svg',
 
 // Every layer that has not been destroyed (one registry per window and bundle).
 const layers = new Set();
+let maxContexts = 6;
+
+// A lost context keeps its slot: the browser may restore it at any time.
+const holders = () => Array.from(layers).filter((layer) => layer.gl);
+
+function resumeWaiting() {
+    for (const layer of layers) {
+        if (layer._waiting && layer._visible) layer._acquire();
+    }
+}
 
 /** Context budget per window. `max` and `offscreenMs` may be changed at run time. */
 export const GLBudget = {
-    max: 6,
+    get max() {
+        return maxContexts;
+    },
+    set max(value) {
+        if (!(value >= 0)) return;
+        maxContexts = Math.floor(value);
+        // Frames can return slots to a parent synchronously, including the last one.
+        const active = holders();
+        active.sort((a, b) => Number(a._visible) - Number(b._visible) || a._lastVisible - b._lastVisible);
+        for (const layer of active.slice(0, Math.max(0, active.length - maxContexts))) {
+            if (layer.live && !layer._visible && !layer._printing) layer._release();
+            else layer._waitForSlot();
+        }
+        resumeWaiting();
+    },
     offscreenMs: 30000,
     live() {
         let n = 0;
@@ -75,6 +99,7 @@ export class GLLayer {
         this._dirty = true;
         this._depth = null;
         this._visible = false;
+        this._waiting = false;
         this._lastVisible = -Infinity;
         this._timer = null;
         this._canvasUsed = false;
@@ -303,6 +328,7 @@ export class GLLayer {
         this._ids.clear();
         this._depth = null;
         this.mode = 'released';
+        resumeWaiting();
     }
 
     // ------------------------------------------------------------------ internals
@@ -403,8 +429,11 @@ export class GLLayer {
         clearTimeout(this._timer);
         this._timer = null;
         if (this._visible) {
-            if (this.mode === 'pending' || this.mode === 'released') this._acquire();
-        } else if (this.live || this.mode === 'lost') this._scheduleRelease();
+            if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
+        } else if (this.live || this.mode === 'lost') {
+            this._scheduleRelease();
+            resumeWaiting();
+        }
     }
 
     // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
@@ -418,6 +447,7 @@ export class GLLayer {
             if (this._visible || this._printing) return;
             if (this.mode === 'lost') this._abandonLost();
             else this._release();
+            resumeWaiting();
         }, GLBudget.offscreenMs);
     }
 
@@ -438,17 +468,31 @@ export class GLLayer {
         } else container.insertBefore(canvas, container.firstChild);
     }
 
+    // Keep drawing and picking in CPU mode while the slots are occupied. Unlike a
+    // permanent WebGL failure, this leaves the intersection observer connected.
+    _waitForSlot() {
+        if (this._waiting) return;
+        this._waiting = true;
+        this._dropContext();
+        this._hideSnapshot();
+        this._setMode('cpu');
+        this._refresh();
+    }
+
     _acquire() {
-        if (this.destroyed || this.live || this.mode === 'cpu' || this.mode === 'lost') return;
-        if (GLBudget.live() >= GLBudget.max) {
+        if (this.destroyed || this.gl || (this.mode === 'cpu' && !this._waiting)) return;
+        const active = holders();
+        if (active.length >= GLBudget.max) {
             let victim = null;
-            for (const layer of layers) {
-                if (layer !== this && layer.live && !layer._visible) {
+            for (const layer of active) {
+                if (layer.live && !layer._visible && !layer._printing) {
                     if (!victim || layer._lastVisible < victim._lastVisible) victim = layer;
                 }
             }
             if (victim) victim._release();
+            if (holders().length >= GLBudget.max) return this._waitForSlot();
         }
+        this._waiting = false;
         if (this._canvasUsed) {
             const fresh = this._makeCanvas();
             if (this.canvas.parentNode) this.canvas.replaceWith(fresh);
@@ -519,6 +563,8 @@ export class GLLayer {
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
     _release() {
         if (!this.live) return;
+        clearTimeout(this._timer);
+        this._timer = null;
         const url = this.snapshot() || this.snapshotURL;
         this._dropContext();
         this._setMode('released');
@@ -578,6 +624,7 @@ export class GLLayer {
         this._emit('glcontextrestored', [this]);
         if (this.live) this.render();
         this._refresh();
+        if (!this.live) resumeWaiting();
         if (this.live && !this._visible) this._scheduleRelease();
     }
 

@@ -396,6 +396,50 @@ test('budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscr
     assert.deepEqual(p.errors, []);
 });
 
+test('GLRT-3: 12 visible surfaces respect the budget, show wireframes and regain freed slots', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { install } = await import('/extensions/surface/gl3d/index.js');
+        install(JXG);
+        const scenes = [], contexts = new Set();
+        let peak = 0;
+        const count = () => Array.from(contexts).filter((gl) => !gl.isContextLost()).length;
+        for (let i = 0; i < 12; i++) {
+            const s = T.scene({ width: 180, height: 140, style: 'display:inline-block' });
+            s.layer.remove(s.drawable);
+            s.surface = s.view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], {
+                resolution: 16, wireframe: { lines: 4 }
+            });
+            s.board.on('glmode', () => {
+                if (s.layer.live) contexts.add(s.layer.gl);
+                peak = Math.max(peak, count());
+            });
+            scenes.push(s);
+        }
+        await T.until(() => scenes.every((s) => s.layer.mode !== 'pending'), 20000);
+        const cpu = scenes.filter((s) => s.layer.mode === 'cpu');
+        const initial = { real: count(), live: T.GLBudget.live(), waiting: cpu.length };
+        const wires = cpu.filter((s) => s.surface.element2D.rendNode.getAttribute('d')?.length > 100).length;
+        const first = scenes.find((s) => s.layer.live);
+        first.layer.destroy();
+        const promoted = cpu.filter((s) => s.layer.live).length;
+        // A frame can hand a slot back to its parent and receive one again, synchronously.
+        T.GLBudget.max = 0;
+        const paused = [count(), T.GLBudget.live()];
+        T.GLBudget.max = 1;
+        const resumed = [count(), T.GLBudget.live()];
+        return { initial, peak, wires, promoted, paused, resumed };
+    });
+    assert.deepEqual(result.initial, { real: 6, live: 6, waiting: 6 });
+    assert.equal(result.peak, 6);
+    assert.equal(result.wires, 6);
+    assert.equal(result.promoted, 1);
+    assert.deepEqual(result.paused, [0, 0]);
+    assert.deepEqual(result.resumed, [1, 1]);
+    assert.deepEqual(p.errors, []);
+});
+
 test('offscreen timeout: a view offscreen for GLBudget.offscreenMs is released', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div><div id="b"></div>' });

@@ -126,15 +126,22 @@ View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and 
 
 One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
 `released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
-`board.triggerEventHandlers`. The context is created on first intersection with the viewport, at most
-6 per window (`GLBudget`), released offscreen with a snapshot, restored after loss, and covered by the SVG
-export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives`, and uploads indices
+`board.triggerEventHandlers`. A view requests a context within 200 CSS px of the viewport. By default,
+`JXG.GL3D.GLBudget.max` allows six contexts per runtime. When full, the least recently visible offscreen
+view gives up its context and displays a snapshot. If all contexts are in use near the viewport, additional
+views use the SVG wireframe and CPU picking until a slot becomes available. A lost context keeps its slot
+until restored or released. Offscreen views give up their contexts after `GLBudget.offscreenMs` (30 s).
+An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
+run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
+
+SVG export (`dumpToDataURI`) and print include the surface. `webgl1` uses `OES_standard_derivatives` when
+available, and uploads indices
 as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
 `OES_element_index_uint`. A layer destroys itself when its board is freed (`JXG.JSXGraph.freeBoard` deletes
 `board.renderer`); it does not consult `globalThis.JXG`, which a second `jsxgraphcore.js` loaded later replaces.
 A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
-it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again (without it the layer falls
-back to its SVG wireframe).
+it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again. Without it, shading
+uses per-vertex normals and omits the wire grid.
 
 The depth range of the GL projection (`projection.depthRadius`) covers the box and the drawn data
 (`layer.dataBounds()`, the union of the visible surfaces' finite vertices within their z clip) up to
