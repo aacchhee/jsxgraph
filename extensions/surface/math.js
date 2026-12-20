@@ -7,12 +7,14 @@ const functions = { ln: Math.log };
 for (const name of 'sin cos tan asin acos atan sinh cosh tanh exp log sqrt abs'.split(' ')) {
     functions[name] = Math[name];
 }
+// Resolve operators when parsing. A mesh can call the resulting closure
+// hundreds of thousands of times, including all its edge midpoints.
 const ops = {
-    '+': (a, b) => a + b,
-    '-': (a, b) => a - b,
-    '*': (a, b) => a * b,
-    '/': (a, b) => a / b,
-    '^': (a, b) => a ** b
+    '+': (a, b) => (x, y, z) => a(x, y, z) + b(x, y, z),
+    '-': (a, b) => (x, y, z) => a(x, y, z) - b(x, y, z),
+    '*': (a, b) => (x, y, z) => a(x, y, z) * b(x, y, z),
+    '/': (a, b) => (x, y, z) => a(x, y, z) / b(x, y, z),
+    '^': (a, b) => (x, y, z) => a(x, y, z) ** b(x, y, z)
 };
 // Closures take up to three arguments in the order of `variables`.
 const argument = [(a) => a, (a, b) => b, (a, b, c) => c];
@@ -100,12 +102,15 @@ function compile(source, variables, parameters) {
             uses.add(t);
         } else if (t === 'e') f = () => Math.E;
         else if (t === 'pi') f = () => Math.PI;
-        else if (Number.isFinite(+t)) f = () => +t;
-        else if (Object.hasOwn(functions, t)) {
+        else if (Number.isFinite(+t)) {
+            const value = +t;
+            f = () => value;
+        } else if (Object.hasOwn(functions, t)) {
             if (tokens[i++] !== '(') throw Error('Use ' + t + '(…).');
-            const a = expression();
+            const a = expression(),
+                fn = functions[t];
             close();
-            f = (x, y, z) => functions[t](a.f(x, y, z));
+            f = (x, y, z) => fn(a.f(x, y, z));
             text = t + '(' + a.text + ')';
         } else throw unknown(t);
         while (i < tokens.length && tokens[i] !== ')') {
@@ -116,9 +121,8 @@ function compile(source, variables, parameters) {
             const prec = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4 }[op];
             if (prec < min) break;
             if (!implicit) i++;
-            const a = f,
-                b = expression(prec + (op === '^' ? 0 : 1));
-            f = (x, y, z) => ops[op](a(x, y, z), b.f(x, y, z));
+            const b = expression(prec + (op === '^' ? 0 : 1));
+            f = ops[op](f, b.f);
             text =
                 wrap({ text, strength }, prec + (op === '^' ? 1 : 0)) +
                 (op === '*' ? '·' : op) +
@@ -207,18 +211,26 @@ function steps(n) {
 function sample(f, domain, resolution) {
     const n = steps(resolution);
     const [[a, b], [c, d]] = domain;
-    const vertices = [],
-        values = [];
+    const width = n + 1,
+        vertices = new Array(width * width),
+        heights = new Float64Array(vertices.length);
+    let finite = 0;
     for (let j = 0; j <= n; j++)
         for (let i = 0; i <= n; i++) {
             const x = a + ((b - a) * i) / n,
                 y = c + ((d - c) * j) / n,
                 z = f(x, y);
-            vertices.push([x, y, z]);
-            if (Number.isFinite(z)) values.push(z);
+            vertices[j * width + i] = [x, y, z];
+            if (Number.isFinite(z)) heights[finite++] = z;
         }
-    if (!values.length) throw Error('No finite heights in this domain.');
-    values.sort((x, y) => x - y);
+    if (!finite) throw Error('No finite heights in this domain.');
+    const values = heights.subarray(0, finite).sort();
+    // Numeric typed-array sort puts -0 before +0. Preserve the original stable
+    // order of those ties, including the signs of the extrema.
+    let zero = values.indexOf(0);
+    if (zero >= 0) {
+        for (const p of vertices) if (p[2] === 0) values[zero++] = p[2];
+    }
     const q = (t) => values[Math.floor((values.length - 1) * t)];
     const span = q(0.95) - q(0.05) || q(1) - q(0) || 1;
     let lo = Math.max(q(0), q(0.05) - span),
@@ -238,19 +250,27 @@ function sample(f, domain, resolution) {
         const mid = f((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
         return Number.isFinite(mid) && Math.abs(mid - (p[2] + q[2]) / 2) < (hi - lo) * 0.1;
     }
-    const triangles = [];
-    function add(i, j, k) {
-        const a = vertices[i],
-            b = vertices[j],
-            c = vertices[k];
-        if (connected(a, b) && connected(b, c) && connected(c, a)) triangles.push([i, j, k]);
+    // Adjacent triangles share a midpoint test. Compute each edge on demand so
+    // rejecting a triangle still short-circuits its remaining tests.
+    const horizontal = new Int8Array(vertices.length),
+        vertical = new Int8Array(vertices.length),
+        diagonal = new Int8Array(vertices.length),
+        triangles = new Array(2 * n * n);
+    let triangleCount = 0;
+    function edge(cache, key, from, to) {
+        if (!cache[key]) cache[key] = connected(vertices[from], vertices[to]) ? 1 : -1;
+        return cache[key] > 0;
     }
     for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
-            const p = j * (n + 1) + i;
-            add(p, p + 1, p + n + 1);
-            add(p + 1, p + n + 2, p + n + 1);
+            const p = j * width + i,
+                q = p + width;
+            if (edge(horizontal, p, p, p + 1) && edge(diagonal, p, p + 1, q) && edge(vertical, p, q, p))
+                triangles[triangleCount++] = [p, p + 1, q];
+            if (edge(vertical, p + 1, p + 1, q + 1) && edge(horizontal, q, q + 1, q) && edge(diagonal, p, q, p + 1))
+                triangles[triangleCount++] = [p + 1, q + 1, q];
         }
+    triangles.length = triangleCount;
     // Float64 twin of the mesh for contouring: the same vertices and the same
     // triangles in the same order (A5.1), so a level curve is the exact
     // intersection with the drawn and picked surface.

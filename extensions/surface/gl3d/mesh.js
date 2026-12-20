@@ -153,20 +153,30 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
             if (j < nv) vertical[p] = connected(p, p + W) ? 1 : 0;
             if (i < nu && j < nv) diagonal[p] = connected(p + 1, p + W) ? 1 : 0;
         }
-    const tri = [],
+    // Two triangles per full cell. Write straight into the WebGL index type
+    // to avoid growing and then converting a large intermediate JS array.
+    const indices = new Uint16Array(6 * nu * nv),
         used = new Uint8Array(N);
+    let count = 0;
+    function emit(a, b, c) {
+        indices[count++] = a;
+        indices[count++] = b;
+        indices[count++] = c;
+        used[a] = used[b] = used[c] = 1;
+    }
     for (let j = 0; j < nv; j++)
         for (let i = 0; i < nu; i++) {
             const p = j * W + i;
             // (p, p+1, p+W): edges p–p+1, p+1–p+W (diagonal), p+W–p
-            if (horizontal[p] && diagonal[p] && vertical[p]) tri.push(p, p + 1, p + W);
+            if (horizontal[p] && diagonal[p] && vertical[p]) emit(p, p + 1, p + W);
             // (p+1, p+W+1, p+W): edges p+1–p+W+1, p+W+1–p+W, p+W–p+1 (diagonal)
-            if (vertical[p + 1] && horizontal[p + W] && diagonal[p]) tri.push(p + 1, p + W + 1, p + W);
+            if (vertical[p + 1] && horizontal[p + W] && diagonal[p]) emit(p + 1, p + W + 1, p + W);
         }
-    for (const k of tri) used[k] = 1;
-    const positions = new Float32Array(3 * N);
-    for (let k = 0; k < N; k++)
-        for (let c = 0; c < 3; c++) positions[3 * k + c] = used[k] ? xyz[3 * k + c] : NaN;
+    const positions = new Float32Array(xyz);
+    if (count < indices.length) {
+        for (let k = 0; k < N; k++)
+            if (!used[k]) positions[3 * k] = positions[3 * k + 1] = positions[3 * k + 2] = NaN;
+    }
     const zlo = hi[2] >= lo[2] ? lo[2] : NaN,
         zhi = hi[2] >= lo[2] ? hi[2] : NaN;
     return {
@@ -175,7 +185,7 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
         nv,
         positions,
         params,
-        indices: Uint16Array.from(tri),
+        indices: count === indices.length ? indices : indices.slice(0, count),
         uRange: [u0, u1],
         vRange: [v0, v1],
         zRange: [zlo, zhi],
