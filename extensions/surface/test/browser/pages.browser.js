@@ -320,3 +320,21 @@ test('lessons.html: the critical and lagrange figures mount, analyse and share',
     assert.ok(Math.abs(r.az - 0.7) < 1e-6, 'azimuth ' + r.az);
     assert.deepEqual(p.errors, []);
 });
+
+test('vectors label clears the gradient head and switching presets frees each slider once', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'scene.html');
+    await ready(p);
+    const warnings = [];
+    p.on('console', (msg) => {
+        if (msg.text().includes('not found in list')) warnings.push(msg.text());
+    });
+    await choose(p, 'vectors');
+    const gap = await p.evaluate(() => {
+        const rect = (name) => document.querySelector('[data-sx="' + name + '"]').getBoundingClientRect();
+        const a = rect('a-label'), g = rect('g-head');
+        return Math.max(a.left - g.right, g.left - a.right, a.top - g.bottom, g.top - a.bottom);
+    });
+    assert.ok(gap >= 3, 'label-to-arrow clearance: ' + gap);
+    assert.deepEqual(warnings, []);
+});

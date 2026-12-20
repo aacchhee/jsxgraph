@@ -57,6 +57,12 @@ export function board(node, box, attrs = {}) {
             if (!alive) return;
             alive = false;
             resize.disconnect();
+            // freeBoard visits the baseline first. Its glider is the slider itself,
+            // whose remove() would remove the same baseline while it is being freed.
+            b.suspendUpdate();
+            for (const el of Object.values(b.objects)) {
+                if (el.elType === 'view3d_slider' && b.objects[el.id] === el) b.removeObject(el);
+            }
             JXG.JSXGraph.freeBoard(b);
         }
     };
