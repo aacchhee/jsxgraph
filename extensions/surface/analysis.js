@@ -5,7 +5,8 @@
 // Tolerances (all relative to the problem's own scale):
 // - gradient: central differences, h = 1e-5·max(1, |x|, |y|);
 // - hessian: central differences, h = 1e-4·max(1, |x|, |y|);
-// - classify: degenerate iff |D| ≤ 1e-6·(1 + s²) with s = max(|fxx|, |fyy|, |fxy|);
+// - classify: degenerate when |D| ≤ 1e-6·s² or below the numerical uncertainty,
+//   with s = max(|fxx|, |fyy|, |fxy|);
 // - criticalPoints: accept |∇f| ≤ 1e-8·(1 + |f|) inside the closed domain (1e-9·diag slack),
 //   then polish with Newton steps while |∇f| drops, and keep the root only when the Newton
 //   step predicts it within 1e-4·diag (flat tails, where ∇f is merely tiny, are dropped);
@@ -38,9 +39,11 @@ export function gradient(f, [x, y], { h } = {}) {
     return finite(fx, fy) ? [fx, fy] : null;
 }
 
+const hessianStep = (x, y) => 1e-4 * Math.max(1, Math.abs(x), Math.abs(y));
+
 /** [[fxx, fxy], [fxy, fyy]] by central differences, or null when a value is not finite. */
 export function hessian(f, [x, y], { h } = {}) {
-    h ??= 1e-4 * Math.max(1, Math.abs(x), Math.abs(y));
+    h ??= hessianStep(x, y);
     const z = f(x, y),
         h2 = h * h,
         fxx = (f(x + h, y) - 2 * z + f(x - h, y)) / h2,
@@ -49,14 +52,32 @@ export function hessian(f, [x, y], { h } = {}) {
     return finite(fxx, fyy, fxy) ? [[fxx, fxy], [fxy, fyy]] : null;
 }
 
-/** The second-derivative test: D = fxx·fyy − fxy². */
-export function classify(H) {
+/** The second-derivative test: D = fxx·fyy − fxy². Uncertainty is in Hessian units. */
+export function classify(H, uncertainty = 0) {
     const [[fxx, fxy], [, fyy]] = H,
         D = fxx * fyy - fxy * fxy,
-        s = Math.max(Math.abs(fxx), Math.abs(fyy), Math.abs(fxy));
-    if (!(Math.abs(D) > 1e-6 * (1 + s * s))) return { type: 'degenerate', D };
-    if (D < 0) return { type: 'saddle', D };
+        s = Math.max(Math.abs(fxx), Math.abs(fyy), Math.abs(fxy)),
+        relative = s ? (fxx / s) * (fyy / s) - (fxy / s) ** 2 : 0;
+    if (!s || !(Math.abs(relative) > Math.max(1e-6, uncertainty / s))) return { type: 'degenerate', D };
+    if (relative < 0) return { type: 'saddle', D };
     return { type: fxx < 0 ? 'max' : 'min', D };
+}
+
+// At a stationary quadratic, doubling h preserves H and the central gradient vanishes.
+// A flat quartic instead produces an O(h²) Hessian, and a cubic (monkey saddle)
+// can displace the numerical root by O(h). Compare both errors in Hessian units.
+function curvatureUncertainty(f, p, z, H) {
+    const h = hessianStep(...p),
+        wider = hessian(f, p, { h: 2 * h }),
+        g = gradient(f, p, { h });
+    if (!wider || !g) return Infinity;
+    return Math.max(
+        8 * Number.EPSILON * Math.abs(z) / (h * h),
+        hyp(g) / h,
+        Math.abs(wider[0][0] - H[0][0]),
+        Math.abs(wider[1][1] - H[1][1]),
+        Math.abs(wider[0][1] - H[0][1])
+    );
 }
 
 // Solves the 2×2 system [[a, b], [c, d]]·δ = r; null when singular.
@@ -243,7 +264,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
             if (!H) continue;
             // Not a root, only a flat stretch (see predictedDistance).
             if (!(predictedDistance(r.g, H) <= 1e-4 * B.diag)) continue;
-            const { type, D } = classify(H);
+            const { type, D } = classify(H, curvatureUncertainty(f, r.p, r.z, H));
             const root = { x: r.p[0], y: r.p[1], z: r.z, type, D, size: hyp(r.g), H };
             // Deduplicate; degenerate roots converge slowly and spread, so they merge wider.
             const twin = roots.find((q) => {

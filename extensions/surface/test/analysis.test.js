@@ -53,11 +53,26 @@ test('classify: D, the degenerate threshold and the signs', () => {
     assert.deepEqual(classify([[-2, 0], [0, -2]]), { type: 'max', D: 4 });
     assert.deepEqual(classify([[2, 0], [0, -2]]), { type: 'saddle', D: -4 });
     assert.equal(classify([[0, 0], [0, 0]]).type, 'degenerate');
-    assert.equal(classify([[1e-4, 0], [0, 1e-3]]).type, 'degenerate', '|D| = 1e-7 ≤ 1e-6');
+    assert.equal(classify([[1e-4, 0], [0, 1e-3]]).type, 'min');
     assert.equal(classify([[2, 2], [2, 2]]).type, 'degenerate', 'D = 0');
-    // The threshold scales with s²: 1e-6·(1 + 1e6) ≈ 1.000001.
+    // The relative threshold is 1e-6·s² = 1.
     assert.equal(classify([[1000, 999.9995], [999.9995, 1000]]).type, 'degenerate');
     assert.equal(classify([[1000, 999], [999, 1000]]).type, 'min');
+});
+
+test('changing height units preserves the second-derivative test', () => {
+    for (const [expression, radius, type] of [
+        ['(x^2+y^2)/5000', 100, 'min'],
+        ['x*y/10000', 200, 'saddle'],
+        ['-(x^2+y^2)/2000', 2, 'max'],
+        ['(x^2+y^2)/2000', 2, 'min'],
+        ['(x^4+y^4)/5000', 2, 'degenerate']
+    ]) {
+        const domain = [[-radius, radius], [-radius, radius]];
+        const result = criticalPoints(fn(expression), domain);
+        assert.equal(result.complete, true, expression);
+        expectPoints(result, [[0, 0, type]], 1e-6);
+    }
 });
 
 test('x^3-3x-y^3+3y on [−2, 2]²: two saddles, a max and a min within 1e-6', () => {
