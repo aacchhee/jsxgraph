@@ -138,7 +138,7 @@ params: [{name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a',
 - Names are the letters a–d, f–q, s and w (`PARAM_NAMES`); x, y, z, u, v, t, r, e and the Greek variables stay
   free for variables and constants. `min`/`max` may be constant expressions (`'4pi'`). `value` defaults to `min`,
   `step` to (max − min)/100; `animate: true` means bounce over 6 s.
-- Every expression and every number of a scene object may use them: `z: 'a*sin(x)*cos(y)'`, `at: 's'`,
+- Object expressions can use parameters, for example `z: 'a*sin(x)*cos(y)'`, `at: 's'`,
   `v: [0, 0, 'a']`. Write `a*sin(x)` or `a sin(x)`: `asin(x)` is the arcsine, and `pi` is always π.
 - A slider per parameter, and a Play button when one is animated. Autoplay respects
   `prefers-reduced-motion`; Play always works. Moving a slider stops the animation. While a parameter plays,
@@ -204,7 +204,18 @@ const scene = SurfaceScene.mount('#fig', {
 });
 ```
 
-Object types (one module each in `scene-objects/`). Every number may be a constant expression or use a parameter.
+Object types each have a module in `scene-objects/`. Ranges, coordinate triples, UV coordinates,
+frame parameters, lengths, scales, plane sizes and explicit lists of level heights accept constant
+expressions and parameter names. Use numeric literals for opacity, width, a level count and explicit
+resolution steps. For example, this spec uses a slider for the graph domain and a fixed opacity.
+
+<!-- parameter-example -->
+```json
+{
+    "params": [{"name": "a", "min": 1, "max": 3}],
+    "objects": [{"type": "graph", "z": "x*y", "x": ["-a", "a"], "opacity": 0.75}]
+}
+```
 
 | type | example | notes |
 |---|---|---|
@@ -229,8 +240,7 @@ distinct default colour), `opacity`, `colorRange: [lo, hi]` (fixed colours while
 returns the front-most surface.
 
 - Expressions are strings run through the restricted parser (at most 256 characters each), so a scene executes no
-  author JavaScript. A number in an expression field is its value (`z: 5e-7`). In JavaScript, functions are also
-  accepted.
+  author JavaScript. A number in an expression field is its value (`z: 5e-7`). Scene specs reject JavaScript callbacks.
 - A bad spec is reported in a `role=alert` element, each message with the path of the offending field.
 - Ids start with a letter (letters, digits, `_` and `-`, at most 64) and are not `constructor` or `prototype`.
   `locale` is a language tag that `Intl` accepts (`en`, `nb`, `de-CH`).

@@ -521,3 +521,15 @@ test('an expression longer than 256 characters is reported at its path', () => {
     assert.equal(norm({ objects: [{ type: 'graph', z: at256 }] }).ok, true);
     assert.deepEqual(norm({ objects: [{ type: 'graph', z: at257 }] }).errors, [{ path: 'objects[0].z', message: 'Use up to 256 characters.' }]);
 });
+
+test('the README parameter example compiles and style values remain numeric', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const doc = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+    const example = doc.match(/<!-- parameter-example -->\s*```json\s*([\s\S]*?)```/);
+    assert.ok(example, 'missing parameter example');
+    const spec = JSON.parse(example[1]);
+    assert.equal(norm(spec).ok, true);
+    for (const invalid of [{ z: () => 1 }, { opacity: '1/2' }, { resolution: '2a' }]) {
+        assert.equal(norm({ ...spec, objects: [{ ...spec.objects[0], ...invalid }] }).ok, false);
+    }
+});
