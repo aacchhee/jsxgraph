@@ -24,6 +24,7 @@ const TAP = 5;
 // Elements that change only on load() or a resize: both end in a full update, so regular updates
 // (one or two per drag frame) skip them (fix f).
 const STATIC = { needsRegularUpdate: false };
+const CONTOURS = 3, GRID = 4;
 // Every text is an SVG <text> (A10.1), hidden from assistive technology (B18).
 const TEXT = {
     ...FIXED,
@@ -182,7 +183,7 @@ export function createContourMap(
         '#486980',
         1,
         0,
-        { layer: 4, ...STATIC }
+        { layer: GRID, ...STATIC }
     );
     for (let i = 0; i <= 4; i++) {
         const x = a + (w * i) / 4,
@@ -191,7 +192,7 @@ export function createContourMap(
         text(B, a - 0.055 * w, y, fmt(y), { layer: 8, cssClass: 'JXGtext sx-tick', ...STATIC });
         if (i > 0 && i < 4)
             curve(B, () => [[x, c], [x, d], null, [a, y], [b, y]], '#ffffff7a', 0.9, 1, {
-                layer: 4,
+                layer: GRID,
                 ...STATIC
             });
     }
@@ -432,6 +433,14 @@ export function createContourMap(
         if (pointer.control === 'P') selectLater(e);
         else turnLater(e);
     }
+    // The static paths can be expensive to repaint underneath a moving point.
+    // Keep them on separate SVG layers only while dragging, including the
+    // dashed grid. Otherwise queued paints can stall the next 3D orbit.
+    function dragBackground(active) {
+        for (const index of [CONTOURS, GRID]) {
+            B.renderer.layer?.[index]?.classList?.toggle('sx-drag-background', active);
+        }
+    }
     el.addEventListener(
         'pointerdown',
         (e) => {
@@ -480,6 +489,7 @@ export function createContourMap(
                     return;
                 }
                 pointer.drag = true;
+                dragBackground(true);
                 dragging?.(true);
             }
             follow(e);
@@ -495,7 +505,10 @@ export function createContourMap(
         pointer = null;
         if (control === 'handle') render();
         relabel();
-        if (drag) dragging?.(false);
+        if (drag) {
+            dragBackground(false);
+            dragging?.(false);
+        }
         pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
@@ -561,7 +574,7 @@ export function createContourMap(
         if (contours.length > lines.length) B.removeObject(contours.splice(lines.length));
         while (contours.length < lines.length) {
             const i = contours.length;
-            contours.push(tag(curve(B, () => levelLines[i]?.path, '#14385c', 1.05, 0, { layer: 3, ...STATIC }), 'contour'));
+            contours.push(tag(curve(B, () => levelLines[i]?.path, '#14385c', 1.05, 0, { layer: CONTOURS, ...STATIC }), 'contour'));
         }
         labelDigitsNow = digits;
         relabel(true);

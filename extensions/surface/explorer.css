@@ -191,6 +191,9 @@
 .sx-map text:not(.sx-mark) {
     pointer-events: none;
 }
+.sx-map .sx-drag-background {
+    will-change: transform;
+}
 .sx-view:active {
     cursor: grabbing;
 }
