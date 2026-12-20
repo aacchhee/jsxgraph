@@ -548,12 +548,13 @@ export function createContourMap(
         B.suspendUpdate();
         heatURL = heatDataURL(rasterHeat(grid, preview ? 3 : 5));
         const levels = contourLevels(lo, hi),
+            paths = grid.contours ? grid.contours(levels) : levels.map((z) => grid.contour(z)),
             digits = labelDigits(contourStep(lo, hi));
         const lines = [];
-        for (const z of levels) {
-            const path = grid.contour(z);
+        for (let i = 0; i < levels.length; i++) {
+            const path = paths[i];
             if (!path.some(Boolean)) continue;
-            lines.push({ level: z, path });
+            lines.push({ level: levels[i], path });
         }
         levelLines = lines;
         // Keep the native curves when only their sampled positions change.

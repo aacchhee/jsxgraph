@@ -232,6 +232,14 @@ test('contour() is chained: one run for the bowl at level 1, same points as befo
     assert.ok(sameSet(cut.filter(Boolean), before) && sameSet(before, cut.filter(Boolean)));
 });
 
+test('map contours in one pass match separate cuts including duplicates, gaps and unsorted levels', () => {
+    const levels = [0.35, -0.35, 0, 0.35, 1, -1];
+    for (const fn of [(x, y) => x * y, (x, y) => 1 / (x + y)]) {
+        const grid = sample(fn, [[-2, 2], [-2, 2]], 96);
+        assert.deepEqual(grid.contours(levels), levels.map(grid.contour));
+    }
+});
+
 test('contours never cross a gap of the shared grid', (t) => {
     const grid = sample(fn('sqrt(1-x^2-y^2)'), domain);
     const points = needs(t, () => grid.contourLines(0.5));

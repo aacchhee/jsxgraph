@@ -82,6 +82,33 @@ async function pixel(p, x, y) {
 const lastSelect = (p) => p.evaluate(() => window.log.select.at(-1)?.p ?? null);
 const clearLog = (p) => p.evaluate(() => Object.assign(window.log, { select: [], turn: [] }));
 
+test('a full map load requests the complete set of levels once', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await mapPage();
+    t.after(() => p.context().close());
+    const result = await p.evaluate(() => {
+        const grid = window.grid, batches = [];
+        const single = grid.contour;
+        let singles = 0;
+        window.mapHandle.load({
+            ...grid,
+            contour(z) {
+                singles++;
+                return single(z);
+            },
+            contours(levels) {
+                batches.push(levels.length);
+                return levels.map(single);
+            }
+        });
+        return { singles, batches };
+    });
+    assert.equal(result.singles, 0);
+    assert.equal(result.batches.length, 1);
+    assert.ok(result.batches[0] >= 6);
+    assert.deepEqual(p.errors, []);
+});
+
 test('the heat field is a board image that export keeps', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await mapPage();

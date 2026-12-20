@@ -1,6 +1,6 @@
 // The grammar is intentionally small. Each node produces a numeric closure and a
 // printable expression. No part of an expression is interpreted as source code.
-import { contourLines as chainContours, toNaNSeparated } from './gl3d/contour.js';
+import { contourLines as chainContours, contourLinesForLevels, toNaNSeparated } from './gl3d/contour.js';
 import { fromGrid } from './gl3d/mesh.js';
 
 const functions = { ln: Math.log };
@@ -308,6 +308,11 @@ function sample(f, domain, resolution) {
     function contour(level) {
         return toNaNSeparated(chainContours(contourSource(), level, { z: level }), { dims: 3 });
     }
+    // The map needs every level. Traverse the Float64 triangles only once,
+    // preserving the ordering and null separators of the individual cuts.
+    function contours(levels) {
+        return contourLinesForLevels(contourSource(), levels).map((lines) => toNaNSeparated(lines));
+    }
     let cached;
     const grid = {
         domain,
@@ -319,6 +324,7 @@ function sample(f, domain, resolution) {
         valid,
         connected,
         contour,
+        contours,
         contourLines,
         // Typed-array mesh (C2) for the GL layer and picking, built once.
         mesh: () => (cached ??= fromGrid(grid)),
