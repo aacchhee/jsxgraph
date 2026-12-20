@@ -1,80 +1,99 @@
-(function () {
-    'use strict';
-    let serial = 0;
-    function board(node, box) {
-        node.id = 'linked-jxg-' + ++serial;
-        const b = JXG.JSXGraph.initBoard(node.id, {
-            boundingbox: box,
-            axis: false,
-            showNavigation: false,
-            showCopyright: false,
-            pan: { enabled: false },
-            zoom: { enabled: false, wheel: false },
-            keyboard: { enabled: false },
-            resize: { enabled: false },
-            registerEvents: false
-        });
-        const resize = new ResizeObserver(() => {
-            if (!node.clientWidth || !node.clientHeight) return;
-            b.resizeContainer(node.clientWidth, node.clientHeight, true);
-            b.setBoundingBox(box, false);
-        });
-        resize.observe(node);
-        const groups = {};
-        function replace(key, fn) {
-            b.suspendUpdate();
-            if (groups[key]) b.removeObject(groups[key]);
-            const list = (groups[key] = []);
-            function make(type, args, opts = {}) {
-                const item = b.create(type, args, {
-                    fixed: true,
-                    highlight: false,
-                    withLabel: false,
-                    ...opts
-                });
-                list.push(item);
-                return item;
-            }
-            function curve(path, strokeColor = '#263954', strokeWidth = 2, dash = 0) {
-                const xs = [],
-                    ys = [];
-                for (const p of path) {
-                    xs.push(p ? p[0] : NaN);
-                    ys.push(p ? p[1] : NaN);
-                }
-                return make('curve', [xs, ys], { strokeColor, strokeWidth, dash, doAdvancedPlot: false });
-            }
-            function point(p, opts = {}) {
-                return make('point', p.slice(0, 2), {
-                    size: 5,
-                    strokeColor: 'white',
-                    strokeWidth: 2.5,
-                    fillColor: '#db285d',
-                    ...opts
-                });
-            }
-            function label([x, y], text, opts = {}) {
-                return make('text', [x, y, () => text], {
-                    anchorX: 'middle',
-                    anchorY: 'middle',
-                    fontSize: 12,
-                    strokeColor: '#334967',
-                    display: 'internal',
-                    parse: false,
-                    ...opts
-                });
-            }
-            fn({ make, curve, point, label });
-            b.unsuspendUpdate();
-        }
-        return {
-            b,
-            replace,
-            destroy() {
-                resize.disconnect();
-                JXG.JSXGraph.freeBoard(b);
-            }
-        };
+// Board helper shared by the contour map, the profile, the time lessons and the
+// 3D panel (C10). Owner WP5. It imports nothing: jsxgraph-time.js carries it
+// without any surface code (B3), and it reads JXG only when called.
+
+/**
+ * The first id `linked-jxg-N` free in the node's document (A10.4). The surface
+ * and time bundles each carry their own copy of this module and may share a page,
+ * so a module counter alone could collide.
+ */
+function freeId(node) {
+    const doc = node.ownerDocument;
+    for (let n = 1; ; n++) {
+        const id = 'linked-jxg-' + n;
+        const other = doc.getElementById(id);
+        if (!other || other === node) return id;
     }
-    window.LinkedBoards = { board };
-})();
+}
+
+/**
+ * A JSXGraph board in `node` (an element, never an id string). `box` is a bounding
+ * box [l, t, r, b] or a function (width, height) → box, re-evaluated whenever the
+ * node is resized. Returns {b, destroy(), refit()}.
+ */
+export function board(node, box, attrs = {}) {
+    const { JXG } = globalThis;
+    const fit = typeof box === 'function' ? box : () => box;
+    node.id = freeId(node);
+    const b = JXG.JSXGraph.initBoard(node, {
+        boundingbox: fit(node.clientWidth, node.clientHeight),
+        axis: false,
+        showNavigation: false,
+        showCopyright: false,
+        showInfobox: false,
+        pan: { enabled: false },
+        zoom: { enabled: false, wheel: false },
+        resize: { enabled: false },
+        keyboard: { enabled: false },
+        registerEvents: true,
+        ...attrs
+    });
+    function refit() {
+        const w = node.clientWidth,
+            h = node.clientHeight;
+        if (!w || !h) return;
+        b.resizeContainer(w, h, true);
+        b.setBoundingBox(fit(w, h), false);
+    }
+    const resize = new ResizeObserver(refit);
+    resize.observe(node);
+    let alive = true;
+    return {
+        b,
+        refit,
+        destroy() {
+            if (!alive) return;
+            alive = false;
+            resize.disconnect();
+            JXG.JSXGraph.freeBoard(b);
+        }
+    };
+}
+
+/**
+ * Coalesces calls to one per animation frame, run with the latest arguments.
+ * wrapped.flush() runs a pending call now and returns its result;
+ * wrapped.cancel() drops it; wrapped.pending() tells whether one waits.
+ */
+export function batched(fn) {
+    let args = null,
+        frame = 0;
+    const raf = (cb) =>
+        globalThis.requestAnimationFrame
+            ? globalThis.requestAnimationFrame(cb)
+            : setTimeout(cb, 16);
+    const caf = (id) =>
+        globalThis.cancelAnimationFrame ? globalThis.cancelAnimationFrame(id) : clearTimeout(id);
+    function run() {
+        frame = 0;
+        if (!args) return undefined;
+        const next = args;
+        args = null;
+        return fn(...next);
+    }
+    function wrapped(...next) {
+        args = next;
+        if (!frame) frame = raf(run);
+    }
+    wrapped.flush = () => {
+        if (frame) caf(frame);
+        return run();
+    };
+    wrapped.cancel = () => {
+        if (frame) caf(frame);
+        frame = 0;
+        args = null;
+    };
+    wrapped.pending = () => args !== null;
+    return wrapped;
+}

@@ -202,6 +202,11 @@ compressor: core
 	$(WEBPACK) --config config/webpack.config.compressor.js
 	$(CP) $(OUTPUT)/jsxgraph.css    JSXCompressor/jsxgraph.css
 
+surface:
+	# Linked surface extension: distrib/jsxgraph-surface.js, jsxgraph-time.js
+	# and jsxgraph-gl3d.js. Needs no core rebuild; `make core surface` builds both.
+	$(WEBPACK) --config config/webpack.config.surface.js
+
 plot:
 	$(MKDIR) $(MKDIRFLAGS) $(BUILDBIN)
 	$(WEBPACK) --verbose --config config/webpack.config.plot.js

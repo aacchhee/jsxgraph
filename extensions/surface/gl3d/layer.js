@@ -1,0 +1,594 @@
+// One WebGL canvas per View3D (C7). Owner WP2.
+//
+// GLLayer.of(view) mounts a canvas (class jxg-gl) as the first painted layer
+// of the board container: it is inserted before board.renderer.svgRoot, which
+// gets position:relative so every SVG element paints above it, and it has
+// pointer-events:none so hit tests stay with JSXGraph.
+//
+// Lifecycle (mode, announced as board event 'glmode' with (mode, layer)):
+//   pending   no context yet; acquired on the first IntersectionObserver hit
+//   webgl2    WebGL2 context
+//   webgl1    WebGL1 (+ OES_standard_derivatives when present, else per-vertex normals)
+//   cpu       no WebGL at all; depth() rasterises on the CPU, render() is a no-op
+//   lost      the browser took the context (board event 'glcontextlost'); waits for
+//             'webglcontextrestored', then rebuilds from the drawables ('glcontextrestored')
+//   released  the layer gave its context back (budget, 30 s offscreen) and shows
+//             img.jxg-gl-snapshot; it reacquires when it scrolls back into view
+// depth() answers in every mode: GPU readback when a context with highp exists,
+// else the CPU rasteriser of depth.js, in the same DepthBuffer format.
+import { viewState, glMatrix, cameraKey } from './projection.js';
+import { unpackGPU, rasterize } from './depth.js';
+import { createRenderer, isOccluder } from './renderer.js';
+
+const SVGNS = 'http://www.w3.org/2000/svg',
+    CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
+    OVERLAY = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;',
+    MAX_ID = 254;
+
+// Every layer that has not been destroyed (one registry per window and bundle).
+const layers = new Set();
+
+/** Context budget per window. `max` and `offscreenMs` may be changed at run time. */
+export const GLBudget = {
+    max: 6,
+    offscreenMs: 30000,
+    live() {
+        let n = 0;
+        for (const layer of layers) if (layer.live) n++;
+        return n;
+    }
+};
+
+function now() {
+    return globalThis.performance ? performance.now() : Date.now();
+}
+
+export class GLLayer {
+    /** The layer of `view` (view._glLayer); created unless `create` is false. */
+    static of(view, { create = true } = {}) {
+        if (!view) return null;
+        const layer = view._glLayer;
+        if (layer && !layer.destroyed) return layer;
+        return create ? new GLLayer(view) : null;
+    }
+
+    constructor(view) {
+        if (!view || !view.board) throw Error('GLLayer needs a View3D');
+        this.view = view;
+        this.board = view.board;
+        this.mode = 'pending';
+        this.drawables = [];
+        this.gl = null;
+        this.renderer = null;
+        this.caps = null;
+        this.state = null;
+        this.dpr = 1;
+        /** Buffer pixels per CSS pixel of depth(); 0.5 makes readbacks 4× cheaper. */
+        this.pickScale = 1;
+        this.snapshotURL = null;
+        this.destroyed = false;
+        this.error = null;
+        this._ids = new Map();
+        this._epoch = 0;
+        this._dirty = true;
+        this._depth = null;
+        this._visible = false;
+        this._lastVisible = -Infinity;
+        this._timer = null;
+        this._canvasUsed = false;
+        this._printing = false;
+        view._glLayer = this;
+
+        const container = this.board.containerObj;
+        this.document = container.ownerDocument;
+        this.window = this.document.defaultView || globalThis;
+        this.canvas = this._makeCanvas();
+        this._mount(this.canvas);
+        this.img = null;
+
+        this._onUpdate = () => this._update();
+        this.board.on('update', this._onUpdate);
+        this._wrapExport();
+        // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
+        // print blank. A layer that was never on screen is acquired for it.
+        this._beforePrint = () => {
+            this._printing = true;
+            if (this.mode === 'pending') this._acquire();
+            const url = this.snapshot() || this.snapshotURL;
+            if (url) this._showSnapshot(url);
+        };
+        this._afterPrint = () => {
+            this._printing = false;
+            if (this.mode !== 'released') this._hideSnapshot();
+            if (this.live && !this._visible) this._scheduleRelease();
+        };
+        this.window.addEventListener('beforeprint', this._beforePrint);
+        this.window.addEventListener('afterprint', this._afterPrint);
+        this._onLost = (e) => this._lost(e);
+        this._onRestored = () => this._restored();
+        layers.add(this);
+
+        // JXG.JSXGraph.freeBoard empties the container: give the context back right away.
+        const MO = this.window.MutationObserver;
+        if (MO) {
+            this._mutations = new MO(() => {
+                if (!this.destroyed && !this._boardAlive()) this.destroy();
+            });
+            this._mutations.observe(container, { childList: true });
+        }
+
+        const IO = this.window.IntersectionObserver;
+        if (IO) {
+            this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
+                rootMargin: '200px'
+            });
+            this._observer.observe(container);
+        } else {
+            this._visible = true;
+            this._lastVisible = Infinity;
+            this._acquire();
+        }
+    }
+
+    /** True while the layer holds a usable WebGL context. */
+    get live() {
+        return !this.destroyed && !!this.gl && (this.mode === 'webgl2' || this.mode === 'webgl1');
+    }
+
+    /** Number of drawables. */
+    get count() {
+        return this.drawables.length;
+    }
+
+    /** Registers a drawable and returns its id (1..254), also stored as drawable.id. */
+    add(drawable) {
+        if (this.drawables.includes(drawable)) return drawable.id;
+        let id = 1;
+        while (this._ids.has(id)) id++;
+        if (id > MAX_ID) throw Error('GLLayer: at most ' + MAX_ID + ' drawables per view');
+        drawable.id = id;
+        this._ids.set(id, drawable);
+        this.drawables.push(drawable);
+        this.drawables.sort((a, b) => a.id - b.id);
+        this._changed();
+        return id;
+    }
+
+    remove(drawable) {
+        const i = this.drawables.indexOf(drawable);
+        if (i < 0) return;
+        this.drawables.splice(i, 1);
+        this._ids.delete(drawable.id);
+        if (this.renderer) this.renderer.release(drawable);
+        this._changed();
+    }
+
+    /** The drawable with this id, or null. */
+    drawable(id) {
+        return this._ids.get(id) || null;
+    }
+
+    /** Drawables that enter the depth and uv passes (C7 occluder rule). */
+    occluders() {
+        return this.drawables.filter(isOccluder);
+    }
+
+    /** Marks the colour frame stale; it is redrawn on the next board 'update'. */
+    invalidate() {
+        this._dirty = true;
+    }
+
+    /** The current ViewState (C4). */
+    viewState() {
+        return viewState(this.view);
+    }
+
+    /** The GL matrix of the current camera (column-major Float32Array(16)). */
+    matrix(state = this.viewState()) {
+        return glMatrix(state);
+    }
+
+    /** cameraKey(viewState(view), dataVersion): changes with the camera, the data and the occluder set. */
+    key(state = this.viewState()) {
+        return cameraKey(state, this._dataVersion());
+    }
+
+    /** Synchronous colour draw (no-op unless the mode is webgl2 or webgl1). */
+    render() {
+        if (!this.live || this.gl.isContextLost()) return;
+        const state = this.viewState();
+        this.state = state;
+        this.dpr = this._dpr();
+        const W = this.board.canvasWidth,
+            H = this.board.canvasHeight,
+            w = Math.round(W * this.dpr),
+            h = Math.round(H * this.dpr);
+        if (this.canvas.width !== w) this.canvas.width = w;
+        if (this.canvas.height !== h) this.canvas.height = h;
+        if (!(w > 0 && h > 0)) return;
+        this.renderer.drawColor(this, this.matrix(state), w, h);
+        this._rendered = this.key(state) + '|' + w + 'x' + h;
+        this._dirty = false;
+    }
+
+    /** The depth/id/uv buffer for the current key (cached). */
+    depth() {
+        const state = this.viewState(),
+            key = this.key(state);
+        if (this._depth && this._depth.key === key) return this._depth;
+        const m = this.matrix(state),
+            scale = this.pickScale,
+            W = state.W ?? this.board.canvasWidth,
+            H = state.H ?? this.board.canvasHeight;
+        let buf = null;
+        if (this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+            const w = Math.max(1, Math.round(W * scale)),
+                h = Math.max(1, Math.round(H * scale));
+            let raw = null;
+            try {
+                for (const d of this.drawables) this.renderer.upload(d);
+                raw = this.renderer.readDepth(this, m, w, h);
+            } catch (e) {
+                // An unusable framebuffer: stay on the CPU from now on.
+                this.caps.readback = false;
+                this.error = e;
+            }
+            if (raw && !this.gl.isContextLost()) buf = unpackGPU(raw.rgbaDepthId, raw.rgbaUV, w, h, scale, key, { W, H });
+        }
+        if (!buf) buf = rasterize(this._cpuItems(), m, W, H, scale, key);
+        this._depth = buf;
+        return buf;
+    }
+
+    /** PNG data URL of a frame rendered now; null unless the mode is webgl2 or webgl1. */
+    snapshot() {
+        if (!this.live || this.gl.isContextLost()) return null;
+        try {
+            this.render();
+            const url = this.canvas.toDataURL('image/png');
+            this.snapshotURL = url;
+            return url;
+        } catch (e) {
+            this.error = e;
+            return null;
+        }
+    }
+
+    /** Releases the context and removes the canvas, the snapshot, the observers and the wrappers. */
+    destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        if (this._observer) this._observer.disconnect();
+        if (this._mutations) this._mutations.disconnect();
+        clearTimeout(this._timer);
+        try {
+            this.board.off('update', this._onUpdate);
+        } catch (e) {
+            // a freed board
+        }
+        this.window.removeEventListener('beforeprint', this._beforePrint);
+        this.window.removeEventListener('afterprint', this._afterPrint);
+        if (this._unwrapExport) this._unwrapExport();
+        this._dropContext();
+        this.canvas.remove();
+        if (this.img) this.img.remove();
+        layers.delete(this);
+        if (this.view._glLayer === this) delete this.view._glLayer;
+        this.drawables = [];
+        this._ids.clear();
+        this._depth = null;
+        this.mode = 'released';
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    _makeCanvas() {
+        const canvas = this.document.createElement('canvas');
+        canvas.className = 'jxg-gl';
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = OVERLAY;
+        return canvas;
+    }
+
+    _dpr() {
+        return Math.min(2, this.window.devicePixelRatio || 1);
+    }
+
+    _changed() {
+        this._epoch++;
+        this._dirty = true;
+        this._depth = null;
+    }
+
+    _dataVersion() {
+        let s = this._epoch + '|' + (this.live && this.caps.highp && this.caps.readback ? 'g' : 'c') + this.pickScale;
+        for (const d of this.drawables) {
+            s += ';' + d.id + ':' + d.version;
+            if (isOccluder(d)) {
+                const st = d.style() || {},
+                    c = st.clip;
+                s += ':o' + (c ? c[0] + ',' + c[1] : '') + ':' + (st.polygonOffset || 0);
+            }
+        }
+        return s;
+    }
+
+    _cpuItems() {
+        return this.occluders().map((d) => {
+            const mesh = d.mesh(),
+                st = d.style() || {};
+            return {
+                id: d.id,
+                positions: mesh.positions,
+                params: mesh.params || null,
+                indices: mesh.indices,
+                clip: st.clip || null
+            };
+        });
+    }
+
+    _setMode(mode) {
+        if (this.mode === mode) return;
+        this.mode = mode;
+        this._depth = null;
+        this._emit('glmode', [mode, this]);
+    }
+
+    _emit(name, args) {
+        try {
+            this.board.triggerEventHandlers([name], args);
+        } catch (e) {
+            this.error = e;
+        }
+    }
+
+    _boardAlive() {
+        const JXG = globalThis.JXG;
+        return !this.destroyed && !!this.board.renderer && (!JXG || !JXG.boards || JXG.boards[this.board.id] === this.board);
+    }
+
+    // Redraws dependants (glsurface3d switches between GL and its CPU wireframe on mode changes).
+    _refresh() {
+        if (!this._boardAlive()) return;
+        try {
+            this.board.update();
+        } catch (e) {
+            this.error = e;
+        }
+    }
+
+    _update() {
+        if (this.destroyed || !this.live) return;
+        const w = Math.round(this.board.canvasWidth * this._dpr()),
+            h = Math.round(this.board.canvasHeight * this._dpr());
+        if (this._dirty || this._rendered !== this.key() + '|' + w + 'x' + h) this.render();
+    }
+
+    _intersect(entry) {
+        if (this.destroyed || !entry) return;
+        if (!this._boardAlive()) {
+            this.destroy();
+            return;
+        }
+        this._visible = entry.isIntersecting;
+        this._lastVisible = now();
+        clearTimeout(this._timer);
+        this._timer = null;
+        if (this._visible) {
+            if (this.mode === 'pending' || this.mode === 'released') this._acquire();
+        } else if (this.live) this._scheduleRelease();
+    }
+
+    _scheduleRelease() {
+        clearTimeout(this._timer);
+        this._timer = setTimeout(() => {
+            this._timer = null;
+            if (!this._visible && !this._printing) this._release();
+        }, GLBudget.offscreenMs);
+    }
+
+    // Inserts a canvas before svgRoot (or first), with svgRoot positioned so it paints above.
+    _mount(canvas) {
+        const container = this.board.containerObj,
+            svg = this.board.renderer && this.board.renderer.svgRoot;
+        if (svg && svg.parentNode === container) {
+            svg.style.position = 'relative';
+            container.insertBefore(canvas, svg);
+        } else container.insertBefore(canvas, container.firstChild);
+    }
+
+    _acquire() {
+        if (this.destroyed || this.live || this.mode === 'cpu' || this.mode === 'lost') return;
+        if (GLBudget.live() >= GLBudget.max) {
+            let victim = null;
+            for (const layer of layers) {
+                if (layer !== this && layer.live && !layer._visible) {
+                    if (!victim || layer._lastVisible < victim._lastVisible) victim = layer;
+                }
+            }
+            if (victim) victim._release();
+        }
+        if (this._canvasUsed) {
+            const fresh = this._makeCanvas();
+            if (this.canvas.parentNode) this.canvas.replaceWith(fresh);
+            else this._mount(fresh);
+            this.canvas = fresh;
+            this._canvasUsed = false;
+        }
+        let gl = null,
+            mode = 'cpu',
+            derivatives = false;
+        try {
+            gl = this.canvas.getContext('webgl2', CONTEXT);
+        } catch (e) {
+            gl = null;
+        }
+        if (gl) {
+            mode = 'webgl2';
+            derivatives = true;
+        } else {
+            try {
+                gl = this.canvas.getContext('webgl', CONTEXT) || this.canvas.getContext('experimental-webgl', CONTEXT);
+            } catch (e) {
+                gl = null;
+            }
+            if (gl) {
+                mode = 'webgl1';
+                derivatives = !!gl.getExtension('OES_standard_derivatives');
+            }
+        }
+        if (gl) {
+            this._canvasUsed = true;
+            const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+            this.caps = {
+                webgl2: mode === 'webgl2',
+                derivatives,
+                highp: mode === 'webgl2' || !!(hp && hp.precision > 0),
+                readback: true
+            };
+            try {
+                this.renderer = createRenderer(gl, this.caps);
+            } catch (e) {
+                // Shader or program failure: give the context back and draw like cpu.
+                this.error = e;
+                const ext = gl.getExtension('WEBGL_lose_context');
+                if (ext) ext.loseContext();
+                gl = null;
+                mode = 'cpu';
+            }
+        }
+        this.gl = gl;
+        if (gl) {
+            this.canvas.addEventListener('webglcontextlost', this._onLost);
+            this.canvas.addEventListener('webglcontextrestored', this._onRestored);
+        } else {
+            this.caps = null;
+            this.renderer = null;
+            if (this._observer) this._observer.disconnect();
+        }
+        this._dirty = true;
+        this._setMode(mode);
+        if (this.live) {
+            if (!this._printing) this._hideSnapshot();
+            this.render();
+        }
+        this._refresh();
+    }
+
+    // Gives the context back (budget or offscreen timeout), showing the last frame instead.
+    _release() {
+        if (!this.live) return;
+        const url = this.snapshot() || this.snapshotURL;
+        this._dropContext();
+        this._setMode('released');
+        if (url) this._showSnapshot(url);
+    }
+
+    _dropContext() {
+        const gl = this.gl;
+        if (!gl) return;
+        this.canvas.removeEventListener('webglcontextlost', this._onLost);
+        this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
+        try {
+            if (this.renderer && !gl.isContextLost()) this.renderer.destroy();
+        } catch (e) {
+            this.error = e;
+        }
+        this.renderer = null;
+        const ext = gl.isContextLost() ? null : gl.getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+        this.gl = null;
+        this._canvasUsed = true;
+    }
+
+    _lost(e) {
+        e.preventDefault();
+        if (this.destroyed) return;
+        this.renderer = null;
+        this._setMode('lost');
+        this._emit('glcontextlost', [this]);
+        this._refresh();
+    }
+
+    _restored() {
+        if (this.destroyed || !this.gl) return;
+        let mode = this.caps && this.caps.webgl2 ? 'webgl2' : 'webgl1';
+        try {
+            this.renderer = createRenderer(this.gl, this.caps);
+        } catch (e) {
+            this.error = e;
+            this.renderer = null;
+            mode = 'cpu';
+            this.gl = null;
+        }
+        this._dirty = true;
+        this._setMode(mode);
+        this._emit('glcontextrestored', [this]);
+        this.render();
+        this._refresh();
+    }
+
+    _showSnapshot(url) {
+        if (!this.img) {
+            const img = this.document.createElement('img');
+            img.className = 'jxg-gl-snapshot';
+            img.alt = '';
+            img.setAttribute('aria-hidden', 'true');
+            img.style.cssText = OVERLAY;
+            this.img = img;
+        }
+        if (this.img.parentNode !== this.canvas.parentNode || this.img.previousSibling !== this.canvas) {
+            this.canvas.after(this.img);
+        }
+        this.img.src = url;
+        this.img.hidden = false;
+        this.img.style.display = '';
+    }
+
+    _hideSnapshot() {
+        if (!this.img) return;
+        this.img.hidden = true;
+        this.img.style.display = 'none';
+    }
+
+    // Board export (dumpToDataURI, and through it dumpToCanvas and screenshot) gets the
+    // GL frame as an <image> under every SVG element.
+    _wrapExport() {
+        const renderer = this.board.renderer;
+        if (!renderer || typeof renderer.dumpToDataURI !== 'function') return;
+        const layer = this,
+            original = renderer.dumpToDataURI;
+        const wrapper = function () {
+            if (layer.destroyed) return original.apply(this, arguments);
+            if (layer.mode === 'pending') layer._acquire();
+            const url = layer.snapshot() || (layer.mode === 'released' ? layer.snapshotURL : null),
+                group = this.layer && this.layer[0];
+            let image = null;
+            if (url && group) {
+                image = layer.document.createElementNS(SVGNS, 'image');
+                image.setAttribute('x', '0');
+                image.setAttribute('y', '0');
+                image.setAttribute('width', String(layer.board.canvasWidth));
+                image.setAttribute('height', String(layer.board.canvasHeight));
+                image.setAttribute('preserveAspectRatio', 'none');
+                // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
+                image.setAttribute('href', url);
+                group.insertBefore(image, group.firstChild);
+            }
+            try {
+                return original.apply(this, arguments);
+            } finally {
+                if (image) image.remove();
+            }
+        };
+        wrapper.__gl3dLayer = this;
+        renderer.dumpToDataURI = wrapper;
+        this._unwrapExport = () => {
+            // A wrapper added later stays in place; ours then passes through (destroyed).
+            if (renderer.dumpToDataURI === wrapper) {
+                if (original === Object.getPrototypeOf(renderer).dumpToDataURI) delete renderer.dumpToDataURI;
+                else renderer.dumpToDataURI = original;
+            }
+        };
+    }
+}

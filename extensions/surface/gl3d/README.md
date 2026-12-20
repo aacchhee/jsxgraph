@@ -1,0 +1,127 @@
+# gl3d: a WebGL backend for JSXGraph View3D
+
+An upstream candidate. Nothing here knows about lessons, scenes or the explorer: the folder uses
+only relative imports inside `gl3d/`, and `install(JXG)` creates `JXG.GL3D`. It is shipped from this
+extension (`distrib/jsxgraph-gl3d.js` alone, or inside `jsxgraph-surface.js`) and does not change
+`src/`.
+
+```html
+<script src="jsxgraphcore.js"></script>
+<script src="jsxgraph-gl3d.js"></script>
+<script>
+const board = JXG.JSXGraph.initBoard('box', {boundingbox: [-1, 1, 1, -1], axis: false});
+const view = JXG.GL3D.createSurfaceView(board, {box3D: [[-3, 3], [-3, 3], [-1, 1]], boxAspect: [1, 1, 0.74]});
+const s = view.create('glsurface3d', [(x, y) => Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {resolution: 96});
+</script>
+```
+
+The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on every draw, so the
+trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
+curves, text and axes stay ordinary SVG elements with View3D depth ordering.
+
+## Elements
+
+### glsurface3d
+
+```js
+view.create('glsurface3d', [F, [x0, x1], [y0, y1]], attrs)         // F(x, y) -> z
+view.create('glsurface3d', [X, Y, Z, [u0, u1], [v0, v1]], attrs)   // functions of (u, v)
+view.create('glsurface3d', [grid], attrs)                           // a pre-sampled grid that shares its triangles
+```
+
+`functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
+
+| attribute | default | meaning |
+|---|---|---|
+| `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
+| `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
+| `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range |
+| `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
+| `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
+| `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
+| `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
+| `occluder` | `'auto'` | `true`, `false` or `'auto'` (`fillOpacity >= 0.75`). A non-occluder is not pickable |
+| `polygonOffset` | `0` | e.g. `-1` for a tangent plane |
+| `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
+
+Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `projectCoords`,
+`projectScreenCoords` (a GPU pick, falling back to the core minimiser), `remove()`.
+
+### glbox3d
+
+`view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
+draws the floor and the two back walls (those whose outward normal points away from the camera)
+depth-tested behind everything. It never occludes.
+
+### polyline3d
+
+`view.create('polyline3d', [path], attrs)` where `path` is an array of `[x,y,z(,u,v)]` or `null`
+(a break), or a function returning one. `el.setPath(path)` replaces the data. Attributes: curve attributes plus
+`occlusion`, `zClip: false | [lo, hi]`, `dash: [on, off] | 0` (pixel pattern with a continuous phase),
+`halo`, `tag`.
+
+### arrow3d
+
+`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, tag})`.
+`from` and `to` are `[x,y,z]`, functions, or `point3d`s. The head fades when its tip is hidden.
+
+### contour3d
+
+`view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
+Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+
+### occlusion attribute
+
+On `point3d`, `curve3d`, `line3d`, `text3d` (and on `polyline3d`, `arrow3d`, `contour3d`):
+
+```js
+occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill: null, hiddenStroke: null,
+                   hiddenStrokeWidth: null, on: null, uv: null, bias: 4 / 16777215, step: 1, refine: 2, tag: null}
+```
+
+Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
+(hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
+explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is set after every update.
+
+## View methods
+
+```js
+view.glLayer(create = true)                 // the GLLayer of this view
+view.pick([sx, sy] | PointerEvent, opts)    // {element, uv, xyz, screen, depth} | null   (the frontmost surface)
+view.isOccluded(p, {on, uv, bias})          // p: [x,y,z] | [1,x,y,z] | point3d
+view.occlusionInfo(p, opts)                 // {occluded, outside, by, depth, test: 'uv' | 'depth'}
+view.getDisplayScale()                      // [sx, sy, sz] from boxAspect
+```
+
+`boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
+stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
+navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
+View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
+
+## GLLayer
+
+One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
+`released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
+`board.triggerEventHandlers`. The context is created on first intersection with the viewport, at most
+6 per window (`GLBudget`), released offscreen with a snapshot, restored after loss, and covered by the SVG
+export (`dumpToDataURI` is wrapped) and by print. `webgl1` uses `OES_standard_derivatives` and `Uint16` indices.
+
+## Upstream proposals
+
+| proposal | shipped as | moving to core would mean |
+|---|---|---|
+| `glsurface3d` element | `gl3d/glsurface3d.js` + `gl3d/{layer,renderer,programs}.js` | `src/3d/glsurface3d.js` + `src/renderer/webgl3d.js`; `JXG.Options.glsurface3d` in `options3d.js` |
+| `view.pick`, `view.isOccluded`, `view.occlusionInfo` | prototype additions (`??=`) | methods in `view3d.js` |
+| `occlusion` attribute | creator wrappers + `occlude()` | an attribute in `options3d.js` for point3d, curve3d, line3d and text3d, read in their `update()` |
+| `boxAspect` view attribute | wrappers of `update`, `worldToFocal`, `getCameraDistance` | the display scale in `matrix3D`/`matrix3DRotShift` and in `getCameraDistance`, which should use the displayed diagonal |
+| `glbox3d`, `contour3d`, `arrow3d`, `polyline3d` | registered elements | new files in `src/3d/` |
+| renderer export hook | instance wrap of `dumpToDataURI` | a `renderer.foreignLayers` list that `dumpToDataURI` rasterises |
+| keyboard rotation | `orbitKeys` in the extension | fix the core: `_azEventHandler` and `_elEventHandler` return early unless `board._change3DView` is set (`view3d.js`), and the keydown handler never sets it (the line is commented out), so View3D's keyboard rotation never fires |
+| `_change3DView` flag | cleared by the extension before updates it triggers from pointer handlers | `pointerDownHandler` sets the flag on every pointerdown, even when pointer navigation is disabled; only the document-level pointerup clears it, there is no `pointercancel` handling, and while it is set elements without `element3d` are not updated |
+| arrow-key direction | own orbit handler | ArrowUp lowers the elevation in View3D, the reverse of the usual convention; pointer drag speeds depend on the canvas width |
+
+## Files
+
+`projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests), `mesh.js`,
+`contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads), `colors.js` are pure and tested in Node.
+`programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements.

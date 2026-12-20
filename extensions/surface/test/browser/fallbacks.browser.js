@@ -1,0 +1,455 @@
+// WP2 browser tests: GLLayer fallbacks and lifecycle (WebGL1, NO_DERIVATIVES, no WebGL,
+// context loss/restore, lazy creation, the context budget, offscreen release, print).
+// Run: node --test --test-concurrency=1 'extensions/surface/test/browser/fallbacks.browser.js'
+//
+// The page imports the ES module sources directly (spec A1.6). Init scripts replace
+// HTMLCanvasElement.prototype.getContext and friends before any page script runs.
+/* global T */ // T: the in-page test library, read inside page.evaluate
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, launch, page, skipUnlessPlaywright } from './helpers.js';
+
+const LIB = String.raw`
+import { GLLayer, GLBudget } from '/extensions/surface/gl3d/layer.js';
+import * as projection from '/extensions/surface/gl3d/projection.js';
+import * as depth from '/extensions/surface/gl3d/depth.js';
+const T = (window.T = { GLLayer, GLBudget, projection, depth });
+
+T.hills = (x, y) => 7 * x * y * Math.exp(-(x * x + y * y));
+T.gridMesh = function (F, [x0, x1], [y0, y1], n = 48) {
+    const N = (n + 1) * (n + 1), positions = new Float32Array(3 * N), params = new Float32Array(2 * N),
+        indices = new Uint16Array(6 * n * n);
+    let lo = Infinity, hi = -Infinity, t = 0;
+    for (let j = 0; j <= n; j++)
+        for (let i = 0; i <= n; i++) {
+            const k = j * (n + 1) + i, x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * j) / n, z = F(x, y);
+            positions.set([x, y, z], 3 * k);
+            params.set([i / n, j / n], 2 * k);
+            lo = Math.min(lo, z); hi = Math.max(hi, z);
+        }
+    for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+            const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
+            indices.set([a, b, d, a, d, c], t);
+            t += 6;
+        }
+    return { kind: 'graph', nu: n, nv: n, positions, params, indices, uRange: [x0, x1], vRange: [y0, y1], zRange: [lo, hi] };
+};
+T.drawable = (mesh, extra = {}) => ({
+    id: 0, version: 1, kind: 'surface', occluder: 'auto', opacity: 1, ...extra,
+    mesh: () => mesh,
+    style: () => ({ wire: { visible: true, lines: 24, strength: 0.29 }, lighting: true, clip: null, polygonOffset: 0 }),
+    paramRange: () => [mesh.uRange, mesh.vRange],
+    surfacePoint: (u, v) => [u, v, T.hills(u, v)]
+});
+// A board with one view and one Hills drawable; the container is appended to \`parent\`.
+T.scene = function ({ parent = document.body, width = 480, height = 400, style = '' } = {}) {
+    const div = document.createElement('div');
+    div.style.cssText = 'width:' + width + 'px;height:' + height + 'px;' + style;
+    parent.appendChild(div);
+    const mesh = T.gridMesh(T.hills, [-2, 2], [-2, 2]);
+    const board = JXG.JSXGraph.initBoard(div, { boundingbox: [-8, 8, 8, -8], axis: false, showNavigation: false,
+        showCopyright: false, pan: { enabled: false }, zoom: { enabled: false } });
+    const view = board.create('view3d', [[-6, -6], [12, 12], [[-2, 2], [-2, 2], mesh.zRange]], { axesPosition: 'none',
+        xPlaneRear: { visible: false }, yPlaneRear: { visible: false }, zPlaneRear: { visible: false } });
+    view.setView(0.6, 1.2);
+    const layer = T.GLLayer.of(view), d = T.drawable(mesh);
+    layer.add(d);
+    const events = [];
+    for (const name of ['glmode', 'glcontextlost', 'glcontextrestored'])
+        board.on(name, (a) => events.push(name === 'glmode' ? a : name));
+    return { div, board, view, layer, drawable: d, mesh, events };
+};
+T.until = (pred, ms = 8000) =>
+    new Promise((done, fail) => {
+        const t0 = performance.now();
+        (function poll() {
+            let v;
+            try { v = pred(); } catch (e) { return fail(e); }
+            if (v) return done(v);
+            if (performance.now() - t0 > ms) return fail(Error('timeout: ' + pred));
+            setTimeout(poll, 15);
+        })();
+    });
+T.frames = (n = 2) => new Promise((done) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : done()); f(); });
+T.centre = function (layer) {
+    layer.render();
+    const gl = layer.gl, px = new Uint8Array(4);
+    gl.readPixels(layer.canvas.width >> 1, layer.canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return Array.from(px);
+};
+// Id at the centre from the raw GPU readback (format of programs.js, GL rows bottom first).
+T.centreId = function (layer) {
+    const W = layer.board.canvasWidth, H = layer.board.canvasHeight;
+    for (const d of layer.drawables) layer.renderer.upload(d);
+    const raw = layer.renderer.readDepth(layer, layer.matrix(), W, H);
+    return raw.rgbaDepthId[4 * ((H - 1 - (H >> 1)) * W + (W >> 1)) + 3];
+};
+// depth() source ('gpu' or 'cpu').
+T.depthSource = function (layer) {
+    return layer.depth().source;
+};
+// GPU depth() against the CPU twin: share of pixels with the same id, worst |Δuv| where both hit.
+T.agree = function (s) {
+    const gpu = s.layer.depth(), m = s.layer.matrix(), mesh = s.mesh,
+        cpu = T.depth.rasterize([{ id: s.drawable.id, positions: mesh.positions, params: mesh.params,
+            indices: mesh.indices, clip: null }], m, s.board.canvasWidth, s.board.canvasHeight, 1, 'cpu');
+    let same = 0, hit = 0, duv = 0;
+    for (let i = 0; i < gpu.id.length; i++) {
+        if (gpu.id[i] === cpu.id[i]) same++;
+        if (!(gpu.id[i] && cpu.id[i])) continue;
+        hit++;
+        duv = Math.max(duv, Math.abs(gpu.u[i] - cpu.u[i]), Math.abs(gpu.v[i] - cpu.v[i]));
+    }
+    return { source: gpu.source, same: same / gpu.id.length, hit, duv };
+};
+T.ready = true;
+`;
+
+const html = (body = '') =>
+    '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style>' +
+    '<script src="/distrib/jsxgraphcore.js"></script>' +
+    '<script type="module">' + LIB + '</script></head><body>' + body + '</body></html>';
+
+let server, browser;
+before(async () => {
+    server = await serve();
+    browser = await launch();
+});
+after(async () => {
+    await browser?.close();
+    await server?.close();
+});
+
+async function open(t, { init, body, dpr = 1 } = {}) {
+    const p = await page(browser, null, { dpr, init });
+    await p.route('**/__fallbacks.html', (r) => r.fulfill({ contentType: 'text/html', body: html(body) }));
+    await p.goto(server.url + '/__fallbacks.html');
+    await p.waitForFunction(() => window.T && window.T.ready);
+    t.after(() => p.context().close());
+    return p;
+}
+
+// Checks that depth() answered from the CPU raster.
+function cpuDepth(t, source, what) {
+    assert.equal(source, 'cpu', what);
+}
+
+const NO_WEBGL2 = () => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return type === 'webgl2' ? null : get.call(this, type, ...rest);
+    };
+};
+
+test('webgl2 unavailable: mode webgl1 renders and reads back', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: NO_WEBGL2 });
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode !== 'pending');
+        return { mode: s.layer.mode, caps: s.layer.caps, centre: T.centre(s.layer), id: T.centreId(s.layer),
+            events: s.events, isGL1: s.layer.gl instanceof WebGLRenderingContext, error: String(s.layer.error),
+            mrt: s.layer.renderer.mrt, agree: T.depthSource(s.layer) === 'pending' ? null : T.agree(s) };
+    });
+    assert.equal(r.mode, 'webgl1');
+    assert.ok(r.isGL1);
+    assert.equal(r.mrt, false, 'WebGL1 reads back in two passes (no MRT)');
+    if (!r.agree) t.diagnostic('WebGL1 GPU vs CPU agreement pending WP1 depth.rasterize');
+    else {
+        t.diagnostic(`WebGL1 two-pass readback vs CPU: same id ${(100 * r.agree.same).toFixed(2)} %, max |Δuv| ${r.agree.duv.toExponential(2)}`);
+        assert.equal(r.agree.source, 'gpu');
+        assert.ok(r.agree.same >= 0.99, 'same id on ≥ 99 % of pixels');
+        assert.ok(r.agree.hit > 1000 && r.agree.duv <= 1 / 48, 'uv within one grid cell (n = 48)');
+    }
+    assert.deepEqual(r.caps, { webgl2: false, derivatives: true, highp: true, readback: true });
+    assert.equal(r.centre[3], 255, 'the surface is drawn: ' + r.centre);
+    assert.equal(r.id, 1, 'the depth/id pass works in WebGL1');
+    assert.deepEqual(r.events, ['webgl1']);
+    assert.equal(r.error, 'null');
+    assert.deepEqual(p.errors, []);
+});
+
+test('webgl1 without OES_standard_derivatives: NO_DERIVATIVES path renders', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const init = () => {
+        const get = HTMLCanvasElement.prototype.getContext, ext = WebGLRenderingContext.prototype.getExtension;
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+            return type === 'webgl2' ? null : get.call(this, type, ...rest);
+        };
+        WebGLRenderingContext.prototype.getExtension = function (name) {
+            return name === 'OES_standard_derivatives' ? null : ext.call(this, name);
+        };
+    };
+    const p = await open(t, { init });
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode !== 'pending');
+        return { mode: s.layer.mode, caps: s.layer.caps, centre: T.centre(s.layer), id: T.centreId(s.layer), error: String(s.layer.error) };
+    });
+    assert.equal(r.mode, 'webgl1');
+    assert.equal(r.caps.derivatives, false);
+    assert.equal(r.centre[3], 255, 'drawn without derivatives: ' + r.centre);
+    assert.equal(r.id, 1);
+    assert.equal(r.error, 'null');
+    assert.deepEqual(p.errors, []);
+});
+
+test('no WebGL at all: mode cpu, no throw, no export image, CPU depth', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const init = () => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+            return /webgl/.test(type) ? null : get.call(this, type, ...rest);
+        };
+    };
+    const p = await open(t, { init });
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode !== 'pending');
+        s.layer.render();
+        s.board.update();
+        const svg = atob(s.board.renderer.dumpToDataURI().split(',')[1]);
+        return { mode: s.layer.mode, events: s.events, snapshot: s.layer.snapshot(), live: T.GLBudget.live(),
+            image: svg.includes('<image'), source: T.depthSource(s.layer) };
+    });
+    assert.equal(r.mode, 'cpu');
+    assert.deepEqual(r.events, ['cpu']);
+    assert.equal(r.snapshot, null);
+    assert.equal(r.live, 0);
+    assert.equal(r.image, false);
+    cpuDepth(t, r.source, 'cpu mode');
+    assert.deepEqual(p.errors, []);
+});
+
+test('a shader that fails to compile degrades to cpu without throwing', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const init = () => {
+        for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) {
+            const get = C.prototype.getShaderParameter;
+            C.prototype.getShaderParameter = function (s, pname) {
+                return pname === this.COMPILE_STATUS ? false : get.call(this, s, pname);
+            };
+        }
+    };
+    const p = await open(t, { init });
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode !== 'pending');
+        return { mode: s.layer.mode, error: String(s.layer.error), live: T.GLBudget.live() };
+    });
+    assert.equal(r.mode, 'cpu');
+    assert.match(r.error, /GL3D shader/);
+    assert.equal(r.live, 0);
+    assert.deepEqual(p.errors, []);
+});
+
+test('context loss: lost → CPU depth, restore → webgl2 and re-rendered', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const s = T.scene(), out = {};
+        await T.until(() => s.layer.mode === 'webgl2');
+        out.before = T.centre(s.layer);
+        const gl = s.layer.gl, ext = gl.getExtension('WEBGL_lose_context');
+        ext.loseContext();
+        await T.until(() => s.layer.mode === 'lost');
+        out.lost = { live: T.GLBudget.live(), source: T.depthSource(s.layer), snapshot: s.layer.snapshot(),
+            img: !!(s.layer.img && !s.layer.img.hidden) };
+        s.layer.render(); // no-op while lost
+        s.board.update();
+        ext.restoreContext();
+        await T.until(() => s.layer.mode === 'webgl2');
+        out.after = T.centre(s.layer);
+        out.sameContext = s.layer.gl === gl;
+        out.id = T.centreId(s.layer);
+        out.events = s.events;
+        out.source = T.depthSource(s.layer);
+        return out;
+    });
+    assert.equal(r.before[3], 255);
+    assert.equal(r.lost.live, 0);
+    cpuDepth(t, r.lost.source, 'lost mode');
+    assert.equal(r.lost.snapshot, null);
+    assert.equal(r.lost.img, false, 'lost draws like cpu: no snapshot image (A7.2)');
+    assert.equal(r.after[3], 255, 're-rendered after restore: ' + r.after);
+    assert.ok(r.sameContext);
+    assert.equal(r.id, 1);
+    assert.deepEqual(r.events, ['webgl2', 'lost', 'glcontextlost', 'webgl2', 'glcontextrestored']);
+    assert.equal(r.source, 'gpu');
+    assert.deepEqual(p.errors, []);
+});
+
+test('highp missing: drawing stays on GL, depth() uses the CPU raster', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const init = () => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+            return type === 'webgl2' ? null : get.call(this, type, ...rest);
+        };
+        const fmt = WebGLRenderingContext.prototype.getShaderPrecisionFormat;
+        WebGLRenderingContext.prototype.getShaderPrecisionFormat = function (shader, type) {
+            const f = fmt.call(this, shader, type);
+            return shader === this.FRAGMENT_SHADER && type === this.HIGH_FLOAT
+                ? { rangeMin: 0, rangeMax: 0, precision: 0 } : f;
+        };
+    };
+    const p = await open(t, { init });
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode !== 'pending');
+        return { mode: s.layer.mode, highp: s.layer.caps.highp, centre: T.centre(s.layer), source: T.depthSource(s.layer) };
+    });
+    assert.equal(r.mode, 'webgl1');
+    assert.equal(r.highp, false);
+    assert.equal(r.centre[3], 255);
+    cpuDepth(t, r.source, 'no highp');
+    assert.deepEqual(p.errors, []);
+});
+
+test('lazy: a view 3000 px below the fold stays pending until scrolled into view', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="top"></div><div style="height:3000px"></div><div id="below"></div>' +
+        '<div style="height:3000px"></div><div id="export"></div><div style="height:3000px"></div><div id="print"></div>' });
+    const r = await p.evaluate(async () => {
+        const a = T.scene({ parent: document.getElementById('top') }),
+            b = T.scene({ parent: document.getElementById('below') }),
+            c = T.scene({ parent: document.getElementById('export') }),
+            d = T.scene({ parent: document.getElementById('print') });
+        await T.until(() => a.layer.mode === 'webgl2');
+        await T.frames(6);
+        await new Promise((done) => setTimeout(done, 300));
+        const out = { a: a.layer.mode, b: b.layer.mode, live: T.GLBudget.live(), bCanvas: !!b.layer.canvas.parentNode,
+            bDepth: T.depthSource(b.layer) };
+        // Export and print of a figure that was never on screen acquire it for a real frame.
+        out.cBefore = c.layer.mode;
+        out.cExport = atob(c.board.renderer.dumpToDataURI().split(',')[1]).includes('<image');
+        out.cAfter = c.layer.mode;
+        out.dBefore = d.layer.mode;
+        window.dispatchEvent(new Event('beforeprint'));
+        const img = d.div.querySelector('img.jxg-gl-snapshot');
+        out.dPrint = { mode: d.layer.mode, img: !!img && !img.hidden && img.src.startsWith('data:image/png') };
+        window.dispatchEvent(new Event('afterprint'));
+        out.dAfterPrint = !!img && img.hidden;
+        b.div.scrollIntoView();
+        await T.until(() => b.layer.mode !== 'pending');
+        out.bAfter = b.layer.mode;
+        out.centre = T.centre(b.layer);
+        out.liveAfter = T.GLBudget.live();
+        return out;
+    });
+    assert.equal(r.a, 'webgl2');
+    assert.equal(r.b, 'pending');
+    assert.equal(r.live, 1);
+    assert.ok(r.bCanvas, 'the canvas is mounted while pending');
+    cpuDepth(t, r.bDepth, 'pending mode');
+    assert.equal(r.bAfter, 'webgl2');
+    assert.equal(r.centre[3], 255);
+    assert.equal(r.cBefore, 'pending');
+    assert.ok(r.cExport, 'export acquires a pending layer and includes its frame');
+    assert.equal(r.cAfter, 'webgl2');
+    assert.equal(r.dBefore, 'pending');
+    assert.deepEqual(r.dPrint, { mode: 'webgl2', img: true });
+    assert.ok(r.dAfterPrint);
+    assert.equal(r.liveAfter, 4);
+    assert.deepEqual(p.errors, []);
+});
+
+test('budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscreen ones show snapshots', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        T.GLBudget.max = 6;
+        const scenes = [];
+        for (let i = 0; i < 8; i++) scenes.push(T.scene({ height: 400, style: 'margin-bottom:20px' }));
+        let maxLive = 0;
+        const modes = [];
+        for (let i = 0; i < 8; i++) {
+            scenes[i].div.scrollIntoView();
+            await T.until(() => scenes[i].layer.live);
+            await T.frames(3);
+            maxLive = Math.max(maxLive, T.GLBudget.live());
+            modes.push(scenes.map((s) => s.layer.mode[0]).join(''));
+        }
+        const released = scenes.filter((s) => s.layer.mode === 'released');
+        const shots = released.map((s) => {
+            const img = s.div.querySelector('img.jxg-gl-snapshot');
+            return { img: !!img, shown: !!img && !img.hidden && getComputedStyle(img).display !== 'none',
+                png: !!img && img.src.startsWith('data:image/png'), afterCanvas: !!img && img.previousSibling === s.layer.canvas };
+        });
+        // Scrolling back to a released view reacquires it (and releases another offscreen one).
+        const first = scenes.indexOf(released[0]);
+        scenes[first].div.scrollIntoView();
+        await T.until(() => scenes[first].layer.live);
+        await T.frames(3);
+        return { maxLive, modes, released: released.length, shots, back: scenes[first].layer.mode,
+            backImg: scenes[first].layer.img.hidden, liveEnd: T.GLBudget.live(), centre: T.centre(scenes[first].layer) };
+    });
+    t.diagnostic('modes per step (p pending, w webgl2, r released): ' + r.modes.join(' '));
+    assert.ok(r.maxLive <= 6, 'at most 6 live: ' + r.maxLive);
+    assert.ok(r.released >= 2, 'offscreen views were released: ' + r.released);
+    for (const s of r.shots) assert.deepEqual(s, { img: true, shown: true, png: true, afterCanvas: true });
+    assert.equal(r.back, 'webgl2');
+    assert.equal(r.backImg, true, 'the snapshot hides again after reacquiring');
+    assert.ok(r.liveEnd <= 6);
+    assert.equal(r.centre[3], 255);
+    assert.deepEqual(p.errors, []);
+});
+
+test('offscreen timeout: a view offscreen for GLBudget.offscreenMs is released', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div><div id="b"></div>' });
+    const r = await p.evaluate(async () => {
+        T.GLBudget.offscreenMs = 250;
+        const a = T.scene({ parent: document.getElementById('a') });
+        await T.until(() => a.layer.mode === 'webgl2');
+        document.getElementById('b').scrollIntoView();
+        await T.until(() => a.layer.mode === 'released', 5000);
+        const out = { released: a.layer.mode, img: !a.layer.img.hidden, live: T.GLBudget.live() };
+        a.div.scrollIntoView();
+        await T.until(() => a.layer.mode === 'webgl2');
+        out.back = a.layer.mode;
+        out.events = a.events;
+        return out;
+    });
+    assert.deepEqual(r, { released: 'released', img: true, live: 0, back: 'webgl2', events: ['webgl2', 'released', 'webgl2'] });
+    assert.deepEqual(p.errors, []);
+});
+
+test('print: beforeprint shows a fresh snapshot, afterprint hides it', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode === 'webgl2');
+        window.dispatchEvent(new Event('beforeprint'));
+        const img = s.div.querySelector('img.jxg-gl-snapshot');
+        const during = { img: !!img, shown: !!img && !img.hidden, png: !!img && img.src.startsWith('data:image/png') };
+        window.dispatchEvent(new Event('afterprint'));
+        const out = { during, after: !!img && img.hidden, mode: s.layer.mode };
+        s.layer.destroy();
+        window.dispatchEvent(new Event('beforeprint'));
+        out.destroyed = s.div.querySelectorAll('img.jxg-gl-snapshot, canvas.jxg-gl').length;
+        return out;
+    });
+    assert.deepEqual(r, { during: { img: true, shown: true, png: true }, after: true, mode: 'webgl2', destroyed: 0 });
+    assert.deepEqual(p.errors, []);
+});
+
+test('freeBoard: removing the board lets the layer release its context', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const s = T.scene();
+        await T.until(() => s.layer.mode === 'webgl2');
+        const before = T.GLBudget.live();
+        JXG.JSXGraph.freeBoard(s.board);
+        // The observer reports the detached container on its next callback.
+        await T.until(() => s.layer.destroyed, 3000).catch(() => null);
+        return { before, after: T.GLBudget.live(), destroyed: s.layer.destroyed };
+    });
+    assert.equal(r.before, 1);
+    assert.equal(r.destroyed, true);
+    assert.equal(r.after, 0);
+    assert.deepEqual(p.errors, []);
+});

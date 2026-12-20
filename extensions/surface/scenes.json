@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "messages": {
+    "en": {
+      "loadError": "The figure could not load its local files. Reload the page to try again.",
+      "displayError": "Cannot display this figure. "
+    },
+    "nb": {
+      "loadError": "Figuren kunne ikke lastes inn. Last siden på nytt.",
+      "displayError": "Kan ikke vise figuren. "
+    }
+  },
+  "scenes": {
+    "explorer": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "x",
+        "y",
+        "angle",
+        "expression",
+        "overlays"
+      ],
+      "description": "On [−2, 2]², f(x,y) = 7xy/exp(x²+y²). At (0.5, 0.25) the height is about 0.640 and the gradient is about (0.640, 2.241). Project the gradient onto a unit vector to find the slope.",
+      "descriptionTemplate": "Study the level curves of f(x,y) = {expression}. At ({x}, {y}) find the slope in a unit direction using the gradient.",
+      "defaults": {
+        "expression": "7xy/exp(x²+y²)",
+        "x": "0.5",
+        "y": "0.25"
+      }
+    },
+    "road": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "x"
+      ],
+      "description": "The road y = 2 − x on the bowl lifts to z = 2(x − 1)² + 2. At (1, 1) the level circle is tangent to the road. The minimum distance is √2 km."
+    },
+    "slope": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "angle"
+      ],
+      "description": "For z = sin(xy) at (2, −1), the profile along u is sin((2 + t cos θ)(−1 + t sin θ)). Its slope at t = 0 is cos(−2)(−cos θ + 2 sin θ)."
+    },
+    "saddle": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "angle"
+      ],
+      "description": "Through the saddle at the origin the profile is t² cos(2θ). It bends up at 0°, is flat at 45° and bends down at 90°."
+    },
+    "plane": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "a"
+      ],
+      "description": "On the hemisphere the diagonal has height √(9 − 2a²). At a = 2 the parameter slope is −4 and the unit slope is −2√2."
+    },
+    "level": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "c"
+      ],
+      "description": "Intersect z = x² + y² with z = c. The radius is √c for c > 0 and the intersection is the origin for c = 0."
+    },
+    "horizontal": {
+      "module": "surface",
+      "lang": "nb",
+      "locale": "nb",
+      "labels": {
+        "Choose a point in either plot or enter coordinates.": "Velg et punkt for å svare.",
+        "Press Enter or Set point to apply these coordinates.": "Trykk Enter eller Velg punkt for å bruke koordinatene.",
+        "Choose a point in the domain with a finite height.": "Velg et punkt i området der funksjonen har en endelig verdi.",
+        "Surface. Arrow keys rotate. Plus and minus zoom.": "Flate. Bruk piltastene til å rotere og pluss og minus til å zoome.",
+        "Shaded surface needs WebGL. Showing a wireframe.": "Flaten krever WebGL. Viser et trådnett.",
+        "Height": "Høyde",
+        "Surface": "Flate",
+        "Reset view": "Tilbakestill visning",
+        "Clear": "Fjern valg",
+        "Set point": "Velg punkt",
+        "Contour map": "Nivåkurvekart",
+        "Point P": "Punkt P",
+        "Drag to rotate · Tap to select": "Dra for å rotere · Trykk for å velge",
+        "P is hidden · Drag to rotate": "P er skjult · Dra for å rotere",
+        "Drag or tap to select": "Dra eller trykk for å velge"
+      },
+      "attrs": [],
+      "prompt": "Velg et punkt på flaten der tangentplanet er vannrett. Du kan velge punktet på flaten eller i nivåkurvekartet.",
+      "description": "Velg et punkt på flaten z = (x² − 1)² + y² der tangentplanet er vannrett. Begge koordinatene må ligge mellom −1,5 og 1,5."
+    },
+    "plot3d": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "spec"
+      ],
+      "description": "An interactive 3D plot. The surface z = sin(x) cos(y) is drawn with level curves on the surface and on the floor, a space curve and a vector. Drag to rotate and use the controls to change the resolution, the height clip and the opacity."
+    },
+    "parametric": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "A translucent torus with a helix and three vectors. Drag to rotate and use the controls to change the opacity and the projection."
+    },
+    "clock": {
+      "module": "time",
+      "lang": "en",
+      "attrs": [
+        "a",
+        "t"
+      ],
+      "titles": [
+        "Signal · t",
+        "Shifted signal · t − a"
+      ],
+      "description": "For a ≤ t < 4 the signals are t and t − a. Both are zero outside this interval. The left endpoint belongs to the rising segment and the right endpoint to the zero segment."
+    },
+    "circuit": {
+      "module": "time",
+      "lang": "en",
+      "attrs": [
+        "t"
+      ],
+      "titles": [
+        "Voltage · V(t)",
+        "Phase · (V, I)"
+      ],
+      "description": "The voltage trace and phase plot share t between 0 and 2π. V = 5 − 5 exp(−t)(sin t + cos t) and I = 10 exp(−t) sin t. Both start at zero."
+    }
+  }
+}
