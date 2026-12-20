@@ -73,7 +73,7 @@ test('hemisphere slope per parameter differs from the unit slope', () => {
     close(dot(g, unit(45)), -2 * Math.SQRT2);
 });
 test('no invented derivative at a cusp or a boundary', () => {
-    for (const f of ['sqrt(x^2+y^2)', 'abs(x)', 'sqrt(x)']) {
+    for (const f of ['sqrt(x^2+y^2)', 'abs(x)', 'abs(x)+abs(y)', 'sqrt(x)']) {
         assert.equal(at(fn(f), [0, 0]).gradient, null);
         assert.equal(at(fn(f), [0, 0]).plane, null);
     }
@@ -90,6 +90,35 @@ test('no triangles or section chords through missing regions', () => {
         }
         assert.ok(section(f, g, [0, 0], [1, 0]).includes(null));
     }
+});
+
+test('clipping and midpoint checks keep mesh edges and sections on one side of a pole', () => {
+    for (const [expression, side] of [
+        ['1/(x^2+y^2-1)', ([x, y]) => x * x + y * y - 1],
+        // At 32 steps the pole is between valid samples, so clipping alone cannot catch it.
+        ['tan(x)', ([x]) => Math.cos(x)]
+    ]) {
+        const f = fn(expression),
+            grid = sample(f, domain, 32),
+            path = section(f, grid, [0, 0], [1, 0]);
+        assert.ok(grid.triangles.length > 0);
+        for (const tri of grid.triangles) {
+            const points = tri.map((i) => grid.vertices[i]);
+            assert.ok(points.every((p) => grid.valid(p[2]) && side(p) * side(points[0]) > 0), expression);
+        }
+        assert.ok(path.some(Boolean) && path.includes(null));
+        path.forEach((p, i) => {
+            if (p) assert.ok(grid.valid(p[2]) && (!path[i - 1] || side(p) * side(path[i - 1]) > 0), expression);
+        });
+    }
+});
+
+test('a section breaks at a jump between two valid heights', () => {
+    const f = fn('(x-0.01)/abs(x-0.01)'),
+        path = section(f, sample(f, domain, 32), [0, 0], [1, 0]),
+        gap = path.indexOf(null);
+    assert.equal(path[gap - 1]?.[2], -1);
+    assert.equal(path[gap + 1]?.[2], 1);
 });
 
 // C13 additions (WP4).
