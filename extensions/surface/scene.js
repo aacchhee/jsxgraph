@@ -776,7 +776,13 @@ export function mount(root, spec = {}) {
             return input;
         }
         if (params) {
-            controls = createParamControls(controlsEl, params, { tr, fmt, signal, onPause: fullResolution });
+            controls = createParamControls(controlsEl, params, {
+                tr, fmt, signal,
+                onPause(source) {
+                    // The slider update continues in preview and restores full detail when it rests.
+                    if (source !== 'input') fullResolution();
+                }
+            });
             controlsEl.prepend(controls.element);
         }
         for (const name of s.controls) {

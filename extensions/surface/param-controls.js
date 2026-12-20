@@ -18,8 +18,9 @@ const MAX_DT = 0.1; // s: a long frame (tab switch, debugger) does not jump the 
 /**
  * @param {HTMLElement} container  the element is appended to it
  * @param {object} params  ParamSet (params.js createParams)
- * @param {{tr?: Function, fmt?: Function, signal?: AbortSignal, onInput?: Function}} [options]
+ * @param {{tr?: Function, fmt?: Function, signal?: AbortSignal, onInput?: Function, onPause?: Function}} [options]
  *   onInput(name, value) after a slider moved (the ParamSet has already been set).
+ *   onPause(source) receives 'input' when a slider interrupted playback, or 'pause' otherwise.
  * @returns {{element: HTMLElement, play(): void, pause(): void, toggle(): void, playing(): boolean, destroy(): void}}
  */
 export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput, onPause } = {}) {
@@ -64,7 +65,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         input.addEventListener(
             'input',
             () => {
-                pause();
+                pause('input');
                 const v = params.set(def.name, Number(input.value), { source: 'input' });
                 show(def.name);
                 onInput?.(def.name, v);
@@ -130,13 +131,13 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         frame = win.requestAnimationFrame(step);
         setPressed(true);
     }
-    function pause() {
+    function pause(source = 'pause') {
         if (frame) win.cancelAnimationFrame(frame);
         frame = 0;
         const wasRunning = running;
         running = false;
         setPressed(false);
-        if (wasRunning) onPause?.();
+        if (wasRunning) onPause?.(source);
     }
     function toggle() {
         if (playing()) pause();
