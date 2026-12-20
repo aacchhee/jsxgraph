@@ -442,11 +442,14 @@ export function registerGLSurface(JXG) {
 
         /** SVG hidden-line wireframe (layer modes 'cpu' and 'lost'), memoised per camera and data. */
         _wireframe() {
-            const ctx = viewContext(this.view);
-            if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig) return this._wf.data;
-            const wf = this.evalVisProp('wireframe') || {},
-                n = Math.max(1, Math.round(Number(wf.lines) || 24)),
-                [[u0, u1], [v0, v1]] = this.paramRange(),
+            const ctx = viewContext(this.view),
+                wf = this.evalVisProp('wireframe') || {},
+                scale = this.layer?.renderScale,
+                density = scale > 0 && scale < 1 ? scale : 1,
+                n = Math.max(1, Math.round((Number(wf.lines) || 24) * density));
+            // The drag can end without changing the camera. Keep the density in the cache key.
+            if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
+            const [[u0, u1], [v0, v1]] = this.paramRange(),
                 m = this.mesh(),
                 clip = this.style().clip,
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
@@ -479,7 +482,7 @@ export function registerGLSurface(JXG) {
                 ctx,
                 res.runs.filter((r) => !r.hidden)
             );
-            this._wf = { ctx, sig: this._sig, data };
+            this._wf = { ctx, sig: this._sig, n, data };
             return data;
         },
 

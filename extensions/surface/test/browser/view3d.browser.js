@@ -1569,10 +1569,16 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
             add(b);
         }
         const drawn = T.polyLength(board, S.element2D.dataX, S.element2D.dataY);
+        const wireLength = (scale) => {
+            layer.renderScale = scale;
+            board.update();
+            return T.polyLength(board, S.element2D.dataX, S.element2D.dataY);
+        };
+        const coarse = wireLength(0.5), restored = wireLength(1);
         const c = T.scr(view, [0, 0, 0]);
         return {
             mode: layer.mode, canvas: layer.canvas.isConnected, gl: layer.gl,
-            wire: T.drawn(S.element2D.rendNode), ratio: drawn / fullLen,
+            wire: T.drawn(S.element2D.rendNode), ratio: drawn / fullLen, coarse, restored, drawn,
             box: T.drawn(B.element2D.rendNode),
             pick: view.pick(c)?.element === S, source: layer.depth().source,
             occluded: [view.isOccluded([0, 0, 0]), view.isOccluded(T.toViewer(view, [0, 0, 0]).slice(0, 3).map((v) => 1.2 * v))]
@@ -1581,6 +1587,8 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
     assert.equal(s.mode, 'cpu');
     assert.equal(s.gl, null);
     assert.ok(s.wire && s.box);
+    assert.ok(s.coarse > 0 && s.coarse < 0.75 * s.drawn, 'CPU drags use a coarser mesh outline');
+    assert.equal(s.restored, s.drawn, 'full wireframe restored without moving the camera');
     assert.ok(s.ratio > 0.3 && s.ratio < 0.7, 'hidden-line wireframe keeps about half of the sphere: ' + s.ratio);
     assert.ok(s.pick);
     assert.equal(s.source, 'cpu');
