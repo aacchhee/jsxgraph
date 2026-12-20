@@ -485,6 +485,36 @@ test('offscreen timeout: a view offscreen for GLBudget.offscreenMs is released',
     assert.deepEqual(p.errors, []);
 });
 
+test('GLRT-8: export and print redraw a released surface and return their contexts', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div>' });
+    const result = await p.evaluate(async () => {
+        T.GLBudget.offscreenMs = 100;
+        const s = T.scene({ parent: document.getElementById('a'), width: 240, height: 200 });
+        const { board, layer, view } = s;
+        await T.until(() => layer.live);
+        window.scrollTo(0, document.body.scrollHeight);
+        await T.until(() => layer.mode === 'released');
+        const initial = layer.img.src;
+        view.setView(2.5, 0.2);
+        board.update();
+        const svg = atob(board.renderer.dumpToDataURI().split(',')[1]);
+        const current = layer.snapshot();
+        const exported = !!current && current !== initial && svg.includes(current) && !svg.includes(initial);
+        await T.until(() => layer.mode === 'released');
+        const previous = layer.img.src;
+        view.setView(1.2, 0.8);
+        board.update();
+        window.dispatchEvent(new Event('beforeprint'));
+        const printed = !layer.img.hidden && layer.img.src !== previous && layer.img.src === layer.snapshot();
+        window.dispatchEvent(new Event('afterprint'));
+        await T.until(() => layer.mode === 'released');
+        return { exported, printed, live: T.GLBudget.live() };
+    });
+    assert.deepEqual(result, { exported: true, printed: true, live: 0 });
+    assert.deepEqual(p.errors, []);
+});
+
 test('print: beforeprint shows a fresh snapshot, afterprint hides it', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);

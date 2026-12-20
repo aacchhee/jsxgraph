@@ -140,12 +140,12 @@ export class GLLayer {
         this._watchDpr();
         this._wrapExport();
         // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
-        // print blank. A layer that was never on screen is acquired for it.
+        // print blank.
         this._beforePrint = () => {
             this._printing = true;
-            if (this.mode === 'pending') this._acquire();
-            const url = this.snapshot() || this.snapshotURL;
+            const url = this._outputSnapshot();
             if (url) this._showSnapshot(url);
+            else this._hideSnapshot();
         };
         this._afterPrint = () => {
             this._printing = false;
@@ -582,6 +582,7 @@ export class GLLayer {
         } else {
             this.caps = null;
             this.renderer = null;
+            this._hideSnapshot();
             if (this._observer) this._observer.disconnect();
         }
         this._dirty = true;
@@ -684,6 +685,14 @@ export class GLLayer {
         this.img.style.display = 'none';
     }
 
+    // A released layer's snapshot predates offscreen camera, data and style changes.
+    // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
+    _outputSnapshot() {
+        if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
+        if (this.live && !this._visible && !this._printing) this._scheduleRelease();
+        return this.snapshot();
+    }
+
     // Board export (dumpToDataURI, and through it dumpToCanvas and screenshot) gets the
     // GL frame as an <image> under every SVG element.
     _wrapExport() {
@@ -693,8 +702,7 @@ export class GLLayer {
             original = renderer.dumpToDataURI;
         const wrapper = function () {
             if (layer.destroyed) return original.apply(this, arguments);
-            if (layer.mode === 'pending') layer._acquire();
-            const url = layer.snapshot() || (layer.mode === 'released' ? layer.snapshotURL : null),
+            const url = layer._outputSnapshot(),
                 group = this.layer && this.layer[0];
             let image = null;
             if (url && group) {
