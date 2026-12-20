@@ -5,10 +5,6 @@
 import { board } from './boards.js';
 import scenes from './scenes.json' with { type: 'json' };
 
-const FALLBACK_TITLES = {
-    clock: ['Signal · t', 'Shifted signal · t − a'],
-    circuit: ['Voltage · V(t)', 'Phase · (V, I)']
-};
 const FIXED = { fixed: true, highlight: false, withLabel: false };
 const POINT = {
     ...FIXED,
@@ -54,9 +50,7 @@ function axis(b, to, name) {
 export function mountTimeLesson(root, name, attrs = {}) {
     const clock = name === 'clock',
         end = clock ? 5 : 2 * Math.PI;
-    const titles =
-        scenes.scenes?.[clock ? 'clock' : 'circuit']?.titles ??
-        FALLBACK_TITLES[clock ? 'clock' : 'circuit'];
+    const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles;
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
     const inputs = {};

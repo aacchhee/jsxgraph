@@ -394,11 +394,46 @@ export function createContourMap(
         selectLater.flush();
         turnLater.flush();
         render();
+        relabel();
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
     doc.addEventListener('pointercancel', release, { signal: ctrl.signal });
 
-    let contours = [];
+    let contours = [],
+        labels = [],
+        levelLines = [],
+        labelDigitsNow = 2,
+        labelKey = '';
+    /** Contour labels keep clear of P, the handle, the road and the rim. */
+    function relabel(force) {
+        // Not while P or the handle is dragged: the labels would jump under the
+        // pointer on every frame. release() places them once at the end.
+        if (!levelLines.length || (active && !force)) return;
+        const avoid = {
+            points: [model.p, place.handle],
+            curves: [model.road, model.rim]
+        };
+        const key = JSON.stringify(avoid);
+        if (!force && key === labelKey) return;
+        labelKey = key;
+        if (labels.length) B.removeObject(labels);
+        labels = [];
+        const [[a, b], [c, d]] = domain,
+            w = b - a,
+            h = d - c;
+        const inset = [
+            [a + w * 0.08, b - w * 0.08],
+            [c + h * 0.08, d - h * 0.08]
+        ];
+        for (const { level, point } of placeLabels(levelLines, inset, 0.16, [w, h], avoid))
+            labels.push(
+                text(B, point[0], point[1], fmt(level, labelDigitsNow), {
+                    fontSize: 11,
+                    layer: 8,
+                    cssStyle: HALO + 'font-weight:600'
+                })
+            );
+    }
     function load(grid) {
         const { lo, hi } = grid;
         B.suspendUpdate();
@@ -419,23 +454,15 @@ export function createContourMap(
                 )
             );
         }
-        const inset = [
-            [a + w * 0.08, b - w * 0.08],
-            [c + h * 0.08, d - h * 0.08]
-        ];
-        for (const { level, point } of placeLabels(lines, inset, 0.16, [w, h]))
-            contours.push(
-                text(B, point[0], point[1], fmt(level, digits), {
-                    fontSize: 11,
-                    layer: 8,
-                    cssStyle: HALO + 'font-weight:600'
-                })
-            );
+        levelLines = lines;
+        labelDigitsNow = digits;
+        relabel(true);
         B.unsuspendUpdate();
     }
     function update(data) {
         committed = model = data || { p: null };
         render();
+        relabel();
     }
     return {
         load,

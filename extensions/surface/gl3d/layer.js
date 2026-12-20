@@ -65,6 +65,8 @@ export class GLLayer {
         this.dpr = 1;
         /** Buffer pixels per CSS pixel of depth(); 0.5 makes readbacks 4× cheaper. */
         this.pickScale = 1;
+        /** Factor on the colour canvas' backing store (× min(2, devicePixelRatio)); 0.5 during drags. */
+        this.renderScale = 1;
         this.snapshotURL = null;
         this.destroyed = false;
         this.error = null;
@@ -291,7 +293,8 @@ export class GLLayer {
     }
 
     _dpr() {
-        return Math.min(2, this.window.devicePixelRatio || 1);
+        const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
+        return Math.min(2, this.window.devicePixelRatio || 1) * r;
     }
 
     _changed() {

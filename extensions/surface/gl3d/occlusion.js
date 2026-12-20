@@ -1,0 +1,469 @@
+// The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
+// disappear according to what the GL layer drew. Owner WP3.
+//
+// - point3d / text3d: function-valued fillOpacity, strokeOpacity, fillColor, strokeColor,
+//   strokeWidth and visible are set once on element2D; they read `el.occluded`, memoised per
+//   query context (camera + layer data) and position.
+// - curve3d / line3d / polyline3d (and the curves of contour3d and arrow3d): a run painter
+//   projects the samples, splits them into visible and hidden runs (runs.splitRuns), cuts dashes
+//   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
+//   hidden runs into a sibling curve. After each update `el.occlusionStats =
+//   {visible: px, hidden: px, anyHidden}`.
+// The creators of point3d, curve3d, line3d and text3d are wrapped once; without `occlusion`
+// the wrapper returns exactly what the original creator returns.
+import { splitRuns, dashify, toNaN } from './runs.js';
+import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
+
+export const OCCLUSION_DEFAULTS = Object.freeze({
+    opacity: 0.38,
+    width: 0.55,
+    dash: 0,
+    hide: false,
+    hiddenFill: null,
+    hiddenStroke: null,
+    hiddenStrokeWidth: null,
+    on: null,
+    uv: null,
+    bias: 4 / 16777215,
+    step: 1,
+    refine: 2,
+    tag: null
+});
+
+const KEYS = Object.keys(OCCLUSION_DEFAULTS);
+
+/** Case-insensitive own property of an attribute object. */
+export function attrValue(attrs, key) {
+    if (!attrs || typeof attrs !== 'object') return undefined;
+    if (key in attrs) return attrs[key];
+    const k = key.toLowerCase();
+    for (const name of Object.keys(attrs)) if (name.toLowerCase() === k) return attrs[name];
+    return undefined;
+}
+
+/** A copy of `attrs` with lower-case keys (JSXGraph attribute names are case-insensitive). */
+export function lowerKeys(attrs) {
+    const out = {};
+    for (const name of Object.keys(attrs || {})) out[name.toLowerCase()] = attrs[name];
+    return out;
+}
+
+/** A copy of `attrs` without `keys` (case-insensitive). */
+export function withoutKeys(attrs, keys) {
+    const drop = new Set(keys.map((k) => k.toLowerCase())),
+        out = {};
+    for (const name of Object.keys(attrs || {})) if (!drop.has(name.toLowerCase())) out[name] = attrs[name];
+    return out;
+}
+
+/** null (no occlusion) or the full option object of `occlusion: true | {...}` (camelCase or lower case keys). */
+export function normalizeOcclusion(o) {
+    if (!o) return null;
+    const out = { ...OCCLUSION_DEFAULTS };
+    if (typeof o === 'object') for (const k of KEYS) {
+        const v = attrValue(o, k);
+        if (v !== undefined) out[k] = v;
+    }
+    return out;
+}
+
+// --------------------------------------------------------------------------- samples
+
+/**
+ * C6 Sample of a path entry (A6): [x,y,z] | [x,y,z,t] (index 3 is t) | [x,y,z,u,v] (world
+ * params); null or a non-finite point is a break.
+ */
+export function sampleOf(entry) {
+    if (!entry) return null;
+    const p = [Number(entry[0]), Number(entry[1]), Number(entry[2])];
+    if (!(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]))) return null;
+    const s = { p };
+    if (entry.length >= 5) s.uv = [Number(entry[3]), Number(entry[4])];
+    else if (entry.length === 4) s.t = Number(entry[3]);
+    return s;
+}
+
+// The hidden test for one compute: opts.on / opts.uv (a function of the sample) / sample.uv.
+function hiddenFor(ctx, occl) {
+    const on = occl.on && isGLSurface(occl.on) ? occl.on : null,
+        uvf = typeof occl.uv === 'function' ? occl.uv : null,
+        bias = occl.bias;
+    return (s) => {
+        let uv = null;
+        if (on) uv = uvf ? uvf(s) : s.uv || null;
+        return classify(ctx, s.p, { on, uv, bias }).occluded;
+    };
+}
+
+function piecesOf(samples, project) {
+    // Without occlusion every unbroken piece is one visible run.
+    const runs = [];
+    let run = null,
+        length = 0;
+    for (const s of samples) {
+        const scr = s && s.p ? project(s.p) : null;
+        if (!scr || !Number.isFinite(scr[0]) || !Number.isFinite(scr[1])) {
+            if (run && run.points.length > 1) runs.push(run);
+            run = null;
+            continue;
+        }
+        if (!run) run = { hidden: false, points: [scr], start: 0 };
+        else {
+            const q = run.points[run.points.length - 1];
+            length += Math.hypot(scr[0] - q[0], scr[1] - q[1]);
+            run.points.push(scr);
+        }
+    }
+    if (run && run.points.length > 1) runs.push(run);
+    return { runs, anyHidden: false, lengths: { visible: length, hidden: 0 } };
+}
+
+const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 && Number(d[1]) > 0;
+
+/**
+ * Visible and hidden screen runs of a sample list.
+ * @returns {{visible: object[], hidden: object[], stats: {visible, hidden, anyHidden}, ctx}}
+ *   visible/hidden: runs (after dashify), screen px
+ */
+export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenDash = null } = {}) {
+    const ctx = viewContext(view),
+        project = (p) => screenOf(ctx, p);
+    let res;
+    if (occlusion && ctx.layer)
+        res = splitRuns(samples, {
+            project,
+            hidden: hiddenFor(ctx, occlusion),
+            step: occlusion.step || 1,
+            refine: occlusion.refine ?? 2,
+            W: ctx.W,
+            H: ctx.H
+        });
+    else res = piecesOf(samples, project);
+    let visible = res.runs.filter((r) => !r.hidden),
+        hidden = res.runs.filter((r) => r.hidden);
+    const hd = hiddenDash ?? (occlusion && isPattern(occlusion.dash) ? occlusion.dash : null) ?? dash;
+    if (isPattern(dash)) visible = dashify(visible, dash);
+    if (isPattern(hd)) hidden = dashify(hidden, hd);
+    return {
+        visible,
+        hidden,
+        stats: { visible: res.lengths.visible, hidden: res.lengths.hidden, anyHidden: res.anyHidden },
+        ctx
+    };
+}
+
+/** NaN-separated board user coordinates of runs. */
+export function runsToUser(ctx, runs) {
+    const { X, Y } = toNaN(runs, 'visible'),
+        x = new Array(X.length),
+        y = new Array(Y.length);
+    for (let i = 0; i < X.length; i++) {
+        if (Number.isNaN(X[i])) {
+            x[i] = y[i] = NaN;
+            continue;
+        }
+        const u = userOf(ctx, X[i], Y[i]);
+        x[i] = u[0];
+        y[i] = u[1];
+    }
+    return { X: x, Y: y };
+}
+
+const asVisible = (runs) => runs.map((r) => ({ ...r, hidden: false }));
+
+// --------------------------------------------------------------------------- run painter
+
+/**
+ * Attaches visible/hidden (and halo) curves to a 3D element whose samples come from
+ * `samples()`. Paint order (DOM order in the layer): hidden halo, hidden, visible halo,
+ * visible. `visibleCurve` reuses an existing curve (curve3d's element2D). `dash` is a px
+ * pattern [on, off], 0, or a function returning one (read on every compute).
+ * @returns {{visible, hidden, halos: object[], runs: () => object}}
+ */
+export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo = null, tag = null, base = {}, visibleCurve = null }) {
+    const board = view.board,
+        occl = occlusion,
+        state = { key: null, value: null };
+    el.occlusion = occl;
+    el.occlusionStats = { visible: 0, hidden: 0, anyHidden: false };
+    let visible = visibleCurve;
+    const ev = (key, fallback) => {
+        const src = visible || null;
+        if (!src) return fallback;
+        const v = src.evalVisProp(key);
+        return v === undefined || v === null ? fallback : v;
+    };
+    const runs = () => {
+        const ctx = viewContext(view),
+            tick = updateTick(board),
+            version = el.pathVersion ?? 0;
+        if (state.value && state.key && state.key[0] === tick && state.key[1] === ctx && state.key[2] === version)
+            return state.value;
+        let r;
+        try {
+            r = computeRuns(view, samples(), { occlusion: occl, dash: typeof dash === 'function' ? dash() : dash });
+        } catch (e) {
+            r = { visible: [], hidden: [], stats: { visible: 0, hidden: 0, anyHidden: false }, ctx, error: e };
+        }
+        r.user = {
+            visible: runsToUser(r.ctx, r.visible),
+            hidden: runsToUser(r.ctx, asVisible(r.hidden))
+        };
+        el.occlusionStats = r.stats;
+        el._runs = r;
+        state.key = [tick, ctx, version];
+        state.value = r;
+        return r;
+    };
+    const writer = (which) =>
+        function () {
+            const d = runs().user[which];
+            this.dataX = d.X;
+            this.dataY = d.Y;
+        };
+    // Lower-case keys throughout, so an override (strokeColor) replaces the base value
+    // (strokecolor) instead of competing with it in copyAttributes.
+    const base0 = lowerKeys(base),
+        curveBase = { ...base0, highlight: false, dash: base0.dash ?? 0 };
+    const showHidden = occl && !occl.hide;
+    const make = (attrs, which) => {
+        const c = child2D(view, el, 'curve', [[], []], { ...curveBase, ...lowerKeys(attrs) });
+        c.updateDataArray = writer(which);
+        return c;
+    };
+    const halos = [];
+    let hidden = null,
+        hiddenHalo = null,
+        visibleHalo = null;
+    if (halo && showHidden)
+        halos.push(
+            (hiddenHalo = make(
+                {
+                    ...curveBase,
+                    strokeColor: halo.strokeColor ?? halo.strokecolor ?? '#ffffffcc',
+                    strokeWidth: halo.hiddenWidth ?? halo.hiddenwidth ?? 3,
+                    strokeOpacity: () => occl.opacity,
+                    lineCap: 'round',
+                    visible: () => ev('visible', true) !== false
+                },
+                'hidden'
+            ))
+        );
+    if (showHidden) {
+        hidden = make(
+            {
+                ...curveBase,
+                strokeColor: () => occl.hiddenStroke ?? ev('strokecolor', '#000'),
+                strokeWidth: () => occl.hiddenStrokeWidth ?? ev('strokewidth', 1) * occl.width,
+                strokeOpacity: () => ev('strokeopacity', 1) * occl.opacity,
+                visible: () => ev('visible', true) !== false
+            },
+            'hidden'
+        );
+    }
+    if (halo)
+        halos.push(
+            (visibleHalo = make(
+                {
+                    ...curveBase,
+                    strokeColor: halo.strokeColor ?? halo.strokecolor ?? '#ffffffcc',
+                    strokeWidth: halo.strokeWidth ?? halo.strokewidth ?? 4.5,
+                    strokeOpacity: 1,
+                    lineCap: 'round',
+                    visible: () => ev('visible', true) !== false
+                },
+                'visible'
+            ))
+        );
+    if (!visible) visible = make(curveBase, 'visible');
+    else visible.updateDataArray = writer('visible');
+    if (tag !== null && tag !== undefined && tag !== '') {
+        setTag(visible, tag);
+        if (hidden) setTag(hidden, tag + '-hidden');
+        if (visibleHalo) setTag(visibleHalo, tag + '-halo');
+        if (hiddenHalo) setTag(hiddenHalo, tag + '-halo-hidden');
+    }
+    return { visible, hidden, halos, runs };
+}
+
+// --------------------------------------------------------------------------- point3d / text3d
+
+function memoOccluded(el, view, opts) {
+    let key = null,
+        value = false;
+    const on = () => (opts.on && isGLSurface(opts.on) ? opts.on : el.slide && isGLSurface(el.slide) ? el.slide : null);
+    return () => {
+        const ctx = viewContext(view);
+        if (!ctx.layer) return false;
+        const xyz = xyzOf(el.coords),
+            surface = on(),
+            uv = typeof opts.uv === 'function' ? opts.uv(el) : surface && surface === el.slide ? el.position : null,
+            k = xyz ? xyz.join(',') + '|' + (uv ? uv[0] + ',' + uv[1] : '') : '';
+        if (key && key[0] === ctx && key[1] === k) return value;
+        value = xyz ? classify(ctx, xyz, { on: surface, uv, bias: opts.bias }).occluded : false;
+        key = [ctx, k];
+        return value;
+    };
+}
+
+const evaluate = (v, el) => (typeof v === 'function' ? v(el) : v);
+
+function occludePoint(el, opts, text) {
+    const view = el.view,
+        e2 = el.element2D,
+        vp = e2.visProp,
+        test = memoOccluded(el, view, opts),
+        base = {
+            fillopacity: vp.fillopacity,
+            strokeopacity: vp.strokeopacity,
+            fillcolor: vp.fillcolor,
+            strokecolor: vp.strokecolor,
+            strokewidth: vp.strokewidth,
+            visible: vp.visible,
+            highlightfillopacity: vp.highlightfillopacity,
+            highlightstrokeopacity: vp.highlightstrokeopacity
+        };
+    Object.defineProperty(el, 'occluded', { configurable: true, get: test });
+    const hidden = () => !!el.occluded;
+    const fade = (key) => (arg) => {
+        const v = Number(evaluate(base[key], arg ?? el));
+        const b = Number.isFinite(v) ? v : 1;
+        return hidden() ? b * opts.opacity : b;
+    };
+    vp.strokeopacity = fade('strokeopacity');
+    vp.highlightstrokeopacity = fade(base.highlightstrokeopacity !== undefined ? 'highlightstrokeopacity' : 'strokeopacity');
+    if (!text) {
+        vp.fillopacity = fade('fillopacity');
+        vp.highlightfillopacity = fade(base.highlightfillopacity !== undefined ? 'highlightfillopacity' : 'fillopacity');
+        if (opts.hiddenFill !== null && opts.hiddenFill !== undefined)
+            vp.fillcolor = (arg) => (hidden() ? opts.hiddenFill : evaluate(base.fillcolor, arg ?? el));
+        if (opts.hiddenStrokeWidth !== null && opts.hiddenStrokeWidth !== undefined)
+            vp.strokewidth = (arg) => (hidden() ? opts.hiddenStrokeWidth : evaluate(base.strokewidth, arg ?? el));
+    }
+    if (opts.hiddenStroke !== null && opts.hiddenStroke !== undefined)
+        vp.strokecolor = (arg) => (hidden() ? opts.hiddenStroke : evaluate(base.strokecolor, arg ?? el));
+    if (opts.hide) vp.visible = (arg) => !hidden() && evaluate(base.visible, arg ?? el) !== false;
+    if (opts.tag !== null && opts.tag !== undefined) setTag(e2, opts.tag);
+    return el;
+}
+
+// --------------------------------------------------------------------------- curve3d / line3d
+
+function curveSamples(el) {
+    const pts = el.points || [],
+        out = new Array(pts.length);
+    let t0 = NaN,
+        dt = NaN;
+    try {
+        const r = el.range && (typeof el.range === 'function' ? el.range() : el.range);
+        if (r && pts.length > 1) {
+            const s = evaluate(r[0]),
+                e = evaluate(r[1]);
+            t0 = Number(s);
+            dt = (Number(e) - t0) / (pts.length - 1);
+        }
+    } catch (e) {
+        t0 = NaN;
+    }
+    for (let i = 0; i < pts.length; i++) {
+        const s = sampleOf(xyzOf(pts[i]));
+        if (s && Number.isFinite(t0)) s.t = t0 + i * dt;
+        out[i] = s;
+    }
+    return out;
+}
+
+function lineSamples(el) {
+    const e = el.endpoints;
+    if (e && e[0] && e[1]) return [sampleOf(xyzOf(e[0].coords)), sampleOf(xyzOf(e[1].coords))];
+    if (typeof el.getPointCoords === 'function') {
+        try {
+            return [sampleOf(el.getPointCoords(0)), sampleOf(el.getPointCoords(1))];
+        } catch (err) {
+            return [];
+        }
+    }
+    return [];
+}
+
+function occludeCurve(el, opts) {
+    const view = el.view;
+    const painter = attachRuns(view, el, {
+        samples: () => curveSamples(el),
+        occlusion: opts,
+        tag: opts.tag,
+        visibleCurve: el.element2D
+    });
+    el.hiddenCurve = painter.hidden;
+    el.runs = painter.runs;
+    return el;
+}
+
+function occludeLine(el, opts) {
+    const view = el.view,
+        seg = el.element2D,
+        vp = seg.visProp;
+    const base = {
+        strokeColor: vp.strokecolor,
+        strokeWidth: vp.strokewidth,
+        strokeOpacity: vp.strokeopacity,
+        dash: vp.dash,
+        lineCap: vp.linecap,
+        layer: vp.layer,
+        visible: vp.visible
+    };
+    // The segment stays for hit tests and dragging; the runs are drawn by curves.
+    vp.strokeopacity = 0;
+    vp.highlightstrokeopacity = 0;
+    const painter = attachRuns(view, el, {
+        samples: () => lineSamples(el),
+        occlusion: opts,
+        tag: opts.tag,
+        base
+    });
+    el.runCurve = painter.visible;
+    el.hiddenCurve = painter.hidden;
+    el.runs = painter.runs;
+    return el;
+}
+
+/**
+ * The explicit form of the `occlusion` attribute: makes the hidden parts of a point3d,
+ * text3d, curve3d or line3d fade (or dash or disappear). Returns `el`.
+ */
+export function occlude(el, opts = true) {
+    const o = normalizeOcclusion(opts);
+    if (!el || !o) return el;
+    if (el.__gl3dOccluded) return el;
+    el.__gl3dOccluded = true;
+    if (el.visProp) el.visProp.occlusion = o;
+    switch (el.elType) {
+        case 'point3d':
+            return occludePoint(el, o, false);
+        case 'text3d':
+            return occludePoint(el, o, true);
+        case 'curve3d':
+            return occludeCurve(el, o);
+        case 'line3d':
+            return occludeLine(el, o);
+        default:
+            if (el.element2D && el.element2D.elementClass === 1) return occludePoint(el, o, false);
+            return el;
+    }
+}
+
+/** Wraps the point3d, curve3d, line3d and text3d creators once (marker wrapper.__gl3d = orig). */
+export function wrapOcclusionCreators(JXG) {
+    for (const name of ['point3d', 'curve3d', 'line3d', 'text3d']) {
+        const orig = JXG.elements[name];
+        if (typeof orig !== 'function' || orig.__gl3d) continue;
+        const wrapper = function (board, parents, attributes) {
+            const o = attrValue(attributes, 'occlusion');
+            if (!o) return orig(board, parents, attributes);
+            const el = orig(board, parents, withoutKeys(attributes, ['occlusion']));
+            return el ? occlude(el, o) : el;
+        };
+        wrapper.__gl3d = orig;
+        JXG.registerElement(name, wrapper);
+    }
+}

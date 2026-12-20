@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>3D scenes · JSXGraph</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<link rel="stylesheet" href="explorer.css">
+<style>
+body{background:#f4f7f9;margin:0;color:#162b42;font-family:system-ui,sans-serif}
+main{max-width:980px;width:94%;margin:clamp(16px,3vw,36px) auto}
+header{display:flex;align-items:baseline;gap:12px;margin-bottom:18px}
+h1{margin:0;font-size:clamp(22px,3vw,30px);letter-spacing:-.045em;font-weight:680}
+h2{font-size:18px;margin:28px 0 10px}
+header a,nav a{color:#006764;font-size:14px}
+header nav{margin-left:auto;display:flex;gap:14px}
+details{margin-top:12px;font-size:14px}
+textarea{width:100%;min-height:16em;font:13px/1.4 ui-monospace,monospace;box-sizing:border-box}
+button{font:inherit;margin-top:6px}
+</style>
+<main>
+<header>
+<h1>3D scenes</h1>
+<nav><a href="index.html">Surface explorer</a><a href="lessons.html">Lessons</a></nav>
+</header>
+<h2>Graph, level lines, curve and vector (<code>plot3d</code>)</h2>
+<div id="plot3d"></div>
+<details>
+<summary>Edit the scene spec</summary>
+<textarea id="spec" spellcheck="false" aria-label="Scene spec (JSON)"></textarea>
+<button id="apply" type="button">Apply</button>
+<p class="sx-error" id="spec-error" role="alert"></p>
+</details>
+<h2>Parametric surface, helix and vectors (<code>parametric</code>)</h2>
+<div id="parametric"></div>
+</main>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="../../distrib/jsxgraph-surface.js"></script>
+<script>
+const scenes = {
+    plot3d: mountSurfaceLesson(document.querySelector('#plot3d'), 'plot3d'),
+    parametric: mountSurfaceLesson(document.querySelector('#parametric'), 'parametric')
+};
+const text = document.querySelector('#spec');
+text.value = JSON.stringify(SurfaceLessons.lessonOptions('plot3d').options, null, 2);
+document.querySelector('#apply').onclick = () => {
+    const error = document.querySelector('#spec-error');
+    let spec;
+    try {
+        spec = JSON.parse(text.value);
+    } catch (e) {
+        error.textContent = 'The spec is not valid JSON: ' + e.message;
+        return;
+    }
+    error.textContent = '';
+    scenes.plot3d.destroy();
+    scenes.plot3d = SurfaceScene.mount(document.querySelector('#plot3d'), spec);
+};
+</script>
+</html>

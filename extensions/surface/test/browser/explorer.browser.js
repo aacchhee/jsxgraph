@@ -1,0 +1,355 @@
+// WP6 browser tests: the explorer's 3D panel (panel3d.js) inside the explorer, on index.html and
+// on lessons mounted with mountSurfaceLesson. Run `make surface` first.
+// Run: node --test --test-concurrency=1 'extensions/surface/test/browser/explorer.browser.js'
+/* global figure, fig, JXG, SurfaceExplorer, mountSurfaceLesson */ // page globals, read inside page.evaluate
+// index.html declares `const figure`; a top-level const cannot be reassigned from page.evaluate,
+// so the tests address the current figure as `window.fig`.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, launch, page, skipUnlessPlaywright } from './helpers.js';
+
+let server, browser;
+before(async () => {
+    if (skipUnlessPlaywright({ skip() {} })) return;
+    server = await serve();
+    browser = await launch();
+});
+after(async () => {
+    await browser?.close();
+    await server?.close();
+});
+
+// index.html, optionally remounted as a lesson; resolves once the GL layer has left 'pending'.
+async function open(t, { lesson = null, attrs = {}, init, viewport, dpr = 1 } = {}) {
+    const p = await page(browser, null, { init, dpr, ...(viewport ? { viewport } : {}) });
+    t.after(() => p.context().close());
+    await p.goto(server.url + '/extensions/surface/index.html');
+    await p.waitForFunction(() => typeof figure !== 'undefined');
+    await p.evaluate(() => (window.fig = figure));
+    if (lesson)
+        await p.evaluate(
+            ([name, a]) => {
+                fig.destroy();
+                window.fig = mountSurfaceLesson(document.querySelector('#figure'), name, a);
+            },
+            [lesson, attrs]
+        );
+    await ready(p);
+    return p;
+}
+const ready = (p) =>
+    p
+        .waitForFunction(() => fig.inspect().mode !== 'pending', null, { timeout: 15000 })
+        .then(() => settle(p));
+// Two animation frames and the renderer's deferred attribute writes.
+const settle = (p) =>
+    p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 40)))));
+const inspect = (p) =>
+    p.evaluate(() => {
+        const i = fig.inspect();
+        return JSON.parse(JSON.stringify(i));
+    });
+// Page px of a world point on the 3D panel.
+const screenOf = (p, xyz) =>
+    p.evaluate((q) => {
+        const r = document.querySelector('.sx-view').getBoundingClientRect(),
+            s = fig.inspect().project(q);
+        return [r.left + s[0], r.top + s[1]];
+    }, xyz);
+const noErrors = (p) => assert.deepEqual(p.errors, [], 'page errors');
+const close = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
+
+test('mount, remount and destroy: two boards, one live GL context, nothing left after destroy', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const out = {},
+            G = JXG.GL3D,
+            count = () => ({ boards: Object.keys(JXG.boards).length, live: G.GLBudget.live() });
+        out.mounted = { ...count(), mode: fig.inspect().mode, canvas: !!document.querySelector('.sx-view canvas') };
+        const view = document.querySelector('.sx-view');
+        out.attrs = [view.getAttribute('role'), view.tabIndex, !!view.ariaLabel, view.dataset.gl];
+        const layer = fig.view3d.glLayer(false);
+        fig.destroy();
+        out.destroyed = { ...count(), layer: layer.destroyed === true, html: document.querySelector('#figure').innerHTML };
+        fig.destroy(); // idempotent
+        window.fig = SurfaceExplorer.mount('#figure', { expression: 'x^2-y^2', point: [0.5, 0.5] });
+        const t0 = performance.now();
+        while (fig.inspect().mode === 'pending' && performance.now() - t0 < 10000) await new Promise(requestAnimationFrame);
+        out.remounted = { ...count(), mode: fig.inspect().mode };
+        fig.destroy();
+        out.again = count();
+        return out;
+    });
+    assert.deepEqual(r.mounted, { boards: 2, live: 1, mode: 'webgl2', canvas: true });
+    assert.deepEqual(r.attrs, ['img', 0, true, 'webgl2']);
+    assert.deepEqual(r.destroyed, { boards: 0, live: 0, layer: true, html: '' });
+    assert.deepEqual(r.remounted, { boards: 2, live: 1, mode: 'webgl2' });
+    assert.deepEqual(r.again, { boards: 0, live: 0 });
+    noErrors(p);
+});
+
+for (const [name, viewport] of [
+    ['desktop', null],
+    ['phone', { width: 360, height: 780 }]
+]) {
+    test(`B9 (${name}): box corners within 1 px of the legacy projection`, async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await open(t, { viewport });
+        const r = await p.evaluate(() => {
+            const view = fig.view3d,
+                board = view.board,
+                W = board.canvasWidth,
+                H = board.canvasHeight,
+                { azimuth, elevation } = fig.inspect().camera,
+                s = Math.min(W / 3.31, H / 3.05),
+                c = Math.cos(azimuth),
+                sn = Math.sin(azimuth),
+                h = Math.cos(elevation),
+                v = Math.sin(elevation),
+                right = [c, sn, 0].map((x) => (2 * x * s) / W),
+                up = [-sn * v, c * v, h].map((x) => (2 * x * s) / H),
+                [[a, b], [cc, d], [lo, hi]] = view.bbox3D;
+            let worst = 0;
+            for (const x of [a, b])
+                for (const y of [cc, d])
+                    for (const z of [lo, hi]) {
+                        const n = [(2 * (x - a)) / (b - a) - 1, (2 * (y - cc)) / (d - cc) - 1, 1.48 * ((z - lo) / (hi - lo) - 0.5)],
+                            dot = (e) => e[0] * n[0] + e[1] * n[1] + e[2] * n[2],
+                            legacy = [((1 + dot(right)) * W) / 2, ((1 - dot(up)) * H) / 2],
+                            svg = fig.inspect().project([x, y, z]);
+                        worst = Math.max(worst, Math.hypot(svg[0] - legacy[0], svg[1] - legacy[1]));
+                    }
+            return { worst, W, H, camera: fig.inspect().camera };
+        });
+        assert.ok(r.worst <= 1, JSON.stringify(r));
+        close(r.camera.azimuth, -0.55, 1e-9, 'default azimuth');
+        close(r.camera.elevation, 0.52, 1e-9, 'default elevation');
+        assert.equal(r.camera.zoom, 1);
+        noErrors(p);
+    });
+}
+
+test('B8 keys and drag, then Reset', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const cam = async () => (await inspect(p)).camera;
+    const c0 = await cam();
+    await p.focus('.sx-view');
+    for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowUp');
+    const up = await cam();
+    close(up.elevation, c0.elevation + 0.6, 1e-9, 'ArrowUp×6 raises the elevation by 0.6');
+    await p.keyboard.press('ArrowLeft');
+    const left = await cam();
+    close(left.azimuth, c0.azimuth - 0.12, 1e-9, '← lowers the azimuth');
+    await p.keyboard.press('+');
+    close((await cam()).zoom, 1.1, 1e-12, '+ zooms');
+    await p.keyboard.press('-');
+    close((await cam()).zoom, 1, 1e-12, '- zooms back');
+    // PageUp/PageDown are swallowed (no View3D preset views).
+    await p.keyboard.press('PageUp');
+    close((await cam()).azimuth, left.azimuth, 1e-12, 'PageUp changes nothing');
+    // Drag +100 px: azimuth +1.2 (dx·0.012), elevation unchanged.
+    const box = await p.locator('.sx-view').boundingBox(),
+        x = box.x + box.width / 2,
+        y = box.y + box.height / 2;
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + 100, y, { steps: 10 });
+    await p.mouse.up();
+    await settle(p);
+    const dragged = await cam();
+    close(dragged.azimuth, left.azimuth + 1.2, 1e-9, 'drag +100 px');
+    close(dragged.elevation, up.elevation, 1e-12, 'horizontal drag keeps the elevation');
+    assert.equal((await inspect(p)).mode, 'webgl2');
+    assert.equal(await p.evaluate(() => fig.view3d.glLayer(false).pickScale), 1, 'pick scale restored after the drag');
+    assert.deepEqual(
+        await p.evaluate(() => {
+            const L = fig.view3d.glLayer(false);
+            return [L.renderScale, L.canvas.width === Math.round(L.board.canvasWidth * Math.min(2, devicePixelRatio))];
+        }),
+        [1, true],
+        'full-resolution colour pass restored after the drag'
+    );
+    await p.click('.sx-reset');
+    const reset = await cam();
+    close(reset.azimuth, c0.azimuth, 1e-9, 'Reset azimuth');
+    close(reset.elevation, c0.elevation, 1e-9, 'Reset elevation');
+    assert.equal(reset.zoom, 1);
+    noErrors(p);
+});
+
+test('tap pick selects the surface point under the pointer (within 1e-3); inspect() shape', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const f = (x, y) => (7 * x * y) / Math.exp(x * x + y * y);
+    const [x, y] = await screenOf(p, [1, 0.5, f(1, 0.5)]);
+    await p.mouse.click(x, y);
+    await settle(p);
+    const i = await inspect(p);
+    close(i.point.xyz[0], 1, 1e-3, 'x');
+    close(i.point.xyz[1], 0.5, 1e-3, 'y');
+    close(i.point.xyz[2], f(i.point.xyz[0], i.point.xyz[1]), 1e-9, 'z = f(x, y)');
+    const fns = await p.evaluate(() => {
+        const s = fig.inspect();
+        return ['isOccluded', 'pick', 'project'].map((k) => typeof s[k]);
+    });
+    assert.deepEqual(fns, ['function', 'function', 'function']);
+    assert.deepEqual(Object.keys(i).sort(), ['arrow', 'boards', 'camera', 'lines', 'map', 'mode', 'point'].sort());
+    assert.deepEqual(Object.keys(i.camera).sort(), ['azimuth', 'elevation', 'projection', 'zoom']);
+    assert.deepEqual(Object.keys(i.point).sort(), ['occluded', 'screen', 'xyz']);
+    assert.equal(i.boards, 2);
+    assert.equal(i.point.occluded, false);
+    assert.ok(Math.hypot(i.point.screen[0] - (x - (await p.locator('.sx-view').boundingBox()).x), 0) < 3, 'P is drawn at the tap');
+    assert.equal(typeof i.lines, 'object');
+    assert.ok(i.map && typeof i.map === 'object', 'map part');
+    // pick() answers the same as a tap, project() inverts it.
+    const back = await p.evaluate(([sx, sy]) => {
+        const r = document.querySelector('.sx-view').getBoundingClientRect();
+        return fig.inspect().pick([sx - r.left, sy - r.top]);
+    }, [x, y]);
+    close(back[0], 1, 1e-3, 'pick x');
+    close(back[1], 0.5, 1e-3, 'pick y');
+    noErrors(p);
+});
+
+// On the bowl x² + y² at c = 1 the far arc of the level circle is visible at the default camera
+// and the left part is hidden by the near wall, until the view is raised (ArrowUp×6). The world
+// points are checked against a ray cast through the displayed box (z is squashed by boxAspect):
+// [1, 0, 1] (far arc) is visible, [-1, 0, 1] (left) hidden. [0, 1, 1], named in the spec's M9, is
+// also hidden at reset: its sight line re-enters the surface near the corner (-1.70, -1.77).
+test('level lesson: world-space occlusion at reset and from above; rim hidden length', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'level' });
+    const points = [
+        [1, 0, 1],
+        [-1, 0, 1],
+        [0, 1, 1]
+    ];
+    const state = () =>
+        p.evaluate((pts) => {
+            const s = fig.inspect(),
+                view = fig.view3d,
+                e = view.matrix3DRot[3],
+                S = view.getDisplayScale(),
+                d = [e[1] / S[0], e[2] / S[1], e[3] / S[2]],
+                n = Math.hypot(...d);
+            // Ray cast truth: does the sight line from p dip below z = x² + y² inside the domain?
+            const truth = (q) => {
+                for (let k = 1; k < 4000; k++) {
+                    const t = (k * 0.002) / 1,
+                        x = q[0] + (t * d[0]) / n,
+                        y = q[1] + (t * d[1]) / n,
+                        z = q[2] + (t * d[2]) / n;
+                    if (Math.abs(x) > 2 || Math.abs(y) > 2) return false;
+                    if (z < x * x + y * y - 1e-6) return true;
+                }
+                return false;
+            };
+            return {
+                occluded: pts.map((q) => s.isOccluded(q)),
+                truth: pts.map(truth),
+                rim: s.lines.rim,
+                camera: s.camera
+            };
+        }, points);
+    const s0 = await state();
+    assert.deepEqual(s0.occluded, [false, true, true], JSON.stringify(s0));
+    assert.deepEqual(s0.truth, s0.occluded, 'agrees with the ray cast');
+    assert.ok(s0.rim && s0.rim.hidden > 0, JSON.stringify(s0.rim));
+    await p.focus('.sx-view');
+    for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowUp');
+    await settle(p);
+    const s1 = await state();
+    assert.deepEqual(s1.occluded, [false, false, false], JSON.stringify(s1));
+    assert.deepEqual(s1.truth, s1.occluded, 'agrees with the ray cast');
+    assert.equal(s1.rim.hidden, 0);
+    assert.match(await p.textContent('.sx-rotate'), /Drag to rotate/);
+    await p.click('.sx-reset');
+    await settle(p);
+    const s2 = await state();
+    assert.deepEqual(s2.occluded, s0.occluded);
+    close(s2.camera.elevation, s0.camera.elevation, 1e-9, 'Reset');
+    noErrors(p);
+});
+
+test('slope lesson: the arrow points along θ on screen; P and arrow colours', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'slope' });
+    const side = async () => {
+        const i = await inspect(p);
+        return { dx: i.arrow.tip[0] - i.point.screen[0], faint: i.arrow.faint };
+    };
+    const at45 = await side();
+    assert.ok(at45.dx > 15, 'arrow right of P at 45° ' + JSON.stringify(at45));
+    assert.equal(at45.faint, false);
+    await p.evaluate(() => {
+        const el = document.querySelector('.sx-slide input');
+        el.value = '225';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle(p);
+    const at225 = await side();
+    assert.ok(at225.dx < -15, 'arrow left of P at 225° ' + JSON.stringify(at225));
+    const colours = await p.evaluate(() =>
+        ['P', 'arrow'].map((k) => document.querySelector(`.sx-view [data-sx=${k}]`)?.getAttribute('fill'))
+    );
+    assert.deepEqual(colours, ['#db285d', '#a10e48']);
+    noErrors(p);
+});
+
+// No WebGL at all: the layer runs in mode 'cpu' (CPU depth), the surface is an SVG wireframe.
+const NO_WEBGL = () => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        if (/webgl/i.test(type)) return null;
+        return get.call(this, type, ...rest);
+    };
+};
+
+test('no WebGL: data-gl=cpu, wireframe drawn, tap and answer flow work, the hint says so', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: NO_WEBGL });
+    const r = await p.evaluate(() => {
+        const view = document.querySelector('.sx-view'),
+            wire = view.querySelector('[data-sx=wireframe]');
+        return {
+            gl: view.dataset.gl,
+            mode: fig.inspect().mode,
+            wire: !!wire && (wire.getAttribute('d') || '').length > 100,
+            canvas: view.querySelectorAll('canvas').length
+        };
+    });
+    assert.equal(r.gl, 'cpu');
+    assert.equal(r.mode, 'cpu');
+    assert.ok(r.wire, 'wireframe path');
+    assert.match(await p.textContent('.sx-rotate'), /wireframe/);
+    // Tap on the surface: the CPU depth buffer picks it.
+    const f = (x, y) => (7 * x * y) / Math.exp(x * x + y * y);
+    const [x, y] = await screenOf(p, [1, 0.5, f(1, 0.5)]);
+    await p.mouse.click(x, y);
+    await settle(p);
+    const a = await p.evaluate(() => ({ answer: fig.answer(), point: fig.inspect().point }));
+    close(a.point.xyz[0], 1, 2e-2, 'cpu pick x');
+    close(a.point.xyz[1], 0.5, 2e-2, 'cpu pick y');
+    assert.ok(a.answer && JSON.stringify(a.answer).length > 2, 'answer ' + JSON.stringify(a.answer));
+    // restore → the same point
+    const restored = await p.evaluate((ans) => {
+        fig.clear();
+        const ok = fig.restore(ans);
+        return { ok, xyz: fig.inspect().point?.xyz };
+    }, a.answer);
+    assert.equal(restored.ok, true);
+    close(restored.xyz[0], a.point.xyz[0], 1e-9, 'restored x');
+    noErrors(p);
+});
+
+test('export: the 3D board image contains the GL frame', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const uri = await p.evaluate(() => fig.board3d.renderer.dumpToDataURI(false));
+    assert.ok(uri.startsWith('data:image/svg+xml'), uri.slice(0, 40));
+    const svg = decodeURIComponent(escape(atob(uri.split(',')[1])));
+    assert.ok(svg.includes('<image'), 'embedded GL frame');
+    noErrors(p);
+});

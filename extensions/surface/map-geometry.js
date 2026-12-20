@@ -42,9 +42,12 @@ export function runsOf(path) {
  * scale: [w, h] used to normalise distances (the domain size); defaults to insetBox / 0.84.
  * Runs are tried longest first and each run from its middle outwards, so a
  * label sits on the longest piece of its level curve.
+ * avoid: {points: [[x,y]…], curves: [polyline with null gaps…], radius = .045};
+ * a label keeps `radius` (normalised) from every avoided point and curve (P, the
+ * handle, the road and rim). A level with no free spot there is tried again without it.
  * Returns [{level, point:[x,y]}] in the order of `lines`.
  */
-export function placeLabels(lines, insetBox, minDist = 0.16, scale = null) {
+export function placeLabels(lines, insetBox, minDist = 0.16, scale = null, avoid = null) {
     const [[x0, x1], [y0, y1]] = insetBox;
     const [w, h] = scale ?? [(x1 - x0) / 0.84, (y1 - y0) / 0.84];
     const inside = (q) => q[0] > x0 && q[0] < x1 && q[1] > y0 && q[1] < y1;
@@ -52,6 +55,27 @@ export function placeLabels(lines, insetBox, minDist = 0.16, scale = null) {
         out = [];
     const far = (q) =>
         placed.every((r) => Math.hypot((r[0] - q[0]) / w, (r[1] - q[1]) / h) > minDist);
+    const radius = avoid?.radius ?? 0.045;
+    const dist = (q, a, b) => {
+        // Normalised distance from q to the segment ab.
+        const ax = (a[0] - q[0]) / w,
+            ay = (a[1] - q[1]) / h,
+            dx = (b[0] - a[0]) / w,
+            dy = (b[1] - a[1]) / h,
+            l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        return Math.hypot(ax + t * dx, ay + t * dy);
+    };
+    const clear = (q) =>
+        !avoid ||
+        ((avoid.points ?? []).every((a) => !a || dist(q, a, a) > radius) &&
+            (avoid.curves ?? []).every((c) =>
+                (c ?? []).every((a, i, arr) => {
+                    if (!a) return true;
+                    const b = arr[i + 1];
+                    return dist(q, a, b ?? a) > radius;
+                })
+            ));
     for (const line of lines) {
         const runs = (line.runs ?? runsOf(line.path ?? [])).slice();
         const length = (run) =>
@@ -62,16 +86,19 @@ export function placeLabels(lines, insetBox, minDist = 0.16, scale = null) {
             );
         const sorted = runs.map((run) => [length(run), run]).sort((a, b) => b[0] - a[0]);
         let found = null;
-        for (const [, run] of sorted) {
-            const mid = (run.length - 1) / 2;
-            const order = run
-                .map((_, i) => i)
-                .sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid) || i - j);
-            for (const i of order)
-                if (inside(run[i]) && far(run[i])) {
-                    found = run[i];
-                    break;
-                }
+        for (const strict of avoid ? [true, false] : [false]) {
+            for (const [, run] of sorted) {
+                const mid = (run.length - 1) / 2;
+                const order = run
+                    .map((_, i) => i)
+                    .sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid) || i - j);
+                for (const i of order)
+                    if (inside(run[i]) && far(run[i]) && (!strict || clear(run[i]))) {
+                        found = run[i];
+                        break;
+                    }
+                if (found) break;
+            }
             if (found) break;
         }
         if (found) {

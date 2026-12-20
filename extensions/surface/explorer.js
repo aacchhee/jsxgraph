@@ -152,7 +152,7 @@ export function mount(root, options = {}) {
         };
     }
     const map = profile
-        ? createProfile($('.sx-map'), { fmt })
+        ? createProfile($('.sx-map'), { fmt, tr })
         : createContourMap($('.sx-map'), { domain, fmt, tr, movable, snap: opts.snap, select, turn });
     const coords = $('.sx-coords'),
         input = $('[name=formula]'),
@@ -288,7 +288,7 @@ export function mount(root, options = {}) {
         slide(el.valueAsNumber);
     }
     plot(opts.expression);
-    // C11 test hooks. With the legacy panel/map adapters the parts are null.
+    // C11 test hooks. A panel that failed to mount (error text in .sx-view) has no 3D part.
     function inspect() {
         const part = panel.inspect?.() ?? null;
         const boards = [panel.board, map.board].filter(Boolean).length;

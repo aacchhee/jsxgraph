@@ -209,3 +209,31 @@ test('profile tangent is clipped to the labelled heights', () => {
     assert.equal(profileTangentEnds([-2, 2], -1, 1, 0, null), null);
     assert.equal(profileTangentEnds([-2, 2], -1, 1, NaN, 1), null);
 });
+
+test('placeLabels keeps clear of P, the handle and the road and rim curves', () => {
+    const inset = [
+        [-1.68, 1.68],
+        [-1.68, 1.68]
+    ];
+    const level = {
+        level: 1,
+        path: [-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((x) => [x, 0.2])
+    };
+    const plain = placeLabels([level], inset, 0.16, [4, 4]);
+    assert.deepEqual(plain[0].point, [0, 0.2]);
+    const near = (q, a) => Math.hypot((q[0] - a[0]) / 4, (q[1] - a[1]) / 4);
+    const avoided = placeLabels([level], inset, 0.16, [4, 4], { points: [[0, 0.2]] });
+    assert.ok(near(avoided[0].point, [0, 0.2]) > 0.045);
+    // A curve through the middle excludes the nearby vertices too.
+    const road = [
+        [-0.55, 0.2],
+        [0.55, 0.2]
+    ];
+    const away = placeLabels([level], inset, 0.16, [4, 4], { curves: [road] });
+    assert.ok(Math.abs(away[0].point[0]) >= 1);
+    // Nowhere free: the label falls back to the unconstrained spot.
+    const all = placeLabels([level], inset, 0.16, [4, 4], {
+        curves: [[[-2, 0.2], [2, 0.2]]]
+    });
+    assert.deepEqual(all[0].point, [0, 0.2]);
+});
