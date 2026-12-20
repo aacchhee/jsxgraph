@@ -22,7 +22,7 @@ const finite = (...v) => v.every(Number.isFinite);
 const hyp = (v) => Math.hypot(v[0], v[1]);
 
 // The preset work limit is deterministic: at most 625 seeds × 100 Newton steps
-// (+ 30 polish steps per accepted seed) or 48 seeds × 60 constrained steps.
+// (+ 30 polish steps and two 6-step probes per accepted seed) or 48 seeds × 60 constrained steps.
 // Callers can also opt into an elapsed-time limit in milliseconds.
 function timeLimit(budget) {
     if (budget === Infinity) return () => false;
@@ -133,8 +133,8 @@ function byPosition(tol) {
  * Hessian entry), ×10 on a step that does not reduce |∇f|, ÷10 on one that does. A seed is
  * dropped when |∇f| does not halve in 10 iterations (flat tails would use up maxIter).
  * `complete` is false when more than 32 roots were found, an optional time budget (ms) ran out, or a
- * degenerate root is not isolated (∇f also vanishes 1e-2·diag along the Hessian's null
- * direction, as on the line x = 0 of f = x²); then the first 32 points are returned.
+ * degenerate root is not isolated. Show one sample per critical value of non-isolated
+ * roots, prioritizing isolated non-degenerate points when the list reaches 32.
  * @returns {{points: {x, y, z, type, D}[], complete: boolean}}
  */
 export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
@@ -144,13 +144,13 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
     let complete = true;
     const accept = (g, z) => hyp(g) <= 1e-8 * (1 + Math.abs(z));
     // Newton from one seed; returns {x, y, g} or null.
-    function newton(p) {
+    function newton(p, limit = maxIter) {
         let g = gradient(f, p),
             z = f(p[0], p[1]);
         if (!g || !Number.isFinite(z)) return null;
         let mu = null,
             mark = hyp(g);
-        for (let it = 0; it < maxIter; it++) {
+        for (let it = 0; it < limit; it++) {
             if (accept(g, z)) return { p, g, z };
             // Stalled (a flat tail, a slow walk off the domain): |∇f| did not halve in 10 steps.
             // Newton converges at least linearly near an isolated root (x⁴: ×0.42 per step).
@@ -224,23 +224,23 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
         }
         return Math.sqrt(d2);
     }
-    // A degenerate root on a curve of critical points: ∇f vanishes along the null direction too.
-    function continuum(p, H, z) {
+    // Predict along the Hessian's null direction, then correct back to a possibly
+    // curved critical set. Returning to the original root fails the distance test.
+    function continuum(p, H) {
         const [[A, C], [, D]] = H,
             tr = (A + D) / 2,
             disc = Math.sqrt(Math.max(0, ((A - D) / 2) ** 2 + C * C)),
             small = Math.abs(tr - disc) < Math.abs(tr + disc) ? tr - disc : tr + disc;
-        let n = Math.abs(C) > 1e-300 ? [small - D, C] : Math.abs(A) <= Math.abs(D) ? [1, 0] : [0, 1];
+        let n = Math.abs(A - small) > Math.abs(D - small) ? [C, small - A] : [small - D, C];
         const len = hyp(n);
-        if (!(len > 0)) return false;
-        n = [n[0] / len, n[1] / len];
+        n = len > 0 ? [n[0] / len, n[1] / len] : [1, 0];
         const step = 1e-2 * B.diag;
         let tested = 0;
         for (const s of [step, -step]) {
             const q = [p[0] + s * n[0], p[1] + s * n[1]];
             if (!B.inside(q)) continue;
-            const g = gradient(f, q);
-            if (!g || hyp(g) > 1e-8 * (1 + Math.abs(z))) return false;
+            const nearby = newton(q, Math.min(6, maxIter));
+            if (!nearby || !B.inside(nearby.p) || Math.hypot(nearby.p[0] - q[0], nearby.p[1] - q[1]) > step / 2) return false;
             tested++;
         }
         return tested > 0;
@@ -265,7 +265,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
             // Not a root, only a flat stretch (see predictedDistance).
             if (!(predictedDistance(r.g, H) <= 1e-4 * B.diag)) continue;
             const { type, D } = classify(H, curvatureUncertainty(f, r.p, r.z, H));
-            const root = { x: r.p[0], y: r.p[1], z: r.z, type, D, size: hyp(r.g), H };
+            const root = { x: r.p[0], y: r.p[1], z: r.z, type, D, size: hyp(r.g) };
             // Deduplicate; degenerate roots converge slowly and spread, so they merge wider.
             const twin = roots.find((q) => {
                 const tol = (q.type === 'degenerate' || type === 'degenerate' ? 1e-2 : 1e-4) * B.diag;
@@ -275,16 +275,18 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
                 if (root.size < twin.size) Object.assign(twin, root);
                 continue;
             }
-            roots.push(root);
-            if (roots.length > MAX_POINTS) {
+            if (type === 'degenerate' && continuum(r.p, H)) {
                 complete = false;
-                break outer;
+                if (roots.some((q) => q.continuum && Math.abs(q.z - r.z) <= 1e-8 * (1 + Math.abs(r.z)))) continue;
+                root.continuum = true;
             }
-        }
-    for (const r of roots)
-        if (r.type === 'degenerate' && continuum([r.x, r.y], r.H, r.z)) {
-            complete = false;
-            break;
+            if (roots.length === MAX_POINTS) {
+                complete = false;
+                if (type === 'degenerate') continue;
+                const replace = roots.findIndex((q) => q.type === 'degenerate');
+                if (replace < 0) break outer;
+                roots[replace] = root;
+            } else roots.push(root);
         }
     const snap = snapper(B);
     // A degenerate root is located only up to the region where ∇f passes the acceptance test
@@ -308,8 +310,7 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
     }
     const points = roots
         .map((r) => ({ ...settle(r), type: r.type, D: r.D }))
-        .sort(byPosition(1e-6 * B.diag))
-        .slice(0, MAX_POINTS);
+        .sort(byPosition(1e-6 * B.diag));
     return { points, complete };
 }
 

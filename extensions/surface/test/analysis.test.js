@@ -144,7 +144,19 @@ test('x^2-y^2: one saddle; x^2: a line of critical points is not complete', () =
     expectPoints(saddle, [[0, 0, 'saddle']], 1e-9);
     const line = criticalPoints(fn('x^2'), D2, NO_BUDGET);
     assert.equal(line.complete, false);
-    assert.ok(line.points.length <= 32 && line.points.every((p) => p.type === 'degenerate'));
+    assert.deepEqual(line.points.map((p) => p.type), ['degenerate']);
+});
+
+test('a critical circle leaves room for the isolated maximum at its centre', () => {
+    for (const source of ['(x^2+y^2-1)^2', '100+(x^2+y^2)^2-2(x^2+y^2)']) {
+        const result = criticalPoints(fn(source), D2);
+        assert.equal(result.complete, false, source);
+        assert.equal(result.points.length, 2, source);
+        const max = result.points.find((p) => p.type === 'max');
+        assert.deepEqual([max?.x, max?.y], [0, 0], source);
+        const ring = result.points.find((p) => p.type === 'degenerate');
+        near(Math.hypot(ring.x, ring.y), 1, 1e-6, source);
+    }
 });
 
 test('criticalPoints: no points for a plane, at most 32, and the time budget', () => {
