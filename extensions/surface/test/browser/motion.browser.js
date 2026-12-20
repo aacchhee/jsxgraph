@@ -255,6 +255,45 @@ test('pausing an animated explorer with a busy GL queue restores grid and overla
     assert.deepEqual(p.errors, []);
 });
 
+test('map drags isolate the static grid and contours only until release or cancellation', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html');
+    t.after(() => p.context().close());
+    const results = await p.evaluate(async () => {
+        const el = document.querySelector('.sx-map'), rect = el.getBoundingClientRect();
+        const send = (type, x) => el.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, pointerId: 1, isPrimary: true, pointerType: 'mouse',
+            clientX: rect.left + x * rect.width, clientY: rect.top + 0.46 * rect.height
+        }));
+        const layers = figure.mapBoard.renderer.layer;
+        const isolated = () => layers.flatMap((g, i) => getComputedStyle(g).willChange === 'transform' ? [i] : []);
+        const paths = () => Array.from(el.querySelectorAll('[data-sx=contour]'), (node) => node.getAttribute('d'));
+        const original = paths(), results = [];
+        for (const end of ['pointerup', 'pointercancel']) {
+            send('pointerdown', 0.35);
+            const down = isolated();
+            send('pointermove', 0.4);
+            await new Promise(requestAnimationFrame);
+            const moving = isolated(), before = figure.answer().point;
+            send('pointermove', 0.56);
+            await new Promise(requestAnimationFrame);
+            const after = figure.answer().point;
+            const same = original.length > 0 && JSON.stringify(original) === JSON.stringify(paths());
+            send(end, 0.56);
+            results.push({ down, moving, before, after, same, idle: isolated() });
+        }
+        return results;
+    });
+    for (const frame of results) {
+        assert.deepEqual(frame.down, []);
+        assert.deepEqual(frame.moving, [3, 4]);
+        assert.notDeepEqual(frame.before, frame.after);
+        assert.ok(frame.same);
+        assert.deepEqual(frame.idle, []);
+    }
+    assert.deepEqual(p.errors, []);
+});
+
 test('a stationary camera reuses its depth through a map drag and invalidates on orbit', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, server.url + '/extensions/surface/index.html');
