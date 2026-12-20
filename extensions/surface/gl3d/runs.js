@@ -17,7 +17,9 @@ const defaultLerp = (a, b, t) => {
  * Splits a sampled 3D path into visible and hidden screen runs (EM §4.4, invariant 8).
  * For central projection provide clipW(p), the clip-space w before perspective division.
  * Each segment is sub-sampled every `step` CSS px (at most `maxSteps` sub-samples, default
- * 4·(W+H)) and the midpoint of every sub-step is classified with `hidden(sample)`. Where the
+ * 4·(W+H)) and the midpoint of every sub-step is classified with `hidden(sample)`. For a
+ * motion preview, `uniform` applies this spacing and cap per unbroken path, so dense vertices
+ * do not force a probe per edge. Samples still interpolate on the original segments. Where the
  * class flips, the transition is bisected `refine` times along the arc length (2 → within
  * 1/8 of a step), so it lies within ¼ px. `start` is the arc length (px) from the beginning
  * of the unbroken piece to the start of the run; a null sample (or a sample that cannot be
@@ -27,7 +29,7 @@ const defaultLerp = (a, b, t) => {
  */
 export function splitRuns(
     samples,
-    { project, clipW, hidden, step = 1, refine = 2, maxSteps, W, H, lerp = defaultLerp } = {}
+    { project, clipW, hidden, step = 1, refine = 2, uniform = false, maxSteps, W, H, lerp = defaultLerp } = {}
 ) {
     const cap = maxSteps ?? (Number.isFinite(W + H) && W + H > 0 ? 4 * (W + H) : 10000),
         runs = [],
@@ -71,31 +73,43 @@ export function splitRuns(
             return { k, sample: sampleAt(k, t) };
         };
         const cls = (sample) => !!hidden(sample);
-        // Probe the midpoints of the sub-steps of every segment.
         const transitions = []; // {s, hidden after}
         let current = null,
             prevS = 0;
-        for (let k = 0; k + 1 < n; k++) {
-            const L = S[k + 1] - S[k];
-            if (!(L > 0)) continue;
-            const steps = Math.max(1, Math.min(Math.ceil(L / step), cap));
-            for (let i = 0; i < steps; i++) {
-                const t = (i + 0.5) / steps,
-                    s = S[k] + t * L,
-                    c = cls(sampleAt(k, t));
-                if (current === null) current = c;
-                else if (c !== current) {
-                    let lo = prevS,
-                        hi = s;
-                    for (let r = 0; r < refine; r++) {
-                        const mid = (lo + hi) / 2;
-                        if (cls(at(mid, k).sample) === current) lo = mid;
-                        else hi = mid;
-                    }
-                    transitions.push({ s: (lo + hi) / 2, hidden: c });
-                    current = c;
+        const probe = (s, k, sample) => {
+            const c = cls(sample);
+            if (current === null) current = c;
+            else if (c !== current) {
+                let lo = prevS,
+                    hi = s;
+                for (let r = 0; r < refine; r++) {
+                    const mid = (lo + hi) / 2;
+                    if (cls(at(mid, k).sample) === current) lo = mid;
+                    else hi = mid;
                 }
-                prevS = s;
+                transitions.push({ s: (lo + hi) / 2, hidden: c });
+                current = c;
+            }
+            prevS = s;
+        };
+        const count = (len) => Math.max(1, Math.min(Math.ceil(len / step), cap));
+        if (uniform) {
+            const steps = count(total);
+            let k = 0;
+            for (let i = 0; i < steps; i++) {
+                const s = ((i + 0.5) / steps) * total, hit = at(s, k);
+                k = hit.k;
+                probe(s, k, hit.sample);
+            }
+        } else {
+            for (let k = 0; k + 1 < n; k++) {
+                const L = S[k + 1] - S[k];
+                if (!(L > 0)) continue;
+                const steps = count(L);
+                for (let i = 0; i < steps; i++) {
+                    const t = (i + 0.5) / steps;
+                    probe(S[k] + t * L, k, sampleAt(k, t));
+                }
             }
         }
         // Build the runs: vertices and transitions merged by arc length.

@@ -159,7 +159,7 @@ export function layerOf(view) {
 
 function dataStamp(layer) {
     if (!layer) return '';
-    let s = layer.mode + '|' + layer.pickScale + '|' + layer.count;
+    let s = layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
     for (const d of layer.drawables) {
         s += ';' + d.id + ':' + d.version;
         if (isOccluder(d)) {
@@ -258,8 +258,8 @@ export function isGLSurface(el) {
 }
 
 /** Normalised params of world params `uv` on surface `on`. */
-export function normalizedUV(on, uv) {
-    const [[u0, u1], [v0, v1]] = on.paramRange();
+export function normalizedUV(on, uv, range = on.paramRange()) {
+    const [[u0, u1], [v0, v1]] = range;
     return [(uv[0] - u0) / (u1 - u0), (uv[1] - v0) / (v1 - v0)];
 }
 
@@ -269,7 +269,7 @@ export function normalizedUV(on, uv) {
  * or no `on`, → depth test (occludedAt). Graph surfaces take uv = (x, y) when none is given.
  * @returns {{occluded: boolean, test: 'uv'|'depth'}}
  */
-export function classify(ctx, p, { on = null, uv = null, bias } = {}) {
+export function classify(ctx, p, { on = null, uv = null, bias, params } = {}) {
     const buf = ctx.buf;
     if (!buf || !p || !(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])))
         return { occluded: false, test: 'depth' };
@@ -280,8 +280,8 @@ export function classify(ctx, p, { on = null, uv = null, bias } = {}) {
         if (w) {
             // `wrap`: how the surface glues its parameter edges (periodic / flipped seams), if it
             // says so; onSurfaceAt then compares params modulo those identifications.
-            const wrap = typeof on.uvWrap === 'function' ? on.uvWrap() : null;
-            const r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: normalizedUV(on, w), wrap });
+            const wrap = params ? params.wrap : on.uvWrap?.();
+            const r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: normalizedUV(on, w, params?.range), wrap });
             if (r !== null) return { occluded: !r, test: 'uv' };
         }
     }

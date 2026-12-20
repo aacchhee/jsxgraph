@@ -91,11 +91,13 @@ function hiddenFor(ctx, occl) {
     if (typeof occl.test === 'function') return (s) => !!occl.test(ctx, s);
     const on = occl.on && isGLSurface(occl.on) ? occl.on : null,
         uvf = typeof occl.uv === 'function' ? occl.uv : null,
-        bias = occl.bias;
+        // A contour can touch thousands of pixels of the same surface. Read its
+        // parameter frame once for this pass, never across path or camera updates.
+        params = on && ctx.layer.motion ? { range: on.paramRange(), wrap: on.uvWrap?.() } : null;
     return (s) => {
         let uv = null;
         if (on) uv = uvf ? uvf(s) : s.uv || null;
-        return classify(ctx, s.p, { on, uv, bias }).occluded;
+        return classify(ctx, s.p, { on, uv, bias: occl.bias, params }).occluded;
     };
 }
 
@@ -124,6 +126,25 @@ function piecesOf(samples, project) {
 
 const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 && Number(d[1]) > 0;
 
+// Shorten only the final SVG paths, after transitions and dashes have their positions.
+// A path of length L with endpoints distance D apart lies in an ellipse whose minor
+// diameter is sqrt(L² - D²). Keep the chord while its error is at most half a CSS px.
+function simplifyRun(points) {
+    let start = points[0], length = 0, next = 1;
+    for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i],
+            segment = Math.hypot(b[0] - a[0], b[1] - a[1]),
+            dx = b[0] - start[0], dy = b[1] - start[1];
+        length += segment;
+        if (i > 1 && length * length - dx * dx - dy * dy > 1) {
+            points[next++] = start = a;
+            length = segment;
+        }
+    }
+    points[next++] = points[points.length - 1];
+    points.length = next;
+}
+
 /**
  * Visible and hidden screen runs of a sample list.
  * @returns {{visible: object[], hidden: object[], stats: {visible, hidden, anyHidden}, ctx}}
@@ -131,6 +152,7 @@ const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 &
  */
 export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenDash = null } = {}) {
     const ctx = viewContext(view),
+        motion = !!ctx.layer?.motion,
         project = (p) => screenOf(ctx, p);
     let res;
     if (occlusion && ctx.layer)
@@ -138,7 +160,9 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
             project,
             clipW: ctx.clipW,
             hidden: hiddenFor(ctx, occlusion),
-            step: occlusion.step || 1,
+            // In motion use the pick buffer pixel size for the probe interval.
+            uniform: motion,
+            step: (occlusion.step || 1) / (motion ? ctx.layer.pickScale : 1),
             refine: occlusion.refine ?? 2,
             W: ctx.W,
             H: ctx.H
@@ -149,6 +173,10 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     const hd = hiddenDash ?? (occlusion && isPattern(occlusion.dash) ? occlusion.dash : null) ?? dash;
     if (isPattern(dash)) visible = dashify(visible, dash);
     if (isPattern(hd)) hidden = dashify(hidden, hd);
+    if (motion) {
+        for (const r of visible) simplifyRun(r.points);
+        for (const r of hidden) simplifyRun(r.points);
+    }
     return {
         visible,
         hidden,
