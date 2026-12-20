@@ -225,7 +225,7 @@ test('CPU motion bounds analytic wireframe samples and restores the full path', 
     });
     t.after(() => p.context().close());
     await p.waitForFunction(() => current.handle.inspect().mode === 'cpu');
-    const { before, after, samples, reduced } = await p.evaluate(() => {
+    const { before, after, samples, reduced, rotated, repeated } = await p.evaluate(() => {
         const h = current.handle, s = h.object('S'), l = s.layer, evaluate = s.F.bind(s);
         const path = () => s.element2D.dataX.slice();
         h.setResolution(128);
@@ -238,13 +238,19 @@ test('CPU motion bounds analytic wireframe samples and restores the full path', 
         l.setMotion(true);
         h.board.update();
         const reduced = path();
+        const camera = h.camera(), first = samples;
+        h.setCamera({ azimuth: camera.azimuth + 0.2 });
+        const rotated = path(), repeated = samples - first;
         s.F = evaluate;
+        h.setCamera(camera);
         l.setMotion(false);
         h.board.update();
-        return { before, after: path(), samples, reduced };
+        return { before, after: path(), samples: first, reduced, rotated, repeated };
     });
     assert.ok(samples <= 26 * 33, 'at most 32 steps along each preview wire, got ' + samples);
     assert.ok(reduced.length > 0 && reduced.length < before.length);
+    assert.notDeepEqual(rotated, reduced);
+    assert.equal(repeated, 0, 'an orbit only reprojects the current wire samples');
     assert.deepEqual(after, before);
     assert.deepEqual(p.errors, []);
 });

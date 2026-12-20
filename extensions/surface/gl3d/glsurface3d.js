@@ -440,19 +440,10 @@ export function registerGLSurface(JXG) {
             }
         },
 
-        /** SVG hidden-line wireframe (layer modes 'cpu' and 'lost'), memoised per camera and data. */
-        _wireframe() {
-            const ctx = viewContext(this.view),
-                wf = this.evalVisProp('wireframe') || {},
-                scale = this.layer?.renderScale,
-                density = scale > 0 && scale < 1 ? scale : 1,
-                n = Math.max(1, Math.round((Number(wf.lines) || 24) * density));
-            // The drag can end without changing the camera. Keep the density in the cache key.
-            if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
-            const range = this.paramRange(),
-                [[u0, u1], [v0, v1]] = range,
-                params = { range, wrap: this.uvWrap() },
-                m = this.drawable.mesh(),
+        // A camera change affects projection and visibility only. Keep one
+        // world-space sample set, invalidated with the mesh, clip or density.
+        _wireSamples(m, range, n) {
+            const [[u0, u1], [v0, v1]] = range,
                 clip = this.style().clip,
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
                 samples = [];
@@ -471,6 +462,24 @@ export function registerGLSurface(JXG) {
                 for (let i = 0; i <= ns; i++) push(u0 + ((u1 - u0) * i) / ns, v);
                 samples.push(null);
             }
+            return samples;
+        },
+
+        /** SVG hidden-line wireframe (layer modes 'cpu' and 'lost'), memoised per camera and data. */
+        _wireframe() {
+            const ctx = viewContext(this.view),
+                wf = this.evalVisProp('wireframe') || {},
+                scale = this.layer?.renderScale,
+                density = scale > 0 && scale < 1 ? scale : 1,
+                n = Math.max(1, Math.round((Number(wf.lines) || 24) * density));
+            // The drag can end without changing the camera. Keep the density in the cache key.
+            if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
+            const params = { range: this.paramRange(), wrap: this.uvWrap() },
+                mesh = this.drawable.mesh(),
+                old = this._wf,
+                samples = old && old.mesh === mesh && old.sig === this._sig && old.n === n
+                    ? old.samples
+                    : this._wireSamples(mesh, params.range, n);
             const res = splitRuns(samples, {
                 project: (p) => screenOf(ctx, p),
                 clipW: ctx.clipW,
@@ -484,7 +493,7 @@ export function registerGLSurface(JXG) {
                 ctx,
                 res.runs.filter((r) => !r.hidden)
             );
-            this._wf = { ctx, sig: this._sig, n, data };
+            this._wf = { ctx, sig: this._sig, n, data, mesh, samples };
             return data;
         },
 
