@@ -4,7 +4,7 @@ import { namespace } from './gl3d/namespace.js';
 export const EL_MIN = 0.06, EL_MAX = 1.56, TAP = 5;
 
 /**
- * Keyboard orbit for a View3D (A3.1): ←/→ azimuth ∓0.12, ↑/↓ elevation ±0.1 within the view's range,
+ * Keyboard orbit for a View3D (A3.1): ←/→ orbit by 0.12, ↑/↓ elevation ±0.1 within the view's range,
  * `+`/`=` and `-` call `zoom(1.1)` / `zoom(1 / 1.1)`. PageUp and PageDown are swallowed before
  * View3D's own listener cycles its preset views. preventDefault only for these keys (B8), and
  * never with Ctrl, Cmd or Alt held: Ctrl/Cmd +/− zoom the page, Alt+arrows go back and forward,
@@ -24,8 +24,11 @@ export function orbitKeys(el, view, {
         if (modified || e.target !== el) return;
         let { azimuth, elevation } = G.fromViewAngles(view.angles),
             factor = 0;
-        if (e.key === 'ArrowLeft') azimuth -= 0.12;
-        else if (e.key === 'ArrowRight') azimuth += 0.12;
+        // View3D's az = π − azimuth. Increasing az moves the near side right
+        // until the trackball rolls the view past a quarter turn.
+        const azStep = Math.cos(view.angles.bank ?? 0) < 0 ? -0.12 : 0.12;
+        if (e.key === 'ArrowLeft') azimuth += azStep;
+        else if (e.key === 'ArrowRight') azimuth -= azStep;
         else if (e.key === 'ArrowUp') elevation = Math.max(elevation, Math.min(elevationRange[1], elevation + 0.1));
         else if (e.key === 'ArrowDown') elevation = Math.min(elevation, Math.max(elevationRange[0], elevation - 0.1));
         else if (e.key === '+' || e.key === '=') factor = 1.1;
