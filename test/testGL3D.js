@@ -570,6 +570,19 @@ describe("GL3D in View3D", function () {
         expect(arrow.shaft.evalVisProp("strokewidth")).toBe(3);
     });
 
+    it("clips explicit surface levels but preserves their independent floor projection", function () {
+        const s = surface((x) => x, 8),
+            contour = view.create("contour3d", [s], { levels: [-0.75, 0.5, 0.75], position: "both" });
+        expect(contour.path("surface", 2).length).toBeGreaterThan(0);
+        s.setAttribute({ zClip: [-0.5, 0.5] });
+        expect(contour.path("surface", 0)).toEqual([]);
+        expect(contour.path("surface", 1).length).toBeGreaterThan(0);
+        expect(contour.path("surface", 2)).toEqual([]);
+        expect(contour.path("floor", 2).length).toBeGreaterThan(0);
+        s.setAttribute({ zClip: false });
+        expect(contour.path("surface", 2).length).toBeGreaterThan(0);
+    });
+
     it("draws new contour levels and positions in the first update", async function () {
         const s = surface((x) => x, 8),
             levels = (lo, hi) => [lo / 2, 0, hi / 2],

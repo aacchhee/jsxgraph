@@ -109,6 +109,9 @@ the renderer interpolates the position and the shared `t` or `u,v` parameters. S
 
 `view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+A surface contour follows the surface's inclusive `zClip`. Explicit levels keep their array
+indices when clipped, with an empty surface path. An explicit floor projection shows the
+level on the underlying mesh even when the surface at that height has been cut away.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
 Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
