@@ -146,6 +146,56 @@ describe("SurfaceScene", function () {
         expect(root.childElementCount).toBe(0);
     });
 
+    it("keeps a folded glider on the requested sheet at creation and restore", function () {
+        let saved;
+        const config = spec(),
+            setU = (u) => scene.applyShareState({ v: 1, k: "scene", pts: { P: [u, 0.3] } });
+        config.objects = [
+            { id: "S", type: "parametric", x: "u^2", y: "v", z: "u/10", u: [-1, 1], v: [-1, 1] },
+            { id: "P", type: "point", at: { on: "S", uv: [-0.7, 0.3] } },
+            { id: "N", type: "normal", of: "S", at: "P" }
+        ];
+        scene = mount(root, config);
+        function checkSheet(u) {
+            const xyz = scene.answer().points.P,
+                state = scene.inspect().objects.N;
+            expect(xyz[0]).toBeCloseTo(u * u, 6);
+            expect(xyz[1]).toBeCloseTo(0.3, 6);
+            expect(xyz[2]).toBeCloseTo(u / 10, 6);
+            expect(scene.shareState().pts.P[0]).toBeCloseTo(u, 6);
+            expect(state.normal[2]).toBeCloseTo((2 * u) / Math.hypot(0.1, 2 * u), 6);
+        }
+        checkSheet(-0.7);
+        setU(-0.7);
+        saved = JSON.parse(JSON.stringify(scene.answer()));
+        expect(saved.uv?.P).toEqual([-0.7, 0.3]);
+        setU(0.7);
+        checkSheet(0.7);
+        expect(scene.restore(saved)).toBe(true);
+        checkSheet(-0.7);
+        setU(0.7);
+        expect(scene.restore({ points: saved.points })).toBe(true);
+        checkSheet(-0.7);
+        expect(scene.restore({ points: { P: [0.49, 0.3, 0] } })).toBe(false);
+        expect(scene.restore({ points: saved.points, uv: { P: [0.7, 0.3] } })).toBe(false);
+        expect(scene.restore({ points: { P: [4, 0.3, 0.2] }, uv: { P: [2, 0.3] } })).toBe(false);
+        checkSheet(-0.7);
+    });
+
+    it("holds the glider's chosen parameters as the surface changes", function () {
+        const config = spec();
+        config.objects = [
+            { id: "S", type: "spherical", rho: "1+a" },
+            { id: "P", type: "point", at: { on: "S", uv: ["a+0.1", 1.8] } }
+        ];
+        scene = mount(root, config);
+        expect(scene.shareState().pts.P).toEqual([0.1, 1.8]);
+        scene.applyShareState({ v: 1, k: "scene", pts: { P: [0.2, 1.5] } });
+        scene.params().set("a", 0.5);
+        expect(scene.shareState().pts.P).toEqual([0.2, 1.5]);
+        expect(scene.answer().points.P).toEqual(scene.object("S").F(0.2, 1.5));
+    });
+
     it("leaves an ordinary SVG board usable across scene creation and teardown", function () {
         const board = jxg.JSXGraph.initBoard("other", {
             renderer: "svg",

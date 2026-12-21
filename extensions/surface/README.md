@@ -62,6 +62,14 @@ A point on a surface can be dragged or focused and moved with the arrow keys. Th
 `answer()` and `restore(state)` methods save and restore point positions. Call
 `handle.destroy()` when removing the host. It releases the board, listeners and renderer.
 
+A glider's `at.uv` sets its initial surface parameters, even when expressed in terms of a
+slider. Later slider edits keep the current glider parameters and clamp them to the new domain.
+The saved `answer().points[id]` remains an XYZ triple. A glider on a parametric surface also
+saves `answer().uv[id]` to identify its sheet. To restore older XYZ-only answers, the scene
+searches for matching parameters on the current surface. It skips a glider if the recovered
+point differs by more than 10⁻⁶ in any coordinate. At a self-intersection, XYZ alone cannot
+distinguish coincident sheets. `restore` returns true if it restored at least one glider.
+
 The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
 intersection curves, tangent vectors and moving frames. The optional builder uses no

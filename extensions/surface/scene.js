@@ -662,9 +662,15 @@ export function mount(root, spec = {}) {
         const pointIds = s.objects.filter((o) => objectType(o.type).answer).map((o) => o.id);
         function answer() {
             // Null-prototype maps keyed by id: no id can reach Object.prototype (SEC-6).
-            const points = Object.create(null);
-            for (const id of pointIds) points[id] = objectType(specs.get(id).type).answer(elements.get(id), specs.get(id));
-            return { points };
+            const data = { points: Object.create(null) };
+            for (const id of pointIds) {
+                const el = elements.get(id), o = specs.get(id);
+                data.points[id] = objectType(o.type).answer(el, o);
+                // XYZ alone need not identify a sheet. Ordinary graph answers
+                // already carry their parameters in the first two coordinates.
+                if (el.slide?.kind === 'parametric') (data.uv ??= Object.create(null))[id] = el.position.slice();
+            }
+            return data;
         }
         let last = JSON.stringify(answer());
         function changed() {
@@ -683,12 +689,14 @@ export function mount(root, spec = {}) {
         );
         function restore(data) {
             const points = data && data.points;
-            if (!points || typeof points !== 'object') return false;
+            if (!isPlain(points) || (data.uv !== undefined && !isPlain(data.uv))) return false;
             let any = false;
             for (const id of pointIds) {
+                if (!Object.hasOwn(points, id)) continue;
                 const o = specs.get(id),
-                    def = objectType(o.type);
-                if (def.restore?.(elements.get(id), o, points[id])) any = true;
+                    def = objectType(o.type),
+                    uv = data.uv && Object.hasOwn(data.uv, id) ? data.uv[id] : undefined;
+                if (def.restore?.(elements.get(id), o, points[id], uv)) any = true;
             }
             if (any) {
                 refresh();
