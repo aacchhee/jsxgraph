@@ -269,6 +269,69 @@ describe("GL3D in View3D", function () {
         expect(s.mesh().vRange).toEqual([-2, 0]);
     });
 
+    it("projects graph gliders inside descending ranges without reversing the mesh", function () {
+        view = gl3d.createSurfaceView(board);
+        const z = (x, y) => x - y,
+            s = view.create("glsurface3d", [z, [1, -1], [-1, 1]], { resolution: 4 }),
+            p = [0.25, 0.5, 0.9],
+            glider = view.create("point3d", [p.slice(), s]),
+            uv = [],
+            check = () => {
+                board.update();
+                expect(s.projectCoords(p, uv)).toEqual([1, 0.25, 0.5, -0.25]);
+                expect(uv).toEqual([0.25, 0.5]);
+                expect([glider.X(), glider.Y(), glider.Z()]).toEqual([0.25, 0.5, -0.25]);
+                expect(s.projectCoords([2, -3, 0], [])).toEqual([1, 1, -1, 2]);
+                expect(s.projectCoords([-2, 3, 0], [])).toEqual([1, -1, 1, -2]);
+            };
+        check();
+        expect(s.mesh().uRange).toEqual([1, -1]);
+        s.setData([z, [-1, 1], () => [1, -1]]);
+        check();
+        expect(s.mesh().vRange).toEqual([1, -1]);
+        s.setData([{
+            ...grid(1),
+            domain: [[1, -1], [1, -1]],
+            vertices: [[1, 1, 0], [-1, 1, -2], [1, -1, 2], [-1, -1, 0]],
+            triangles: [[0, 1, 2], [1, 3, 2]],
+            lo: -2,
+            hi: 2
+        }]);
+        check();
+    });
+
+    it("uses ascending limits for core parameter and screen projection on a reversed surface", function () {
+        view = gl3d.createSurfaceView(board);
+        const s = view.create("glsurface3d", [(u) => u, (u, v) => v, 0, [1, -1], [1, -1]], {
+                resolution: 4,
+                occluder: false
+            }),
+            screen = view.project3DTo2D([0.25, 0.5, 0]);
+        for (const point of [
+            s.projectCoords([0.25, 0.5, 0.9], []),
+            s.projectScreenCoords([screen[1], screen[2]], [], false)
+        ]) {
+            expect(point[1]).toBeCloseTo(0.25, 5);
+            expect(point[2]).toBeCloseTo(0.5, 5);
+            expect(point[3]).toBe(0);
+        }
+        expect(s.paramRange()).toEqual([[1, -1], [1, -1]]);
+    });
+
+    it("refines an interior pick in the original parameterization of a reversed graph", function () {
+        view = gl3d.createSurfaceView(board);
+        let hit;
+        const z = (x, y) => -(x * x + y * y) / 2,
+            s = view.create("glsurface3d", [z, [1, -1], [1, -1]], { resolution: 6 }),
+            target = [0.21, 0.1, z(0.21, 0.1)];
+        view.setView(0, 1.1);
+        previewDepth(s.layer);
+        hit = pick(target);
+        expect(hit.element).toBe(s);
+        expect(hit.uv[0]).toBeCloseTo(target[0], 5);
+        expect(hit.uv[1]).toBeCloseTo(target[1], 5);
+    });
+
     it("retains the surface function and mesh if a data replacement fails", function () {
         const s = surface(() => 0.25, 4),
             mesh = s.mesh(),

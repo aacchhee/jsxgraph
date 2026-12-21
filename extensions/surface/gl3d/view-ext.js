@@ -258,6 +258,11 @@ export function isGLSurface(el) {
     return !!(el && el.drawable && el.drawable.kind === 'surface' && typeof el.paramRange === 'function');
 }
 
+/** Projection uses interval limits even when sampling follows a descending parameter. */
+export function clampParameter(value, a, b) {
+    return Math.max(Math.min(a, b), Math.min(value, Math.max(a, b)));
+}
+
 /** Normalised params of world params `uv` on surface `on`. */
 export function normalizedUV(on, uv, range = on.paramRange()) {
     const [[u0, u1], [v0, v1]] = range;
@@ -311,7 +316,7 @@ function refinePick(ctx, el, uv, target) {
                 u = u0 + a * (u1 - u0);
                 v = v0 + b * (v1 - v0);
             }
-            return [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
+            return [clampParameter(u, u0, u1), clampParameter(v, v0, v1)];
         },
         hu = 1e-6 * (u1 - u0) || 1e-9,
         hv = 1e-6 * (v1 - v0) || 1e-9,
