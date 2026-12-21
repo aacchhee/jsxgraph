@@ -319,6 +319,30 @@ describe("SurfaceScene", function () {
         expect(root.querySelector('[role="alert"]').textContent).toBe("");
     });
 
+    it("draws levels with just the mesh and tick helpers required by the scene", function () {
+        const gl = jxg.GL3D,
+            { MAX_STEPS, detectWrap } = gl.mesh,
+            config = spec();
+        config.objects[1].z = "x";
+        config.objects.push({ id: "L", type: "levels", of: "graph", levels: [0.25] });
+        try {
+            jxg.GL3D = {
+                ...gl,
+                mesh: { MAX_STEPS, detectWrap },
+                contour: { niceStep: gl.contour.niceStep }
+            };
+            expect(() => {
+                scene = mount(root, config);
+            }).not.toThrow();
+            if (scene) {
+                const path = scene.object("L").path("surface", 0);
+                expect(path.filter(Boolean).length).toBeGreaterThan(1);
+            }
+        } finally {
+            jxg.GL3D = gl;
+        }
+    });
+
     it("checks the renderer before replacing a mounted scene", function () {
         scene = mount(root, spec());
         const gl = jxg.GL3D,
