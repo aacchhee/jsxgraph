@@ -107,7 +107,7 @@ export function requireGL3D(JXG) {
         throw Error('SurfaceScene requires GL3D.mesh.MAX_STEPS = ' + MAX_RESOLUTION);
     for (const [path, source, names] of [
         ['GL3D', G, ['createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']],
-        ['GL3D.mesh', G.mesh, ['detectWrap', 'sampleGraph', 'fromGrid']],
+        ['GL3D.mesh', G.mesh, ['detectWrap', 'fromGrid']],
         ['GL3D.contour', G.contour, ['contourLines', 'contourLinesForLevels', 'toNaNSeparated']]
     ]) {
         for (const name of names) {
@@ -261,6 +261,15 @@ export function mount(root, spec = {}, JXG = namespace()) {
             projection: s.camera.projection,
             navigation: 'view3d',
             trackball: s.camera.trackball,
+            // The scene and its saved cameras use signed elevation in either orbit mode.
+            attributes: {
+                el: {
+                    slider: { visible: false, min: -Math.PI / 2, max: Math.PI / 2 },
+                    pointer: { enabled: true, key: 'none' },
+                    keyboard: { enabled: false },
+                    continuous: false
+                }
+            },
             camera: { azimuth: s.camera.azimuth, elevation: s.camera.elevation }
         });
         quietDefaultAxes(view);
@@ -325,7 +334,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         // ------------------------------------------------------------------ updates
         let frame = 0,
             // A pointer is down on the view (a rotation or a glider drag in progress).
-            pressed = false;
+            activePointer = null;
         // A full update (not a navigation frame). View3D's az/el pointer handlers (trackball off)
         // act only while board._change3DView is set, which its pointerdown sets and its pointerup
         // clears: a drag in progress keeps the flag, or it would stop rotating after the first
@@ -334,7 +343,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             const navigating = board._change3DView;
             board._change3DView = false;
             update();
-            if (pressed && navigating) board._change3DView = true;
+            if (activePointer !== null && navigating) board._change3DView = true;
         }
         function refresh() {
             if (destroyed) return;
@@ -495,7 +504,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         function onParams(names, source) {
             if (destroyed) return;
             // Preserve a drag that has already moved when playback advances before pointerup.
-            const pendingDrag = pressed && JSON.stringify(answer()) !== last;
+            const pendingDrag = activePointer !== null && JSON.stringify(answer()) !== last;
 
             const changed = new Set(names);
             // Retry a rejected multi-parameter edit together when one of its inputs
@@ -619,22 +628,31 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         viewEl.addEventListener(
             'pointerdown',
-            () => {
-                pressed = true;
+            (e) => {
+                if (activePointer !== null) return;
+                activePointer = e.pointerId;
                 lowGL();
             },
             { signal }
         );
         viewEl.addEventListener(
             'pointermove',
-            () => {
-                if (pressed) lowGL();
+            (e) => {
+                if (activePointer === e.pointerId) lowGL();
             },
             { signal }
         );
-        const release = () => {
-            if (!pressed) return;
-            pressed = false;
+        // Older View3D attaches a document listener to this method without a
+        // pointer filter. Scope it to this view, leaving other boards' events alone.
+        const pointerUp = view.pointerUpHandler;
+        view.pointerUpHandler = function (e) {
+            if (e && activePointer !== null && e.pointerId !== activePointer) return;
+            return pointerUp.call(this, e);
+        };
+        const release = (e) => {
+            if (activePointer !== e.pointerId) return;
+            if (e.type === 'pointercancel' && board._change3DView) view.pointerUpHandler(e);
+            activePointer = null;
             // After JSXGraph's own pointerup handling (the glider's last position).
             queueMicrotask(fullGL);
         };
@@ -1170,6 +1188,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             destroy() {
                 if (destroyed) return;
                 destroyed = true;
+                if (activePointer !== null && board._change3DView) view.pointerUpHandler();
                 controls?.destroy();
                 controller.abort();
                 listeners.clear();

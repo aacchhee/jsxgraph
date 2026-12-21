@@ -63,6 +63,44 @@ describe("SurfaceScene", function () {
         slider.dispatchEvent(new win.Event("input", { bubbles: true }));
     }
 
+    it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
+        scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
+        expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);
+        scene.setCamera({ elevation: -0.3 });
+        expect(scene.shareState().cam.elevation).toBeCloseTo(-0.3, 9);
+        scene.applyShareState({ v: 1, k: "scene", cam: { elevation: -0.2 } });
+        expect(scene.camera().elevation).toBeCloseTo(-0.2, 9);
+        scene.setCamera({ trackball: true });
+        scene.setCamera({ trackball: false });
+        expect(scene.view.angles.el).toBeCloseTo(-0.2, 9);
+    });
+
+    it("continues an orbit through a key press and a different pointer's release", async function () {
+        scene = mount(root, { ...spec(), camera: { trackball: false } });
+        const el = scene.board.containerObj,
+            layer = scene.view.glLayer(),
+            pointer = (type, x, id = 1) => el.dispatchEvent(new win.PointerEvent("pointer" + type, {
+                pointerId: id, pointerType: "mouse", isPrimary: id === 1, button: 0, buttons: type === "up" ? 0 : 1,
+                screenX: x, screenY: 130, clientX: x, clientY: 130, bubbles: true, cancelable: true
+            }));
+        pointer("down", 100);
+        pointer("move", 120);
+        expect(layer.motion).toBe(true);
+        el.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+        const keyed = scene.camera().azimuth;
+        pointer("move", 140);
+        const rotated = scene.camera().azimuth;
+        expect(rotated).not.toBeCloseTo(keyed, 6);
+        pointer("up", 150, 2);
+        await Promise.resolve();
+        expect(layer.motion).toBe(true);
+        pointer("move", 160);
+        expect(scene.camera().azimuth).not.toBeCloseTo(rotated, 6);
+        pointer("up", 160);
+        await Promise.resolve();
+        expect(layer.motion).toBe(false);
+    });
+
     it("updates the mesh and its glider in place when the slider changes", function () {
         scene = mount(root, spec());
         const graph = scene.object("graph"),

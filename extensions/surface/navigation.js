@@ -32,14 +32,22 @@ export function orbitKeys(el, view, {
         else if (e.key === '-') factor = 1 / 1.1;
         else return;
         e.preventDefault();
+        const navigating = view.board._change3DView;
+        // Legacy View3D ends a pointer gesture on any keydown, even with native
+        // keyboard controls disabled. Only intercept keys handled by this orbit.
+        if (navigating) e.stopImmediatePropagation();
         view.board._change3DView = false;
-        if (factor) {
-            if (typeof zoom === 'function') zoom(factor);
-        } else {
-            const a = G.toViewAngles({ azimuth, elevation });
-            view.setView(a.az, a.el);
+        try {
+            if (factor) {
+                if (typeof zoom === 'function') zoom(factor);
+            } else {
+                const a = G.toViewAngles({ azimuth, elevation });
+                view.setView(a.az, a.el);
+            }
+            onChange?.({ azimuth, elevation });
+        } finally {
+            view.board._change3DView = navigating;
         }
-        onChange?.({ azimuth, elevation });
     }
     // Capture: at the target, capture listeners run before View3D's own keydown listener.
     el.addEventListener('keydown', keydown, { capture: true, signal });
