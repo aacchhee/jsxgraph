@@ -33,9 +33,19 @@
 //   mode 1: RGB = floor(gl_FragCoord.z · (2^24 − 1)) big-endian, A = id/255
 //   mode 2: RG = round(u · 65535) big-endian, BA = round(v · 65535) big-endian (u, v normalised params)
 
+// Interpolate signed distances, so a triangle on a clip face stays exactly
+// on it even under perspective division. Both passes use the same test.
+const VS_CLIP = `
+uniform vec3 uClip;
+varying vec2 vClip;
+vec2 jxgClipDistances(float z) {
+    return uClip.z > 0.5 ? vec2(z - uClip.x, uClip.y - z) : vec2(0.0);
+}
+`;
+
 // Shared fragment helpers: z clip and the two readback encodings.
 const FS_COMMON = `
-uniform vec3 uClip;
+varying vec2 vClip;
 uniform int uMode;
 uniform float uId;
 vec3 jxgPackDepth(float z) {
@@ -50,8 +60,8 @@ vec2 jxgPack16(float x) {
     float h = floor(q / 256.0);
     return vec2(h, q - h * 256.0) / 255.0;
 }
-bool jxgClipped(float z) {
-    return uClip.z > 0.5 && (z < uClip.x || z > uClip.y);
+bool jxgClipped() {
+    return vClip.x < 0.0 || vClip.y < 0.0;
 }
 vec4 jxgReadback(vec2 param) {
     if (uMode == 1) return vec4(jxgPackDepth(gl_FragCoord.z), uId / 255.0);
@@ -60,19 +70,21 @@ vec4 jxgReadback(vec2 param) {
 `;
 
 const SURFACE_VS = `
+${VS_CLIP}
 attribute vec3 aPosition;
 attribute vec2 aParam;
 attribute vec3 aNormal;
 attribute vec3 aColor;
 uniform mat4 uMatrix;
 uniform vec3 uDisplay;
-varying vec3 vWorld;
+varying float vZ;
 varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
 varying vec3 vColor;
 void main() {
-    vWorld = aPosition;
+    vZ = aPosition.z;
+    vClip = jxgClipDistances(aPosition.z);
     vDisplay = aPosition * uDisplay;
     vParam = aParam;
     // Normals transform with the inverse display scale.
@@ -84,7 +96,7 @@ void main() {
 
 const SURFACE_FS =
     `
-varying vec3 vWorld;
+varying float vZ;
 varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
@@ -108,7 +120,7 @@ vec3 jxgRamp(float t) {
     return mix(c, uRamp[4], clamp(t - 3.0, 0.0, 1.0));
 }
 void main() {
-    if (jxgClipped(vWorld.z)) discard;
+    if (jxgClipped()) discard;
     if (uMode != 0) {
         gl_FragColor = jxgReadback(vParam);
         return;
@@ -116,7 +128,7 @@ void main() {
     vec3 c;
     if (uColor.w < 0.5) {
         float span = uColorRange.y - uColorRange.x;
-        c = jxgRamp(span > 0.0 ? 4.0 * (vWorld.z - uColorRange.x) / span : 0.0);
+        c = jxgRamp(span > 0.0 ? 4.0 * (vZ - uColorRange.x) / span : 0.0);
     } else if (uColor.w < 1.5) {
         c = uColor.rgb;
     } else {
@@ -160,13 +172,13 @@ void main() {
 `;
 
 const PICK_VS = `
+${VS_CLIP}
 attribute vec3 aPosition;
 attribute vec2 aParam;
 uniform mat4 uMatrix;
-varying float vZ;
 varying vec2 vParam;
 void main() {
-    vZ = aPosition.z;
+    vClip = jxgClipDistances(aPosition.z);
     vParam = aParam;
     gl_Position = uMatrix * vec4(aPosition, 1.0);
 }
@@ -174,13 +186,12 @@ void main() {
 
 const PICK_FS =
     `
-varying float vZ;
 varying vec2 vParam;
 ` +
     FS_COMMON +
     `
 void main() {
-    if (jxgClipped(vZ)) discard;
+    if (jxgClipped()) discard;
 #ifdef MRT
     // WebGL2: both readback targets in one pass (attachment 0 depth + id, attachment 1 uv).
     gl_FragColor = vec4(jxgPackDepth(gl_FragCoord.z), uId / 255.0);

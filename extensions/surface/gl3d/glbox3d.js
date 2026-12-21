@@ -20,9 +20,8 @@ import {
     userOf,
     ensureOptions,
     defineElement,
-    construct3D,
-    child2D,
-    setOwnAttributes
+    constructDrawable,
+    child2D
 } from './view-ext.js';
 import { rgb01 } from './glsurface3d.js';
 
@@ -42,9 +41,9 @@ export const GLBOX_DEFAULTS = {
     needsRegularUpdate: true
 };
 
-// The keys setAttribute keeps on the 3D element (V3D-4): the hook curve has no walls, floor, grid
-// or gridLines, and reads its colours and widths from the 3D element through functions.
-const OWN_KEYS = new Set([
+// The hook derives its colours and widths from the box and shares its visibility.
+const OWN_KEYS = [
+    'visible',
     'walls',
     'floor',
     'grid',
@@ -53,7 +52,7 @@ const OWN_KEYS = new Set([
     'strokewidth',
     'fillcolor',
     'fillopacity'
-]);
+];
 
 /** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
@@ -162,8 +161,7 @@ export function boxMesh(view, sel, n, lines3 = null) {
 export function registerGLBox(JXG) {
     if (JXG.elements.glbox3d?.__gl3dCreator) return;
 
-    const GLBox3D = function (view, attr) {
-        construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_SURFACE3D ?? 0, 'glbox3d');
+    const GLBox3D = function () {
         this.version = 0;
         this._key = null;
         this._mesh = null;
@@ -174,7 +172,7 @@ export function registerGLBox(JXG) {
         this.drawable = null;
     };
 
-    defineElement(JXG, GLBox3D, {
+    defineElement(JXG, GLBox3D, OWN_KEYS, {
         _gridLines() {
             const g = this.evalVisProp('gridlines');
             return Array.isArray(g) && g.length === 3 && g.every((a) => !a || Array.isArray(a)) ? g : null;
@@ -259,11 +257,6 @@ export function registerGLBox(JXG) {
             return this;
         },
 
-        /** As GeometryElement3D.setAttribute, but the glbox3d keys stay on the 3D element. */
-        setAttribute(...args) {
-            return setOwnAttributes(JXG, this, args, OWN_KEYS);
-        },
-
         remove() {
             const layer = this.layer;
             if (layer && !layer.destroyed && this.drawable) {
@@ -305,8 +298,12 @@ export function registerGLBox(JXG) {
     function create(board, parents, attributes) {
         ensureOptions(JXG, board, 'glbox3d');
         const view = parents[0],
-            attr = JXG.copyAttributes(attributes, board.options, 'glbox3d'),
-            el = new GLBox3D(view, attr);
+            attr = JXG.copyAttributes(attributes, board.options, 'glbox3d');
+        return constructDrawable(JXG, new GLBox3D(), view, attr, 'glbox3d', setup);
+    }
+
+    function setup(el) {
+        const view = el.view;
         el.layer = GLLayer.of(view);
         el.drawable = drawableOf(el);
         el._refresh();
@@ -358,7 +355,6 @@ export function registerGLBox(JXG) {
             this.dataY = Y;
         };
         el._sync();
-        return el;
     }
     create.__gl3dCreator = true;
     JXG.registerElement('glbox3d', create);

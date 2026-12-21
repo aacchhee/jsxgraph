@@ -18,6 +18,16 @@ const steps = (n, fallback) => {
     return Number.isFinite(v) ? Math.max(1, Math.min(MAX_STEPS, v)) : fallback;
 };
 
+/** Check the lattice dimensions before registering a surface, including cached grids. */
+export function gridSize(grid) {
+    const n = grid.n,
+        size = (n + 1) ** 2;
+    if (!Number.isInteger(n) || n < 1) throw RangeError('fromGrid: expected a positive integer step count');
+    if (size > 65536) throw RangeError('fromGrid: more than 65536 vertices');
+    if (grid.vertices.length !== size) throw RangeError('fromGrid: wrong number of vertices');
+    return size;
+}
+
 /**
  * The mesh of a math.sample Grid (C2): positions from `grid.vertices`, normalised params from
  * (x, y), indices = `grid.triangles`, zRange = [grid.lo, grid.hi] (the clipped colour range).
@@ -25,8 +35,7 @@ const steps = (n, fallback) => {
  */
 export function fromGrid(grid) {
     const n = grid.n,
-        N = (n + 1) * (n + 1);
-    if (N > 65536) throw RangeError('fromGrid: more than 65536 vertices');
+        N = gridSize(grid);
     const [[a, b], [c, d]] = grid.domain,
         positions = new Float32Array(3 * N).fill(NaN),
         params = new Float32Array(2 * N),
@@ -298,7 +307,11 @@ export function clipZ(mesh, zlo, zhi) {
         par = [],
         out = [],
         remap = new Map();
-    const Ctor = P instanceof Float64Array ? Float64Array : Float32Array;
+    // Clip in the precision of the stored vertices. Preserve the original
+    // limits below for zRange, the user-facing colour range.
+    const Ctor = P instanceof Float64Array ? Float64Array : Float32Array,
+        lower = Ctor === Float32Array ? Math.fround(zlo) : zlo,
+        upper = Ctor === Float32Array ? Math.fround(zhi) : zhi;
     // A polygon vertex is {o: original index} or {e: [i, j] (i < j), z: plane level}.
     const z = (q) => (q.o !== undefined ? P[3 * q.o + 2] : q.z);
     function index(q) {
@@ -350,8 +363,8 @@ export function clipZ(mesh, zlo, zhi) {
             const tri = [I[t], I[t + 1], I[t + 2]];
             if (!tri.every((k) => Number.isFinite(P[3 * k + 2]))) continue;
             let poly = tri.map((o) => ({ o }));
-            poly = clip(poly, zlo, true);
-            if (poly.length >= 3) poly = clip(poly, zhi, false);
+            poly = clip(poly, lower, true);
+            if (poly.length >= 3) poly = clip(poly, upper, false);
             if (poly.length < 3) continue;
             const ids = poly.map(index);
             for (let k = 1; k + 1 < ids.length; k++) out.push(ids[0], ids[k], ids[k + 1]);

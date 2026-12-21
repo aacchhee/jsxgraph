@@ -31,6 +31,11 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
 The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
+Each range must supply two distinct finite numbers. For live ranges, use a function returning
+a pair or functions for the endpoints. A pre-sampled square grid with `n` steps must have
+`(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces
+and boxes. If `setData` throws, the previous surface and mesh remain available.
+
 | attribute | default | meaning |
 |---|---|---|
 | `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
@@ -40,17 +45,19 @@ The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and 
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
 | `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
-| `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
+| `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
 | `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
 | `occluder` | `'auto'` | `true`, `false` or `'auto'` (`fillOpacity >= 0.75`). A non-occluder is not pickable |
-| `polygonOffset` | `0` | e.g. `-1` for a tangent plane |
+| `polygonOffset` | `0` | Negative values pull the surface toward the viewer, e.g. `-1` for a tangent plane. Positive values push it back. |
 | `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
 
 Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
 `projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
 this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
 SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
+For GL3D settings, `getAttribute('colorMap')` and `getAttributes().colormap` return the configured value,
+including a callback if supplied. The latter method returns a copy with lower-case keys.
 
 `uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
 `'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests compare
@@ -84,10 +91,14 @@ Labels go through `fmt`, so the locale decides the decimal separator.
 
 ### polyline3d
 
-`view.create('polyline3d', [path], attrs)` where `path` is an array of `[x,y,z(,u,v)]` or `null`
-(a break), or a function returning one. `el.setPath(path)` replaces the data. Attributes: curve attributes plus
-`occlusion`, `zClip: false | [lo, hi]`, `dash: [on, off] | 0` (pixel pattern with a continuous phase),
-`halo`, `tag`.
+`view.create('polyline3d', [path], attrs)` accepts an array of `[x,y,z]`, `[x,y,z,t]`, or
+`[x,y,z,u,v]` entries, or a function returning that array. A `null` entry or non-finite position
+breaks the path. `el.setPath(path)` replaces the data.
+
+`zClip: [lo, hi]` clips each segment to the closed slab before projection. At each crossing
+the renderer interpolates the position and the shared `t` or `u,v` parameters. Set `zClip` to
+`false` to restore the full path. Other options include curve attributes, `occlusion`,
+`dash: [on, off] | 0` (pixel pattern with a continuous phase), `halo`, and `tag`.
 
 ### arrow3d
 
@@ -100,6 +111,8 @@ Labels go through `fmt`, so the locale decides the decimal separator.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
+Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
+they appear when the caller resumes updates.
 
 ### occlusion attribute
 
@@ -139,10 +152,19 @@ accuracy. By default Newton steps refine the parameters against the projected su
 periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
 the pointer by more than 0.75 CSS px.
 
+When two opaque occluders have the same depth after applying `polygonOffset`, the first one
+drawn wins the colour and pick tests, including during motion. The GPU pick pass uses the
+canvas depth precision where available. Both renderers scale the offset by the maximum
+depth slope per CSS pixel plus one depth unit. The CPU uses a 24-bit unit and WebGL uses
+the driver's unit, so surfaces separated by about one depth step may still differ across devices.
+
 `boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
 navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
 View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
+With `navigation: 'own'`, the default view leaves PageUp and PageDown to the page.
+Pass `attributes.values` with the desired presets to opt into the core shortcuts.
+For the original 1.14.4 keyboard handler, explicitly enabling native axis keys also retains the native presets.
 
 ## GLLayer
 

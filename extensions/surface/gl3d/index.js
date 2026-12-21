@@ -1,7 +1,7 @@
 // Upstream candidate: installs JXG.GL3D (C8). Owner WP3.
 //
 // install(JXG) is idempotent: a second call (or a second bundle on the same page) returns the
-// JXG.GL3D that is already there and changes nothing in JXG. Every call binds JXG as this
+// JXG.GL3D that is already there and changes nothing in JXG. Each successful call binds JXG as this
 // bundle's namespace (namespace.js, GLRT-4). Nothing in this module or the modules it imports
 // touches JXG, window or document at import time (A1).
 //
@@ -51,10 +51,11 @@ function installDefaults(JXG) {
  */
 export function install(JXG) {
     if (!JXG) throw Error('GL3D: install(JXG) needs the JSXGraph namespace');
-    // Later mounts use this namespace, even after another core replaced globalThis.JXG (GLRT-4).
-    bindNamespace(JXG);
-    if (JXG.GL3D && typeof JXG.GL3D.install === 'function' && JXG.GL3D.version) return JXG.GL3D;
     if (!JXG.View3D || !JXG.GeometryElement3D) throw Error('GL3D: this JSXGraph build has no 3D support');
+    if (JXG.GL3D && typeof JXG.GL3D.install === 'function' && JXG.GL3D.version) {
+        bindNamespace(JXG);
+        return JXG.GL3D;
+    }
     installDefaults(JXG);
     registerGLSurface(JXG);
     registerGLBox(JXG);
@@ -81,5 +82,7 @@ export function install(JXG) {
         depth,
         runs
     });
+    // A failed installation must leave existing callers on the last working core.
+    bindNamespace(JXG);
     return JXG.GL3D;
 }
