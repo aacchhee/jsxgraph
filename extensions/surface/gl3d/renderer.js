@@ -149,9 +149,29 @@ export function createRenderer(gl, caps = {}) {
         }
     }
 
+    function uploadFill(rec, triangles) {
+        if (triangles?.length) {
+            const fill = indexData(triangles);
+            rec.fill = buffer(gl.ELEMENT_ARRAY_BUFFER, fill.data, rec.fill);
+            rec.fillCount = fill.data.length;
+            rec.fillType = fill.type;
+        } else {
+            if (rec.fill) gl.deleteBuffer(rec.fill);
+            rec.fill = null;
+            rec.fillCount = 0;
+        }
+    }
+
     function upload(drawable) {
         let rec = store.get(drawable);
-        if (rec && rec.version === drawable.version) return rec;
+        if (rec && rec.version === drawable.version) {
+            // Wall fill can be toggled without changing the grid or the depth pass.
+            if (rec.kind === 'lines') {
+                const triangles = drawable.mesh()?.triangles;
+                if (!!triangles?.length !== !!rec.fill) uploadFill(rec, triangles);
+            }
+            return rec;
+        }
         if (!rec) {
             rec = { version: undefined };
             store.set(drawable, rec);
@@ -181,16 +201,7 @@ export function createRenderer(gl, caps = {}) {
         rec.index = buffer(gl.ELEMENT_ARRAY_BUFFER, idx.data, rec.index);
         rec.count = idx.data.length;
         rec.indexType = idx.type;
-        if (rec.kind === 'lines' && mesh.triangles && mesh.triangles.length) {
-            const fill = indexData(mesh.triangles);
-            rec.fill = buffer(gl.ELEMENT_ARRAY_BUFFER, fill.data, rec.fill);
-            rec.fillCount = fill.data.length;
-            rec.fillType = fill.type;
-        } else {
-            if (rec.fill) gl.deleteBuffer(rec.fill);
-            rec.fill = null;
-            rec.fillCount = 0;
-        }
+        if (rec.kind === 'lines') uploadFill(rec, mesh.triangles);
         rec.colorsRef = undefined;
         rec.version = drawable.version;
         return rec;

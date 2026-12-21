@@ -457,8 +457,10 @@ export function registerGLSurface(JXG) {
                 visible = d.visible,
                 st = this.style(),
                 sig = this.version + '|' + visible + '|' + d.opacity + '|' + d.occluder + '|' + st.__key;
-            if (sig !== this._sig) {
+            // All callbacks share one string key. The renderer caches their array by identity.
+            if (sig !== this._sig || st.colors !== this._syncedColors) {
                 this._sig = sig;
+                this._syncedColors = st.colors;
                 // Hiding must erase the previous frame. Later hidden edits
                 // still update the public mesh but cannot affect that frame.
                 if (visible || this._wasVisible) layer.invalidate();
