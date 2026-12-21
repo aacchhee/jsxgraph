@@ -150,6 +150,30 @@ describe("SurfaceScene", function () {
         expect(scene.answer().points.Q).toEqual([0.5, 0, 0.75]);
     });
 
+    it("restores a paused animation between slider steps without resnapping the scene", function () {
+        const config = spec();
+        config.params[0] = { name: "a", min: 0, max: 1, step: 0.1, value: 0.2, animate: true };
+        scene = mount(root, config);
+        scene.play();
+        scene.params().setValues({ a: 0.243 }, { snap: false, source: "play" });
+        scene.pause();
+        const saved = JSON.parse(JSON.stringify(scene.shareState()));
+        expect(saved.par.a).toBe(0.243);
+        scene.params().set("a", 0.9);
+        expect(scene.applyShareState(saved).rejected).toEqual([]);
+        expect(scene.params().get("a")).toBe(0.243);
+        expect(scene.shareState().par).toEqual(saved.par);
+        expect(scene.object("graph").mesh().positions[2]).toBeCloseTo(0.243, 6);
+        expect(scene.answer().points.P[2]).toBeCloseTo(0.243, 6);
+        expect(root.querySelector(".sx-param output").textContent).toBe("0.243");
+        expect(scene.inspect().playing).toBe(false);
+        expect(scene.params().set("a", 0.243)).toBe(0.2);
+        const restore = (a) => scene.applyShareState({ k: "scene", v: 1, par: { a } });
+        expect(restore(NaN).rejected).toEqual(["par.a"]);
+        restore(2);
+        expect(scene.params().get("a")).toBe(1);
+    });
+
     it("keeps keyboard input and answer listeners local to each scene", function () {
         const config = spec(),
             other = win.document.getElementById("other"),

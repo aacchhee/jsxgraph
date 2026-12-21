@@ -1008,7 +1008,9 @@ export function mount(root, spec = {}, JXG = namespace()) {
                         if (params && params.names.includes(name) && finite(x)) values[name] = x;
                         else bad('par.' + name);
                     }
-                    params?.setValues(values, { source: 'share' });
+                    // Playback can pause between slider steps. Restore the recorded
+                    // values exactly, still clamping to each parameter's range.
+                    params?.setValues(values, { snap: false, source: 'share' });
                     // A finite value may still have failed a dependent range check.
                     for (const name of Object.keys(values)) {
                         if (scope[name] === params.get(name)) ok('par.' + name);
