@@ -117,9 +117,12 @@ export function motionMesh(mesh) {
         const count = mesh.kind === 'parametric' && n > 32 && n % 32 ? 31 : Math.min(n, 32);
         return new Set(Array.from({ length: count + 1 }, (_, i) => Math.round((i * n) / count)));
     };
+    // A supplied grid may have all its triangles but a different winding
+    // or diagonal. Rebuilding such a grid would change the visible face.
     const cols = axis(mesh.nu), rows = axis(mesh.nv),
-        holes = missing ? preserveHoles(mesh, cols, rows, missing) : null;
-    if (missing && !holes) return mesh;
+        check = missing || (mesh.kind === 'graph' && !sampledGraphs.has(mesh)),
+        holes = check ? preserveHoles(mesh, cols, rows, missing) : null;
+    if (check && !holes) return mesh;
     const x = [...cols].sort((a, b) => a - b), y = [...rows].sort((a, b) => a - b),
         nu = x.length - 1, nv = y.length - 1;
     if (nu === mesh.nu && nv === mesh.nv) return mesh;
