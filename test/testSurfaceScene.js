@@ -403,6 +403,28 @@ describe("SurfaceScene", function () {
         }
     });
 
+    it("hides the normal at a cone apex and a ridge and restores it on a smooth bowl", function () {
+        const config = spec(),
+            normal = () => scene.inspect().objects.N;
+        config.objects = [
+            { id: "S", type: "graph", z: "a*sqrt(x^2+y^2)+(1-a)*(x^2+y^2)" },
+            { id: "N", type: "normal", of: "S", at: [0, 0] },
+            { id: "R", type: "graph", axis: "y", y: "abs(x)" },
+            { id: "ridge", type: "normal", of: "R", at: [0, 0.25] }
+        ];
+        scene = mount(root, config);
+        expect(scene.inspect().objects.ridge.normal).toBeNull();
+        expect(normal().normal).toEqual([0, 0, 1]);
+        scene.params().set("a", 1);
+        expect(normal().normal).toBeNull();
+        expect(normal().from).toBeNull();
+        expect(normal().to).toBeNull();
+        expect(scene.object("N").head.numberPoints).toBe(0);
+        scene.params().set("a", 0);
+        expect(normal().normal).toEqual([0, 0, 1]);
+        expect(scene.object("N").head.numberPoints).toBeGreaterThan(0);
+    });
+
     it("leaves an ordinary SVG board usable across scene creation and teardown", function () {
         const board = jxg.JSXGraph.initBoard("other", {
             renderer: "svg",

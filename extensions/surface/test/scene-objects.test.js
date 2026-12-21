@@ -8,6 +8,7 @@ import { parse } from '../math.js';
 import { TYPES, OBJECT_TYPES, objectType, kindsOf } from '../scene-objects/index.js';
 import { SURFACE_PALETTE, defaultSurfaceColor, splitMap } from '../scene-objects/common.js';
 import { planePolygon } from '../scene-objects/plane.js';
+import { surfaceNormal } from '../scene-objects/normal.js';
 import { frameReadout, FRAME_COLORS } from '../scene-objects/frame.js';
 import { lineRange } from '../scene-objects/line.js';
 import { polygonArea } from '../geom3d.js';
@@ -372,6 +373,25 @@ test('normal: of a surface, at [u, v] or a point on it', () => {
     def.normalize({ type: 'normal', of: 'S', at: 'A' }, v, ctx);
     def.normalize({ type: 'normal', of: 'M', at: 'A' }, v, ctx);
     assert.deepEqual(failed, ['objects[4].at: The point does not lie on M.']);
+});
+
+test('surface normals require a regular differentiable parametrisation', () => {
+    const normal = (F, uv = [0, 0]) => surfaceNormal({ F, paramRange: () => [[-2, 2], [-0.25, 0.25]] }, uv);
+    // Swapping coordinates moves the crease to the first component of the map.
+    assert.equal(normal((u, v) => [Math.abs(v), u, v]), null);
+    const narrow = { F: (u, v) => [u, v, Math.abs(u)], paramRange: () => [[-1e-6, 1e-6], [-1, 1]] };
+    assert.equal(surfaceNormal(narrow, [0, 0]), null);
+    // Both coordinate axes are flat, but there is a cusp along the diagonals.
+    assert.equal(normal((u, v) => [u, v, Math.sqrt(Math.abs(u * v))]), null);
+    assert.equal(normal((u, v) => [u * u, v, 0]), null);
+    near(normal((u, v) => [u, v, u * u + v * v]), [0, 0, 1]);
+    const cone = (u, v) => [u, v, Math.hypot(u, v)];
+    near(normal(cone, [0.5, 0]), [-Math.SQRT1_2, 0, Math.SQRT1_2], 1e-8);
+    const folded = (u, v) => [u * u, v, u / 10];
+    for (const u of [-0.7, 0.7]) {
+        const length = Math.hypot(0.1, 2 * u);
+        near(normal(folded, [u, 0]), [-0.1 / length, 0, 2 * u / length], 1e-8);
+    }
 });
 
 test('vector: name', () => {

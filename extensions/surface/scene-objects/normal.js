@@ -2,31 +2,43 @@
 // occlusion-aware arrow3d of length `length` from the surface point.
 //   {id, type: 'normal', of: 'S' (a surface), at: [u, v] | 'P' (a point of the scene),
 //    length: 1, color: '#16304f', name: '' (≤ 16 chars)}
-// n = F_u × F_v / |F_u × F_v| by central differences (h = 1e-5 · parameter span); planes use
-// their normal. A point id: the glider's params when it lies on S, else, for graphs, its domain
-// coordinates. Graphs orient n so that its component along the value axis is ≥ 0 (n_z ≥ 0 for
-// z = f(x, y)). |F_u × F_v| < 1e-12 hides the arrow.
+// n = F_u × F_v / |F_u × F_v| at a regular point. Planes use their supplied normal.
+// A point id uses the glider's params when it lies on S, or the domain coordinates for a graph.
+// Graphs orient n towards the positive value axis (n_z ≥ 0 for z = f(x, y)).
 import { COLORS, ARROW_HIDDEN_OPACITY, nameValue } from './common.js';
 import { arrowInfo } from './vector.js';
 import { objectType } from './registry.js';
 import { cross, norm3, normalize3 } from '../geom3d.js';
+import { at as gradientAt } from '../math.js';
 
 const AXIS = { x: 0, y: 1, z: 2 };
 const finite3 = (p) => !!p && p.every(Number.isFinite);
 
-/** The unit normal of glsurface3d `el` at world params uv, or null (|F_u × F_v| < 1e-12). */
+/** The unit normal at world parameters [u, v], or null at a cusp or a singular point. */
 export function surfaceNormal(el, [u, v]) {
     const [[u0, u1], [v0, v1]] = el.paramRange(),
-        hu = 1e-5 * (u1 - u0),
-        hv = 1e-5 * (v1 - v0),
-        a = el.F(u + hu, v),
-        b = el.F(u - hu, v),
-        c = el.F(u, v + hv),
-        d = el.F(u, v - hv);
-    if (![a, b, c, d].every(finite3)) return null;
-    const Fu = [0, 1, 2].map((k) => (a[k] - b[k]) / (2 * hu)),
-        Fv = [0, 1, 2].map((k) => (c[k] - d[k]) / (2 * hv)),
-        n = cross(Fu, Fv);
+        du = u1 - u0,
+        dv = v1 - v0,
+        samples = new Map();
+    // Use the gradient arrow's one-sided and oblique checks on every component
+    // of F. Sample in fractions of each parameter range and reuse the same
+    // neighbouring points for all three components.
+    const sample = (x, y) => {
+        const key = x + ',' + y;
+        if (!samples.has(key)) samples.set(key, el.F(u + x * du, v + y * dv));
+        return samples.get(key);
+    };
+    // A narrow parameter range must not shrink a crease below the absolute
+    // tolerance in the gradient test. Convert the partials back to world units.
+    const scale = Math.min(1, du, dv), base = sample(0, 0), Fu = [], Fv = [];
+    if (!finite3(base) || !(scale > 0)) return null;
+    for (let k = 0; k < 3; k++) {
+        const g = gradientAt((x, y) => (sample(x, y)?.[k] - base[k]) / scale, [0, 0]).gradient;
+        if (!g) return null;
+        Fu.push(g[0] * scale / du);
+        Fv.push(g[1] * scale / dv);
+    }
+    const n = cross(Fu, Fv);
     return norm3(n) < 1e-12 ? null : normalize3(n);
 }
 
@@ -78,7 +90,7 @@ export default {
             } else uv = state.o.at;
             if (!uv) return null;
             const key = uv.join(',') + '|' + S.version;
-            if (state.value && state.key === key && state.lastO === state.o) return state.value;
+            if (state.key === key && state.lastO === state.o) return state.value;
             const base = S.F(uv[0], uv[1]);
             let n = spec.type === 'plane' ? normalize3(spec.normal) : surfaceNormal(S, uv);
             if (n && spec.type === 'graph' && n[AXIS[spec.axis]] < 0) n = n.map((x) => -x);
