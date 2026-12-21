@@ -142,14 +142,18 @@ export function createRenderer(gl, caps = {}) {
         return b;
     }
 
-    // Uint16 whenever the indices fit, so WebGL 1 without OES_element_index_uint draws any mesh of
-    // at most 65536 vertices, a Uint32Array one included (GLRT-6).
-    function indexData(indices) {
-        if (indices instanceof Uint16Array) return { data: indices, type: gl.UNSIGNED_SHORT };
+    // WebGL 2 reserves 0xffff for primitive restart with UNSIGNED_SHORT.
+    // WebGL 1 can use all 65536 vertices without OES_element_index_uint.
+    function indexData(indices, vertices) {
+        if (indices instanceof Uint16Array) {
+            if (webgl2 && vertices >= 65536 && indices.includes(65535))
+                return { data: Uint32Array.from(indices), type: gl.UNSIGNED_INT };
+            return { data: indices, type: gl.UNSIGNED_SHORT };
+        }
         if (indices instanceof Uint32Array && uint32) return { data: indices, type: gl.UNSIGNED_INT };
         let max = 0;
         for (const i of indices) if (i > max) max = i;
-        if (max < 65536) return { data: Uint16Array.from(indices), type: gl.UNSIGNED_SHORT };
+        if (max < (webgl2 ? 65535 : 65536)) return { data: Uint16Array.from(indices), type: gl.UNSIGNED_SHORT };
         if (!uint32) throw Error('GL3D: 32-bit indices need WebGL2 or OES_element_index_uint');
         return { data: Uint32Array.from(indices), type: gl.UNSIGNED_INT };
     }
@@ -163,7 +167,7 @@ export function createRenderer(gl, caps = {}) {
 
     function uploadFill(rec, triangles) {
         if (triangles?.length) {
-            const fill = indexData(triangles);
+            const fill = indexData(triangles, rec.vertices);
             rec.fill = buffer(gl.ELEMENT_ARRAY_BUFFER, fill.data, rec.fill);
             rec.fillCount = fill.data.length;
             rec.fillType = fill.type;
@@ -209,7 +213,7 @@ export function createRenderer(gl, caps = {}) {
             if (normals) rec.normal = buffer(gl.ARRAY_BUFFER, normals, rec.normal);
             else rec.lit = false;
         }
-        const idx = indexData(mesh.indices || []);
+        const idx = indexData(mesh.indices || [], rec.vertices);
         rec.index = buffer(gl.ELEMENT_ARRAY_BUFFER, idx.data, rec.index);
         rec.count = idx.data.length;
         rec.indexType = idx.type;

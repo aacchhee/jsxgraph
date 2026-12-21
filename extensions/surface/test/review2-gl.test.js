@@ -70,6 +70,11 @@ test('GLRT-6: WebGL 1 without OES_element_index_uint uploads a small Uint32Array
     assert.deepEqual([...index[0]], [0, 1, 1, 2]);
     assert.equal(rec.indexType, gl.UNSIGNED_SHORT);
     assert.equal(rec.fillType, gl.UNSIGNED_SHORT);
+    // Unlike WebGL 2, WebGL 1 has no fixed restart marker at the largest Uint16.
+    const last = r.upload({ ...drawable, mesh: () => ({
+        positions: new Float32Array(3 * 65536), indices: Uint32Array.of(65534, 65535)
+    }) });
+    assert.equal(last.indexType, gl.UNSIGNED_SHORT);
     // Indices that do not fit 16 bits still need the extension.
     const big = { ...drawable, version: 2, mesh: () => ({ positions: new Float32Array(3), indices: Uint32Array.of(0, 70000) }) };
     assert.throws(() => r.upload(big), /32-bit indices need WebGL2 or OES_element_index_uint/);
