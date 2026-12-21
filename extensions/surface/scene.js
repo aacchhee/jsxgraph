@@ -241,7 +241,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             // resolution; until then the share state leaves the spec's resolutions alone (SCENE-3).
             resolutionSet = false,
             // The resolution and projection controls, when the spec asks for them.
-            resolutionInput = null,
+            syncResolution = null,
             opacityInput = null,
             // Moves the z-clip slider to the current clip (shared links).
             syncZClip = null,
@@ -662,7 +662,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 restoreLowered();
                 each('setResolution', n);
             });
-            if (resolutionInput) resolutionInput.value = String(n);
+            syncResolution?.();
             shareChanged();
         }
         function setZClip(z) {
@@ -860,10 +860,17 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         for (const name of s.controls) {
             if (name === 'resolution') {
-                resolutionInput = element('select', '', { name: 'resolution' });
+                const resolutionInput = element('select', '', { name: 'resolution' });
                 const values = RESOLUTIONS.includes(resolution) ? RESOLUTIONS : [...RESOLUTIONS, resolution];
                 for (const v of values) resolutionInput.add(new Option(v === 'auto' ? tr('Auto') : String(v), String(v)));
-                resolutionInput.value = String(resolution);
+                syncResolution = () => {
+                    // Keep the presets and authored option, plus at most one custom value.
+                    resolutionInput.length = values.length;
+                    const value = String(resolution);
+                    if (!values.includes(resolution)) resolutionInput.add(new Option(value, value));
+                    resolutionInput.value = value;
+                };
+                syncResolution();
                 resolutionInput.addEventListener(
                     'change',
                     () => setResolution(resolutionInput.value === 'auto' ? 'auto' : Number(resolutionInput.value)),

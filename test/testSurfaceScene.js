@@ -174,6 +174,30 @@ describe("SurfaceScene", function () {
         expect(scene.params().get("a")).toBe(1);
     });
 
+    it("shows custom resolutions from the API and shared state in the resolution menu", function () {
+        scene = mount(root, { ...spec(), controls: ["resolution"], resolution: 20 });
+        const menu = root.querySelector('select[name="resolution"]'),
+            initial = menu.length;
+        function check(value, text) {
+            expect(menu.value).toBe(String(value));
+            expect(menu.selectedOptions[0]?.text).toBe(text);
+            expect(scene.inspect().resolution).toBe(value);
+            if (value !== "auto") expect(scene.object("graph").mesh().nu).toBe(value);
+        }
+        check(20, "20");
+        scene.setResolution(48);
+        check(48, "48");
+        scene.applyShareState({ k: "scene", v: 1, ctl: { resolution: 50 } });
+        check(50, "50");
+        scene.setResolution(48);
+        expect(menu.length).toBe(initial + 1);
+        menu.value = "20";
+        menu.dispatchEvent(new win.Event("change"));
+        check(20, "20");
+        scene.setResolution("auto");
+        check("auto", "Auto");
+    });
+
     it("keeps keyboard input and answer listeners local to each scene", function () {
         const config = spec(),
             other = win.document.getElementById("other"),
