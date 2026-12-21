@@ -75,3 +75,16 @@ test('sparse previews leave custom topology, grids and parametric holes untouche
     for (const mesh of [full, grid, parametric]) assert.ok(motionMesh(mesh) === mesh);
     assert.ok(reads <= 6, 'reject malformed topology at the first cell with too many omissions');
 });
+
+test('a supplied grid with custom winding keeps its front and back during motion', () => {
+    const r = [0, 48], full = sampleGraph(() => 0, r, r, { nu: 48 }),
+        grid = {
+            n: 48, domain: [r, r], lo: 0, hi: 0,
+            vertices: Array.from({ length: 49 ** 2 }, (_, k) => full.positions.subarray(3 * k, 3 * k + 3)),
+            triangles: Array.from({ length: full.indices.length / 3 }, (_, k) => full.indices.slice(3 * k, 3 * k + 3))
+        };
+    assert.equal(motionMesh(fromGrid(grid)).nu, 32);
+    for (const triangle of grid.triangles) triangle.reverse();
+    const reversed = fromGrid(grid);
+    assert.ok(motionMesh(reversed) === reversed, 'keep the supplied winding');
+});
