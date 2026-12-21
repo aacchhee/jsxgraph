@@ -396,6 +396,43 @@ test('high-DPI picks and overlays follow the nearer of two differently sampled s
     }
 });
 
+test('WebGL 2 draws and picks the final triangle of a 65536-vertex grid', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="board" style="width:320px;height:320px"></div>' });
+    const result = await p.evaluate(async () => {
+        const { install } = await import('/extensions/surface/gl3d/index.js');
+        const { createSurfaceView } = install(JXG);
+        const board = JXG.JSXGraph.initBoard('board', {
+            boundingbox: [0.995, 1.003, 1.003, 0.995], axis: false, showNavigation: false, showCopyright: false
+        });
+        try {
+            // Magnify the last cell. Only its upper triangle uses vertex 65535.
+            const view = createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } }),
+                layer = view.glLayer(),
+                grid = {
+                    n: 255, domain: [[0, 1], [0, 1]], lo: 0, hi: 0,
+                    vertices: Array.from({ length: 65536 }, (_, i) => [(i % 256) / 255, Math.floor(i / 256) / 255, 0]),
+                    triangles: [[65278, 65279, 65534], [65279, 65535, 65534]]
+                },
+                surface = view.create('glsurface3d', [grid], {
+                    colorMap: '#00ff00', lighting: false, wire: { visible: false }
+                });
+            await T.live(layer);
+            board.update();
+            const sample = (x) => {
+                const [sx, sy] = T.projection.toScreen(layer.matrix(), [x, x, 0], 320, 320);
+                return { rgba: T.pixel(layer, sx, sy), picked: view.pick([sx, sy])?.element === surface };
+            };
+            return { mode: layer.mode, source: layer.depth().source, lower: sample(0.9966), upper: sample(0.9993) };
+        } finally {
+            JXG.JSXGraph.freeBoard(board);
+        }
+    });
+    assert.deepEqual(p.errors, []);
+    const green = { rgba: [0, 255, 0, 255], picked: true };
+    assert.deepEqual(result, { mode: 'webgl2', source: 'gpu', lower: green, upper: green });
+});
+
 test('GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
