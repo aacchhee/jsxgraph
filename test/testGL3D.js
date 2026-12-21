@@ -976,15 +976,51 @@ describe("GL3D in View3D", function () {
         expect(layer.depth().width).toBe(board.canvasWidth);
     });
 
-    it("invalidates preview geometry when colours require the original vertex order", function () {
-        const s = surface((x, y) => x + y, 64),
+    it("previews callback colours in mesh order and refreshes them on replacement", function () {
+        const s = surface(() => 0.25, [65, 67]),
             layer = view.glLayer(),
-            preview = previewDepth(layer);
-        s.setAttribute({ colorMap: (x, y, z, u, v) => [255 * v, 0, 0] });
+            count = s.mesh().positions.length / 3,
+            rgb = [0, 0, 0];
+        let calls = 0, mesh, colors, depthKey;
+
+        function color(x, y, z) {
+            calls++;
+            rgb[0] = 255 * (x + 1) / 2;
+            rgb[1] = 255 * (y + 1) / 2;
+            rgb[2] = 255 * z;
+            return rgb;
+        }
+
+        s.setAttribute({ colorMap: color });
+        previewDepth(layer);
+        mesh = s.drawable.mesh();
+        colors = s.drawable.style().colors;
+        expect(mesh.nu).toBe(32);
+        expect(colors.length).toBe(3 * 33 * 33);
+        expect(colors.every((c, i) =>
+            c === (i % 3 === 2 ? 0.25 : Math.fround((mesh.positions[i] + 1) / 2))
+        )).toBe(true);
+        view.setView(view.angles.az + 0.2, view.angles.el);
+        expect(s.drawable.style().colors === colors).toBe(true);
+        expect(calls).toBe(count);
+
+        depthKey = layer.depth().key;
+        s.setAttribute({ colorMap: (x, y, z) => color(x, y, 1 - z) });
+        expect(layer.depth().key).toBe(depthKey);
+        expect(s.drawable.mesh() === mesh).toBe(true);
+        expect(s.drawable.style().colors[2]).toBe(0.75);
+        expect(calls).toBe(2 * count);
+        s.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        expect(layer.depth().key).not.toBe(depthKey);
+        expect(s.drawable.style().colors[2]).toBe(0.5);
+        layer.setMotion(false);
+        board.update();
         expect(s.drawable.mesh()).toBe(s.mesh());
-        expect(layer.depth().key).not.toBe(preview.key);
+        expect(s.drawable.style().colors).toBe(s.style().colors);
+        expect(s.style().colors.length).toBe(3 * count);
+        expect(calls).toBe(3 * count);
         s.setAttribute({ colorMap: "ramp" });
-        expect(s.drawable.mesh().nu).toBe(32);
+        expect(s.drawable.style().colors).toBeNull();
     });
 
     it("preserves missing triangles across a singularity while moving", function () {
