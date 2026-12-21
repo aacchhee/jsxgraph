@@ -258,6 +258,11 @@ export function isGLSurface(el) {
     return !!(el && el.drawable && el.drawable.kind === 'surface' && typeof el.paramRange === 'function');
 }
 
+/** Projection uses interval limits even when sampling follows a descending parameter. */
+export function clampParameter(value, a, b) {
+    return Math.max(Math.min(a, b), Math.min(value, Math.max(a, b)));
+}
+
 /** Normalised params of world params `uv` on surface `on`. */
 export function normalizedUV(on, uv, range = on.paramRange()) {
     const [[u0, u1], [v0, v1]] = range;
@@ -311,7 +316,7 @@ function refinePick(ctx, el, uv, target) {
                 u = u0 + a * (u1 - u0);
                 v = v0 + b * (v1 - v0);
             }
-            return [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
+            return [clampParameter(u, u0, u1), clampParameter(v, v0, v1)];
         },
         hu = 1e-6 * (u1 - u0) || 1e-9,
         hv = 1e-6 * (v1 - v0) || 1e-9,
@@ -651,6 +656,35 @@ export function setTag(el2d, tag) {
 
 // ------------------------------------------------------------------------------ createSurfaceView
 
+function configurePageKeys(view, attributes) {
+    const explicit = Object.keys(attributes || {}).some((k) => k.toLowerCase() === 'values');
+    if (view.keyDownHandler) {
+        // A core with the named handler already honours an empty list.
+        if (!explicit) view.setAttribute({ values: [] });
+        return;
+    }
+    // 1.14.4 always steps through the presets and throws on an empty list.
+    // Adjust only this view's listener, leaving other views and page controls alone.
+    if (view.x_internalkeydown?.length !== 1) return;
+    const container = view.board.containerObj,
+        legacy = view.x_internalkeydown[0];
+    container.removeEventListener('keydown', legacy);
+    if (!explicit && !['az', 'el', 'bank'].some((a) => view.evalVisProp(a + '.keyboard.enabled'))) return;
+    // Keep native axis shortcuts and allow the preset list to change after creation.
+    const listener = (event) => {
+        if ((event.key === 'PageUp' || event.key === 'PageDown') && !view.evalVisProp('values')?.length) return;
+        legacy(event);
+    };
+    listener.origin = legacy.origin;
+    view.x_internalkeydown[0] = listener;
+    container.addEventListener('keydown', listener);
+    const remove = view.remove;
+    view.remove = function (...args) {
+        container.removeEventListener('keydown', listener);
+        return remove.apply(this, args);
+    };
+}
+
 /**
  * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
@@ -716,17 +750,7 @@ export function createSurfaceView(board, opts = {}) {
         ...(opts.attributes || {})
     };
     const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
-    if (own && !Object.keys(opts.attributes || {}).some((k) => k.toLowerCase() === 'values')) {
-        // A core with the named View3D handler supports an empty preset list.
-        // 1.14.4 unconditionally consumes PageUp/Down and throws on an empty
-        // list. Detach only this new view's anonymous handler in that case.
-        // Never suppress the event for other views or page controls.
-        if (view.keyDownHandler) view.setAttribute({ values: [] });
-        else if (view.x_internalkeydown?.length === 1 &&
-            !['az', 'el', 'bank'].some((a) => view.evalVisProp(a + '.keyboard.enabled'))) {
-            board.containerObj.removeEventListener('keydown', view.x_internalkeydown[0]);
-        }
-    }
+    if (own) configurePageKeys(view, opts.attributes);
     view.__gl3dIsotropic = { S, cx: 0, cy: 0 };
     const a = toViewAngles(opts.camera || {});
     view.setView(a.az, a.el);

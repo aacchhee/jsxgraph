@@ -125,16 +125,46 @@ describe("GL3D in View3D", function () {
         }
     });
 
-    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
-        const press = (key) => {
-            const event = new frame.contentWindow.KeyboardEvent("keydown", {
-                key: key,
-                bubbles: true,
-                cancelable: true
+    function press(key) {
+        const event = new frame.contentWindow.KeyboardEvent("keydown", {
+            key: key,
+            bubbles: true,
+            cancelable: true
+        });
+        board.containerObj.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+
+    it("ignores page keys with an explicit empty list of presets", function () {
+        const errors = [],
+            onError = (event) => {
+                errors.push(event.message);
+                event.preventDefault();
+            };
+        // Errors in DOM listeners reach the iframe's window, not dispatchEvent's caller.
+        frame.contentWindow.addEventListener("error", onError);
+        try {
+            view = gl3d.createSurfaceView(board, { navigation: "own", attributes: { values: [] } });
+            expect(press("PageUp")).toBe(false);
+            expect(press("PageDown")).toBe(false);
+            gl3d.createSurfaceView(board, {
+                navigation: "own",
+                attributes: { values: [], az: { keyboard: { enabled: true, key: "none" } } }
             });
-            board.containerObj.dispatchEvent(event);
-            return event.defaultPrevented;
-        };
+            expect(press("ArrowRight")).toBe(true);
+            expect(press("PageUp")).toBe(false);
+            view.setAttribute({ values: [[1.25, 0.7, 1]] });
+            expect(press("PageUp")).toBe(true);
+            expect(view.angles.az).toBeCloseTo(1.25, 8);
+            view.setAttribute({ values: [] });
+            expect(press("PageDown")).toBe(false);
+            expect(errors).toEqual([]);
+        } finally {
+            frame.contentWindow.removeEventListener("error", onError);
+        }
+    });
+
+    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
         view = gl3d.createSurfaceView(board, { navigation: "own" });
         const original = [view.angles.az, view.angles.el];
         expect(press("PageUp")).toBe(false);
@@ -147,6 +177,8 @@ describe("GL3D in View3D", function () {
         expect(press("PageUp")).toBe(true);
         expect(other.angles.az).toBeCloseTo(1.25, 8);
         expect([view.angles.az, view.angles.el]).toEqual(original);
+        board.removeObject(other);
+        expect(press("PageDown")).toBe(false);
     });
 
     it("projects an ordinary SVG View3D just like the unextended core", function () {
@@ -269,6 +301,69 @@ describe("GL3D in View3D", function () {
         expect(s.mesh().vRange).toEqual([-2, 0]);
     });
 
+    it("projects graph gliders inside descending ranges without reversing the mesh", function () {
+        view = gl3d.createSurfaceView(board);
+        const z = (x, y) => x - y,
+            s = view.create("glsurface3d", [z, [1, -1], [-1, 1]], { resolution: 4 }),
+            p = [0.25, 0.5, 0.9],
+            glider = view.create("point3d", [p.slice(), s]),
+            uv = [],
+            check = () => {
+                board.update();
+                expect(s.projectCoords(p, uv)).toEqual([1, 0.25, 0.5, -0.25]);
+                expect(uv).toEqual([0.25, 0.5]);
+                expect([glider.X(), glider.Y(), glider.Z()]).toEqual([0.25, 0.5, -0.25]);
+                expect(s.projectCoords([2, -3, 0], [])).toEqual([1, 1, -1, 2]);
+                expect(s.projectCoords([-2, 3, 0], [])).toEqual([1, -1, 1, -2]);
+            };
+        check();
+        expect(s.mesh().uRange).toEqual([1, -1]);
+        s.setData([z, [-1, 1], () => [1, -1]]);
+        check();
+        expect(s.mesh().vRange).toEqual([1, -1]);
+        s.setData([{
+            ...grid(1),
+            domain: [[1, -1], [1, -1]],
+            vertices: [[1, 1, 0], [-1, 1, -2], [1, -1, 2], [-1, -1, 0]],
+            triangles: [[0, 1, 2], [1, 3, 2]],
+            lo: -2,
+            hi: 2
+        }]);
+        check();
+    });
+
+    it("uses ascending limits for core parameter and screen projection on a reversed surface", function () {
+        view = gl3d.createSurfaceView(board);
+        const s = view.create("glsurface3d", [(u) => u, (u, v) => v, 0, [1, -1], [1, -1]], {
+                resolution: 4,
+                occluder: false
+            }),
+            screen = view.project3DTo2D([0.25, 0.5, 0]);
+        for (const point of [
+            s.projectCoords([0.25, 0.5, 0.9], []),
+            s.projectScreenCoords([screen[1], screen[2]], [], false)
+        ]) {
+            expect(point[1]).toBeCloseTo(0.25, 5);
+            expect(point[2]).toBeCloseTo(0.5, 5);
+            expect(point[3]).toBe(0);
+        }
+        expect(s.paramRange()).toEqual([[1, -1], [1, -1]]);
+    });
+
+    it("refines an interior pick in the original parameterization of a reversed graph", function () {
+        view = gl3d.createSurfaceView(board);
+        let hit;
+        const z = (x, y) => -(x * x + y * y) / 2,
+            s = view.create("glsurface3d", [z, [1, -1], [1, -1]], { resolution: 6 }),
+            target = [0.21, 0.1, z(0.21, 0.1)];
+        view.setView(0, 1.1);
+        previewDepth(s.layer);
+        hit = pick(target);
+        expect(hit.element).toBe(s);
+        expect(hit.uv[0]).toBeCloseTo(target[0], 5);
+        expect(hit.uv[1]).toBeCloseTo(target[1], 5);
+    });
+
     it("retains the surface function and mesh if a data replacement fails", function () {
         const s = surface(() => 0.25, 4),
             mesh = s.mesh(),
@@ -293,6 +388,59 @@ describe("GL3D in View3D", function () {
         board.update();
         expect(s.version).toBe(version + 1);
         expect(s.mesh().positions[2]).toBe(0.5);
+    });
+
+    it("passes the live surface to attribute callbacks throughout setData", function () {
+        view = gl3d.createSurfaceView(board);
+        const r = [-1, 1],
+            settings = new WeakMap(),
+            missed = new Set(),
+            read = (el, name, fallback) => {
+                if (settings.has(el)) return settings.get(el)[name];
+                missed.add(name);
+                return fallback;
+            },
+            s = view.create("glsurface3d", [0, r, r], {
+                dataKey: (el) => read(el, "key", 0),
+                resolution: (el) => read(el, "steps", 2),
+                colorRange: (el) => read(el, "colors", "auto")
+            }),
+            version = s.version;
+        settings.set(s, { key: 1, steps: 4, colors: [-2, 2] });
+        missed.clear();
+        s.setData([0.25, r, r]);
+        expect([...missed]).toEqual([]);
+        expect(s.mesh().nu).toBe(4);
+        expect(s.style().colorRange).toEqual([-2, 2]);
+        board.update();
+        expect(s.version).toBe(version + 1);
+    });
+
+    it("keeps the committed data visible to a callback that rejects a replacement", function () {
+        view = gl3d.createSurfaceView(board);
+        let reject = false, observed;
+        const error = Error("bad color range"),
+            r = [-1, 1],
+            s = view.create("glsurface3d", [0.25, r, r], {
+                resolution: 4,
+                colorRange(el) {
+                    if (reject) {
+                        observed = el.F(0, 0);
+                        throw error;
+                    }
+                    return "auto";
+                }
+            }),
+            mesh = s.mesh(),
+            version = s.version;
+        reject = true;
+        expect(() => s.setData([0.5, r, r])).toThrow(error);
+        reject = false;
+        board.update();
+        expect(observed).toEqual([0, 0, 0.25]);
+        expect(s.F(0, 0)).toEqual(observed);
+        expect(s.mesh()).toBe(mesh);
+        expect(s.version).toBe(version);
     });
 
     it("rolls back late failures without removing existing elements or their layer", function () {

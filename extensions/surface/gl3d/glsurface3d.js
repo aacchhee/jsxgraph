@@ -21,6 +21,7 @@ import { rampFloat32 } from './colors.js';
 import {
     viewContext,
     classify,
+    clampParameter,
     screenOf,
     ensureOptions,
     defineElement,
@@ -90,6 +91,20 @@ function gridMesh(grid) {
         m.indices?.length !== 3 * grid.triangles.length)
         throw RangeError('glsurface3d: cached mesh does not match its grid');
     return m;
+}
+
+// Core's minimizers require increasing numeric bounds. Evaluate the original surface
+// with its own range order, in particular when interpolating a grid or crossing a seam.
+function projectionTarget(el) {
+    const [u, v] = el.paramRange();
+    return {
+        view: el.view,
+        range_u: u[0] < u[1] ? u : [u[1], u[0]],
+        range_v: v[0] < v[1] ? v : [v[1], v[0]],
+        X: el.X.bind(el),
+        Y: el.Y.bind(el),
+        Z: el.Z.bind(el)
+    };
 }
 
 // A user function that never throws (a throw counts as a hole in the surface).
@@ -249,9 +264,11 @@ export function registerGLSurface(JXG) {
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
         setData(parents) {
-            // Build on a temporary receiver. Only the new data, mesh and derived caches
-            // become own properties, so a throwing sampler leaves the live drawable intact.
-            const next = Object.create(this);
+            // Stage data and caches, but evaluate attributes on the registered surface.
+            // The non-enumerable binding stays on the draft when Object.assign commits it.
+            const next = Object.create(this, {
+                evalVisProp: { value: this.evalVisProp.bind(this) }
+            });
             next._setSpec(checkedSpec(this.board, parents, this._parametricParents));
             next._data++;
             next.mesh();
@@ -559,10 +576,10 @@ export function registerGLSurface(JXG) {
         /** Exact for graphs (vertical projection); Cobyla in 3D for parametric surfaces, as core. */
         projectCoords(p, params) {
             const q = xyzOf(p);
-            const [[u0, u1], [v0, v1]] = this.paramRange();
             if (this.kind !== 'parametric') {
-                const x = Math.min(u1, Math.max(u0, q[0])),
-                    y = Math.min(v1, Math.max(v0, q[1]));
+                const [[u0, u1], [v0, v1]] = this.paramRange(),
+                    x = clampParameter(q[0], u0, u1),
+                    y = clampParameter(q[1], v0, v1);
                 params[0] = x;
                 params[1] = y;
                 const c = this.F(x, y);
@@ -575,7 +592,7 @@ export function registerGLSurface(JXG) {
                 if (finite3(c) && Math.abs(c[0] - q[0]) <= tol && Math.abs(c[1] - q[1]) <= tol && Math.abs(c[2] - q[2]) <= tol)
                     return [1, c[0], c[1], c[2]];
             }
-            return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], this, 2, params);
+            return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], projectionTarget(this), 2, params);
         },
 
         /**
@@ -592,12 +609,13 @@ export function registerGLSurface(JXG) {
                 params[1] = hit.uv[1];
                 return [1, hit.xyz[0], hit.xyz[1], hit.xyz[2]];
             }
+            const target = projectionTarget(this);
             if (params.length < 2 || !Number.isFinite(params[0]) || !Number.isFinite(params[1])) {
-                const [[u0, u1], [v0, v1]] = this.paramRange();
+                const { range_u: [u0, u1], range_v: [v0, v1] } = target;
                 params[0] = (u0 + u1) / 2;
                 params[1] = (v0 + v1) / 2;
             }
-            return JXG.GeometryElement3D.prototype.projectScreenCoords.call(this, pScr, params, cyclic);
+            return JXG.GeometryElement3D.prototype.projectScreenCoords.call(target, pScr, params, cyclic);
         },
 
         // An earlier element may need this surface's depth before update() runs.
