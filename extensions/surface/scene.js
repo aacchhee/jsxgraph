@@ -113,14 +113,10 @@ export function requireGL3D(JXG) {
     if (!G) throw Error('Load jsxgraphcore.js and jsxgraph-gl3d.js before jsxgraph-scene.js');
     if (G.mesh?.MAX_STEPS !== MAX_RESOLUTION)
         throw Error('SurfaceScene requires GL3D.mesh.MAX_STEPS = ' + MAX_RESOLUTION);
-    for (const [path, source, names] of [
-        ['GL3D', G, ['createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']],
-        ['GL3D.mesh', G.mesh, ['detectWrap', 'fromGrid']],
-        ['GL3D.contour', G.contour, ['contourLines', 'contourLinesForLevels', 'toNaNSeparated']]
-    ]) {
-        for (const name of names) {
-            if (typeof source?.[name] !== 'function') throw Error('SurfaceScene requires ' + path + '.' + name);
-        }
+    if (typeof G.mesh.detectWrap !== 'function') throw Error('SurfaceScene requires GL3D.mesh.detectWrap');
+    if (typeof G.contour?.niceStep !== 'function') throw Error('SurfaceScene requires GL3D.contour.niceStep');
+    for (const name of ['createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']) {
+        if (typeof G[name] !== 'function') throw Error('SurfaceScene requires GL3D.' + name);
     }
     return G;
 }

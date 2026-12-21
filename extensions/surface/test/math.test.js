@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, at, PARAM_NAMES, freeParameters } from '../math.js';
+import { parse, at, PARAM_NAMES } from '../math.js';
 const fn = (s) => parse(s).f;
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-7, x + ' ≠ ' + y);
 
@@ -114,18 +114,20 @@ test('error strings with parameters and with zero variables', () => {
     assert.throws(() => parse('a 2', { parameters: ab }), { message: 'Insert an operator before 2.' });
 });
 
-test('PARAM_NAMES and freeParameters', () => {
+test('the parser reports only the declared parameters used in an expression', () => {
     assert.deepEqual(PARAM_NAMES, ['a', 'b', 'c', 'd', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 's', 'w']);
     assert.ok(Object.isFrozen(PARAM_NAMES));
-    assert.deepEqual(freeParameters('a*sin(x)*cos(y)'), ['a']);
-    assert.deepEqual(freeParameters('sqrt(1-x^2-y^2)'), []);
-    assert.deepEqual(freeParameters('pi*k x'), ['k']);
-    assert.deepEqual(freeParameters('x^3-3a*x+y^2'), ['a']);
-    assert.deepEqual(freeParameters('b x + a y + asin(c)'), ['a', 'b', 'c']);
-    assert.deepEqual(freeParameters('t + s', { variables: ['t'] }), ['s']);
-    assert.deepEqual(freeParameters('x + z'), [], 'z is no parameter letter: a parse error gives []');
-    assert.deepEqual(freeParameters('(x'), []);
-    assert.deepEqual(freeParameters(42), []);
+    const parameters = Object.fromEntries(['a', 'b', 'c', 'k', 's'].map((name) => [name, () => 1]));
+    const uses = (source, variables) => parse(source, { parameters, variables }).uses;
+    assert.deepEqual(uses('a*sin(x)*cos(y)'), ['a']);
+    assert.deepEqual(uses('sqrt(1-x^2-y^2)'), []);
+    assert.deepEqual(uses('pi*k x'), ['k']);
+    assert.deepEqual(uses('x^3-3a*x+y^2'), ['a']);
+    assert.deepEqual(uses('b x + a y + asin(c)'), ['a', 'b', 'c']);
+    assert.deepEqual(uses('t + s', ['t']), ['s']);
+    assert.throws(() => uses('x + z'));
+    assert.throws(() => uses('(x'));
+    assert.throws(() => uses(42));
 });
 
 test('default behaviour is unchanged without parameters', () => {

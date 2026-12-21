@@ -126,7 +126,7 @@ test('the scene script rejects incompatible GL3D exports before board allocation
             return { exposed: !!handle, allocations: window.allocations, message };
         };
     });
-    for (const path of ['mesh.MAX_STEPS', 'mesh.detectWrap', 'contour.contourLines', 'createSurfaceView', 'toViewAngles']) {
+    for (const path of ['mesh.MAX_STEPS', 'mesh.detectWrap', 'contour.niceStep', 'createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']) {
         await p.evaluate((path) => {
             const gl = window.renderer;
             JXG.GL3D = { ...gl, mesh: { ...gl.mesh }, contour: { ...gl.contour } };
@@ -138,7 +138,15 @@ test('the scene script rejects incompatible GL3D exports before board allocation
         assert.deepEqual(await p.evaluate(() => window.tryScene()), { exposed: false, allocations: 0, message: '' }, path);
         assert.match(p.errors.pop(), /GL3D/);
     }
-    await p.evaluate(() => { JXG.GL3D = window.renderer; });
+    await p.evaluate(() => {
+        // Supply exactly the public helpers the compiled scene uses.
+        const { createSurfaceView, createBoxAxes, toViewAngles, fromViewAngles, mesh, contour } = window.renderer;
+        JXG.GL3D = {
+            createSurfaceView, createBoxAxes, toViewAngles, fromViewAngles,
+            mesh: { MAX_STEPS: mesh.MAX_STEPS, detectWrap: mesh.detectWrap },
+            contour: { niceStep: contour.niceStep }
+        };
+    });
     await load('-scene');
     const result = await p.evaluate(() => window.tryScene());
     assert.equal(result.exposed, true);
