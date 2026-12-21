@@ -77,6 +77,17 @@ edit until the affected objects pass validation together. A glider must have fin
 coordinates at its clamped position on the proposed surface. A shared link can
 change the surface and move the glider to a valid position in the same edit.
 
+The opacity slider sets all surfaces together and saves that value in
+`shareState().ctl.opacity`. A later `setOpacity(id, value)` changes just that object
+for the current session. It leaves the slider and shared value unchanged. The next
+slider change applies to all surfaces again.
+
+Intersections are sampled. The solver refines crossings, checks the residual on
+both surfaces and breaks paths at detected discontinuities. Features smaller than
+a grid cell and tangencies between samples can escape detection. Increase the
+intersection's own `resolution` when checking a fine feature. A cone apex or a
+sharp ridge has no unique normal, so the normal arrow disappears there.
+
 The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
 intersection curves, tangent vectors and moving frames. The optional builder uses no
