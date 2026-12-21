@@ -31,6 +31,11 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
 The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
+Each range must supply two distinct finite numbers. For live ranges, use a function returning
+a pair or functions for the endpoints. A pre-sampled square grid with `n` steps must have
+`(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces
+and boxes. If `setData` throws, the previous surface and mesh remain available.
+
 | attribute | default | meaning |
 |---|---|---|
 | `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |

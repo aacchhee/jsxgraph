@@ -186,6 +186,136 @@ describe("GL3D in View3D", function () {
         });
     });
 
+    function registrations() {
+        return {
+            objects: Object.keys(board.objects).length,
+            listed: board.objectsList.length,
+            inView: Object.keys(view.objects).length,
+            drawables: view.glLayer(false)?.count ?? 0,
+            canvases: board.containerObj.querySelectorAll("canvas.jxg-gl").length
+        };
+    }
+
+    function grid(n) {
+        return {
+            n,
+            domain: [[-1, 1], [-1, 1]],
+            vertices: Array((n + 1) ** 2).fill([0, 0, 0]),
+            triangles: [],
+            lo: 0,
+            hi: 0
+        };
+    }
+
+    it("rejects oversized grids before registration and leaves board updates usable", function () {
+        let x = 1;
+        view = gl3d.createSurfaceView(board);
+        const point = board.create("point", [() => x, 0]),
+            before = registrations(),
+            id = board.numObjects;
+        expect(() => view.create("glsurface3d", [grid(256)])).toThrow();
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        expect(() => board.update()).not.toThrow();
+        x = 2;
+        expect(() => board.update()).not.toThrow();
+        expect(board.inUpdate).toBe(false);
+        expect(point.X()).toBe(2);
+    });
+
+    it("checks both ranges before creating a surface and preserves live endpoints", function () {
+        view = gl3d.createSurfaceView(board);
+        let end = 1, s;
+        const before = registrations(),
+            id = board.numObjects,
+            attrs = { renderer: "webgl", resolution: 2 };
+        for (const r of [null, [0], [0, NaN], [1, 1], () => [0, Infinity]]) {
+            expect(() => view.create("functiongraph3d", [() => 0, r, [0, 1]], attrs)).toThrow();
+        }
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        s = view.create("functiongraph3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
+        end = 2;
+        board.update();
+        expect(s.mesh().uRange).toEqual([0, 2]);
+        expect(s.mesh().vRange).toEqual([-2, 0]);
+    });
+
+    it("retains the surface function and mesh if a data replacement fails", function () {
+        const s = surface(() => 0.25, 4),
+            mesh = s.mesh(),
+            version = s.version,
+            fail = () => {
+                throw Error("bad grid");
+            };
+        for (const parents of [
+            [() => 1, [-1, 1], null],
+            [grid(256)],
+            [{ ...grid(1), mesh: fail }],
+            [{ ...grid(1), mesh: () => ({}) }]
+        ]) {
+            expect(() => s.setData(parents)).toThrow();
+            expect(() => board.update()).not.toThrow();
+            expect(board.inUpdate).toBe(false);
+            expect(s.F(0, 0)).toEqual([0, 0, 0.25]);
+            expect(s.mesh()).toBe(mesh);
+            expect(s.version).toBe(version);
+        }
+        s.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.update();
+        expect(s.version).toBe(version + 1);
+        expect(s.mesh().positions[2]).toBe(0.5);
+    });
+
+    it("rolls back late failures without removing existing elements or their layer", function () {
+        view = gl3d.createSurfaceView(board);
+        let s;
+        const error = Error("rejected callback"),
+            fail = () => {
+                throw error;
+            },
+            parents = [() => 0, [-1, 1], [-1, 1]],
+            check = (attrs) => {
+                const before = registrations(),
+                    layer = view.glLayer(false),
+                    attributes = { ...attrs, id: "trial", name: "failed", resolution: 2 };
+                expect(() => view.create("glsurface3d", parents, attributes)).toThrow(error);
+                expect(registrations()).toEqual(before);
+                expect(view.glLayer(false)).toBe(layer);
+                expect(board.objects.trial).toBe(s);
+                expect(view.objects.trial).toBe(s);
+                expect(board.elementsByName.failed).toBe(s?.element2D);
+                expect(view.elementsByName.failed).toBe(s);
+                expect(() => board.update()).not.toThrow();
+            };
+        check({ dataKey: fail });
+        check({ wireframe: fail });
+        check({ colorRange: fail });
+        // Board.create calls fullUpdate after the element factory has returned.
+        check({ dataKey: (el) => (el.element2D ? fail() : 0) });
+        s = view.create("glsurface3d", parents, { id: "trial", name: "failed", resolution: 2 });
+        check({ colorRange: fail });
+        expect(view.glLayer().drawable(s.drawable.id)).toBe(s.drawable);
+    });
+
+    it("refuses a 255th drawable before creating a surface or box", function () {
+        view = gl3d.createSurfaceView(board);
+        board.suspendUpdate();
+        const attrs = { visible: false, resolution: 1 },
+            add = () => view.create("glsurface3d", [0, [-1, 1], [-1, 1]], attrs),
+            surfaces = Array.from({ length: 254 }, add),
+            before = registrations(),
+            id = board.numObjects;
+        expect(before.drawables).toBe(254);
+        expect(add).toThrow();
+        expect(() => view.create("glbox3d", [])).toThrow();
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        view.removeObject(surfaces.pop());
+        expect(add().drawable.id).toBe(254);
+        board.unsuspendUpdate();
+    });
+
     it("keeps vector-valued parametric parents when replacing surface data", function () {
         view = gl3d.createSurfaceView(board);
         const r = [-1, 1],

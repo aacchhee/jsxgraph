@@ -18,6 +18,16 @@ const steps = (n, fallback) => {
     return Number.isFinite(v) ? Math.max(1, Math.min(MAX_STEPS, v)) : fallback;
 };
 
+/** Check the lattice dimensions before registering a surface, including cached grids. */
+export function gridSize(grid) {
+    const n = grid.n,
+        size = (n + 1) ** 2;
+    if (!Number.isInteger(n) || n < 1) throw RangeError('fromGrid: expected a positive integer step count');
+    if (size > 65536) throw RangeError('fromGrid: more than 65536 vertices');
+    if (grid.vertices.length !== size) throw RangeError('fromGrid: wrong number of vertices');
+    return size;
+}
+
 /**
  * The mesh of a math.sample Grid (C2): positions from `grid.vertices`, normalised params from
  * (x, y), indices = `grid.triangles`, zRange = [grid.lo, grid.hi] (the clipped colour range).
@@ -25,8 +35,7 @@ const steps = (n, fallback) => {
  */
 export function fromGrid(grid) {
     const n = grid.n,
-        N = (n + 1) * (n + 1);
-    if (N > 65536) throw RangeError('fromGrid: more than 65536 vertices');
+        N = gridSize(grid);
     const [[a, b], [c, d]] = grid.domain,
         positions = new Float32Array(3 * N).fill(NaN),
         params = new Float32Array(2 * N),

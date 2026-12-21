@@ -169,12 +169,12 @@ export class GLLayer {
         this._timer = null;
         this._canvasUsed = false;
         this._printing = false;
-        view._glLayer = this;
 
         const container = this.board.containerObj;
         this.document = container.ownerDocument;
         this.window = this.document.defaultView || globalThis;
         this.canvas = this._makeCanvas();
+        view._glLayer = this;
         this._mount(this.canvas);
         this.img = null;
 
@@ -240,12 +240,17 @@ export class GLLayer {
         return this.drawables.length;
     }
 
+    /** Check before allocating an element and again when committing its id. */
+    checkCapacity() {
+        if (this.count >= MAX_ID) throw Error('GLLayer: at most ' + MAX_ID + ' drawables per view');
+    }
+
     /** Registers a drawable and returns its id (1..254), also stored as drawable.id. */
     add(drawable) {
         if (this.drawables.includes(drawable)) return drawable.id;
+        this.checkCapacity();
         let id = 1;
         while (this._ids.has(id)) id++;
-        if (id > MAX_ID) throw Error('GLLayer: at most ' + MAX_ID + ' drawables per view');
         drawable.id = id;
         this._ids.set(id, drawable);
         this.drawables.push(drawable);
@@ -424,7 +429,7 @@ export class GLLayer {
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
         try {
-            this.board.off('update', this._onUpdate);
+            if (this._onUpdate) this.board.off('update', this._onUpdate);
         } catch (e) {
             // a freed board
         }

@@ -15,7 +15,7 @@
 // back faces, the side opposite F_u × F_v), seam ('none' | 'auto' | {u, v}: see uvWrap(), used
 // by the seam-aware hidden-line tests), zClip, wire, lighting, occluder, polygonOffset.
 import { GLLayer } from './layer.js';
-import { sampleGraph, sampleParametric, fromGrid, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
+import { sampleGraph, sampleParametric, fromGrid, gridSize, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import {
@@ -24,7 +24,7 @@ import {
     screenOf,
     ensureOptions,
     defineElement,
-    construct3D,
+    constructDrawable,
     child2D,
     xyzOf
 } from './view-ext.js';
@@ -81,6 +81,17 @@ const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && 
 const isGrid = (g) =>
     !!g && typeof g === 'object' && !g.is3D && Array.isArray(g.vertices) && Array.isArray(g.triangles) && Array.isArray(g.domain);
 
+function gridMesh(grid) {
+    if (typeof grid.mesh !== 'function') return fromGrid(grid);
+    const m = grid.mesh(),
+        n = grid.vertices.length;
+    if (m?.nu !== grid.n || m.nv !== grid.n ||
+        m.positions?.length !== 3 * n || m.params?.length !== 2 * n ||
+        m.indices?.length !== 3 * grid.triangles.length)
+        throw RangeError('glsurface3d: cached mesh does not match its grid');
+    return m;
+}
+
 // A user function that never throws (a throw counts as a hole in the surface).
 function safe(f) {
     return function (a, b) {
@@ -130,8 +141,23 @@ export function registerGLSurface(JXG) {
     if (JXG.elements.glsurface3d?.__gl3dCreator) return;
     const ev = (v) => (JXG.evaluate ? JXG.evaluate(v) : typeof v === 'function' ? v() : v);
 
-    const GLSurface3D = function (view, spec, attr) {
-        construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_SURFACE3D, 'glsurface3d');
+    function checkedSpec(board, parents, parametric) {
+        const spec = parseParents(JXG, board, parents, parametric),
+            ranges = spec.grid ? spec.grid.domain : spec.ranges;
+        if (spec.grid) gridSize(spec.grid);
+        // Keep the original ranges so sliders and other function-valued endpoints stay live.
+        for (const r of [ranges[0], ranges[1]]) {
+            const v = typeof r === 'function' ? r() : r;
+            if (!(Array.isArray(v) || ArrayBuffer.isView(v)) || v.length !== 2)
+                throw TypeError('glsurface3d: expected a two-element parameter range');
+            const a = ev(v[0]), b = ev(v[1]);
+            if (!Number.isFinite(a) || !Number.isFinite(b) || a === b)
+                throw RangeError('glsurface3d: expected distinct finite parameter endpoints');
+        }
+        return spec;
+    }
+
+    const GLSurface3D = function () {
         /** Bumps whenever the mesh is rebuilt (data, resolution or range change). */
         this.version = 0;
         this._data = 0;
@@ -146,7 +172,6 @@ export function registerGLSurface(JXG) {
         this._wireOn = false;
         this.layer = null;
         this.drawable = null;
-        this._setSpec(spec);
     };
 
     defineElement(JXG, GLSurface3D, OWN_KEYS, {
@@ -224,11 +249,14 @@ export function registerGLSurface(JXG) {
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
         setData(parents) {
-            this._setSpec(parseParents(JXG, this.board, parents, this._parametricParents));
-            this._data++;
-            this._mesh = null;
-            this.mesh();
-            this._sync();
+            // Build on a temporary receiver. Only the new data, mesh and derived caches
+            // become own properties, so a throwing sampler leaves the live drawable intact.
+            const next = Object.create(this);
+            next._setSpec(checkedSpec(this.board, parents, this._parametricParents));
+            next._data++;
+            next.mesh();
+            next._sync();
+            Object.assign(this, next);
             return this;
         },
 
@@ -262,7 +290,7 @@ export function registerGLSurface(JXG) {
                 key = this._data + '|' + nu + 'x' + nv + '|' + (ranges ? ranges.join(',') : '');
             if (this._mesh && key === this._meshKey) return this._mesh;
             let m;
-            if (this.kind === 'grid') m = typeof this.grid.mesh === 'function' ? this.grid.mesh() : fromGrid(this.grid);
+            if (this.kind === 'grid') m = gridMesh(this.grid);
             else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv });
             else if (this._vector) {
                 // sampleParametric reads X, Y, Z in order. Share the evaluation only within
@@ -656,9 +684,16 @@ export function registerGLSurface(JXG) {
     function create(board, parents, attributes, parametric = false) {
         ensureOptions(JXG, board, 'glsurface3d');
         const view = parents[0],
-            spec = parseParents(JXG, board, parents.slice(1), parametric),
-            attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d'),
-            el = new GLSurface3D(view, spec, attr);
+            spec = checkedSpec(board, parents.slice(1), parametric),
+            attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d');
+        return constructDrawable(JXG, new GLSurface3D(), view, attr, 'glsurface3d', (el) => {
+            el._setSpec(spec);
+            setup(el, attr, parametric);
+        });
+    }
+
+    function setup(el, attr, parametric) {
+        const view = el.view;
         // [F, uRange, vRange] means a vector only for the parametricsurface3d creator.
         // Keep that convention for setData, even after a three-function replacement.
         el._parametricParents = parametric;
@@ -694,7 +729,6 @@ export function registerGLSurface(JXG) {
             }
         };
         el._sync();
-        return el;
     }
     create.__gl3dCreator = true;
     JXG.registerElement('glsurface3d', create);

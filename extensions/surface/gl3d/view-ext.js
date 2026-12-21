@@ -533,6 +533,62 @@ export function construct3D(JXG, el, view, attr, type, elType) {
 }
 
 /**
+ * Core registers the element by name and id before evaluating its attributes. If setup
+ * fails, release only this drawable and its hook, including a partially created curve.
+ */
+export function constructDrawable(JXG, el, view, attr, type, setup) {
+    const board = view.board,
+        previous = GLLayer.of(view, { create: false }),
+        boardObject = board.objects[attr.id],
+        viewObject = view.objects[attr.id],
+        boardName = board.elementsByName[attr.name],
+        viewName = view.elementsByName[attr.name];
+    previous?.checkCapacity();
+
+    function rollback(error) {
+        const layer = GLLayer.of(view, { create: false });
+        if (layer && el.drawable) layer.remove(el.drawable);
+        if (layer && layer !== previous && !layer.count) layer.destroy();
+        el.layer = null;
+        if (view.elementsByName[el.name] === el) delete view.elementsByName[el.name];
+        if (board.elementsByName[el.name] === el) delete board.elementsByName[el.name];
+        if (view.objects[el.id] === el) {
+            // Curve construction can throw between board.setId and el.addChild.
+            if (!el.element2D) {
+                const hook = board.objectsList.find((o) => o.visProp?.element3d === el);
+                if (hook) {
+                    el.element2D = hook;
+                    el.addChild(hook);
+                }
+            }
+            view.removeObject(el);
+        }
+        if (boardObject) board.objects[attr.id] = boardObject;
+        if (viewObject) view.objects[attr.id] = viewObject;
+        if (boardName) board.elementsByName[attr.name] = boardName;
+        if (viewName) view.elementsByName[attr.name] = viewName;
+        throw error;
+    }
+
+    try {
+        construct3D(JXG, el, view, attr, JXG.OBJECT_TYPE_SURFACE3D ?? 0, type);
+        setup(el);
+    } catch (error) {
+        rollback(error);
+    }
+    // Board.create finishes construction with one fullUpdate outside the element factory.
+    el.fullUpdate = function (...args) {
+        delete el.fullUpdate;
+        try {
+            return el.fullUpdate(...args);
+        } catch (error) {
+            rollback(error);
+        }
+    };
+    return el;
+}
+
+/**
  * Creates a 2D helper element of a 3D element: `element3d` makes it re-run while the view
  * rotates (F7). It becomes a child of `el` (removed with it).
  */
