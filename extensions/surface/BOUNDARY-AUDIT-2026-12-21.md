@@ -1,0 +1,165 @@
+# JSXGraph upstream boundary review · 21 December 2026
+
+The two layers build and run separately on upstream JSXGraph 1.14.4 at
+[56dad6f8](https://github.com/jsxgraph/jsxgraph/commit/56dad6f892a8e22cbb22f71b03d8070df235be2a).
+The renderer can be reviewed first. The scene builder can follow as a second change.
+**Hold both extension PRs for the correctness findings in the
+[follow-up audit](AUDIT-2026-12-21.md).** Core patches can be offered individually.
+No JSXGraph PR has been opened.
+
+## What each change contains
+
+| Review | Compare | Scope | How to run |
+|---|---|---|---|
+| 1 · [GL3D](https://github.com/aacchhee/jsxgraph/tree/offer/gl3d-view3d) | [Stock → cdd7e0cf](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...cdd7e0cf) | Optional View3D elements, frame rendering, CPU fallback, geometry, picking, SVG overlays, export and disposal. | `make core gl3d`, then serve the repository and open `extensions/surface/gl3d.html`. |
+| 2 · [SurfaceScene](https://github.com/aacchhee/jsxgraph/tree/offer/surface-scene) | [GL3D → f55290e0](https://github.com/aacchhee/jsxgraph/compare/cdd7e0cf...f55290e0) | Spec validation, object construction and dependencies, camera, controls, parameter changes and mount lifecycle. | `make core scene`, then open `extensions/surface/scene.html`. |
+| Application | `claude/adoring-ptolemy-8ey2sh` | Explorer, map, optimization tools, lesson presets, links, time lessons and the three established bundles. Quarto, CTM and STACK remain downstream. | `make core surface` |
+
+The second comparison uses the first candidate as its base. Until the maintainers have
+a corresponding branch, use the comparison link for the incremental review. A second PR
+against a main branch without GL3D would repeat the entire renderer diff. If the first
+change is squashed, replay only the scene changes on the accepted commit.
+
+Both candidates leave `src/`, `config/webpack.config.js`, `package.json` and the lockfile
+unchanged. The development branch keeps the original core at its own base `c511f3fc`.
+The candidates are based on the newer upstream core. No patch in the table below is
+required to build either candidate. The stock trackball and pointer issues remain
+observable at runtime.
+
+### Verified dependencies
+
+1. Load `jsxgraphcore.js`, then `jsxgraph-gl3d.js`. The latter installs `JXG.GL3D`.
+   Existing SVG surface creators opt into the added renderer with `renderer: 'webgl'`.
+   GL3D imports only modules under `gl3d/`. The lower example uses an ordinary slider
+   with a `dataKey` callback and a solid or dashed line on a moving saddle.
+2. The optional script `jsxgraph-scene.js` adds `JXG.SurfaceScene.mount`. It resolves
+   mesh and contour functions on the installed GL3D object. Its only bundled files
+   from `gl3d/` are `namespace.js` and `ticks.js`. The second build contains no
+   renderer, explorer, gallery, sharing codec or CTM adapter.
+3. The application retains its existing standalone `jsxgraph-surface.js` namespace and
+   `jsxgraph-time.js`. Shared constants, translation and input helpers moved to
+   `scene-shared.js` and `navigation.js`. Existing imports from `state.js` and
+   `panel3d.js` still work. Intersection visibility uses a callback scoped to the
+   current depth pass, with `view.isOccluded` for an older two-argument callback.
+   No scene module imports the private `classify` function.
+
+`test/bundles.test.js` in the candidates builds the webpack graphs and checks these
+boundaries. The same GL3D bytes appeared in the standalone build, the scene build and
+the development build. Both standalone configurations were also rebuilt with their
+output redirected to fresh directories.
+
+| Script | Bytes | SHA-256 |
+|---|---:|---|
+| `jsxgraph-gl3d.js` | 112,082 | `f6b74fb5b72001c96f4e9067fb058841ef75849dd7ac0f9cbb7f9ec73eb93abe` |
+| `jsxgraph-scene.js` | 73,535 | `e82acaa36c6b00bf051432aea66124ae1da8563cceb5ac8ce55d351f48777be8` |
+| `jsxgraph-surface.js` | 283,705 | `e73d91774fba7c778066fcd2aa26f2ac07b204c4c7990277fed22f7fc0aa88c6` |
+| `jsxgraph-time.js` | 21,678 | `80955c020adc93eecb31910745aea80ba55b5660bcc081bde30a423a53aabc2f` |
+
+## Initial findings and fixes
+
+| Severity | Failure observed before the fix | Regression in the repository |
+|---|---|---|
+| High | Installing the same module on a second JSXGraph copy gave new elements on the first board the second core's prototypes. All five element types failed the identity check. Registration now closes over a constructor local to each core. | `test/testGL3D.js` checks repeated installation and two namespaces in a separate iframe. |
+| High | A slider changed surface evaluation while mesh, contours, picking and occlusion still used the previous value. A line created before the surface could remain visible one update longer than a later line. | `gl-dynamic.browser.js` checks one key read per update, first-frame depth, early and late lines and independent views in WebGL and CPU modes. Authors declare the dependency with `dataKey: () => slider.Value()`, or use `setData` followed by a board update. |
+| High | Vector-valued parametric surfaces reused a stale evaluation at identical parameters. Replacing the vector callback could be interpreted as a scalar graph and leave zero triangles. | `gl-dynamic.browser.js` and the vector → components → vector Karma spec. |
+| Medium | Two views shared a board renderer. Removing a layer could detach the other view from SVG export. | `gl-multiview.browser.js` checks both removal orders, embedded image contents and restoration of the original export hook. |
+| Medium | Calling `destroy()` on a previously failed scene cleared a valid replacement. The first scene candidate also wrote to an unrelated `host.explorer` property. | `test/testSurfaceScene.js`, `scene-boundary.browser.js` and downstream `scene.browser.js` check replacement ownership and successful recovery. Cross-copy ownership is a separate issue in the follow-up audit. |
+| Medium | The scene depended on explorer state, the entire 3D panel and a private renderer function. A third bound query argument initially broke older renderers. | The resolved webpack graph, `occlusion-motion.test.js` and `scene-objects.test.js` check the split and both callback signatures. |
+| Low | A setup checkbox announcement could be counted as drag output. A 530 ms pre-press delay captured the announcement at the initial point before pointerdown. | `review-g0-explorer.browser.js` waits for that separate announcement, then observes the whole drag including its 900 ms pause and the single release announcement. No performance budget changed. |
+| Low | Tests interpreted the path data of a hidden SVG curve as visible ink on the patched core. The stored path measured 19.73 px, with zero points and `display:none`. | Karma and Playwright assert current point count, painted visibility and restored ink. Twenty context loss and recovery cycles check the SVG and GPU transitions. |
+
+The application and candidate variants use the same GL3D implementation. The
+standalone scene uses a module-local ownership map, while the downstream application
+retains its established host handle. This matters when mixing delivery formats.
+
+## Core patch index
+
+Each branch below starts directly at `56dad6f8`. Each carries a native Jasmine
+regression under `test/`, discovered by the existing Karma glob and `npm run test`.
+The last column counts failing cases on stock out of the new cases on that
+branch. Each count links to the complete change from upstream. All 91 pairs of
+branch tips merged cleanly in Git's merge simulation at these revisions. The
+integration branches are test combinations only.
+
+| Severity | Fork branch | Fix and test file | Failed on stock |
+|---|---|---|---:|
+| High | [fix/view3d-trackball](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-trackball) · `1e7b6e1a` | Consume each move once and compose suspended turns in order. `test3DTrackball.js` | [5/5](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...1e7b6e1a) |
+| High | [fix/view3d-pointer](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-pointer) · `7a105341` | Respect disabled gestures and pointer ownership. Remove document listeners on cancellation and view removal. `test3DPointer.js` | [7/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...7a105341) |
+| High | [fix/view3d-attributes](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-attributes) · `cce6e41d` | Apply 3D changes before the single 2D redraw. `test3DAttributes.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...cce6e41d) |
+| High | [fix/curve-shrinking-data](https://github.com/aacchhee/jsxgraph/tree/fix/curve-shrinking-data) · `53a639c6` | Drop stale samples from bounds, smoothing and hit tests. Cover empty and regrown intersections, cubic bounds, glider tangents and normals. `testPlot.js` | [6/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...53a639c6) |
+| Medium | [fix/view3d-keyboard](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-keyboard) · `5f529e81` | Restore rotation shortcuts, support empty presets and leave editable controls and modified keys alone. `test3DKeyboard.js` | [6/6](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...5f529e81) |
+| Medium | [fix/options3d-inherit](https://github.com/aacchhee/jsxgraph/tree/fix/options3d-inherit) · `913f1010` | Repair six visibility defaults and the inheritance links through ticks and labels. `test3DBox.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...913f1010) |
+| Medium | [fix/polyhedron3d-suspension](https://github.com/aacchhee/jsxgraph/tree/fix/polyhedron3d-suspension) · `c5280b80` | Respect outer board suspension, unwind a failed construction and remove diagnostic timers. `testPolyhedron3D.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...c5280b80) |
+| Medium | [fix/canvas-point-drag](https://github.com/aacchhee/jsxgraph/tree/fix/canvas-point-drag) · `b941b2af` | Preserve update-handler drawings and translucent point opacity during Canvas dragging. `testEvent.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...b941b2af) |
+| Low | [fix/slider-teardown](https://github.com/aacchhee/jsxgraph/tree/fix/slider-teardown) · `b1a0cc3c` | Prevent duplicate removal of slider and slope-triangle parts in `freeBoard`. `testRemove.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...b1a0cc3c) |
+| Low · opt-in | [fix/view3d-walls](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-walls) · `449bb4bb` | Allow finite planes with no rendered mesh or faces. Default shading stays intact. `test3DPlaneRendering.js` | [1/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...449bb4bb) |
+| Medium | [fix/view3d-axis-speed](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-axis-speed) · `da0c72ba` | Apply elevation speed, range and board height independently during a combined drag. `test3DAxisSpeed.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...da0c72ba) |
+| Medium | [fix/curve3d-endpoint](https://github.com/aacchhee/jsxgraph/tree/fix/curve3d-endpoint) · `482e4337` | Sample ascending ranges by index and include the exact endpoint. Cover singleton, constant, descending and nonfinite cases. `testCurve3D.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...482e4337) |
+| High | [fix/board-update-recovery](https://github.com/aacchhee/jsxgraph/tree/fix/board-update-recovery) · `b82e1808` | Restore update flags, redraw state, detached SVG and focus after an exception. `testBoard.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...b82e1808) |
+| Medium | [fix/event-handler-recovery](https://github.com/aacchhee/jsxgraph/tree/fix/event-handler-recovery) · `3f057bd5` | Clear the recursion guard if an event callback throws. `testEventRecovery.js` | [1/1](https://github.com/aacchhee/jsxgraph/compare/56dad6f8...3f057bd5) |
+
+### Verification
+
+The combined baseline comparison used the complete set of core tests from the
+integration checkout, including the new tests on all 14 branches. The unmodified
+core ran those tests from a separate fixture directory. Each branch had at least
+one failing case before its fix. Of 50 new cases, 45 failed on stock and
+five controls already passed. All 378 pre-existing tests passed on both.
+An earlier negative test with an infinite step count could stall stock Chromium.
+It now throws on the first unexpected call to the sampler, so the complete
+baseline finishes. No core checkout was modified to obtain the baseline result.
+
+| Revision and configuration | Native Karma | Node | Chromium with Playwright |
+|---|---:|---:|---:|
+| Stock `56dad6f8` with all new core regression specs | 383 passed, 45 failed | — | — |
+| [All core fixes](https://github.com/aacchhee/jsxgraph/tree/integration/view3d-reviewed) · `9ad68dab` | 428 passed | — | — |
+| [Stock plus GL3D](https://github.com/aacchhee/jsxgraph/actions/runs/50752191497) · `cdd7e0cf` | 391 passed | 95 passed | 55 passed |
+| [Stock plus both layers](https://github.com/aacchhee/jsxgraph/actions/runs/50752190567) · `f55290e0` | 397 passed | 170 passed | 97 passed |
+| [All patches plus both layers](https://github.com/aacchhee/jsxgraph/actions/runs/50753311965) · `4d4e7412` | 447 passed | 170 passed | 97 passed |
+| Development core plus application | 380 passed | 288 passed | 182 passed |
+
+The lower layer adds 13 native cases. The second adds six more. Both use the
+normal `test/test*.js` discovery rule. The only Karma configuration additions
+serve ES modules to isolated frames. The frames load the same `jsxgraphsrc.js`
+as upstream. A separate workflow tests minified outputs and runs the CPU fallback,
+WebGL 1, WebGL 2 and context recovery paths with Playwright present and mandatory.
+The upstream ESLint command and extension lint passed. The branch comparisons
+also passed `git diff --check`.
+
+To repeat the source and application checks from the relevant checkout, install
+the locked dependencies with `npm ci` and build the targets in the first table.
+Set `NODE_PATH` to the directory containing Playwright if installed externally.
+
+```sh
+npm run test
+npm run eslint
+npx eslint extensions/surface
+node --test 'extensions/surface/test/*.test.js'
+JXG_REQUIRE_BROWSER=1 node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+```
+
+The application was built with `make surface` twice. Both candidate scripts were
+also compared across two executions of `make scene` on the stacked branch. The
+review used Linux, Node 24.19.0, Chromium 154 and ANGLE SwiftShader. The browser
+helpers set `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
+The native test frames also passed under software rendering. A physical GPU, a
+real touch device and other browser engines remain separate coverage.
+
+One repeat of the application suite under concurrent load reported two reads
+during a trackball gesture. All 12 motion tests then passed in isolation.
+Inserting a 190 ms gap in the original gesture reproduced the two reads after
+the 150 ms idle refresh had ended preview. The test now advances the Playwright
+clock by 16 ms per pointer move and checks a separate hold at 149 and 150 ms,
+then moves again. It still requires zero reads during motion. Playback, the live
+drag tests and the standalone timing benchmark retain their real clocks.
+
+## Deployment boundary
+
+The [verified public demo](https://aacchhee.github.io/ctm-demo/jsx-3d/labs.html)
+is revision [fe8a24b](https://github.com/aacchhee/ctm-demo/actions/runs/50749073120).
+It pins the already tested fixed core build `96c3c3a5` and Quarto extension
+`606556d7`. That integration includes trackball, 3D attribute and plane patches
+from the earlier round. It does not contain the new candidate scripts or all
+fourteen patches. The release run passed Quarto 1.8.27 linked tests, the lab
+and STACK browser checks, publication and a byte comparison of live assets.
+The audit leaves the deployment pins and Part B unchanged.
