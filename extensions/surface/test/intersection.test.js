@@ -103,6 +103,32 @@ test('the saddle section stays on both graphs through its four boundary endpoint
     }
 });
 
+test('bracket a cut on a box face while accepting only points inside the plane patch', () => {
+    for (const sign of [1, -1]) {
+        const sloping = surface((x, y) => sign * (1.123 * x + y));
+        for (const path of cuts(flat([0, 0, 1], [0, 0, sign]), sloping, 16)) {
+            assert.ok(path.length > 1 && path.every(Boolean));
+            near(Math.abs(path[0][0] - path.at(-1)[0]), 1);
+            for (const [x, y, z] of path) {
+                near(z, sign);
+                near(z, sign * (1.123 * x + y));
+            }
+        }
+        const patch = flat([0, 0, 1], [0.123, 0, sign], 0.25);
+        for (const path of cuts(patch, surface((x) => sign + x - 0.123), 16)) {
+            assert.ok(path.length > 1 && path.every(Boolean));
+            near(Math.abs(path[0][1] - path.at(-1)[1]), 0.5);
+            for (const [x, y, z] of path) {
+                near(x, 0.123);
+                assert.ok(Math.abs(y) <= 0.25);
+                near(z, sign);
+            }
+        }
+        const outside = flat([0, 0, 1], [0, 0, sign * 1.2]);
+        assert.deepEqual(cuts(outside, sloping, 16), [[], []]);
+    }
+});
+
 test('scaling or reversing the normal of a coincident plane never defines a line', () => {
     for (const scale of [3, -3]) {
         const same = flat([scale, scale, 3 * scale]);
