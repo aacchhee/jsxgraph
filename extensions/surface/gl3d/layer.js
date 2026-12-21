@@ -381,12 +381,13 @@ export class GLLayer {
         // can classify the current frame without a fence or one-frame picking lag.
         // A backlogged queue can also stall release. In that case rasterise
         // the restored mesh at full size and cache it for this pose only.
-        if (!this.previewDepth && !this._settling && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+        if (!this.previewDepth && !this._settling && this.live && this.caps.highp &&
+            this.caps.readback && !this.gl.isContextLost() && this.drawables.some(isOccluder)) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));
             let raw = null;
             try {
-                for (const d of this.drawables) this.renderer.upload(d);
+                // pickPass uploads the occluders. Hidden geometry can wait until reveal.
                 raw = this.renderer.readDepth(this, m, w, h);
             } catch (e) {
                 // An unusable framebuffer: stay on the CPU from now on.
@@ -476,8 +477,11 @@ export class GLLayer {
         let s = this._epoch + '|';
         if (depth) s += (!this.previewDepth && this.live && this.caps.highp && this.caps.readback ? 'g' : 'c') + this.pickScale;
         for (const d of this.drawables) {
+            // cameraKey still includes the bounds of every visible drawable.
+            // A translucent surface may change the projection's depth range.
+            if (depth ? !isOccluder(d) : d.visible === false) continue;
             s += ';' + d.id + ':' + d.version;
-            if (isOccluder(d)) {
+            if (depth) {
                 const st = d.style() || {},
                     c = st.clip;
                 s += ':o' + (c ? c[0] + ',' + c[1] : '') + ':' + (st.polygonOffset || 0);

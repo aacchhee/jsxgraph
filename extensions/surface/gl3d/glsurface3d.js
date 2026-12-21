@@ -454,11 +454,15 @@ export function registerGLSurface(JXG) {
             const layer = this.layer;
             if (!layer || layer.destroyed || !this.drawable) return;
             const d = this.drawable,
+                visible = d.visible,
                 st = this.style(),
-                sig = this.version + '|' + d.visible + '|' + d.opacity + '|' + d.occluder + '|' + st.__key;
+                sig = this.version + '|' + visible + '|' + d.opacity + '|' + d.occluder + '|' + st.__key;
             if (sig !== this._sig) {
                 this._sig = sig;
-                layer.invalidate();
+                // Hiding must erase the previous frame. Later hidden edits
+                // still update the public mesh but cannot affect that frame.
+                if (visible || this._wasVisible) layer.invalidate();
+                this._wasVisible = visible;
             }
         },
 

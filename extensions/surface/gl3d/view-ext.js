@@ -161,11 +161,10 @@ function dataStamp(layer) {
     if (!layer) return '';
     let s = layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
     for (const d of layer.drawables) {
+        if (!isOccluder(d)) continue;
         s += ';' + d.id + ':' + d.version;
-        if (isOccluder(d)) {
-            const c = (d.style() || {}).clip;
-            s += 'o' + (c ? c[0] + ',' + c[1] : '');
-        }
+        const st = d.style() || {}, c = st.clip;
+        s += 'o' + (c ? c[0] + ',' + c[1] : '') + ':' + (st.polygonOffset || 0);
     }
     // The depth range follows the drawn data bounds (visibility, clip; projection.js depthRadius).
     const b = layer.dataBounds?.();

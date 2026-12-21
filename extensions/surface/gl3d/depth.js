@@ -185,8 +185,9 @@ export function rasterize(items, matrix, W, H, scale, key) {
     const width = Math.max(1, Math.round(W * scale)),
         height = Math.max(1, Math.round(H * scale)),
         withUV = items.some((it) => it.params),
-        buf = emptyBuffer(width, height, withUV, scale, key, 'cpu', W, H),
-        zbuf = new Float64Array(width * height).fill(Infinity),
+        buf = emptyBuffer(width, height, withUV, scale, key, 'cpu', W, H);
+    if (!items.length) return buf;
+    const zbuf = new Float64Array(width * height).fill(Infinity),
         m = matrix;
     for (const item of items) {
         const P = item.positions,

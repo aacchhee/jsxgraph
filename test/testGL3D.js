@@ -350,6 +350,21 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("keeps current picks through hidden edits and uses the updated surface on reveal", function () {
+        const base = surface(() => 0, 8),
+            other = surface(() => -0.5, 8),
+            layer = view.glLayer();
+        other.setAttribute({ visible: false });
+        const before = previewDepth(layer);
+        other.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.update();
+        expect(layer.depth() === before).toBe(true);
+        expect(pick([0, 0, 0]).element === base).toBe(true);
+        other.setAttribute({ visible: true });
+        expect(layer.depth() === before).toBe(false);
+        expect(pick([0, 0, 0.5]).element === other).toBe(true);
+    });
+
     it("resizes all auto meshes together and releases the last layer", function () {
         const first = surface((x, y) => x * y, "auto"),
             steps = first.mesh().nu,
