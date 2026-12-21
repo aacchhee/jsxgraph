@@ -264,9 +264,11 @@ export function registerGLSurface(JXG) {
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
         setData(parents) {
-            // Build on a temporary receiver. Only the new data, mesh and derived caches
-            // become own properties, so a throwing sampler leaves the live drawable intact.
-            const next = Object.create(this);
+            // Stage data and caches, but evaluate attributes on the registered surface.
+            // The non-enumerable binding stays on the draft when Object.assign commits it.
+            const next = Object.create(this, {
+                evalVisProp: { value: this.evalVisProp.bind(this) }
+            });
             next._setSpec(checkedSpec(this.board, parents, this._parametricParents));
             next._data++;
             next.mesh();
