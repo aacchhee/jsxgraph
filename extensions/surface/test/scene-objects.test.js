@@ -12,6 +12,7 @@ import { surfaceNormal } from '../scene-objects/normal.js';
 import { frameReadout, FRAME_COLORS } from '../scene-objects/frame.js';
 import { lineRange } from '../scene-objects/line.js';
 import { polygonArea } from '../geom3d.js';
+import { sampleParametric, MAX_STEPS } from '../gl3d/mesh.js';
 
 const norm = (objects, extra = {}) => normalizeSpec({ objects, ...extra }, { parse });
 const ok = (objects) => {
@@ -248,6 +249,38 @@ test('plane: defaults, size, non-zero normal, polygon in the box, implicit and a
     assert.deepEqual(errors([{ type: 'plane', normal: [0, 0, 0] }]), ['objects[0].normal: Use a non-zero normal.']);
     assert.deepEqual(errors([{ type: 'plane', normal: [0, 0, 1], size: -1 }]), ["objects[0].size: Use 'box' or a positive number."]);
     assert.deepEqual(errors([{ type: 'plane' }]), ['objects[0].normal: Use three numbers [x, y, z].']);
+});
+
+test('a plane mesh covers every corner and the area of its cut polygon within its vertex budget', () => {
+    const plane = objectType('plane'),
+        ctx = { box: () => [[-1, 1], [-1, 1], [-1, 1]] };
+    for (const shape of [
+        { normal: [0, 0, 1] },
+        { normal: [1e-16, 0, 1], point: [0, 0, 0.5], size: 1.1 },
+        { normal: [1, 1, 1], point: [0.6, 0.7, 1] },
+        { normal: [1, 1, 1] },
+        { normal: [1, 1, 1], point: [0, 0, 0.5], size: 0.9 },
+        { normal: [1, 1, 1], size: 0.9 }
+    ]) {
+        for (const resolution of [2, 3, 5, [2, 11], [8, MAX_STEPS], 'auto']) {
+            const [o] = ok([{ type: 'plane', ...shape, resolution }]),
+                { polygon } = plane.geometry(o, ctx),
+                [nu, nv] = plane.resolution(o, ctx),
+                mesh = sampleParametric(...plane.parents(o, ctx), { nu, nv }),
+                xyz = (i) => mesh.positions.subarray(3 * i, 3 * i + 3),
+                detail = JSON.stringify({ shape, resolution, nu, nv });
+            let area = 0;
+            for (let k = 0; k < mesh.indices.length; k += 3) {
+                const [a, b, c] = mesh.indices.subarray(k, k + 3);
+                area += polygonArea([xyz(a), xyz(b), xyz(c)]);
+            }
+            assert.ok(Math.abs(area - polygonArea(polygon)) < 1e-6, detail + ': area ' + area);
+            for (const p of polygon)
+                assert.ok(mesh.indices.some((i) => p.every((x, k) => Math.abs(x - xyz(i)[k]) < 1e-6)), detail);
+            assert.ok(nu <= MAX_STEPS && nv <= MAX_STEPS, detail);
+            assert.ok(mesh.positions.length / 3 <= plane.cost(o).vertices, detail);
+        }
+    }
 });
 
 test('line: direction, range, box cut', () => {

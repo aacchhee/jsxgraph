@@ -403,6 +403,28 @@ describe("SurfaceScene", function () {
         }
     });
 
+    it("retains every clipped plane corner when a parameter changes the edge count", function () {
+        const config = spec();
+        config.objects = [{ id: "P", type: "plane", normal: ["a", "a", 1], resolution: 2 }];
+        scene = mount(root, config);
+        function checkCorners(count) {
+            const polygon = scene.inspect().objects.P.polygon,
+                { positions, indices } = scene.object("P").mesh();
+            expect(polygon.length).toBe(count);
+            for (const p of polygon) {
+                const drawn = indices.some((i) =>
+                    p.every((x, k) => Math.abs(positions[3 * i + k] - x) < 1e-6)
+                );
+                expect(drawn).withContext(p.join(", ")).toBe(true);
+            }
+        }
+        checkCorners(4);
+        scene.params().set("a", 1);
+        checkCorners(6);
+        scene.params().set("a", 0);
+        checkCorners(4);
+    });
+
     it("hides the normal at a cone apex and a ridge and restores it on a smooth bowl", function () {
         const config = spec(),
             normal = () => scene.inspect().objects.N;
