@@ -182,6 +182,128 @@ describe("GL3D in View3D", function () {
         expect(press("PageDown")).toBe(false);
     });
 
+    it("mounts a pointer-transparent canvas in the requested SVG layer and moves it in place", function () {
+        const r = [-1, 1],
+            groups = board.renderer.layer,
+            native = board.create("view3d", [[-1, -1], [2, 2], [r, r, r]], { webglLayer: 3 }),
+            layer = native.glLayer(),
+            canvas = layer.canvas,
+            host = canvas.parentNode;
+        expect(host.localName).toBe("foreignObject");
+        expect(host.namespaceURI).toBe(board.renderer.svgRoot.namespaceURI);
+        expect(host.parentNode === groups[3]).toBeTrue();
+        expect(frame.contentWindow.getComputedStyle(host).pointerEvents).toBe("none");
+        native.setAttribute({ webglLayer: 5 });
+        expect(host.parentNode === groups[5]).toBeTrue();
+        expect(layer.canvas === canvas && canvas.parentNode === host).toBeTrue();
+        layer.destroy();
+        expect(host.isConnected).toBeFalse();
+    });
+
+    it("keeps the default behind SVG elements and bounds a dynamic layer to the board", function () {
+        let level = 2;
+        const groups = board.renderer.layer,
+            point = board.create("point", [0, 0], { layer: 0 }),
+            first = gl3d.createSurfaceView(board).glLayer(),
+            second = gl3d.createSurfaceView(board, { webglLayer: () => level }).glLayer();
+        expect(groups[0].firstChild === first.canvas.parentNode).toBeTrue();
+        expect(point.rendNode.parentNode === groups[0]).toBeTrue();
+        expect(second.canvas.parentNode.parentNode === groups[2]).toBeTrue();
+        level = groups.length + 4;
+        board.update();
+        expect(second.canvas.parentNode.parentNode === groups[groups.length - 1]).toBeTrue();
+        level = -2;
+        board.update();
+        expect(first.canvas.parentNode.nextSibling === second.canvas.parentNode).toBeTrue();
+        expect(second.canvas.parentNode.nextSibling === point.rendNode).toBeTrue();
+    });
+
+    it("allows a layer selector to inspect its own layer and recover from a failed mount", function () {
+        let inspecting, fail = true;
+        view = gl3d.createSurfaceView(board, {
+            webglLayer: function (v) {
+                if (fail) throw new Error("invalid selector");
+                inspecting = v.glLayer(false);
+                return 2;
+            }
+        });
+        expect(() => view.glLayer()).toThrowError("invalid selector");
+        expect(view.glLayer(false)).toBeNull();
+        fail = false;
+        const layer = view.glLayer();
+        expect(inspecting === layer).toBeTrue();
+        expect(board.renderer.layer[2].firstChild === layer.canvas.parentNode).toBeTrue();
+    });
+
+    it("restores all WebGL hosts if SVG serialization fails", function () {
+        const renderer = board.renderer,
+            first = gl3d.createSurfaceView(board).glLayer(),
+            second = gl3d.createSurfaceView(board, { webglLayer: 4 }).glLayer(),
+            getImages = renderer._getImgDataURL;
+        renderer._getImgDataURL = function (svg) {
+            expect(svg.querySelector("canvas.jxg-gl")).toBeNull();
+            throw new Error("export failed");
+        };
+        try {
+            expect(() => renderer.dumpToDataURI()).toThrowError("export failed");
+        } finally {
+            renderer._getImgDataURL = getImages;
+        }
+        expect(first.canvas.parentNode.parentNode === renderer.layer[0]).toBeTrue();
+        expect(second.canvas.parentNode.parentNode === renderer.layer[4]).toBeTrue();
+        expect(renderer.svgRoot.querySelectorAll("image").length).toBe(0);
+    });
+
+    it("recognizes layer changes on views created before installation", function () {
+        return withSecondCore(function (core) {
+            const stock = createBoard(core, "stock"),
+                r = [-1, 1];
+            try {
+                let host;
+                const early = stock.create("view3d", [[-1, -1], [2, 2], [r, r, r]], {});
+                gl3d.install(core);
+                host = early.glLayer().canvas.parentNode;
+                early.setAttribute({ webglLayer: 2 });
+                expect(host.parentNode === stock.renderer.layer[2]).toBeTrue();
+                early.setAttribute("webglLayer:4");
+                expect(host.parentNode === stock.renderer.layer[4]).toBeTrue();
+            } finally {
+                core.JSXGraph.freeBoard(stock);
+            }
+        });
+    });
+
+    it("keeps the outer SVG free of canvas nodes during a nested export", function () {
+        const renderer = board.renderer,
+            getImages = renderer._getImgDataURL;
+        gl3d.createSurfaceView(board).glLayer();
+        let inner, outer;
+        renderer._getImgDataURL = function (svg) {
+            renderer._getImgDataURL = getImages;
+            inner = renderer.dumpToDataURI();
+            return getImages.call(renderer, svg);
+        };
+        outer = renderer.dumpToDataURI();
+        for (const uri of [inner, outer]) {
+            expect(atob(uri.split(",")[1]).includes("<canvas")).toBeFalse();
+        }
+        expect(renderer.svgRoot.querySelectorAll("canvas.jxg-gl").length).toBe(1);
+    });
+
+    it("includes views added by a mode listener while exporting a pending layer", function () {
+        const first = gl3d.createSurfaceView(board).glLayer();
+        let second, svg;
+        board.on("glmode", function (mode, layer) {
+            if (layer === first && !second) {
+                second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+            }
+        });
+        svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        expect(second).toBeDefined();
+        expect(svg.includes("<canvas")).toBeFalse();
+        expect(board.renderer.svgRoot.querySelectorAll("canvas.jxg-gl").length).toBe(2);
+    });
+
     it("projects an ordinary SVG View3D just like the unextended core", function () {
         function draw(target) {
             const r = [-1, 1],

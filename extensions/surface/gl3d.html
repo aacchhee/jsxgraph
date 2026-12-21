@@ -9,7 +9,8 @@
     #board { width: 100%; aspect-ratio: 1; position: relative }
 </style>
 <h1>A moving saddle</h1>
-<p>Drag to rotate. Use the slider to lift the saddle through the horizontal line.
+<p>Drag the orange point along the saddle. Drag the background to rotate.
+Move the slider to lift the saddle through the horizontal line.
 Dashes mark the parts hidden behind the saddle.</p>
 <div id="board" class="jxgbox"></div>
 <script src="../../distrib/jsxgraphcore.js"></script>
@@ -20,13 +21,23 @@ Dashes mark the parts hidden behind the saddle.</p>
         pan: { enabled: false }, zoom: { enabled: false }, showNavigation: false
     });
     const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, -0.125, 0.35]], { name: 'h' });
+    // The pale disk is an ordinary SVG element below WebGL. The point,
+    // line and slider stay above it on this same board.
+    board.create('circle', [[0, 0], 1.32], {
+        layer: 0, fixed: true, highlight: false, fillColor: '#e9f2f8',
+        fillOpacity: 1, strokeWidth: 0, center: { visible: false }
+    });
     const view = JXG.GL3D.createSurfaceView(board, {
-        boxAspect: [1, 1, 0.8], navigation: 'view3d'
+        webglLayer: 1, boxAspect: [1, 1, 0.8], navigation: 'view3d', trackball: true
     });
     view.create('glbox3d', [], {});
     const surface = view.create('functiongraph3d', [
         (x, y) => 0.6 * (x * x - y * y) + height.Value(), [-1, 1], [-1, 1]
     ], { renderer: 'webgl', resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
+    const probe = view.create('point3d', [0.4, -0.3, surface.Z(0.4, -0.3), surface], {
+        name: 'P', size: 6, fillColor: '#d95015', strokeColor: '#fff', strokeWidth: 2,
+        occlusion: { opacity: 0.35 }
+    });
     const line = view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
         strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: [5, 4], opacity: 0.45 }
     });
