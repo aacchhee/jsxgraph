@@ -505,6 +505,20 @@ describe("SurfaceScene", function () {
         expect(line.stats.visible + line.stats.hidden).toBe(0);
     });
 
+    it("draws the entire cut of a small plane square at two steps", function () {
+        const config = spec();
+        config.objects = [
+            { id: "A", type: "plane", normal: [1, 0, 0] },
+            { id: "B", type: "plane", normal: [0, 0, 1], size: 0.25 },
+            { id: "I", type: "intersection", of: ["A", "B"], resolution: 2 }
+        ];
+        scene = mount(root, config);
+        const line = scene.inspect().objects.I;
+        expect(line.pieces).toBe(1);
+        expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
+        expect(line.points.map((p) => p[1]).sort((a, b) => a - b)).toEqual([-0.25, 0, 0.25]);
+    });
+
     it("retains every clipped plane corner when a parameter changes the edge count", function () {
         const config = spec();
         config.objects = [{ id: "P", type: "plane", normal: ["a", "a", 1], resolution: 2 }];

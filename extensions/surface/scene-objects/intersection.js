@@ -9,7 +9,7 @@
 // has params there, else the depth test). Recomputed when either surface's mesh version changes.
 import { COLORS, widthValue, boxOf } from './common.js';
 import { objectType } from './registry.js';
-import { cross, dot3, normalize3, clipLineToBox } from '../geom3d.js';
+import { cross, dot3, normalize3, planeBasis, clipLineToBox } from '../geom3d.js';
 
 const DEFAULT_RESOLUTION = 160;
 const RESIDUAL = 1e-9;
@@ -28,7 +28,7 @@ function dominantAxis(vector) {
     return magnitudes.indexOf(Math.max(...magnitudes));
 }
 
-function planeLine(a, b, box, ctx, n) {
+function planeLine(a, b, box, n) {
     const n1 = normalize3(a.spec.normal), n2 = normalize3(b.spec.normal);
     if (!box || !n1 || !n2) return [];
     // Subtract a multiple of n1 before crossing. This keeps the direction
@@ -52,16 +52,30 @@ function planeLine(a, b, box, ctx, n) {
         delta = dot3(n2, b.spec.point.map((x, m) => x - p[m])) / d[k];
     p[i] -= n1[j] * delta;
     p[j] += n1[i] * delta;
-    const range = clipLineToBox(p, direction, box);
+    let range = clipLineToBox(p, direction, box);
+    // Clip in the local square coordinates, using t as the third coordinate
+    // to retain the interval already cut out by the box and the other plane.
+    for (const { point, normal, size } of [a.spec, b.spec]) {
+        if (!range || size === 'box') continue;
+        const basis = planeBasis(normal),
+            offset = p.map((x, m) => x - point[m]);
+        range = clipLineToBox(
+            [...basis.map((axis) => dot3(offset, axis)), 0],
+            [...basis.map((axis) => dot3(direction, axis)), 1],
+            [[-size, size], [-size, size], range]
+        );
+    }
     if (!range) return [];
-    const ga = a.def.implicit(a.spec, ctx), gb = b.def.implicit(b.spec, ctx), path = [];
+    const path = [];
     for (let m = 0; m <= n; m++) {
         const t = range[0] + ((range[1] - range[0]) * m) / n,
-            q = p.map((x, c) => x + t * direction[c]);
-        if (Math.abs(ga(...q)) <= RESIDUAL && Math.abs(gb(...q)) <= RESIDUAL) path.push(q);
-        else if (path.length) break; // A bounded plane cuts a single interval from the line.
+            q = p.map((x, c) => x + t * direction[c]),
+            da = dot3(n1, q.map((x, c) => x - a.spec.point[c])),
+            db = dot3(n2, q.map((x, c) => x - b.spec.point[c]));
+        if (!(Math.abs(da) <= RESIDUAL && Math.abs(db) <= RESIDUAL)) return [];
+        path.push(q);
     }
-    return path.length > 1 ? path : [];
+    return path;
 }
 
 // Bracketed false position with bisection for slow convergence at a flat root.
@@ -172,7 +186,7 @@ function section(g, point, ur, vr, n) {
 export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, ctx = null } = {}) {
     const n = Math.max(2, Math.min(250, Math.round(resolution)));
     if (a.spec.type === 'plane' && b.spec.type === 'plane') {
-        return { path: planeLine(a, b, box, ctx, n), F: null, G: null };
+        return { path: planeLine(a, b, box, n), F: null, G: null };
     }
     // G: the side with `implicit` (a plane before a graph; b before a); F: the other one.
     let F = a,

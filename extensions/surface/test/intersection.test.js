@@ -112,6 +112,31 @@ test('scaling or reversing the normal of a coincident plane never defines a line
     for (const path of cuts(flat([1, 0, 0]), flat([1, 1e-16, 0]), 16)) assert.equal(path.length, 17);
 });
 
+test('clip the line to both finite plane squares before sampling it', () => {
+    for (const [size, resolution] of [[0.25, 2], [0.01, 160]]) {
+        const patch = flat([0, 0, 1], [0, 0, 0], size);
+        for (const path of cuts(flat([1, 0, 0]), patch, resolution)) {
+            assert.equal(path.length, resolution + 1);
+            near(Math.abs(path[0][1] - path.at(-1)[1]), 2 * size);
+        }
+        const outside = flat([1, 0, 0], [0.4, 0, 0]);
+        assert.deepEqual(cuts(outside, patch, resolution), [[], []]);
+    }
+    const a = flat([1, 0, 0], [0, 0.2, 0], 0.3), b = flat([0, 0, 1], [0, -0.1, 0], 0.25);
+    for (const path of cuts(a, b, 3)) {
+        assert.equal(path.length, 4);
+        near(Math.min(...path.map((p) => p[1])), -0.1);
+        near(Math.max(...path.map((p) => p[1])), 0.15);
+    }
+    for (const path of cuts(flat([2, 1, 3], [0, 0, 0], 0.1), flat([0, 0, 1]), 2)) {
+        assert.equal(path.length, 3);
+        for (const [x, y, z] of path) {
+            near(2 * x + y, 0);
+            near(z, 0);
+        }
+    }
+});
+
 test('nearly parallel planes intersect on the given line for every pivot axis', () => {
     for (const s of [-1, 1]) {
         const tilted = flat([s * (1 + 1e-8), s * 2, s * 3]);
