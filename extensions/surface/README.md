@@ -1,6 +1,10 @@
 # Linked surfaces
 
-See the [14 core comparisons](CORE-PRS.md) and the
+The [upstream issue review](UPSTREAM-ISSUES-2026-12-21.md) covers all 62 open
+reports at the time of the review. It includes the new PR drafts, test results
+and remaining limitations.
+
+See the [earlier 16 core comparisons](CORE-PRS.md) and the
 [upstream branch and test index](BOUNDARY-AUDIT-2026-12-21.md) for the
 standalone GL3D and scene candidates. The [follow-up audit](AUDIT-2026-12-21.md)
 records the original failures and how to reproduce them. The
