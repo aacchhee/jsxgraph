@@ -153,6 +153,13 @@ clock by 16 ms per pointer move and checks a separate hold at 149 and 150 ms,
 then moves again. It still requires zero reads during motion. Playback, the live
 drag tests and the standalone timing benchmark retain their real clocks.
 
+Another repeat observed the old URL fragment after a 300 ms test-runner sleep.
+In `test/browser/share.browser.js` the two link tests now advance one animation
+frame for `scene.js:874–883`, then check the original fragment one millisecond
+before the configured debounce and the updated fragment at the deadline.
+Both 20 ms and 50 ms cases passed, including reload and copy-link checks.
+The change is confined to test scheduling.
+
 ## Deployment boundary
 
 The [verified public demo](https://aacchhee.github.io/ctm-demo/jsx-3d/labs.html)
