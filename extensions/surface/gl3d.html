@@ -21,8 +21,14 @@ Dashes mark the parts hidden behind the saddle.</p>
         pan: { enabled: false }, zoom: { enabled: false }, showNavigation: false
     });
     const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, -0.125, 0.35]], { name: 'h' });
+    // The pale disk is an ordinary SVG element below WebGL. The point,
+    // line and slider stay above it on this same board.
+    board.create('circle', [[0, 0], 1.32], {
+        layer: 0, fixed: true, highlight: false, fillColor: '#e9f2f8',
+        fillOpacity: 1, strokeWidth: 0, center: { visible: false }
+    });
     const view = JXG.GL3D.createSurfaceView(board, {
-        boxAspect: [1, 1, 0.8], navigation: 'view3d'
+        webglLayer: 1, boxAspect: [1, 1, 0.8], navigation: 'view3d', trackball: true
     });
     view.create('glbox3d', [], {});
     const surface = view.create('functiongraph3d', [

@@ -242,12 +242,10 @@
     height: 100%;
     overflow: hidden;
 }
-/* .sx-view and .sx-map are JSXGraph board containers. A WebGL layer sits
-   under the board's SVG; neither the layer nor its snapshot takes events. */
+/* The WebGL canvas and print snapshot share a View3D layer in the board SVG. */
 .sx canvas.jxg-gl,
+.sx canvas.jxg-gl-frame,
 .sx img.jxg-gl-snapshot {
-    position: absolute;
-    inset: 0;
     width: 100%;
     height: 100%;
     max-width: none;

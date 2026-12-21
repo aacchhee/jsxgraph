@@ -418,7 +418,8 @@ triangular colormap produced 3,949 SVG elements and about 110 ms per synchronous
 projection from different seeds returned both the origin and approximately (1.343, 0.302, 0.426) at the
 same screen position, so screen distance alone does not resolve visibility.
 
-The surface is a WebGL layer behind the board's SVG. It reads View3D's matrices on every draw. The
+The WebGL canvas lives in a `foreignObject` inside the board’s SVG. Its View3D attribute
+`webglLayer` selects the SVG layer and defaults to 0. It reads View3D's matrices on every draw. The
 z scale is a `boxAspect` view attribute and a uniform. At rest, two passes normally write depth and
 the surface parameters (u, v) to an offscreen buffer. During motion a CPU rasteriser uses the current
 display mesh to avoid waiting for GPU readback. Clicks, hidden-line tests and point visibility share
