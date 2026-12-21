@@ -552,21 +552,28 @@ export function constructDrawable(JXG, el, view, attr, type, setup) {
         el.layer = null;
         if (view.elementsByName[el.name] === el) delete view.elementsByName[el.name];
         if (board.elementsByName[el.name] === el) delete board.elementsByName[el.name];
-        if (view.objects[el.id] === el) {
-            // Curve construction can throw between board.setId and el.addChild.
-            if (!el.element2D) {
-                const hook = board.objectsList.find((o) => o.visProp?.element3d === el);
-                if (hook) {
-                    el.element2D = hook;
-                    el.addChild(hook);
-                }
+        const registered = view.objects[el.id] === el,
+            resume = registered && !board.isSuspendedUpdate && !board.inUpdate;
+        // Curve construction can throw between board.setId and el.addChild.
+        if (registered && !el.element2D) {
+            const hook = board.objectsList.find((o) => o.visProp?.element3d === el);
+            if (hook) {
+                el.element2D = hook;
+                el.addChild(hook);
             }
-            view.removeObject(el);
         }
-        if (boardObject) board.objects[attr.id] = boardObject;
-        if (viewObject) view.objects[attr.id] = viewObject;
-        if (boardName) board.elementsByName[attr.name] = boardName;
-        if (viewName) view.elementsByName[attr.name] = viewName;
+        // removeObject updates the board. A dependent element may look up
+        // the old surface by name or id as soon as that update starts.
+        if (resume) board.suspendUpdate();
+        try {
+            if (registered) view.removeObject(el);
+        } finally {
+            if (boardObject) board.objects[attr.id] = boardObject;
+            if (viewObject) view.objects[attr.id] = viewObject;
+            if (boardName) board.elementsByName[attr.name] = boardName;
+            if (viewName) view.elementsByName[attr.name] = viewName;
+            if (resume) board.unsuspendUpdate();
+        }
         throw error;
     }
 

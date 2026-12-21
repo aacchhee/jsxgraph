@@ -326,6 +326,32 @@ describe("GL3D in View3D", function () {
         expect(view.glLayer().drawable(s.drawable.id)).toBe(s.drawable);
     });
 
+    it("restores a shadowed surface name before dependent points update on rollback", function () {
+        view = gl3d.createSurfaceView(board);
+        const parents = [() => 0.25, [-1, 1], [-1, 1]],
+            attrs = { name: "sheet", resolution: 2 },
+            s = view.create("glsurface3d", parents, attrs),
+            point = board.create("point", [() => view.select("sheet").Z(0, 0), 0]),
+            error = Error("rejected colour range"),
+            reject = () => view.create("glsurface3d", parents, {
+                ...attrs,
+                colorRange: () => {
+                    throw error;
+                }
+            });
+        expect(reject).toThrow(error);
+        expect(board.inUpdate).toBe(false);
+        expect(view.select("sheet") === s).toBe(true);
+        expect(board.select("sheet") === s.element2D).toBe(true);
+
+        board.suspendUpdate();
+        expect(reject).toThrow(error);
+        expect(board.isSuspendedUpdate).toBe(true);
+        s.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.unsuspendUpdate();
+        expect(point.X()).toBe(0.5);
+    });
+
     it("refuses a 255th drawable before creating a surface or box", function () {
         view = gl3d.createSurfaceView(board);
         board.suspendUpdate();
