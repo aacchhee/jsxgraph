@@ -229,6 +229,17 @@ describe("Test JXG.Math", function () {
         expect(JXG.Math.log(10, -2)).toBeNaN();
     });
 
+    it("log exact powers", function () {
+        // log(x) / log(b) alone gives 2.9999999999999996 for log(1000, 10)
+        expect(JXG.Math.log(1000, 10)).toBe(3);
+        expect(JXG.Math.log(1e15, 10)).toBe(15);
+        expect(JXG.Math.log(0.001, 10)).toBe(-3);
+        expect(JXG.Math.log(125, 5)).toBe(3);
+        expect(JXG.Math.log(Math.pow(2, 50), 2)).toBe(50);
+        expect(Math.floor(JXG.Math.log(1000, 10))).toBe(3);
+        expect(JXG.Math.log(30, 3)).toBeCloseTo(Math.log(30) / Math.log(3), 15);
+    });
+
     it("log10", function () {
         var k;
 
@@ -264,6 +275,15 @@ describe("Test JXG.Math", function () {
 
     it("lcm", function () {
         expect(JXG.Math.lcm(NaN, 3)).toEqual(NaN);
+        expect(JXG.Math.lcm(4, 6)).toEqual(12);
+        expect(JXG.Math.lcm(-4, 6)).toEqual(12);
+        expect(JXG.Math.lcm(4, -6)).toEqual(12);
+        expect(JXG.Math.lcm(-4, -6)).toEqual(12);
+        expect(JXG.Math.lcm(0, 5)).toEqual(0);
+        // a * b is past 2^53, so dividing the product by the gcd gave 8070246676799.999
+        expect(JXG.Math.lcm(7591953600, 335589100)).toEqual(8070246676800);
+        expect(JXG.Math.lcm(15175886075, 661511375)).toEqual(16010559809125);
+        expect(JXG.Math.lcm(Math.pow(2, 40), Math.pow(2, 41))).toEqual(Math.pow(2, 41));
     });
 
     it("decToFraction carries a fraction that rounds to 1", function () {

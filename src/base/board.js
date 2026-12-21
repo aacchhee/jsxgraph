@@ -641,6 +641,13 @@ JXG.Board = function (container, renderer, id,
     this._change3DView = false;
 
     /**
+     * The active pointer ID and number of 3D views using it for navigation.
+     * @type Object|null
+     * @private
+     */
+    this._view3DPointer = null;
+
+    /**
      * A bounding box for the selection
      * @type Array
      * @default [ [0,0], [0,0] ]
@@ -1532,7 +1539,8 @@ JXG.extend(
                 ),
                 drag,
                 dragScrCoords,
-                newDragScrCoords;
+                newDragScrCoords,
+                canvasPoint;
 
             if (!(o && o.obj)) {
                 return;
@@ -1577,11 +1585,21 @@ JXG.extend(
                 o.targets[0].Xprev = newPos.scrCoords[1];
                 o.targets[0].Yprev = newPos.scrCoords[2];
             }
-            // This may be necessary for some gliders and labels
+            // Canvas draws points in layer order during the board update. Painting
+            // here would overdraw a translucent point even if snapping kept it still.
+            canvasPoint = this.renderer.type === 'canvas' && drag.type === Const.OBJECT_TYPE_POINT;
+
+            // Keep both coordinate updates for gliders and labels.
             if (Type.exists(drag.coords)) {
-                drag.prepareUpdate().update(false).updateRenderer();
+                drag.prepareUpdate().update(false);
+                if (!canvasPoint) {
+                    drag.updateRenderer();
+                }
                 this.updateInfobox(drag);
-                drag.prepareUpdate().update(true).updateRenderer();
+                drag.prepareUpdate().update(true);
+                if (!canvasPoint) {
+                    drag.updateRenderer();
+                }
             }
 
             if (drag.coords) {
@@ -1597,7 +1615,8 @@ JXG.extend(
                 // Update all elements of the board
                 this.update(drag);
             }
-            drag.highlight(true);
+            // Forcing a second Canvas redraw would erase drawings from update handlers.
+            drag.highlight(!canvasPoint);
             this.triggerEventHandlers(['mousehit', 'hit'], [evt, drag]);
 
             drag.lastDragTime = new Date();
@@ -4151,6 +4170,21 @@ JXG.extend(
         },
 
         /**
+         * Leave native keyboard handling to form controls and editable content.
+         * Inside a shadow root, the event target may be the host.
+         * @private
+         */
+        _isKeyboardInput: function (evt) {
+            var doc = this.containerObj.shadowRoot || this.document;
+
+            function isInput(el) {
+                return el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName));
+            }
+
+            return isInput(evt.target) || isInput(doc.activeElement);
+        },
+
+        /**
          * Allow moving of JSXGraph elements with arrow keys.
          * The selection of the element is done with the tab key. For this,
          * the attribute 'tabindex' of the element has to be set to some number (default=0).
@@ -4162,7 +4196,8 @@ JXG.extend(
          * Zooming is triggered with the keys +, o, -, if
          * the pan key (shift or ctrl - depending on the board attributes) is pressed.
          *
-         * Keyboard control (move, pan, and zoom) is disabled if an HTML element of type input or textarea has received focus.
+         * Keyboard control (move, pan, and zoom) is disabled when an input, textarea,
+         * select or editable element has focus.
          *
          * @param  {Event} evt The browser's event object
          *
@@ -4173,7 +4208,7 @@ JXG.extend(
          */
         keyDownListener: function (evt) {
             var id_node = evt.target.id,
-                id, el, res, doc,
+                id, el, res,
                 sX = 0,
                 sY = 0,
                 // dx, dy are provided in screen units and
@@ -4186,7 +4221,7 @@ JXG.extend(
                 dir,
                 actPos;
 
-            if (!this.attr.keyboard.enabled || id_node === '') {
+            if (!this.attr.keyboard.enabled || id_node === '' || this._isKeyboardInput(evt)) {
                 return false;
             }
 
@@ -4197,15 +4232,6 @@ JXG.extend(
 
             // dx = Math.round(dx * u) / u;
             // dy = Math.round(dy * u) / u;
-
-            // An element of type input or textarea has focus, get out of here.
-            doc = this.containerObj.shadowRoot || document;
-            if (doc.activeElement) {
-                el = doc.activeElement;
-                if (el.tagName === 'INPUT' || el.tagName === 'textarea') {
-                    return false;
-                }
-            }
 
             // Get the JSXGraph id from the id of the SVG node.
             id = id_node.replace(this.containerObj.id + '_', '');
@@ -4336,6 +4362,9 @@ JXG.extend(
                     el.triggerEventHandlers(['keydrag', 'drag'], [evt]);
                     this.mode = this.BOARD_MODE_NONE;
                 }
+            } else {
+                // An unassigned modifier may belong to a View3D shortcut or the browser.
+                done = false;
             }
 
             this.update();
@@ -5681,6 +5710,12 @@ JXG.extend(
                 return this;
             }
 
+            // freeBoard visits each registered object directly. Recursing here can
+            // reach the same slider again through its baseline's childElements.
+            if (this._isFreeing && this.objects[object.id] === object) {
+                return this;
+            }
+
             // Already removed (e.g. reached again through a parent's childElements
             // or View3D.removeObject). Removing it twice used to splice a live element.
             if (object._pos === -1 && this.objects[object.id] !== object) {
@@ -6327,6 +6362,26 @@ JXG.extend(
         },
 
         /**
+         * Update a single board without following its dependencies.
+         * @param {JXG.Board} source Board that started the update.
+         * @param {JXG.GeometryElement} [drag] Element that caused the update.
+         * @private
+         */
+        _updateBoard: function (source, drag) {
+            var renderer;
+
+            this.prepareUpdate(drag).updateElements(drag).updateConditions();
+            renderer = this.renderer;
+            renderer.suspendRedraw(source);
+            try {
+                this.updateRenderer();
+            } finally {
+                renderer.unsuspendRedraw();
+            }
+            this.triggerEventHandlers(['update'], []);
+        },
+
+        /**
          * Runs through most elements and calls their update() method and update the conditions.
          * @param {JXG.GeometryElement} [drag] Element that caused the update.
          * @returns {JXG.Board} Reference to the board
@@ -6339,48 +6394,41 @@ JXG.extend(
             }
             this.inUpdate = true;
 
-            if (
-                this.attr.minimizereflow === 'all' &&
-                this.containerObj &&
-                this.renderer.type !== 'vml'
-            ) {
-                storeActiveEl = this.document.activeElement; // Store focus element
-                insert = this.renderer.removeToInsertLater(this.containerObj);
-            }
-
-            if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg') {
-                storeActiveEl = this.document.activeElement;
-                insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
-            }
-
-            this.prepareUpdate(drag).updateElements(drag).updateConditions();
-
-            this.renderer.suspendRedraw(this);
-            this.updateRenderer();
-            this.renderer.unsuspendRedraw();
-            this.triggerEventHandlers(['update'], []);
-
-            if (insert) {
-                insert();
-                storeActiveEl.focus(); // Restore focus element
-            }
-
-            // To resolve dependencies between boards
-            // for (var board in JXG.boards) {
-            len = this.dependentBoards.length;
-            for (i = 0; i < len; i++) {
-                b = this.dependentBoards[i];
-                if (Type.exists(b) && b !== this) {
-                    b.updateQuality = this.updateQuality;
-                    b.prepareUpdate().updateElements().updateConditions();
-                    b.renderer.suspendRedraw(this);
-                    b.updateRenderer();
-                    b.renderer.unsuspendRedraw();
-                    b.triggerEventHandlers(['update'], []);
+            try {
+                if (
+                    this.attr.minimizereflow === 'all' &&
+                    this.containerObj &&
+                    this.renderer.type !== 'vml'
+                ) {
+                    storeActiveEl = this.document.activeElement;
+                    insert = this.renderer.removeToInsertLater(this.containerObj);
+                } else if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg') {
+                    storeActiveEl = this.document.activeElement;
+                    insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
                 }
-            }
 
-            this.inUpdate = false;
+                try {
+                    this._updateBoard(this, drag);
+                } finally {
+                    if (insert) {
+                        insert();
+                        if (storeActiveEl) {
+                            storeActiveEl.focus();
+                        }
+                    }
+                }
+
+                len = this.dependentBoards.length;
+                for (i = 0; i < len; i++) {
+                    b = this.dependentBoards[i];
+                    if (Type.exists(b) && b !== this) {
+                        b.updateQuality = this.updateQuality;
+                        b._updateBoard(this);
+                    }
+                }
+            } finally {
+                this.inUpdate = false;
+            }
             return this;
         },
 
@@ -6390,9 +6438,14 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         fullUpdate: function () {
+            var wasFullUpdate = this.needsFullUpdate;
+
             this.needsFullUpdate = true;
-            this.update();
-            this.needsFullUpdate = false;
+            try {
+                this.update();
+            } finally {
+                this.needsFullUpdate = wasFullUpdate;
+            }
             return this;
         },
 
