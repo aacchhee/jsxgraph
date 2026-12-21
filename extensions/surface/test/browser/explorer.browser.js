@@ -169,6 +169,28 @@ for (const [name, viewport] of [
     });
 }
 
+test('the near side follows horizontal drags and arrow keys', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    // The default camera looks toward the origin from the negative x, negative y quadrant.
+    const frontX = async () => (await screenOf(p, [-1, -1, 0]))[0];
+    const b = await p.locator('.sx-view').boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    for (const [dx, key] of [[30, 'ArrowRight'], [-30, 'ArrowLeft']]) {
+        const start = await frontX();
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + dx, y, { steps: 6 });
+        await p.mouse.up();
+        const dragged = await frontX();
+        assert.ok((dragged - start) * dx > 0, `drag ${dx}px moved the near point from ${start} to ${dragged}`);
+        await p.locator('.sx-view').press(key);
+        const keyed = await frontX();
+        assert.ok((keyed - dragged) * dx > 0, `${key} moved the near point from ${dragged} to ${keyed}`);
+    }
+    noErrors(p);
+});
+
 test('B8 keys and drag, then Reset', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
@@ -180,7 +202,7 @@ test('B8 keys and drag, then Reset', async (t) => {
     close(up.elevation, c0.elevation + 0.6, 1e-9, 'ArrowUp×6 raises the elevation by 0.6');
     await p.keyboard.press('ArrowLeft');
     const left = await cam();
-    close(left.azimuth, c0.azimuth - 0.12, 1e-9, '← lowers the azimuth');
+    close(left.azimuth, c0.azimuth + 0.12, 1e-9, '← raises the azimuth');
     await p.keyboard.press('+');
     close((await cam()).zoom, 1.1, 1e-12, '+ zooms');
     await p.keyboard.press('-');
@@ -188,7 +210,7 @@ test('B8 keys and drag, then Reset', async (t) => {
     // PageUp/PageDown are swallowed (no View3D preset views).
     await p.keyboard.press('PageUp');
     close((await cam()).azimuth, left.azimuth, 1e-12, 'PageUp changes nothing');
-    // Drag +100 px: azimuth +1.2 (dx·0.012), elevation unchanged.
+    // Drag +100 px: azimuth −1.2 (−dx·0.012), elevation unchanged.
     const box = await p.locator('.sx-view').boundingBox(),
         x = box.x + box.width / 2,
         y = box.y + box.height / 2;
@@ -198,7 +220,7 @@ test('B8 keys and drag, then Reset', async (t) => {
     await p.mouse.up();
     await settle(p);
     const dragged = await cam();
-    close(dragged.azimuth, left.azimuth + 1.2, 1e-9, 'drag +100 px');
+    close(dragged.azimuth, left.azimuth - 1.2, 1e-9, 'drag +100 px');
     close(dragged.elevation, up.elevation, 1e-12, 'horizontal drag keeps the elevation');
     assert.equal((await inspect(p)).mode, 'webgl2');
     assert.equal(await p.evaluate(() => fig.view3d.glLayer(false).pickScale), 1, 'pick scale restored after the drag');
@@ -616,7 +638,7 @@ test('A11Y-11: swipe vertically to scroll, horizontally to drag, pinch to zoom t
             assert.ok((await state()).answer.point[1] > tapped.point[1], 'P itself still drags vertically');
             assert.equal(await p.evaluate(() => scrollY), beforeDrag);
         } else {
-            assert.notEqual(dragged.camera.azimuth, initial.camera.azimuth);
+            assert.ok(dragged.camera.azimuth < initial.camera.azimuth, 'a rightward swipe reduces azimuth');
             assert.deepEqual(dragged.answer, initial.answer, 'orbit does not pick');
         }
         const beforePinch = await state();

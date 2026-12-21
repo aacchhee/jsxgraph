@@ -137,7 +137,7 @@ test('every object type is created, tagged and drawn; DOM, keys and destroy', as
     await p.focus('#scene .sx-view');
     await p.keyboard.press('ArrowLeft');
     const az = (await inspect(p)).camera.azimuth;
-    assert.ok(Math.abs(az - (i.camera.azimuth - 0.12)) < 1e-9, az);
+    assert.ok(Math.abs(az - (i.camera.azimuth + 0.12)) < 1e-9, az);
     const after = await p.evaluate(() => {
         scene.destroy();
         return { boards: Object.keys(JXG.boards).length, live: JXG.GL3D.GLBudget.live(), html: document.querySelector('#scene').innerHTML };
@@ -145,6 +145,39 @@ test('every object type is created, tagged and drawn; DOM, keys and destroy', as
     assert.deepEqual(after, { boards: 0, live: 0, html: '' });
     noErrors(p);
 });
+
+for (const [trackball, bank] of [[false, 0], [true, 0], [true, 2.1], [true, -Math.PI + 0.05]]) {
+    test(`scene keys and pointer move the near point together (trackball ${trackball}, bank ${bank})`, async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await open(t, { ...SPEC, camera: { trackball } });
+        const view = p.locator('#scene .sx-view');
+        if (bank) {
+            await p.evaluate((bank) => scene.setCamera({ bank }), bank);
+            await settle(p);
+        }
+        // Fixed point A is on the near side of the bowl at the initial orientation.
+        const frontX = async () => (await p.locator('#scene [data-sx="A"]').boundingBox()).x;
+        const start = await frontX();
+        await view.press('ArrowRight');
+        await settle(p);
+        const keyed = await frontX();
+        assert.ok(keyed > start, `ArrowRight moved A from ${start} to ${keyed}`);
+        await view.press('ArrowLeft');
+        await settle(p);
+        assert.ok(Math.abs((await frontX()) - start) < 0.5, 'ArrowLeft brings A back');
+        assert.ok(Math.abs((await inspect(p)).camera.bank - bank) < 1e-9, 'keys preserve bank');
+        const b = await view.boundingBox();
+        const x = b.x + b.width / 2, y = b.y + b.height / 2;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + 30, y, { steps: 6 });
+        await p.mouse.up();
+        await settle(p);
+        const dragged = await frontX();
+        assert.ok(dragged > start, `right drag moved A from ${start} to ${dragged}`);
+        noErrors(p);
+    });
+}
 
 test('the resolution control changes the vertex count', async (t) => {
     if (skipUnlessPlaywright(t)) return;

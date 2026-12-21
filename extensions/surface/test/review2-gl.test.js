@@ -127,7 +127,7 @@ test('GLRT-4: orbitKeys mounted after a second core still rotates with the insta
         keydown({ key: 'ArrowLeft', target: el, preventDefault: () => (prevented = true) });
         assert.equal(prevented, true);
         assert.equal(calls.length, 1);
-        const a = toViewAngles({ azimuth: -0.67, elevation: 0.52 });
+        const a = toViewAngles({ azimuth: -0.43, elevation: 0.52 });
         assert.ok(Math.abs(calls[0][0] - a.az) < 1e-12 && Math.abs(calls[0][1] - a.el) < 1e-12);
     } finally {
         globalThis.JXG = saved;
