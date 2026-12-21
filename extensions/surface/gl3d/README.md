@@ -162,6 +162,9 @@ the driver's unit, so surfaces separated by about one depth step may still diffe
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
 navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
 View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
+With `navigation: 'own'`, the default view leaves PageUp and PageDown to the page.
+Pass `attributes.values` with the desired presets to opt into the core shortcuts.
+For the original 1.14.4 keyboard handler, explicitly enabling native axis keys also retains the native presets.
 
 ## GLLayer
 

@@ -121,6 +121,30 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
+        const press = (key) => {
+            const event = new frame.contentWindow.KeyboardEvent("keydown", {
+                key: key,
+                bubbles: true,
+                cancelable: true
+            });
+            board.containerObj.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        view = gl3d.createSurfaceView(board, { navigation: "own" });
+        const original = [view.angles.az, view.angles.el];
+        expect(press("PageUp")).toBe(false);
+        expect([view.angles.az, view.angles.el]).toEqual(original);
+        expect(press("PageDown")).toBe(false);
+        const other = gl3d.createSurfaceView(board, {
+            navigation: "own",
+            attributes: { values: [[1.25, 0.7, 1]] }
+        });
+        expect(press("PageUp")).toBe(true);
+        expect(other.angles.az).toBeCloseTo(1.25, 8);
+        expect([view.angles.az, view.angles.el]).toEqual(original);
+    });
+
     it("projects an ordinary SVG View3D just like the unextended core", function () {
         function draw(target) {
             const r = [-1, 1],

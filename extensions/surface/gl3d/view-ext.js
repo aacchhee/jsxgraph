@@ -3,8 +3,8 @@
 // helpers. Owner WP3.
 //
 // Nothing here runs at import time: install(JXG) in index.js calls installViewExtensions and
-// defineElement. Only public View3D fields are read (matrix3D, matrix3DRotShift, bbox3D,
-// projectionType, viewPortTransform, matrix3DRot), and every prototype change is either a
+// defineElement. Projection uses public View3D fields. The legacy keyboard workaround
+// is scoped to a new view in createSurfaceView. Every prototype change is either a
 // `??=` addition or a wrapper with a marker, so a second install changes nothing.
 import { GLLayer } from './layer.js';
 import { viewState, glMatrix, toScreen } from './projection.js';
@@ -709,6 +709,17 @@ export function createSurfaceView(board, opts = {}) {
         ...(opts.attributes || {})
     };
     const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
+    if (own && !Object.keys(opts.attributes || {}).some((k) => k.toLowerCase() === 'values')) {
+        // A core with the named View3D handler supports an empty preset list.
+        // 1.14.4 unconditionally consumes PageUp/Down and throws on an empty
+        // list. Detach only this new view's anonymous handler in that case.
+        // Never suppress the event for other views or page controls.
+        if (view.keyDownHandler) view.setAttribute({ values: [] });
+        else if (view.x_internalkeydown?.length === 1 &&
+            !['az', 'el', 'bank'].some((a) => view.evalVisProp(a + '.keyboard.enabled'))) {
+            board.containerObj.removeEventListener('keydown', view.x_internalkeydown[0]);
+        }
+    }
     view.__gl3dIsotropic = { S, cx: 0, cy: 0 };
     const a = toViewAngles(opts.camera || {});
     view.setView(a.az, a.el);
