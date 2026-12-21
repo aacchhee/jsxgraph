@@ -66,46 +66,98 @@ export function fromGrid(grid) {
     };
 }
 
+// Only the graph sampler guarantees a regular XY lattice. A pre-sampled
+// grid can have the same dimensions and index count with different topology.
+const sampledGraphs = new WeakSet();
+
+// Match the sampler's triangles in order, allowing omissions only. Keep both
+// edges of every affected cell on each axis. Those cells then remain 1×1 in
+// source coordinates, with their original diagonal and half-cell coverage.
+function preserveHoles({ nu, nv, indices }, cols, rows, remaining) {
+    const w = nu + 1, holes = new Map();
+    let t = 0;
+    for (let j = 0; j < nv; j++) {
+        for (let i = 0; i < nu; i++) {
+            const p = j * w + i;
+            let mask = 0;
+            if (indices[t] === p && indices[t + 1] === p + 1 && indices[t + 2] === p + w) t += 3;
+            else mask = 1;
+            if (indices[t] === p + 1 && indices[t + 1] === p + w + 1 && indices[t + 2] === p + w) t += 3;
+            else mask |= 2;
+            if (mask) {
+                remaining -= mask === 3 ? 2 : 1;
+                if (remaining < 0) return null;
+                holes.set(p, mask);
+                cols.add(i).add(i + 1);
+                rows.add(j).add(j + 1);
+            }
+        }
+    }
+    return t === indices.length ? holes : null;
+}
+
 // An orbit changes only the projection. Reuse a subset of the same samples in
 // both passes without re-evaluating the function, changing its colour range or
-// invalidating the full mesh. Never bridge missing triangles.
+// invalidating the full mesh. Each reduced vertex keeps its original number
+// in sourceIndices so per-vertex colours can use exactly the same samples.
 const previews = new WeakMap();
 export function motionMesh(mesh) {
+    if (previews.has(mesh)) return previews.get(mesh);
     // Narrow parametric fans can already fit the triangle budget even with
     // many samples around the rim. Keep all corners of these small meshes.
     if (mesh.kind === 'parametric' && mesh.nu * mesh.nv <= 32 * 32) return mesh;
-    // A flipped seam must select mirrored samples on opposite edges. Rounding
-    // at half steps breaks that symmetry. An odd denominator avoids all ties.
-    const count = (n) => (mesh.kind === 'parametric' && n > 32 && n % 32 ? 31 : Math.min(n, 32)),
-        nu = count(mesh.nu),
-        nv = count(mesh.nv);
-    if ((nu === mesh.nu && nv === mesh.nv) || mesh.indices.length !== 6 * mesh.nu * mesh.nv) return mesh;
-    if (previews.has(mesh)) return previews.get(mesh);
+    if (mesh.nu <= 32 && mesh.nv <= 32) return mesh;
+    const missing = 2 * mesh.nu * mesh.nv - mesh.indices.length / 3;
+    // Each omitted triangle adds at most two cuts per axis. Bound the preview
+    // at 64×64 and leave extended discontinuities on their original mesh.
+    if (missing && (!sampledGraphs.has(mesh) || missing > 16 || missing < 0)) return mesh;
+    const axis = (n) => {
+        // A flipped seam needs mirrored samples. An odd denominator avoids
+        // asymmetric rounding when a step lands halfway between two samples.
+        const count = mesh.kind === 'parametric' && n > 32 && n % 32 ? 31 : Math.min(n, 32);
+        return new Set(Array.from({ length: count + 1 }, (_, i) => Math.round((i * n) / count)));
+    };
+    // A supplied grid may have all its triangles but a different winding
+    // or diagonal. Rebuilding such a grid would change the visible face.
+    const cols = axis(mesh.nu), rows = axis(mesh.nv),
+        check = missing || (mesh.kind === 'graph' && !sampledGraphs.has(mesh)),
+        holes = check ? preserveHoles(mesh, cols, rows, missing) : null;
+    if (check && !holes) return mesh;
+    const x = [...cols].sort((a, b) => a - b), y = [...rows].sort((a, b) => a - b),
+        nu = x.length - 1, nv = y.length - 1;
+    if (nu === mesh.nu && nv === mesh.nv) return mesh;
     const w = nu + 1,
         n = w * (nv + 1),
         positions = new Float32Array(3 * n),
         params = new Float32Array(2 * n),
-        indices = new Uint16Array(6 * nu * nv);
+        sourceIndices = new Uint16Array(n),
+        indices = new Uint16Array(6 * nu * nv - 3 * missing);
     let t = 0;
     for (let j = 0; j <= nv; j++) {
-        const row = Math.round((j * mesh.nv) / nv) * (mesh.nu + 1);
+        const row = y[j] * (mesh.nu + 1);
         for (let i = 0; i <= nu; i++) {
-            const p = row + Math.round((i * mesh.nu) / nu),
+            const p = row + x[i],
                 k = j * w + i;
+            sourceIndices[k] = p;
             for (let c = 0; c < 3; c++) positions[3 * k + c] = mesh.positions[3 * p + c];
             params[2 * k] = mesh.params[2 * p];
             params[2 * k + 1] = mesh.params[2 * p + 1];
             if (i < nu && j < nv) {
-                indices[t++] = k;
-                indices[t++] = k + 1;
-                indices[t++] = k + w;
-                indices[t++] = k + 1;
-                indices[t++] = k + w + 1;
-                indices[t++] = k + w;
+                const mask = holes?.get(p) || 0;
+                if (!(mask & 1)) {
+                    indices[t++] = k;
+                    indices[t++] = k + 1;
+                    indices[t++] = k + w;
+                }
+                if (!(mask & 2)) {
+                    indices[t++] = k + 1;
+                    indices[t++] = k + w + 1;
+                    indices[t++] = k + w;
+                }
             }
         }
     }
-    const preview = { ...mesh, nu, nv, positions, params, indices };
+    const preview = { ...mesh, nu, nv, positions, params, indices, sourceIndices };
     previews.set(mesh, preview);
     return preview;
 }
@@ -217,8 +269,10 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
  */
 export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true } = {}) {
     const a = steps(nu, 96),
-        b = steps(nv, a);
-    return sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph');
+        b = steps(nv, a),
+        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph');
+    if (mesh.indices.length < 6 * a * b) sampledGraphs.add(mesh);
+    return mesh;
 }
 
 /**

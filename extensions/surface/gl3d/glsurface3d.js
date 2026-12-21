@@ -551,7 +551,10 @@ export function registerGLSurface(JXG) {
             // The drag can end without changing the camera. Keep the density in the cache key.
             if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
             const params = { range: this.paramRange(), wrap: this.uvWrap() },
-                mesh = this.drawable.mesh(),
+                displayed = this.drawable.mesh(),
+                // Sparse previews have irregular cuts at holes. The SVG fallback
+                // samples at uniform intervals, so keep its original density there.
+                mesh = displayed.indices.length < 6 * displayed.nu * displayed.nv ? this.mesh() : displayed,
                 old = this._wf,
                 samples = old && old.mesh === mesh && old.sig === this._sig && old.n === n
                     ? old.samples
@@ -661,9 +664,11 @@ export function registerGLSurface(JXG) {
         }
     });
 
+    // Each full style belongs to one mesh and is replaced when the callback changes.
+    const previewStyles = new WeakMap();
+
     function drawableOf(el) {
-        // A custom colour array is indexed by the original vertex number.
-        const preview = () => el.layer?.motion && typeof el.visProp.colormap !== 'function';
+        const preview = () => el.layer?.motion;
         return {
             id: 0,
             element: el,
@@ -693,7 +698,21 @@ export function registerGLSurface(JXG) {
                 el._checkDataKey();
                 return el.dataBounds();
             },
-            style: () => el.style(),
+            style() {
+                const style = el.style();
+                if (!preview() || !style.colors) return style;
+                if (previewStyles.has(style)) return previewStyles.get(style);
+                const { sourceIndices } = this.mesh();
+                if (!sourceIndices) return style;
+                const colors = new Float32Array(3 * sourceIndices.length);
+                for (let k = 0; k < sourceIndices.length; k++) {
+                    const p = sourceIndices[k];
+                    for (let c = 0; c < 3; c++) colors[3 * k + c] = style.colors[3 * p + c];
+                }
+                const reduced = { ...style, colors };
+                previewStyles.set(style, reduced);
+                return reduced;
+            },
             paramRange: () => el.paramRange(),
             surfacePoint: (u, v) => el.F(u, v)
         };
