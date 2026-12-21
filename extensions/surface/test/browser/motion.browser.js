@@ -152,7 +152,7 @@ test('a busy GL queue never blocks release and the next pose resumes GPU picking
     assert.deepEqual(p.errors, []);
 });
 
-test('changing the colour map during motion invalidates the matching mesh and depth together', async (t) => {
+test('motion keeps callback colours aligned with the preview and invalidates depth when the mesh changes', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, server.url + '/extensions/surface/scene.html');
     t.after(() => p.context().close());
@@ -161,15 +161,28 @@ test('changing the colour map during motion invalidates the matching mesh and de
         const layer = current.handle.view._glLayer;
         const surface = layer.drawables.find((d) => d.kind === 'surface');
         layer.setMotion(true);
-        return ['ramp', (x, y, z, u, v) => [255 * v, 0, 0], 'ramp'].map((colorMap) => {
-            surface.element.setAttribute({ colorMap });
-            return { count: layer.renderer.upload(surface).count, mesh: surface.mesh().indices.length, key: layer.depth().key };
+        const callback = (x, y, z, u, v) => [255 * v, 0, 0];
+        return [{ colorMap: 'ramp' }, { colorMap: callback }, { colorMap: 'ramp' }, { resolution: 16 }].map((attrs) => {
+            surface.element.setAttribute(attrs);
+            const mesh = surface.mesh(), colors = surface.style().colors, full = surface.element.style().colors;
+            return {
+                count: layer.renderer.upload(surface).count, mesh: mesh.indices.length, key: layer.depth().key,
+                full: surface.element.mesh().indices.length,
+                aligned: colors && !!mesh.sourceIndices && colors.length === mesh.positions.length &&
+                    colors.every((c, i) => c === full[3 * mesh.sourceIndices[Math.floor(i / 3)] + i % 3])
+            };
         });
     });
     for (const f of frames) assert.equal(f.count, f.mesh);
-    assert.ok(frames[1].mesh > frames[0].mesh);
-    assert.equal(frames[2].mesh, frames[0].mesh);
-    for (const i of [0, 2]) assert.notEqual(frames[1].key, frames[i].key);
+    assert.ok(frames[1].mesh < frames[1].full);
+    assert.equal(frames[1].aligned, true);
+    for (const i of [0, 2]) {
+        assert.equal(frames[i].aligned, null);
+        assert.equal(frames[i].mesh, frames[1].mesh);
+        assert.equal(frames[i].key, frames[1].key);
+    }
+    assert.equal(frames[3].mesh, 6 * 16 * 16);
+    assert.notEqual(frames[3].key, frames[2].key);
     assert.deepEqual(p.errors, []);
 });
 
