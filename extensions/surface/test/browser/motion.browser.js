@@ -23,6 +23,14 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         t.after(() => p.context().close());
         if (!explorer) await p.selectOption('#preset', 'wave');
         await p.waitForFunction((exp) => (exp ? figure : current.handle).inspect().mode === 'webgl2', explorer);
+        // A loaded renderer can take longer than the 150 ms idle timeout between
+        // two real animation frames. Keep pointer moves one browser frame apart.
+        // Playback and the separate interaction benchmark still run in real time.
+        if (interaction !== 'play') {
+            await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+            await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+            await p.exposeFunction('advanceDrag', (ms) => p.clock.runFor(ms));
+        }
         const result = await p.evaluate(async (action) => {
             const h = action === 'orbit' ? figure : current.handle,
                 layer = (h.view3d || h.view)._glLayer,
@@ -31,7 +39,7 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
                 read = gl.readPixels.bind(gl),
                 el = layer.board.containerObj,
                 rect = el.getBoundingClientRect(),
-                next = () => new Promise(requestAnimationFrame);
+                next = action === 'play' ? () => new Promise(requestAnimationFrame) : () => window.advanceDrag(16);
             let reads = 0;
             gl.readPixels = (...args) => {
                 reads++;
@@ -61,7 +69,25 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
             if (play) h.pause();
             else send('pointerup', 100);
             await next();
-            return { before, frames, stalled, after: surface.mesh().indices.length, source: layer.depth().source };
+            const after = surface.mesh().indices.length, source = layer.depth().source;
+            const idle = [];
+            if (action === 'trackball') {
+                // A second gesture stays down. Check the exact transition, then
+                // resume moving and require fresh preview depth again.
+                send('pointerdown', 100);
+                reads = 0;
+                send('pointermove', 112);
+                await window.advanceDrag(149);
+                idle.push([layer.motion, layer.depth().source, reads]);
+                await window.advanceDrag(1);
+                idle.push([layer.motion, layer.depth().source, surface.mesh().indices.length]);
+                reads = 0;
+                send('pointermove', 124);
+                await next();
+                idle.push([layer.motion, layer.depth().source, reads]);
+                send('pointerup', 124);
+            }
+            return { before, frames, stalled, after, source, idle };
         }, interaction);
         assert.equal(result.stalled, 0, 'no synchronous readPixels during motion');
         assert.equal(new Set(result.frames.map((f) => f[1])).size, 3, 'fresh camera or data for every frame');
@@ -72,6 +98,9 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         assert.equal(result.source, 'gpu');
         assert.ok(result.before > 6 * 32 * 32);
         assert.equal(result.after, result.before);
+        if (interaction === 'trackball') {
+            assert.deepEqual(result.idle, [[true, 'cpu', 0], [false, 'gpu', result.before], [true, 'cpu', 0]]);
+        }
         assert.deepEqual(p.errors, []);
     });
 }
