@@ -720,6 +720,7 @@ export function createSurfaceView(board, opts = {}) {
     const attrs = {
         projection: opts.projection || 'parallel',
         boxAspect: aspect,
+        ...(opts.webglLayer === undefined ? {} : { webglLayer: opts.webglLayer }),
         axesPosition: 'none',
         xPlaneRear: plane,
         yPlaneRear: plane,

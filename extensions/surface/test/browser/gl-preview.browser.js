@@ -62,3 +62,30 @@ test('native drags in the standalone example avoid synchronous reads and restore
     assert.deepEqual(await state(), idle);
     assert.deepEqual(p.errors, []);
 });
+
+test('the near side of the saddle follows a right drag even after a long vertical drag', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    await p.waitForFunction(() => view.glLayer().mode === 'webgl2');
+    const b = await p.locator('#board').boundingBox();
+    const drag = async (dx, dy) => {
+        const x = b.x + b.width * 0.42, y = b.y + b.height * 0.4;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + dx, y + dy, { steps: 4 });
+        await p.mouse.up();
+    };
+    for (const dy of [0, b.height * 0.28]) {
+        if (dy) await drag(0, dy);
+        const point = await p.evaluate(() => view.matrix3DRot[3].slice(1).map((v) => v / 2));
+        const screenX = () => p.evaluate((xyz) => board.unitX * view.project3DTo2D(xyz)[1], point);
+        const before = await screenX();
+        await drag(28, 0);
+        assert.ok(await screenX() > before, 'near point moves right after vertical drag of ' + dy);
+    }
+    assert.deepEqual(p.errors, []);
+});

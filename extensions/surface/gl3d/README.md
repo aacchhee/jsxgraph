@@ -180,7 +180,30 @@ unless you supply `attributes.values: []`.
 
 ## GLLayer
 
-One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
+On an SVG board, each WebGL view uses one `<foreignObject>` containing its canvas.
+Set `webglLayer` on `board.create('view3d', parents, attributes)` or on
+`JXG.GL3D.createSurfaceView`. The [moving saddle](../gl3d.html) puts a disk on layer 0,
+the surface on layer 1 and a draggable point above it, all on the same board.
+
+```js
+const view = JXG.GL3D.createSurfaceView(board, {webglLayer: 1});
+// Move this view's entire GL drawing without rebuilding its surfaces.
+view.setAttribute({webglLayer: 4});
+```
+
+The default is 0. A number or function returning a number selects the group on each
+board update. The layer number rounds down and stays within the available SVG groups.
+Views paint in the order they entered a group, followed by the group's SVG elements.
+Use a lower layer number to place an object behind the surface. The canvas passes
+pointer events through to the board. CPU wireframes keep their own SVG layer.
+Non-SVG boards have no SVG groups.
+
+WebKit composites a hardware-accelerated canvas over later SVG siblings. On that
+engine, a second canvas in the same host displays a copy of the current frame.
+WebGL still renders the geometry and supplies depth for picking. This copy costs
+one 2D draw per rendered frame. Chromium and Firefox display the GL canvas directly.
+
+Modes include `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
 `released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
 `board.triggerEventHandlers`. A view requests a context within 200 CSS px of the viewport. By default,
 `JXG.GL3D.GLBudget.max` allows six contexts per runtime. When full, the least recently visible offscreen
@@ -190,7 +213,13 @@ until restored or released. Offscreen views give up their contexts after `GLBudg
 An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
 run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
 
-SVG export (`dumpToDataURI`) and print include the surface. `webgl1` uses `OES_standard_derivatives` when
+SVG export (`dumpToDataURI`), canvas export, screenshots and print keep the selected order.
+The exporter temporarily replaces each canvas host with a fresh PNG in the same group.
+Printing shows a snapshot while the live drawing is hidden. When embedding an exported
+SVG in HTML, set `img.src`, await `img.decode()`, then append the image. WebKit can
+otherwise omit nested PNGs until the next repaint. Standalone SVG files open directly.
+
+`webgl1` uses `OES_standard_derivatives` when
 available, and uploads indices
 as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
 `OES_element_index_uint`. A layer destroys itself when its board is freed (`JXG.JSXGraph.freeBoard` deletes
