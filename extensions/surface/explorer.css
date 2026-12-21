@@ -121,6 +121,16 @@
     color: #345269;
     letter-spacing: 0.03em;
 }
+.sx-interpreted {
+    /* Long formulas scroll here. Leave room for ink outside the math box. */
+    overflow-x: auto;
+    padding-block: 5px 8px;
+}
+.sx-interpreted math {
+    font-size: 18px;
+    math-style: normal;
+    letter-spacing: normal;
+}
 .sx-error {
     color: #ad233a;
 }

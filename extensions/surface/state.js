@@ -200,7 +200,7 @@ export function formulaParameters(opts, source, declared = []) {
 export function applyFormula(state, opts, source, { parameters = null, resolution } = {}) {
     let parsed, grid, g = null;
     try {
-        parsed = M.parse(source, parameters ? { parameters } : undefined);
+        parsed = M.parseFormula(source, { parameters }, opts.editable);
         grid = M.sample(parsed.f, opts.domain, resolution ?? opts.resolution ?? 96);
         if (opts.constraint) {
             try {
@@ -231,7 +231,7 @@ export function applyFormula(state, opts, source, { parameters = null, resolutio
     if (lostPoint) next.point = null;
     next.error = { kind: '', text: lostPoint ? POINT_ERROR : '' };
     next = refreshConstraint(next, opts);
-    return { state: next, ok: true, parsedText: parsed.text, lostPoint, notify: lostPoint };
+    return { state: next, ok: true, parsedText: parsed.text, parsedTree: parsed.tree, lostPoint, notify: lostPoint };
 }
 
 /**

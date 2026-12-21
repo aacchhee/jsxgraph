@@ -138,6 +138,17 @@ test('descriptions are non-empty and templates use declared placeholders', () =>
     }
 });
 
+test('print and screen-reader descriptions use plain language for powers and subscripts', () => {
+    const raw = [];
+    for (const [name, scene] of Object.entries(scenes)) {
+        const entries = { [scene.lang]: scene, ...scene.i18n };
+        for (const [lang, entry] of Object.entries(entries)) {
+            if (/\w\^|f_[xy]{1,2}|\\(?:frac|sqrt)/.test(entry.description)) raw.push(name + '/' + lang);
+        }
+    }
+    assert.deepEqual(raw, []);
+});
+
 test('titles belong to the time scenes', () => {
     for (const name of timeScenes) assert.equal(scenes[name].titles.length, 2, name);
     for (const name of sceneNames) assert.equal(scenes[name].titles, undefined, name);

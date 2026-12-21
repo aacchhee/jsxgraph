@@ -31,7 +31,7 @@ function listed(variables) {
 const printed = (name) => GREEK[name] ?? name;
 
 // The parser behind parse() and freeParameters(): `parameters` maps names to live getters.
-function compile(source, variables, parameters) {
+function compile(source, variables, parameters, forDisplay = false) {
     if (
         !Array.isArray(variables) ||
         variables.length > 3 ||
@@ -77,6 +77,7 @@ function compile(source, variables, parameters) {
     function expression(min = 0) {
         const t = tokens[i++];
         let f,
+            tree,
             text = t,
             strength = 5;
         const wrap = (a, level) => (a.strength < level ? '(' + a.text + ')' : a.text);
@@ -87,11 +88,13 @@ function compile(source, variables, parameters) {
             f = a.f;
             text = a.text;
             strength = a.strength;
+            tree = a.tree;
         } else if (t === '-' || t === '+') {
             const a = expression(3);
             f = (x, y, z) => (t === '-' ? -a.f(x, y, z) : a.f(x, y, z));
             text = t + wrap(a, 3);
             strength = 3;
+            if (forDisplay) tree = { token: t, strength, left: a.tree };
         } else if (variables.includes(t)) {
             f = argument[variables.indexOf(t)];
             text = printed(t);
@@ -112,7 +115,9 @@ function compile(source, variables, parameters) {
             close();
             f = (x, y, z) => fn(a.f(x, y, z));
             text = t + '(' + a.text + ')';
+            if (forDisplay) tree = { token: t, strength, left: a.tree };
         } else throw unknown(t);
+        if (forDisplay && !tree) tree = { token: text, strength };
         while (i < tokens.length && tokens[i] !== ')') {
             const next = tokens[i],
                 implicit = !Object.hasOwn(ops, next);
@@ -128,12 +133,15 @@ function compile(source, variables, parameters) {
                 (op === '*' ? '·' : op) +
                 wrap(b, prec + (op === '-' || op === '/' ? 1 : 0));
             strength = prec;
+            if (forDisplay) tree = { token: op, strength, left: tree, right: b.tree };
         }
-        return { f, text, strength };
+        return { f, text, strength, tree };
     }
     const result = expression();
     if (i !== tokens.length) throw Error('Unexpected closing parenthesis.');
-    return { ...result, uses: [...uses].sort() };
+    const parsed = { f: result.f, text: result.text, strength: result.strength, uses: [...uses].sort() };
+    if (forDisplay) parsed.tree = result.tree;
+    return parsed;
 }
 
 /**
@@ -144,7 +152,13 @@ function compile(source, variables, parameters) {
  *   order. parameters: live getters named with PARAM_NAMES letters (at most 6, none a variable).
  * @returns {{f: Function, text: string, strength: number, uses: string[]}}
  */
-function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
+function parse(source, options = {}) {
+    return parseFormula(source, options, false);
+}
+
+// Only the explorer needs the expression tree. Keep it out of SurfaceMath.parse
+// and build it alongside the numerical closure so the two interpretations agree.
+export function parseFormula(source, { variables = ['x', 'y'], parameters = null } = {}, forDisplay = true) {
     if (parameters !== null && parameters !== undefined) {
         const keys = typeof parameters === 'object' && !Array.isArray(parameters) ? Object.keys(parameters) : null;
         if (
@@ -156,7 +170,7 @@ function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
             throw Error('Use at most 6 parameters named with the letters a–d, f–q, s or w.');
         if (!keys.length) parameters = null;
     } else parameters = null;
-    return compile(source, variables, parameters);
+    return compile(source, variables, parameters, forDisplay);
 }
 
 function unit(angle) {

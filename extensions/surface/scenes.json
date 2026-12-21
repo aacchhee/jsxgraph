@@ -283,10 +283,10 @@
       "module": "surface",
       "lang": "en",
       "attrs": [],
-      "description": "The surface z = 1.5 e^(−(x² + y²)/2) with a point P on it. The gradient ∇f at P is drawn on the floor and points uphill. The normal vector n stands perpendicular to the surface at P. In the corner, a = (1, 0.5, 0), b = (0.2, 1, 0.4) and a × b = (0.2, −0.4, 0.9) start at the same point. Arrows or parts of arrows behind the surface are faded. Drag P and turn the view.",
+      "description": "P lies on a bell-shaped hill. At horizontal distance r from the centre, the height is 1.5 divided by e raised to the power r²/2. The gradient ∇f at P is drawn on the floor and points uphill. The normal vector n stands perpendicular to the surface at P. In the corner, a = (1, 0.5, 0), b = (0.2, 1, 0.4) and a × b = (0.2, −0.4, 0.9) start at the same point. Arrows or parts of arrows behind the surface are faded. Drag P and turn the view.",
       "i18n": {
         "nb": {
-          "description": "Flaten z = 1,5 e^(−(x² + y²)/2) med et punkt P på. Gradienten ∇f i P er tegnet på gulvet og peker oppover bakken. Normalvektoren n står vinkelrett på flaten i P. I hjørnet starter a = (1; 0,5; 0), b = (0,2; 1; 0,4) og a × b = (0,2; −0,4; 0,9) i samme punkt. Piler eller deler av piler som ligger bak flaten, er tonet ned. Dra P og drei figuren."
+          "description": "P ligger på en klokkeformet ås. I vannrett avstand r fra sentrum er høyden 1,5 delt på e opphøyd i r²/2. Gradienten ∇f i P er tegnet på gulvet og peker oppover bakken. Normalvektoren n står vinkelrett på flaten i P. I hjørnet starter a = (1; 0,5; 0), b = (0,2; 1; 0,4) og a × b = (0,2; −0,4; 0,9) i samme punkt. Piler eller deler av piler som ligger bak flaten, er tonet ned. Dra P og drei figuren."
         }
       }
     },
@@ -342,10 +342,10 @@
       "module": "surface",
       "lang": "en",
       "attrs": [],
-      "description": "The surface z = x³ − 3x − y³ + 3y has four critical points, where ∇f = 0. The second-derivative test with D = f_xx f_yy − f_xy² classifies them: a maximum at (−1, 1), a minimum at (1, −1) and saddle points at (−1, −1) and (1, 1). They are marked on the map and on the surface. Try the other examples: for x⁴ + y⁴ and the monkey saddle the test is inconclusive (D = 0).",
+      "description": "The surface z = x³ − 3x − y³ + 3y has four critical points, where ∇f = 0. The map and surface mark a local maximum at (−1, 1), a local minimum at (1, −1) and saddle points at (−1, −1) and (1, 1). To calculate D, multiply the two pure second derivatives and subtract the square of the mixed derivative. For x⁴ + y⁴ and the monkey saddle, D is zero at the origin and the test is inconclusive.",
       "i18n": {
         "nb": {
-          "description": "Flaten z = x³ − 3x − y³ + 3y har fire kritiske punkter, der ∇f = 0. Andrederiverttesten med D = f_xx f_yy − f_xy² klassifiserer dem: et maksimum i (−1, 1), et minimum i (1, −1) og sadelpunkter i (−1, −1) og (1, 1). De er merket på kartet og på flaten. Prøv de andre eksemplene: for x⁴ + y⁴ og apesadelen gir testen ikke svar (D = 0)."
+          "description": "Flaten z = x³ − 3x − y³ + 3y har fire kritiske punkter, der ∇f = 0. Kartet og flaten viser et lokalt maksimum i (−1, 1), et lokalt minimum i (1, −1) og sadelpunkter i (−1, −1) og (1, 1). For å finne D ganger du de to rene andrederiverte og trekker fra kvadratet av den blandede andrederiverte. For x⁴ + y⁴ og apesadelen er D lik null i origo, og testen gir ikke svar."
         }
       }
     },
