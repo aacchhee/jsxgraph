@@ -4,6 +4,37 @@
 //   {id, type: 'point', at: [x, y, z] | {on: 'surfaceId', uv: [u, v]}, name: '', color}
 import { COLORS } from './common.js';
 
+function boundedUV(surface, uv) {
+    return surface.paramRange().map(([lo, hi], i) =>
+        uv ? Math.min(hi, Math.max(lo, uv[i])) : (lo + hi) / 2
+    );
+}
+
+// Older answers contain only XYZ. Start the core's local search near the saved
+// point in space, since the current glider may be on an entirely different sheet.
+function recoverUV(surface, p) {
+    if (surface.kind !== 'parametric') return p.slice(0, 2);
+    const { positions, params } = surface.mesh();
+    let nearest = -1, distance = Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+        const d = (positions[i] - p[0]) ** 2 + (positions[i + 1] - p[1]) ** 2 + (positions[i + 2] - p[2]) ** 2;
+        if (d < distance) {
+            nearest = i / 3;
+            distance = d;
+        }
+    }
+    if (nearest < 0) return null;
+    const uv = surface.paramRange().map(([lo, hi], i) => lo + (hi - lo) * params[2 * nearest + i]);
+    surface.projectCoords(p, uv);
+    return boundedUV(surface, uv);
+}
+
+function place(el, uv, xyz) {
+    // Point3D passes these parameters to projectCoords on the next board update.
+    el.position = uv.slice();
+    el.setPosition(xyz, true);
+}
+
 export default {
     type: 'point',
     provides: ['point'],
@@ -32,16 +63,11 @@ export default {
     bounds(o, add) {
         if (o.at) add(o.at);
     },
-    position(o, surface) {
-        if (!surface) return o.at;
-        const [[u0, u1], [v0, v1]] = surface.paramRange(),
-            uv = o.uv ?? [(u0 + u1) / 2, (v0 + v1) / 2];
-        return surface.F(uv[0], uv[1]);
-    },
     build(o, ctx) {
         const surface = o.on ? ctx.element(o.on) : null,
-            xyz = this.position(o, surface);
-        return ctx.view.create('point3d', surface ? [...xyz, surface] : xyz, {
+            uv = surface && boundedUV(surface, o.uv),
+            xyz = surface ? surface.F(...uv) : o.at;
+        const el = ctx.view.create('point3d', surface ? [...xyz, surface] : xyz, {
             name: o.name,
             withLabel: !!o.name,
             label: { display: 'internal', fontSize: 14, strokeColor: '#1d2733', offset: [8, 8] },
@@ -56,10 +82,17 @@ export default {
             layer: 9,
             occlusion: { hiddenFill: 'none', hiddenStroke: o.color, hiddenStrokeWidth: 1.5, tag: o.id }
         });
+        if (surface) place(el, uv, xyz);
+        return el;
     },
     update(el, o, ctx) {
-        // A fixed point moves to its new position; a glider keeps the position the user chose.
+        // The authored uv is an initial value. Keep the user's parameters as
+        // the surface changes, clamped to its new domain.
         if (!o.on) el.setPosition(o.at, true);
+        else {
+            const uv = boundedUV(el.slide, el.position);
+            place(el, uv, el.slide.F(...uv));
+        }
         return el;
     },
     inspect(el, o) {
@@ -69,9 +102,15 @@ export default {
         const c = el.coords;
         return [c[1] / c[0], c[2] / c[0], c[3] / c[0]];
     },
-    restore(el, o, p) {
-        if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite) || el.visProp.fixed) return false;
-        el.setPosition(p, true);
+    restore(el, o, p, savedUV) {
+        if (!el.slide || el.visProp.fixed || !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return false;
+        const uv = savedUV === undefined ? recoverUV(el.slide, p) : savedUV;
+        if (!Array.isArray(uv) || uv.length !== 2 || !uv.every(Number.isFinite)) return false;
+        if (boundedUV(el.slide, uv).some((value, i) => value !== uv[i])) return false;
+        // A local minimum, an off-surface XYZ or an inconsistent UV is not a restore.
+        const xyz = el.slide.F(...uv);
+        if (!xyz.every((value, i) => Math.abs(value - p[i]) <= 1e-6)) return false;
+        place(el, uv, xyz);
         return true;
     }
 };

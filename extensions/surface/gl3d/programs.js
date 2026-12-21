@@ -14,6 +14,7 @@
 //
 // Uniforms (all programs share the names):
 //   uMatrix mat4          world [x,y,z,1] → clip space (projection.glMatrix)
+//   uHalfViewport vec2    half the current target's dimensions in pixels
 //   uColorRange vec2      [lo, hi]: ramp parameter t = 4(z − lo)/(hi − lo)
 //   uRamp[5] vec3         the 5 ramp stops, 0..1
 //   uColor vec4           rgb 0..1; w = colour source: 0 ramp, 1 uniform rgb, 2 per-vertex aColor
@@ -30,14 +31,41 @@
 //   uId float             drawable id 1..254 (written as A = id/255 in mode 1)
 //
 // Readback formats (mode 1 and 2; decoded by depth.unpackGPU):
-//   mode 1: RGB = floor(gl_FragCoord.z · (2^24 − 1)) big-endian, A = id/255
+//   mode 1: RGB = floor(window depth · (2^24 − 1)) big-endian, A = id/255
 //   mode 2: RG = round(u · 65535) big-endian, BA = round(v · 65535) big-endian (u, v normalised params)
+
+// Interpolate signed distances, so a triangle on a clip face stays exactly
+// on it even under perspective division. Both passes use the same test.
+const VS_CLIP = `
+uniform vec3 uClip;
+varying vec2 vClip;
+varying vec2 vClipXY;
+vec2 jxgClipDistances(float z) {
+    return uClip.z > 0.5 ? vec2(z - uClip.x, uClip.y - z) : vec2(0.0);
+}
+`;
 
 // Shared fragment helpers: z clip and the two readback encodings.
 const FS_COMMON = `
-uniform vec3 uClip;
+varying vec2 vClip;
 uniform int uMode;
 uniform float uId;
+#ifdef JXG_DEPTH
+varying vec2 vClipXY;
+uniform vec2 uHalfViewport;
+// Vertex snapping perturbs the depth of a sloping triangle by a different
+// amount on each raster grid. Project the interpolated position back into
+// this viewport and move its depth to the pixel centre along the depth slope.
+float jxgDepth() {
+    vec2 pos = (vClipXY * gl_FragCoord.w + 1.0) * uHalfViewport;
+    vec2 slope = vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z));
+    float z = clamp(gl_FragCoord.z + dot(gl_FragCoord.xy - pos, slope), 0.0, 1.0);
+    JXG_DEPTH = z;
+    return z;
+}
+#else
+float jxgDepth() { return gl_FragCoord.z; }
+#endif
 vec3 jxgPackDepth(float z) {
     float d = floor(clamp(z, 0.0, 1.0) * 16777215.0);
     float r = floor(d / 65536.0);
@@ -50,41 +78,44 @@ vec2 jxgPack16(float x) {
     float h = floor(q / 256.0);
     return vec2(h, q - h * 256.0) / 255.0;
 }
-bool jxgClipped(float z) {
-    return uClip.z > 0.5 && (z < uClip.x || z > uClip.y);
+bool jxgClipped() {
+    return vClip.x < 0.0 || vClip.y < 0.0;
 }
-vec4 jxgReadback(vec2 param) {
-    if (uMode == 1) return vec4(jxgPackDepth(gl_FragCoord.z), uId / 255.0);
+vec4 jxgReadback(vec2 param, float z) {
+    if (uMode == 1) return vec4(jxgPackDepth(z), uId / 255.0);
     return vec4(jxgPack16(param.x), jxgPack16(param.y));
 }
 `;
 
 const SURFACE_VS = `
+${VS_CLIP}
 attribute vec3 aPosition;
 attribute vec2 aParam;
 attribute vec3 aNormal;
 attribute vec3 aColor;
 uniform mat4 uMatrix;
 uniform vec3 uDisplay;
-varying vec3 vWorld;
+varying float vZ;
 varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
 varying vec3 vColor;
 void main() {
-    vWorld = aPosition;
+    vZ = aPosition.z;
+    vClip = jxgClipDistances(aPosition.z);
     vDisplay = aPosition * uDisplay;
     vParam = aParam;
     // Normals transform with the inverse display scale.
     vNormal = aNormal / uDisplay;
     vColor = aColor;
     gl_Position = uMatrix * vec4(aPosition, 1.0);
+    vClipXY = gl_Position.xy;
 }
 `;
 
 const SURFACE_FS =
     `
-varying vec3 vWorld;
+varying float vZ;
 varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
@@ -108,15 +139,16 @@ vec3 jxgRamp(float t) {
     return mix(c, uRamp[4], clamp(t - 3.0, 0.0, 1.0));
 }
 void main() {
-    if (jxgClipped(vWorld.z)) discard;
+    float depth = jxgDepth();
+    if (jxgClipped()) discard;
     if (uMode != 0) {
-        gl_FragColor = jxgReadback(vParam);
+        gl_FragColor = jxgReadback(vParam, depth);
         return;
     }
     vec3 c;
     if (uColor.w < 0.5) {
         float span = uColorRange.y - uColorRange.x;
-        c = jxgRamp(span > 0.0 ? 4.0 * (vWorld.z - uColorRange.x) / span : 0.0);
+        c = jxgRamp(span > 0.0 ? 4.0 * (vZ - uColorRange.x) / span : 0.0);
     } else if (uColor.w < 1.5) {
         c = uColor.rgb;
     } else {
@@ -160,33 +192,34 @@ void main() {
 `;
 
 const PICK_VS = `
+${VS_CLIP}
 attribute vec3 aPosition;
 attribute vec2 aParam;
 uniform mat4 uMatrix;
-varying float vZ;
 varying vec2 vParam;
 void main() {
-    vZ = aPosition.z;
+    vClip = jxgClipDistances(aPosition.z);
     vParam = aParam;
     gl_Position = uMatrix * vec4(aPosition, 1.0);
+    vClipXY = gl_Position.xy;
 }
 `;
 
 const PICK_FS =
     `
-varying float vZ;
 varying vec2 vParam;
 ` +
     FS_COMMON +
     `
 void main() {
-    if (jxgClipped(vZ)) discard;
+    float depth = jxgDepth();
+    if (jxgClipped()) discard;
 #ifdef MRT
     // WebGL2: both readback targets in one pass (attachment 0 depth + id, attachment 1 uv).
-    gl_FragColor = vec4(jxgPackDepth(gl_FragCoord.z), uId / 255.0);
+    gl_FragColor = vec4(jxgPackDepth(depth), uId / 255.0);
     FRAG_DATA1 = vec4(jxgPack16(vParam.x), jxgPack16(vParam.y));
 #else
-    gl_FragColor = jxgReadback(vParam);
+    gl_FragColor = jxgReadback(vParam, depth);
 #endif
 }
 `;
@@ -202,12 +235,13 @@ export const SHADERS = Object.freeze({
  * `mrt` (WebGL2 fragment stage only) declares two outputs, gl_FragColor (location 0) and
  * FRAG_DATA1 (location 1), and defines MRT.
  */
-export function prelude(stage, { webgl2 = false, derivatives = false, mrt = false } = {}) {
+export function prelude(stage, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false } = {}) {
     const fragment = stage === 'fs' || stage === 'fragment';
     if (webgl2) {
         if (!fragment) return '#version 300 es\nprecision highp float;\n#define attribute in\n#define varying out\n';
         return (
             '#version 300 es\nprecision highp float;\nprecision highp int;\n' +
+            (fragDepth ? '#define JXG_DEPTH gl_FragDepth\n' : '') +
             '#define varying in\n#define texture2D texture\n' +
             (mrt
                 ? '#define MRT 1\nlayout(location = 0) out highp vec4 jxgFragColor;\n' +
@@ -218,6 +252,7 @@ export function prelude(stage, { webgl2 = false, derivatives = false, mrt = fals
     }
     if (!fragment) return 'precision highp float;\n';
     return (
+        (fragDepth ? '#extension GL_EXT_frag_depth : enable\n#define JXG_DEPTH gl_FragDepthEXT\n' : '') +
         (derivatives
             ? '#extension GL_OES_standard_derivatives : enable\n'
             : '#define NO_DERIVATIVES 1\n') +
@@ -244,10 +279,10 @@ function compile(gl, type, source) {
  * `name` and `name[0]`. aPosition is bound to attribute 0.
  * @returns {{program, u: Object<string, WebGLUniformLocation>, a: Object<string, number>, webgl2, derivatives}}
  */
-export function link(gl, vsSource, fsSource, { webgl2 = false, derivatives = false, mrt = false } = {}) {
+export function link(gl, vsSource, fsSource, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false } = {}) {
     const caps = { webgl2: !!webgl2, derivatives: !!webgl2 || !!derivatives };
     const vs = compile(gl, gl.VERTEX_SHADER, prelude('vs', caps) + vsSource),
-        fs = compile(gl, gl.FRAGMENT_SHADER, prelude('fs', { ...caps, mrt: !!webgl2 && !!mrt }) + fsSource),
+        fs = compile(gl, gl.FRAGMENT_SHADER, prelude('fs', { ...caps, mrt: !!webgl2 && !!mrt, fragDepth }) + fsSource),
         program = gl.createProgram();
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);

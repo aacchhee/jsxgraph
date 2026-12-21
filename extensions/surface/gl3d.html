@@ -30,5 +30,41 @@ Dashes mark the parts hidden behind the saddle.</p>
     const line = view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
         strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: [5, 4], opacity: 0.45 }
     });
+
+    // Keep depth current without waiting for GPU readback on every move.
+    // Begin on movement so an ordinary click still picks at full detail.
+    board.containerObj.addEventListener('pointerdown', (down) => {
+        if (!down.isPrimary) return;
+        const layer = view.glLayer(), drag = new AbortController();
+        const options = { capture: true, signal: drag.signal };
+        let timer, saved;
+        function restore() {
+            clearTimeout(timer);
+            if (!saved || layer.destroyed) return;
+            layer.setMotion(false);
+            Object.assign(layer, saved);
+            saved = null;
+            board.update();
+        }
+        function finish(event) {
+            if (event.pointerId !== undefined && event.pointerId !== down.pointerId) return;
+            drag.abort();
+            queueMicrotask(restore);
+        }
+        document.addEventListener('pointermove', (move) => {
+            if (move.pointerId !== down.pointerId) return;
+            if (!move.buttons) return finish(move);
+            if (!layer.previewDepth) {
+                saved = { renderScale: layer.renderScale, pickScale: layer.pickScale };
+                layer.setMotion(true);
+            }
+            clearTimeout(timer);
+            timer = setTimeout(restore, 150);
+        }, options);
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            document.addEventListener(type, finish, options);
+        }
+        window.addEventListener('blur', finish, options);
+    }, { capture: true });
 </script>
 </html>

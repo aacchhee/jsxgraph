@@ -18,7 +18,9 @@ describe("GL3D in View3D", function () {
             <script src="/base/distrib/jsxgraphsrc.js"></script>
             <script type="module">
                 import { install } from '/base/extensions/surface/gl3d/index.js';
+                import { namespace } from '/base/extensions/surface/gl3d/namespace.js';
                 install(window.JXG);
+                window.installedNamespace = namespace;
             </script>`;
         document.body.appendChild(frame);
         await loaded;
@@ -61,6 +63,10 @@ describe("GL3D in View3D", function () {
     }
 
     beforeEach(function () {
+        // The stock View3D leaves an anonymous keyboard handler on its DOM node
+        // after freeBoard. Avoid feeding keys to a view from a previous spec.
+        const node = frame.contentDocument.getElementById("board");
+        node.replaceWith(node.cloneNode(false));
         board = createBoard(jxg, "board");
         view = null;
     });
@@ -106,6 +112,73 @@ describe("GL3D in View3D", function () {
         expect(JXG.GL3D).toBeUndefined();
         expect(JXG.elements.glsurface3d).toBeUndefined();
         expect(JXG.View3D.prototype.glLayer).toBeUndefined();
+    });
+
+    it("keeps the last successful namespace when installation fails", function () {
+        try {
+            expect(() => gl3d.install({})).toThrow();
+            expect(frame.contentWindow.installedNamespace() === jxg).toBe(true);
+            expect(() => gl3d.install({ GL3D: gl3d })).toThrow();
+            expect(frame.contentWindow.installedNamespace() === jxg).toBe(true);
+        } finally {
+            gl3d.install(jxg);
+        }
+    });
+
+    function press(key) {
+        const event = new frame.contentWindow.KeyboardEvent("keydown", {
+            key: key,
+            bubbles: true,
+            cancelable: true
+        });
+        board.containerObj.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+
+    it("ignores page keys with an explicit empty list of presets", function () {
+        const errors = [],
+            onError = (event) => {
+                errors.push(event.message);
+                event.preventDefault();
+            };
+        // Errors in DOM listeners reach the iframe's window, not dispatchEvent's caller.
+        frame.contentWindow.addEventListener("error", onError);
+        try {
+            view = gl3d.createSurfaceView(board, { navigation: "own", attributes: { values: [] } });
+            expect(press("PageUp")).toBe(false);
+            expect(press("PageDown")).toBe(false);
+            gl3d.createSurfaceView(board, {
+                navigation: "own",
+                attributes: { values: [], az: { keyboard: { enabled: true, key: "none" } } }
+            });
+            expect(press("ArrowRight")).toBe(true);
+            expect(press("PageUp")).toBe(false);
+            view.setAttribute({ values: [[1.25, 0.7, 1]] });
+            expect(press("PageUp")).toBe(true);
+            expect(view.angles.az).toBeCloseTo(1.25, 8);
+            view.setAttribute({ values: [] });
+            expect(press("PageDown")).toBe(false);
+            expect(errors).toEqual([]);
+        } finally {
+            frame.contentWindow.removeEventListener("error", onError);
+        }
+    });
+
+    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
+        view = gl3d.createSurfaceView(board, { navigation: "own" });
+        const original = [view.angles.az, view.angles.el];
+        expect(press("PageUp")).toBe(false);
+        expect([view.angles.az, view.angles.el]).toEqual(original);
+        expect(press("PageDown")).toBe(false);
+        const other = gl3d.createSurfaceView(board, {
+            navigation: "own",
+            attributes: { values: [[1.25, 0.7, 1]] }
+        });
+        expect(press("PageUp")).toBe(true);
+        expect(other.angles.az).toBeCloseTo(1.25, 8);
+        expect([view.angles.az, view.angles.el]).toEqual(original);
+        board.removeObject(other);
+        expect(press("PageDown")).toBe(false);
     });
 
     it("projects an ordinary SVG View3D just like the unextended core", function () {
@@ -173,6 +246,278 @@ describe("GL3D in View3D", function () {
         });
     });
 
+    function registrations() {
+        return {
+            objects: Object.keys(board.objects).length,
+            listed: board.objectsList.length,
+            inView: Object.keys(view.objects).length,
+            drawables: view.glLayer(false)?.count ?? 0,
+            canvases: board.containerObj.querySelectorAll("canvas.jxg-gl").length
+        };
+    }
+
+    function grid(n) {
+        return {
+            n,
+            domain: [[-1, 1], [-1, 1]],
+            vertices: Array((n + 1) ** 2).fill([0, 0, 0]),
+            triangles: [],
+            lo: 0,
+            hi: 0
+        };
+    }
+
+    it("rejects oversized grids before registration and leaves board updates usable", function () {
+        let x = 1;
+        view = gl3d.createSurfaceView(board);
+        const point = board.create("point", [() => x, 0]),
+            before = registrations(),
+            id = board.numObjects;
+        expect(() => view.create("glsurface3d", [grid(256)])).toThrow();
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        expect(() => board.update()).not.toThrow();
+        x = 2;
+        expect(() => board.update()).not.toThrow();
+        expect(board.inUpdate).toBe(false);
+        expect(point.X()).toBe(2);
+    });
+
+    it("checks both ranges before creating a surface and preserves live endpoints", function () {
+        view = gl3d.createSurfaceView(board);
+        let end = 1, s;
+        const before = registrations(),
+            id = board.numObjects,
+            attrs = { renderer: "webgl", resolution: 2 };
+        for (const r of [null, [0], [0, NaN], [1, 1], () => [0, Infinity]]) {
+            expect(() => view.create("functiongraph3d", [() => 0, r, [0, 1]], attrs)).toThrow();
+        }
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        s = view.create("functiongraph3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
+        end = 2;
+        board.update();
+        expect(s.mesh().uRange).toEqual([0, 2]);
+        expect(s.mesh().vRange).toEqual([-2, 0]);
+    });
+
+    it("projects graph gliders inside descending ranges without reversing the mesh", function () {
+        view = gl3d.createSurfaceView(board);
+        const z = (x, y) => x - y,
+            s = view.create("glsurface3d", [z, [1, -1], [-1, 1]], { resolution: 4 }),
+            p = [0.25, 0.5, 0.9],
+            glider = view.create("point3d", [p.slice(), s]),
+            uv = [],
+            check = () => {
+                board.update();
+                expect(s.projectCoords(p, uv)).toEqual([1, 0.25, 0.5, -0.25]);
+                expect(uv).toEqual([0.25, 0.5]);
+                expect([glider.X(), glider.Y(), glider.Z()]).toEqual([0.25, 0.5, -0.25]);
+                expect(s.projectCoords([2, -3, 0], [])).toEqual([1, 1, -1, 2]);
+                expect(s.projectCoords([-2, 3, 0], [])).toEqual([1, -1, 1, -2]);
+            };
+        check();
+        expect(s.mesh().uRange).toEqual([1, -1]);
+        s.setData([z, [-1, 1], () => [1, -1]]);
+        check();
+        expect(s.mesh().vRange).toEqual([1, -1]);
+        s.setData([{
+            ...grid(1),
+            domain: [[1, -1], [1, -1]],
+            vertices: [[1, 1, 0], [-1, 1, -2], [1, -1, 2], [-1, -1, 0]],
+            triangles: [[0, 1, 2], [1, 3, 2]],
+            lo: -2,
+            hi: 2
+        }]);
+        check();
+    });
+
+    it("uses ascending limits for core parameter and screen projection on a reversed surface", function () {
+        view = gl3d.createSurfaceView(board);
+        const s = view.create("glsurface3d", [(u) => u, (u, v) => v, 0, [1, -1], [1, -1]], {
+                resolution: 4,
+                occluder: false
+            }),
+            screen = view.project3DTo2D([0.25, 0.5, 0]);
+        for (const point of [
+            s.projectCoords([0.25, 0.5, 0.9], []),
+            s.projectScreenCoords([screen[1], screen[2]], [], false)
+        ]) {
+            expect(point[1]).toBeCloseTo(0.25, 5);
+            expect(point[2]).toBeCloseTo(0.5, 5);
+            expect(point[3]).toBe(0);
+        }
+        expect(s.paramRange()).toEqual([[1, -1], [1, -1]]);
+    });
+
+    it("refines an interior pick in the original parameterization of a reversed graph", function () {
+        view = gl3d.createSurfaceView(board);
+        let hit;
+        const z = (x, y) => -(x * x + y * y) / 2,
+            s = view.create("glsurface3d", [z, [1, -1], [1, -1]], { resolution: 6 }),
+            target = [0.21, 0.1, z(0.21, 0.1)];
+        view.setView(0, 1.1);
+        previewDepth(s.layer);
+        hit = pick(target);
+        expect(hit.element).toBe(s);
+        expect(hit.uv[0]).toBeCloseTo(target[0], 5);
+        expect(hit.uv[1]).toBeCloseTo(target[1], 5);
+    });
+
+    it("retains the surface function and mesh if a data replacement fails", function () {
+        const s = surface(() => 0.25, 4),
+            mesh = s.mesh(),
+            version = s.version,
+            fail = () => {
+                throw Error("bad grid");
+            };
+        for (const parents of [
+            [() => 1, [-1, 1], null],
+            [grid(256)],
+            [{ ...grid(1), mesh: fail }],
+            [{ ...grid(1), mesh: () => ({}) }]
+        ]) {
+            expect(() => s.setData(parents)).toThrow();
+            expect(() => board.update()).not.toThrow();
+            expect(board.inUpdate).toBe(false);
+            expect(s.F(0, 0)).toEqual([0, 0, 0.25]);
+            expect(s.mesh()).toBe(mesh);
+            expect(s.version).toBe(version);
+        }
+        s.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.update();
+        expect(s.version).toBe(version + 1);
+        expect(s.mesh().positions[2]).toBe(0.5);
+    });
+
+    it("passes the live surface to attribute callbacks throughout setData", function () {
+        view = gl3d.createSurfaceView(board);
+        const r = [-1, 1],
+            settings = new WeakMap(),
+            missed = new Set(),
+            read = (el, name, fallback) => {
+                if (settings.has(el)) return settings.get(el)[name];
+                missed.add(name);
+                return fallback;
+            },
+            s = view.create("glsurface3d", [0, r, r], {
+                dataKey: (el) => read(el, "key", 0),
+                resolution: (el) => read(el, "steps", 2),
+                colorRange: (el) => read(el, "colors", "auto")
+            }),
+            version = s.version;
+        settings.set(s, { key: 1, steps: 4, colors: [-2, 2] });
+        missed.clear();
+        s.setData([0.25, r, r]);
+        expect([...missed]).toEqual([]);
+        expect(s.mesh().nu).toBe(4);
+        expect(s.style().colorRange).toEqual([-2, 2]);
+        board.update();
+        expect(s.version).toBe(version + 1);
+    });
+
+    it("keeps the committed data visible to a callback that rejects a replacement", function () {
+        view = gl3d.createSurfaceView(board);
+        let reject = false, observed;
+        const error = Error("bad color range"),
+            r = [-1, 1],
+            s = view.create("glsurface3d", [0.25, r, r], {
+                resolution: 4,
+                colorRange(el) {
+                    if (reject) {
+                        observed = el.F(0, 0);
+                        throw error;
+                    }
+                    return "auto";
+                }
+            }),
+            mesh = s.mesh(),
+            version = s.version;
+        reject = true;
+        expect(() => s.setData([0.5, r, r])).toThrow(error);
+        reject = false;
+        board.update();
+        expect(observed).toEqual([0, 0, 0.25]);
+        expect(s.F(0, 0)).toEqual(observed);
+        expect(s.mesh()).toBe(mesh);
+        expect(s.version).toBe(version);
+    });
+
+    it("rolls back late failures without removing existing elements or their layer", function () {
+        view = gl3d.createSurfaceView(board);
+        let s;
+        const error = Error("rejected callback"),
+            fail = () => {
+                throw error;
+            },
+            parents = [() => 0, [-1, 1], [-1, 1]],
+            check = (attrs) => {
+                const before = registrations(),
+                    layer = view.glLayer(false),
+                    attributes = { ...attrs, id: "trial", name: "failed", resolution: 2 };
+                expect(() => view.create("glsurface3d", parents, attributes)).toThrow(error);
+                expect(registrations()).toEqual(before);
+                expect(view.glLayer(false)).toBe(layer);
+                expect(board.objects.trial).toBe(s);
+                expect(view.objects.trial).toBe(s);
+                expect(board.elementsByName.failed).toBe(s?.element2D);
+                expect(view.elementsByName.failed).toBe(s);
+                expect(() => board.update()).not.toThrow();
+            };
+        check({ dataKey: fail });
+        check({ wireframe: fail });
+        check({ colorRange: fail });
+        // Board.create calls fullUpdate after the element factory has returned.
+        check({ dataKey: (el) => (el.element2D ? fail() : 0) });
+        s = view.create("glsurface3d", parents, { id: "trial", name: "failed", resolution: 2 });
+        check({ colorRange: fail });
+        expect(view.glLayer().drawable(s.drawable.id)).toBe(s.drawable);
+    });
+
+    it("restores a shadowed surface name before dependent points update on rollback", function () {
+        view = gl3d.createSurfaceView(board);
+        const parents = [() => 0.25, [-1, 1], [-1, 1]],
+            attrs = { name: "sheet", resolution: 2 },
+            s = view.create("glsurface3d", parents, attrs),
+            point = board.create("point", [() => view.select("sheet").Z(0, 0), 0]),
+            error = Error("rejected colour range"),
+            reject = () => view.create("glsurface3d", parents, {
+                ...attrs,
+                colorRange: () => {
+                    throw error;
+                }
+            });
+        expect(reject).toThrow(error);
+        expect(board.inUpdate).toBe(false);
+        expect(view.select("sheet") === s).toBe(true);
+        expect(board.select("sheet") === s.element2D).toBe(true);
+
+        board.suspendUpdate();
+        expect(reject).toThrow(error);
+        expect(board.isSuspendedUpdate).toBe(true);
+        s.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.unsuspendUpdate();
+        expect(point.X()).toBe(0.5);
+    });
+
+    it("refuses a 255th drawable before creating a surface or box", function () {
+        view = gl3d.createSurfaceView(board);
+        board.suspendUpdate();
+        const attrs = { visible: false, resolution: 1 },
+            add = () => view.create("glsurface3d", [0, [-1, 1], [-1, 1]], attrs),
+            surfaces = Array.from({ length: 254 }, add),
+            before = registrations(),
+            id = board.numObjects;
+        expect(before.drawables).toBe(254);
+        expect(add).toThrow();
+        expect(() => view.create("glbox3d", [])).toThrow();
+        expect(registrations()).toEqual(before);
+        expect(board.numObjects).toBe(id);
+        view.removeObject(surfaces.pop());
+        expect(add().drawable.id).toBe(254);
+        board.unsuspendUpdate();
+    });
+
     it("keeps vector-valued parametric parents when replacing surface data", function () {
         view = gl3d.createSurfaceView(board);
         const r = [-1, 1],
@@ -195,6 +540,97 @@ describe("GL3D in View3D", function () {
 
         graph.setData([(x, y) => x + y, r, r]);
         expect(graph.F(0.25, 0.5)).toEqual([0.25, 0.5, 0.75]);
+    });
+
+    it("keeps point and text occlusion through visibility changes", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        const plane = surface(() => 0, 8),
+            occlusion = { hide: true },
+            point = view.create("point3d", [[0, 0, -0.2]], { occlusion, withLabel: false }),
+            text = view.create("text3d", [[0, 0, -0.2], "label"], {
+                occlusion,
+                display: "internal"
+            }),
+            drawn = (el) =>
+                frame.contentWindow.getComputedStyle(el.element2D.rendNode).display !== "none";
+        board.update();
+        for (const el of [point, text]) {
+            expect(el.occluded).toBe(true);
+            expect(drawn(el)).toBe(false);
+            el.setAttribute({ visible: false });
+            el.setAttribute({ visible: true });
+            expect(el.occluded).toBe(true);
+            expect(drawn(el)).withContext(el.elType).toBe(false);
+        }
+        plane.setAttribute({ occluder: false });
+        for (const el of [point, text]) {
+            expect(drawn(el)).toBe(true);
+            el.setAttribute({ visible: false });
+            expect(drawn(el)).toBe(false);
+        }
+    });
+
+    it("clips a crossing polyline before splitting visible and hidden runs", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        surface(() => 0, 8);
+        const path = [
+                [-0.75, 0, -0.75],
+                [0.75, 0, 0.75]
+            ],
+            line = view.create("polyline3d", [path], { occlusion: { dash: [4, 3] } });
+        board.update();
+        let updates = 0;
+        board.on("update", () => updates++);
+        const expectHalves = function (length) {
+            expect(Math.abs(line.occlusionStats.visible - length)).toBeLessThan(1);
+            expect(Math.abs(line.occlusionStats.hidden - length)).toBeLessThan(1);
+            expect(line.hiddenCurve.numberPoints).toBeGreaterThan(0);
+        };
+        expectHalves(75);
+        line.setAttribute({ zClip: [-0.25, 0.25] });
+        expect(updates).toBe(1);
+        expectHalves(25);
+        board.update();
+        expectHalves(25);
+
+        updates = 0;
+        line.setAttribute({ zClip: false, halo: true, strokeWidth: 3 });
+        expect(updates).toBe(1);
+        expectHalves(75);
+        board.suspendUpdate();
+        line.setAttribute({ zClip: [-0.5, 0.5] });
+        expect(updates).toBe(1);
+        expectHalves(75);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expectHalves(50);
+    });
+
+    it("joins the projected shaft to the arrowhead notch in either direction", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        const a = [-0.5, 0, -0.9],
+            b = [0.5, 0, 0.9],
+            arrows = [
+                view.create("arrow3d", [a, b], { headSize: 9 }),
+                view.create("arrow3d", [b, a], { headSize: 9 })
+            ];
+        for (const projection of ["parallel", "central"]) {
+            view.setAttribute({ projection });
+            board.update();
+            for (const { shaft, head } of arrows) {
+                const gap = Math.hypot(
+                    (shaft.element2D.dataX.at(-1) - head.dataX[2]) * board.unitX,
+                    (shaft.element2D.dataY.at(-1) - head.dataY[2]) * board.unitY
+                );
+                expect(gap).withContext(projection).toBeLessThan(0.1);
+            }
+        }
     });
 
     it("swaps solid and dashed halves of a line when viewed from below", function () {
@@ -230,6 +666,191 @@ describe("GL3D in View3D", function () {
         plane.setAttribute({ occluder: true });
         expect(line.occlusionStats.anyHidden).toBe(true);
         expect(paintedLength()).toBeGreaterThan(0);
+    });
+
+    it("reads the GL attributes and applies mixed SVG and surface edits once", function () {
+        const s = surface((x) => x, 4),
+            box = view.create("glbox3d", []),
+            color = () => [0, 0, 255],
+            opacity = () => 0.6,
+            stroke = () => "#123456";
+        let updates = 0, attrs;
+        expect(s.getAttribute("visible")).toBe(true);
+        expect(box.getAttributes().visible).toBe(true);
+        board.on("update", () => updates++);
+
+        s.setAttribute(["resolution", 8], "colorMap: blue", {
+            fillOpacity: 0.4,
+            visible: false,
+            layer: 4
+        });
+        expect(updates).toBe(1);
+        attrs = s.getAttributes();
+        expect(attrs.resolution).toBe(8);
+        expect(attrs.colormap).toBe("blue");
+        expect(attrs.fillopacity).toBe(0.4);
+        expect(s.getAttribute("Resolution")).toBe(8);
+        expect(s.getAttribute("colorMap")).toBe("blue");
+        expect(s.getAttribute("fillOpacity")).toBe(0.4);
+        expect(s.element2D.getAttribute("visible")).toBe(false);
+        expect(s.getAttribute("layer")).toBe(4);
+        expect(s.element2D.getAttribute("layer")).toBe(4);
+
+        board.suspendUpdate();
+        s.setAttribute({ colorMap: color, fillOpacity: opacity, visible: true });
+        box.setAttribute({ walls: ["x"], strokeColor: stroke, layer: 2 });
+        expect(board.isSuspendedUpdate).toBe(true);
+        expect(updates).toBe(1);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expect(s.getAttribute("colorMap")).toBe(color);
+        expect(s.getAttributes().fillopacity).toBe(opacity);
+        expect(s.mesh().nu).toBe(8);
+        expect(box.getAttribute("strokeColor")).toBe(stroke);
+        attrs = box.getAttributes();
+        expect(attrs.walls).toEqual(["x"]);
+        expect(box.element2D.evalVisProp("strokecolor")).toBe("#123456");
+        attrs.walls?.push("y");
+        expect(box.getAttribute("walls")).toEqual(["x"]);
+        s.setAttribute("visible: false");
+        expect(s.drawable.visible).toBe(false);
+        expect(s.getAttribute("visible")).toBe(false);
+    });
+
+    it("reads polyline patterns and arrow settings independently of the SVG helpers", function () {
+        view = gl3d.createSurfaceView(board);
+        const ends = [
+                [0, 0, 0],
+                [1, 1, 1]
+            ],
+            clip = () => [0, 1],
+            width = () => 3,
+            line = view.create("polyline3d", [ends], { zClip: clip, dash: [6, 3] }),
+            arrow = view.create("arrow3d", ends, { headSize: 8 });
+        expect(line.getAttribute("zClip")).toBe(clip);
+        expect(line.getAttributes().dash).toEqual([6, 3]);
+        expect(line.element2D.getAttribute("dash")).toBe(0);
+        line.setAttribute({ dash: 2 });
+        expect(line.getAttribute("dash")).toBe(2);
+        expect(line.element2D.getAttribute("dash")).toBe(2);
+
+        let updates = 0;
+        board.on("update", () => updates++);
+        arrow.setAttribute({ headSize: 12, strokeWidth: width });
+        expect(updates).toBe(1);
+        expect(arrow.getAttribute("headSize")).toBe(12);
+        expect(arrow.getAttributes().strokewidth).toBe(width);
+        expect(arrow.head.evalVisProp("strokewidth")).toBe(1);
+        expect(arrow.shaft.evalVisProp("strokewidth")).toBe(3);
+    });
+
+    it("clips explicit surface levels but preserves their independent floor projection", function () {
+        const s = surface((x) => x, 8),
+            contour = view.create("contour3d", [s], { levels: [-0.75, 0.5, 0.75], position: "both" });
+        expect(contour.path("surface", 2).length).toBeGreaterThan(0);
+        s.setAttribute({ zClip: [-0.5, 0.5] });
+        expect(contour.path("surface", 0)).toEqual([]);
+        expect(contour.path("surface", 1).length).toBeGreaterThan(0);
+        expect(contour.path("surface", 2)).toEqual([]);
+        expect(contour.path("floor", 2).length).toBeGreaterThan(0);
+        s.setAttribute({ zClip: false });
+        expect(contour.path("surface", 2).length).toBeGreaterThan(0);
+    });
+
+    it("updates arrow occlusion, halos and tags like a fresh arrow", async function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        surface(() => 0, 8);
+        await waitForMode(view.glLayer());
+        const a = [-0.7, 0, -0.5],
+            b = [0.7, 0, -0.5],
+            on = { occlusion: true, tag: "new", halo: true },
+            off = { occlusion: false, tag: null, halo: false },
+            arrow = view.create("arrow3d", [a, b], { name: "a", tag: "old", occlusion: false }),
+            enabled = view.create("arrow3d", [b, a], { name: "b", ...on }),
+            disabled = view.create("arrow3d", [a, b], { name: "c", ...off });
+        function read(el) {
+            const { shaft, head, label } = el,
+                parts = [shaft.element2D, shaft.hiddenCurve, ...shaft.haloCurves, head, label];
+            return {
+                tip: el.tipOccluded(),
+                lengths: shaft.occlusionStats,
+                tags: parts.filter(Boolean).map((part) => part.rendNode.dataset.sx),
+                opacity: [
+                    head.evalVisProp("fillopacity"),
+                    head.evalVisProp("strokeopacity"),
+                    label.evalVisProp("strokeopacity"),
+                    shaft.hiddenCurve?.evalVisProp("strokeopacity")
+                ]
+            };
+        }
+        board.update();
+        expect(enabled.tipOccluded()).toBe(true);
+        expect(enabled.shaft.occlusionStats.hidden).toBeCloseTo(129, 5);
+        expect(disabled.shaft.occlusionStats.visible).toBeCloseTo(129, 5);
+        let updates = 0;
+        board.on("update", () => updates++);
+        arrow.setAttribute(on);
+        expect(updates).toBe(1);
+        expect(arrow.getAttribute("occlusion")).toBe(true);
+        expect(read(arrow)).toEqual(read(enabled));
+
+        board.suspendUpdate();
+        arrow.setAttribute({ occlusion: { opacity: 0.25 }, strokeOpacity: 0.8 });
+        expect(updates).toBe(1);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expect(read(arrow).opacity).toEqual([0.2, 0.2, 0.2, 0.2]);
+        // The SVG renderer queues writes to existing stroke and fill attributes.
+        await new Promise((resolve) => frame.contentWindow.setTimeout(resolve, 1));
+        for (const part of [arrow.head, arrow.label])
+            expect(part.rendNode.getAttribute("fill-opacity")).toBe("0.2");
+
+        updates = 0;
+        arrow.setAttribute({ ...off, strokeOpacity: 1 });
+        expect(updates).toBe(1);
+        expect(read(arrow)).toEqual(read(disabled));
+        enabled.setAttribute(off);
+        expect(updates).toBe(2);
+        expect(read(enabled)).toEqual(read(disabled));
+    }, 15000);
+
+    it("draws new contour levels and positions in the first update", async function () {
+        const s = surface((x) => x, 8),
+            levels = (lo, hi) => [lo / 2, 0, hi / 2],
+            contour = view.create("contour3d", [s], { levels: [0], occlusion: false });
+        let updates = 0;
+        board.on("update", () => updates++);
+        contour.setAttribute({ levels: [-0.3, 0.3] });
+        expect(updates).toBe(1);
+        expect(contour.getAttribute("levels")).toEqual([-0.3, 0.3]);
+        expect(contour.levels).toEqual([-0.3, 0.3]);
+        expect(contour.curves.surface.length).toBe(2);
+        for (const c of contour.curves.surface)
+            expect(c.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+        await Promise.resolve();
+        expect(updates).toBe(1);
+
+        contour.setAttribute({ position: "both" });
+        expect(updates).toBe(2);
+        expect(contour.curves.floor.length).toBe(2);
+
+        board.suspendUpdate();
+        contour.setAttribute({ levels: levels, tag: "new" });
+        expect(board.isSuspendedUpdate).toBe(true);
+        expect(updates).toBe(2);
+        board.unsuspendUpdate();
+        expect(contour.getAttributes().levels).toBe(levels);
+        expect(contour.curves.floor.length).toBe(3);
+        for (const c of contour.curves.floor)
+            expect(c.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+        await Promise.resolve();
+        expect(updates).toBe(3);
+
+        contour.setAttribute({ levels: 1 });
+        contour.setAttribute({ levels: [1] });
+        expect(contour.levels).toEqual([1]);
     });
 
     it("draws an SVG wireframe with no GL slots and frees the layer with its board", async function () {
@@ -279,6 +900,64 @@ describe("GL3D in View3D", function () {
         upper.setAttribute({ visible: false });
         expect(view.isOccluded([0, 0, 0])).toBe(false);
         expect(view.glLayer()).toBe(lower.layer);
+    }, 15000);
+
+    it("keeps the first depth tie and honours polygon offset while moving", function () {
+        view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
+        const first = surface(() => 0, 8),
+            second = surface(() => 0, 8),
+            layer = view.glLayer(),
+            centre = [0, 0, 0];
+        expect(previewDepth(layer).source).toBe("cpu");
+        for (const [offset, front, back] of [
+            [0, first, second],
+            [-1, second, first],
+            [1, first, second]
+        ]) {
+            second.setAttribute({ polygonOffset: offset });
+            expect(pick(centre)?.element === front).withContext("offset " + offset).toBe(true);
+            expect(view.isOccluded(centre, { on: front })).toBe(false);
+            expect(view.isOccluded(centre, { on: back })).toBe(true);
+        }
+    });
+
+    it("keeps the bounds, wireframe and CPU picks of a plane on a decimal clip face", async function () {
+        const max = gl3d.GLBudget.max;
+        gl3d.GLBudget.max = 0;
+        try {
+            view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
+            const plane = surface(() => 0, 8),
+                layer = view.glLayer();
+            await waitForMode(layer);
+            expect(layer.mode).toBe("cpu");
+            // The two magnitudes round in opposite directions in Float32.
+            for (const z of [0.1, -0.1, 0.7, -0.7]) {
+                plane.setData([() => z, [-1, 1], [-1, 1]]);
+                for (const zClip of [[-1, z], [z, 1], "auto"]) {
+                    plane.setAttribute({ zClip });
+                    board.update();
+                    const bounds = [[-1, 1], [-1, 1], [Math.fround(z), Math.fround(z)]];
+                    expect(plane.dataBounds()).toEqual(bounds);
+                    expect(layer.dataBounds()).toEqual(bounds);
+                    expect(plane.element2D.dataX.length).toBeGreaterThan(0);
+                    expect(pick([0, 0, z])?.element === plane).toBe(true);
+                    expect(view.isOccluded([0, 0, -0.9])).toBe(true);
+                }
+            }
+            // An already-rounded sample still belongs to the decimal face.
+            const height = new Float32Array([0.1]);
+            plane.setData([() => height[0], [-1, 1], [-1, 1]]);
+            plane.setAttribute({ zClip: [-1, 0.1] });
+            expect(plane.element2D.dataX.length).toBeGreaterThan(0);
+            new Uint32Array(height.buffer)[0]++;
+            plane.setData([() => height[0], [-1, 1], [-1, 1]]);
+            board.update();
+            expect(plane.element2D.dataX.length).toBe(0);
+            expect(layer.dataBounds()).toBeNull();
+            expect(layer.depth().id.includes(plane.drawable.id)).toBe(false);
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
     }, 15000);
 
     it("keeps the full mesh and restores it after a camera preview", function () {
@@ -348,6 +1027,21 @@ describe("GL3D in View3D", function () {
                 );
             }
         }
+    });
+
+    it("keeps current picks through hidden edits and uses the updated surface on reveal", function () {
+        const base = surface(() => 0, 8),
+            other = surface(() => -0.5, 8),
+            layer = view.glLayer();
+        other.setAttribute({ visible: false });
+        const before = previewDepth(layer);
+        other.setData([() => 0.5, [-1, 1], [-1, 1]]);
+        board.update();
+        expect(layer.depth() === before).toBe(true);
+        expect(pick([0, 0, 0]).element === base).toBe(true);
+        other.setAttribute({ visible: true });
+        expect(layer.depth() === before).toBe(false);
+        expect(pick([0, 0, 0.5]).element === other).toBe(true);
     });
 
     it("resizes all auto meshes together and releases the last layer", function () {

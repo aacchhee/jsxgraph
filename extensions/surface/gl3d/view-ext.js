@@ -3,8 +3,8 @@
 // helpers. Owner WP3.
 //
 // Nothing here runs at import time: install(JXG) in index.js calls installViewExtensions and
-// defineElement. Only public View3D fields are read (matrix3D, matrix3DRotShift, bbox3D,
-// projectionType, viewPortTransform, matrix3DRot), and every prototype change is either a
+// defineElement. Projection uses public View3D fields. The legacy keyboard workaround
+// is scoped to a new view in createSurfaceView. Every prototype change is either a
 // `??=` addition or a wrapper with a marker, so a second install changes nothing.
 import { GLLayer } from './layer.js';
 import { viewState, glMatrix, toScreen } from './projection.js';
@@ -161,11 +161,10 @@ function dataStamp(layer) {
     if (!layer) return '';
     let s = layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
     for (const d of layer.drawables) {
+        if (!isOccluder(d)) continue;
         s += ';' + d.id + ':' + d.version;
-        if (isOccluder(d)) {
-            const c = (d.style() || {}).clip;
-            s += 'o' + (c ? c[0] + ',' + c[1] : '');
-        }
+        const st = d.style() || {}, c = st.clip;
+        s += 'o' + (c ? c[0] + ',' + c[1] : '') + ':' + (st.polygonOffset || 0);
     }
     // The depth range follows the drawn data bounds (visibility, clip; projection.js depthRadius).
     const b = layer.dataBounds?.();
@@ -259,6 +258,11 @@ export function isGLSurface(el) {
     return !!(el && el.drawable && el.drawable.kind === 'surface' && typeof el.paramRange === 'function');
 }
 
+/** Projection uses interval limits even when sampling follows a descending parameter. */
+export function clampParameter(value, a, b) {
+    return Math.max(Math.min(a, b), Math.min(value, Math.max(a, b)));
+}
+
 /** Normalised params of world params `uv` on surface `on`. */
 export function normalizedUV(on, uv, range = on.paramRange()) {
     const [[u0, u1], [v0, v1]] = range;
@@ -312,7 +316,7 @@ function refinePick(ctx, el, uv, target) {
                 u = u0 + a * (u1 - u0);
                 v = v0 + b * (v1 - v0);
             }
-            return [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
+            return [clampParameter(u, u0, u1), clampParameter(v, v0, v1)];
         },
         hu = 1e-6 * (u1 - u0) || 1e-9,
         hv = 1e-6 * (v1 - v0) || 1e-9,
@@ -465,40 +469,64 @@ export function ensureOptions(JXG, board, type) {
     if (board.options && !board.options[type] && JXG.Options[type]) board.options[type] = JXG.deepCopy(JXG.Options[type]);
 }
 
-/** Sets up a 3D element class with the VM §3 pattern. */
-export function defineElement(JXG, Ctor, proto) {
+/**
+ * A GL3D element owns its renderer settings. Keep the usual SVG attributes on the
+ * core path, but read the 3D values (including callbacks) for the keys in `own`.
+ * An element with no hook curve, such as contour3d, owns all of its attributes.
+ */
+export function defineElement(JXG, Ctor, own, proto) {
+    const keys = new Set(own);
     Ctor.prototype = new JXG.GeometryElement();
     JXG.copyPrototypeMethods(Ctor, JXG.GeometryElement3D, 'constructor3D');
-    JXG.extend(Ctor.prototype, proto);
+    const { getAttribute: get, getAttributes: getAll } = Ctor.prototype;
+    JXG.extend(Ctor.prototype, {
+        getAttribute(key) {
+            key = key.toLowerCase();
+            if (!this.element2D || keys.has(key)) return this.visProp[key];
+            return get.call(this, key);
+        },
+
+        getAttributes() {
+            if (!this.element2D) return JXG.GeometryElement.prototype.getAttributes.call(this);
+            const attrs = getAll.call(this);
+            for (const key of keys) attrs[key] = JXG.deepCopy(this.visProp[key]);
+            return attrs;
+        },
+
+        setAttribute(...args) {
+            return setOwnAttributes(this, args, keys);
+        },
+
+        ...proto
+    });
     return Ctor;
 }
 
 /**
- * setAttribute of a 3D element whose element2D is a hook curve (V3D-4). GeometryElement3D's
- * setAttribute forwards the whole attribute object to element2D once per key, so a call with
- * n keys warns n times for each key the curve does not have, and each forward updates the
- * board. Keys in `own` (a Set of lower-case names) are set on the 3D element only; the others
- * take the core path. As after any setAttribute, the board is updated (once).
+ * Apply the whole edit before updating the board. Calling the stock 3D setter
+ * for the remaining keys would forward the same object once per key.
  */
-export function setOwnAttributes(JXG, el, args, own) {
-    const mine = {},
+export function setOwnAttributes(el, args, own) {
+    const attrs = {},
         rest = {};
     for (const arg of args) {
-        let entries = [];
         if (typeof arg === 'string') {
-            const pair = arg.split(':');
-            entries = [[pair[0].trim(), (pair[1] ?? '').trim()]];
-        } else if (Array.isArray(arg)) entries = [arg];
-        else if (arg && typeof arg === 'object') entries = Object.entries(arg);
-        for (const [k, v] of entries) {
-            const key = String(k).replace(/\s+/g, '').toLowerCase();
-            if (own.has(key)) mine[key] = v;
-            else rest[k] = v;
-        }
+            const i = arg.indexOf(':');
+            if (i > 0) attrs[arg.slice(0, i).trim()] = arg.slice(i + 1).trim();
+        } else if (Array.isArray(arg)) attrs[arg[0]] = arg[1];
+        else if (arg && typeof arg === 'object') Object.assign(attrs, arg);
     }
-    for (const key of Object.keys(mine)) el._set(key, mine[key]);
-    if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(el, rest);
-    else if (Object.keys(mine).length) el.board.update();
+    for (const [k, raw] of Object.entries(attrs)) {
+        const key = k.replace(/\s+/g, '').toLowerCase(),
+            // Match GeometryElement.setAttribute for the string form "visible: false".
+            value = key === 'visible' && (raw === 'false' || raw === 'true') ? raw === 'true' : raw;
+        el._set(key, value);
+        // The hook and the drawable both use visibility. The hook may initially
+        // contain a wrapper around the 3D predicate, so read back the original.
+        if (el.element2D && (key === 'visible' || !own.has(key))) rest[k] = value;
+    }
+    if (Object.keys(rest).length) el.element2D.setAttribute(rest);
+    else if (!el.board.isSuspendedUpdate && Object.keys(attrs).length) el.board.update();
     return el;
 }
 
@@ -507,6 +535,69 @@ export function construct3D(JXG, el, view, attr, type, elType) {
     el.constructor(view.board, attr, type, JXG.OBJECT_CLASS_3D);
     el.constructor3D(view, elType);
     el.board.finalizeAdding(el);
+}
+
+/**
+ * Core registers the element by name and id before evaluating its attributes. If setup
+ * fails, release only this drawable and its hook, including a partially created curve.
+ */
+export function constructDrawable(JXG, el, view, attr, type, setup) {
+    const board = view.board,
+        previous = GLLayer.of(view, { create: false }),
+        boardObject = board.objects[attr.id],
+        viewObject = view.objects[attr.id],
+        boardName = board.elementsByName[attr.name],
+        viewName = view.elementsByName[attr.name];
+    previous?.checkCapacity();
+
+    function rollback(error) {
+        const layer = GLLayer.of(view, { create: false });
+        if (layer && el.drawable) layer.remove(el.drawable);
+        if (layer && layer !== previous && !layer.count) layer.destroy();
+        el.layer = null;
+        if (view.elementsByName[el.name] === el) delete view.elementsByName[el.name];
+        if (board.elementsByName[el.name] === el) delete board.elementsByName[el.name];
+        const registered = view.objects[el.id] === el,
+            resume = registered && !board.isSuspendedUpdate && !board.inUpdate;
+        // Curve construction can throw between board.setId and el.addChild.
+        if (registered && !el.element2D) {
+            const hook = board.objectsList.find((o) => o.visProp?.element3d === el);
+            if (hook) {
+                el.element2D = hook;
+                el.addChild(hook);
+            }
+        }
+        // removeObject updates the board. A dependent element may look up
+        // the old surface by name or id as soon as that update starts.
+        if (resume) board.suspendUpdate();
+        try {
+            if (registered) view.removeObject(el);
+        } finally {
+            if (boardObject) board.objects[attr.id] = boardObject;
+            if (viewObject) view.objects[attr.id] = viewObject;
+            if (boardName) board.elementsByName[attr.name] = boardName;
+            if (viewName) view.elementsByName[attr.name] = viewName;
+            if (resume) board.unsuspendUpdate();
+        }
+        throw error;
+    }
+
+    try {
+        construct3D(JXG, el, view, attr, JXG.OBJECT_TYPE_SURFACE3D ?? 0, type);
+        setup(el);
+    } catch (error) {
+        rollback(error);
+    }
+    // Board.create finishes construction with one fullUpdate outside the element factory.
+    el.fullUpdate = function (...args) {
+        delete el.fullUpdate;
+        try {
+            return el.fullUpdate(...args);
+        } catch (error) {
+            rollback(error);
+        }
+    };
+    return el;
 }
 
 /**
@@ -564,6 +655,35 @@ export function setTag(el2d, tag) {
 }
 
 // ------------------------------------------------------------------------------ createSurfaceView
+
+function configurePageKeys(view, attributes) {
+    const explicit = Object.keys(attributes || {}).some((k) => k.toLowerCase() === 'values');
+    if (view.keyDownHandler) {
+        // A core with the named handler already honours an empty list.
+        if (!explicit) view.setAttribute({ values: [] });
+        return;
+    }
+    // 1.14.4 always steps through the presets and throws on an empty list.
+    // Adjust only this view's listener, leaving other views and page controls alone.
+    if (view.x_internalkeydown?.length !== 1) return;
+    const container = view.board.containerObj,
+        legacy = view.x_internalkeydown[0];
+    container.removeEventListener('keydown', legacy);
+    if (!explicit && !['az', 'el', 'bank'].some((a) => view.evalVisProp(a + '.keyboard.enabled'))) return;
+    // Keep native axis shortcuts and allow the preset list to change after creation.
+    const listener = (event) => {
+        if ((event.key === 'PageUp' || event.key === 'PageDown') && !view.evalVisProp('values')?.length) return;
+        legacy(event);
+    };
+    listener.origin = legacy.origin;
+    view.x_internalkeydown[0] = listener;
+    container.addEventListener('keydown', listener);
+    const remove = view.remove;
+    view.remove = function (...args) {
+        container.removeEventListener('keydown', listener);
+        return remove.apply(this, args);
+    };
+}
 
 /**
  * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
@@ -630,6 +750,7 @@ export function createSurfaceView(board, opts = {}) {
         ...(opts.attributes || {})
     };
     const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
+    if (own) configurePageKeys(view, opts.attributes);
     view.__gl3dIsotropic = { S, cx: 0, cy: 0 };
     const a = toViewAngles(opts.camera || {});
     view.setView(a.az, a.el);

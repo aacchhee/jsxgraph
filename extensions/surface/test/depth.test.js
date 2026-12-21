@@ -249,6 +249,19 @@ test('rasterize: the nearer of two overlapping triangles wins, whatever the orde
     assert.ok(tie.id.every((x) => x === 0 || x === 4));
 });
 
+test('rasterize: depth ties and polygon offsets respect the depth range', () => {
+    const pts = [[0, 0], [8, 0], [0, 8]],
+        // These window depths pack to the same value, a quarter of a step apart.
+        first = tri(1, pts, 0.2 + LSB / 2),
+        second = tri(2, pts, 0.2),
+        draw = (...items) => rasterize(items, screenMatrix(8, 8), 8, 8, 1, 'k');
+    assert.equal(draw(first, second).id[0], 1);
+    assert.equal(draw(second, first).id[0], 2);
+    assert.equal(draw(first, { ...second, polygonOffset: -1 }).id[0], 2);
+    // WebGL clears depth to one. With LESS a positive offset up to that value loses.
+    assert.equal(covered(draw({ ...tri(3, pts, 1 - LSB), polygonOffset: 1 })), 0);
+});
+
 test('rasterize: top-left rule, no double coverage on shared edges and no cracks', () => {
     const W = 16,
         H = 16,
@@ -460,6 +473,34 @@ test('rasterize: the z-clip discards pixels outside [zlo, zhi] (twin of clipZ)',
     let diff = 0;
     for (let k = 0; k < buf.id.length; k++) if (!buf.id[k] !== !viaMesh.id[k]) diff++;
     assert.ok(diff <= 0.01 * inside, `${diff} of ${inside}`);
+});
+
+test('rasterize and clipZ include decimal faces exactly at Float32 precision', () => {
+    const m = glMatrix(view('central default')),
+        draw = (mesh, clip) => rasterize([{ id: 1, ...mesh, clip }], m, 91, 83, 1, 'decimal');
+    for (const z of [-0.1, 0.1]) {
+        // Move one Float32 step away from zero, outside the slab.
+        const outside = new Float32Array([z]);
+        new Uint32Array(outside.buffer)[0]++;
+        const plane = (height) => sampleGraph(() => height, [-1, 1], [-1, 1], { nu: 7 }),
+            face = plane(z),
+            beyond = plane(outside[0]),
+            doubles = { ...face, positions: Float64Array.from(face.positions) },
+            strip = sampleGraph((x) => (x === 0 ? z : outside[0]), [0, 8], [0, 8], { nu: 1, jumps: false }),
+            full = draw(face, null);
+        assert.ok(covered(full) > 0);
+        for (const clip of [[-0.1, 0.1], face.zRange]) {
+            assert.equal(covered(draw(face, clip)), covered(full));
+            assert.equal(covered(draw(beyond, clip)), 0);
+            assert.equal(clipZ(face, ...clip).indices.length, face.indices.length);
+            assert.equal(clipZ(beyond, ...clip).indices.length, 0);
+            // Only the left edge lies on the face. Rounding the interpolated z
+            // back to Float32 would incorrectly admit half of this strip.
+            assert.equal(covered(rasterize([{ id: 1, ...strip, clip }], screenMatrix(8, 8), 8, 8, 1, 'strip')), 0);
+            // The geometric clipper also accepts true double-precision meshes.
+            assert.equal(clipZ(doubles, ...clip).indices.length, 0);
+        }
+    }
 });
 
 test('rasterize: triangles crossing the near plane are clipped, no NaN', () => {
