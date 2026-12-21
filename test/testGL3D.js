@@ -63,6 +63,10 @@ describe("GL3D in View3D", function () {
     }
 
     beforeEach(function () {
+        // The stock View3D leaves an anonymous keyboard handler on its DOM node
+        // after freeBoard. Avoid feeding keys to a view from a previous spec.
+        const node = frame.contentDocument.getElementById("board");
+        node.replaceWith(node.cloneNode(false));
         board = createBoard(jxg, "board");
         view = null;
     });
