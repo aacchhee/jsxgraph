@@ -125,14 +125,28 @@ function paths(nodes) {
 
 // Use the same two triangles per cell as the surface mesh, but keep the parameter
 // coordinates and residuals in double precision until the roots have been solved.
-function section(g, point, ur, vr, n) {
+function section(el, equation, point, ur, vr, n) {
     const w = n + 1,
         axis = ([a, b]) => Float64Array.from({ length: w }, (_, i) => i === n ? b : a + ((b - a) * i) / n),
         U = axis(ur), V = axis(vr),
         z = new Float64Array(w * w),
+        lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity],
+        residual = (p) => p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])
+            ? equation(p[0], p[1], p[2]) : NaN,
+        g = (u, v) => residual(el.F(u, v)),
         nodes = new Map();
     for (let j = 0; j < w; j++)
-        for (let i = 0; i < w; i++) z[j * w + i] = g(U[i], V[j]);
+        for (let i = 0; i < w; i++) {
+            const p = el.F(U[i], V[j]);
+            z[j * w + i] = residual(p);
+            if (!p) continue;
+            for (let c = 0; c < 3; c++) {
+                if (!Number.isFinite(p[c])) continue;
+                if (p[c] < lo[c]) lo[c] = p[c];
+                if (p[c] > hi[c]) hi[c] = p[c];
+            }
+        }
+    const tolerance = hi.map((x, i) => 0.1 * (x - lo[i]));
 
     // An exact zero has one identity shared by all incident triangles. Other
     // crossings belong to a single grid edge. Cache failed refinements too.
@@ -162,8 +176,21 @@ function section(g, point, ur, vr, n) {
         const [p, q] = hits;
         if (!p || !q || p.links.has(q)) return;
         const u = (p.point[3] + q.point[3]) / 2, v = (p.point[4] + q.point[4]) / 2,
-            mid = g(u, v);
+            xyz = el.F(u, v),
+            mid = residual(xyz);
         if (!Number.isFinite(mid)) return;
+        // The implicit residual can be zero on either side of a jump in F.
+        // Apply the surface mesh's midpoint test in all three coordinates.
+        // On coarse cuts, distinguish smooth curvature from a jump: halving
+        // the step should reduce a smooth arc's error by about a factor of 4.
+        for (let c = 0; c < 3; c++) {
+            const deviation = Math.abs(xyz[c] - (p.point[c] + q.point[c]) / 2);
+            if (deviation === 0 || deviation < tolerance[c]) continue;
+            for (const end of [p.point, q.point]) {
+                const quarter = el.F((u + end[3]) / 2, (v + end[4]) / 2);
+                if (!quarter || !(Math.abs(quarter[c] - (xyz[c] + end[c]) / 2) < deviation / 2)) return;
+            }
+        }
         // Two zero vertices alone can connect unrelated branches, e.g. across a
         // diagonal of x*y = 0. Keep a zero edge or a cut toward the third vertex.
         if (p.vertex && q.vertex && Math.abs(mid) > RESIDUAL && Math.sign(mid) === Math.sign(a + b + c)) return;
@@ -206,10 +233,6 @@ export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, c
         vr = [Math.max(vr[0], gv[0]), Math.min(vr[1], gv[1])];
         if (!(ur[0] < ur[1] && vr[0] < vr[1])) return { path: [], F, G };
     }
-    const g = (u, v) => {
-        const p = el.F(u, v);
-        return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) ? equation(p[0], p[1], p[2]) : NaN;
-    };
     const check = F.def.implicit?.(F.spec, ctx);
     const point = (u, v) => {
         const p = el.F(u, v);
@@ -217,7 +240,7 @@ export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, c
         if (check && !(Math.abs(check(...p)) <= RESIDUAL)) return null;
         return [...p, u, v];
     };
-    return { path: section(g, point, ur, vr, n), F, G };
+    return { path: section(el, equation, point, ur, vr, n), F, G };
 }
 
 export default {
