@@ -53,13 +53,11 @@ function pointOf(src) {
     return xyzOf(src);
 }
 
-let Arrow3D = null;
-
 /** Registers arrow3d (idempotent). */
 export function registerArrow(JXG) {
-    if (Arrow3D && JXG.elements.arrow3d && JXG.elements.arrow3d.__gl3dCreator) return;
+    if (JXG.elements.arrow3d?.__gl3dCreator) return;
 
-    Arrow3D = function (view, from, to, attr) {
+    const Arrow3D = function (view, from, to, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'arrow3d');
         this.from = from;
         this.to = to;

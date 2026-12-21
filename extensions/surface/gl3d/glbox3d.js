@@ -42,8 +42,6 @@ export const GLBOX_DEFAULTS = {
     needsRegularUpdate: true
 };
 
-let GLBox3D = null;
-
 // The keys setAttribute keeps on the 3D element (V3D-4): the hook curve has no walls, floor, grid
 // or gridLines, and reads its colours and widths from the 3D element through functions.
 const OWN_KEYS = new Set([
@@ -162,9 +160,9 @@ export function boxMesh(view, sel, n, lines3 = null) {
 
 /** Registers glbox3d (idempotent). */
 export function registerGLBox(JXG) {
-    if (GLBox3D && JXG.elements.glbox3d && JXG.elements.glbox3d.__gl3dCreator) return;
+    if (JXG.elements.glbox3d?.__gl3dCreator) return;
 
-    GLBox3D = function (view, attr) {
+    const GLBox3D = function (view, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_SURFACE3D ?? 0, 'glbox3d');
         this.version = 0;
         this._key = null;

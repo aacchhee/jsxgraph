@@ -34,13 +34,11 @@ const OWN_SET = ['occlusion', 'zclip', 'halo', 'tag'];
 
 const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 && Number(d[1]) > 0;
 
-let Polyline3D = null;
-
 /** Registers polyline3d (idempotent). */
 export function registerPolyline(JXG) {
-    if (Polyline3D && JXG.elements.polyline3d && JXG.elements.polyline3d.__gl3dCreator) return;
+    if (JXG.elements.polyline3d?.__gl3dCreator) return;
 
-    Polyline3D = function (view, path, attr) {
+    const Polyline3D = function (view, path, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'polyline3d');
         this.path = path;
         /** Bumps on setPath and on every update of a function path. */

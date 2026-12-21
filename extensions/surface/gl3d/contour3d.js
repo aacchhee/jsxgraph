@@ -43,13 +43,11 @@ const hex = (c, k = 1) =>
         )
         .join('');
 
-let Contour3D = null;
-
 /** Registers contour3d (idempotent). */
 export function registerContour(JXG) {
-    if (Contour3D && JXG.elements.contour3d && JXG.elements.contour3d.__gl3dCreator) return;
+    if (JXG.elements.contour3d?.__gl3dCreator) return;
 
-    Contour3D = function (view, surface, attr) {
+    const Contour3D = function (view, surface, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'contour3d');
         this.surface = surface;
         /** The current levels (ascending as given). */

@@ -30,9 +30,11 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 ```
 
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
+The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
 | attribute | default | meaning |
 |---|---|---|
+| `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
 | `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
@@ -115,6 +117,11 @@ explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is se
 A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
 the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
 segment, which is kept for hit tests, stays at stroke opacity 0 (`guardAttributes` in `occlusion.js`).
+
+For custom curve visibility, `occlusion.test(context, sample, isOccluded)` returns true for a
+hidden sample. Call `isOccluded(sample.p, { on: surface, uv: sample.uv })` inside the callback
+to query the current depth pass. For an intersection, return true only when both surfaces hide
+the point. The query is local to the pass, so do not cache it across updates.
 
 ## View methods
 

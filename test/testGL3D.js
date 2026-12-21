@@ -13,7 +13,8 @@ describe("GL3D in View3D", function () {
             frame.onload = resolve;
         });
         frame.srcdoc = `<!doctype html>
-            <div id="board" style="width:400px;height:360px;position:relative"></div>
+            <style>#board, #stock {width:400px;height:360px;position:relative}</style>
+            <div id="board"></div><div id="stock"></div>
             <script src="/base/distrib/jsxgraphsrc.js"></script>
             <script type="module">
                 import { install } from '/base/extensions/surface/gl3d/index.js';
@@ -30,22 +31,38 @@ describe("GL3D in View3D", function () {
         frame.remove();
     });
 
-    beforeEach(function () {
-        board = jxg.JSXGraph.initBoard("board", {
+    async function withSecondCore(check) {
+        const script = frame.contentDocument.createElement("script");
+        script.src = "/base/distrib/jsxgraphsrc.js";
+        try {
+            await new Promise((resolve, reject) => {
+                script.onload = resolve;
+                script.onerror = reject;
+                frame.contentDocument.head.appendChild(script);
+            });
+            const second = frame.contentWindow.JXG;
+            expect(second.GL3D).toBeUndefined();
+            await check(second);
+        } finally {
+            script.remove();
+            frame.contentWindow.JXG = jxg;
+            gl3d.install(jxg);
+        }
+    }
+
+    function createBoard(core, target) {
+        return core.JSXGraph.initBoard(target, {
+            renderer: "svg",
             boundingbox: [-2, 1.8, 2, -1.8],
             axis: false,
             showNavigation: false,
             showCopyright: false
         });
-        view = gl3d.createSurfaceView(board, {
-            box3D: [
-                [-1, 1],
-                [-1, 1],
-                [-1, 1]
-            ],
-            projection: "parallel",
-            navigation: "own"
-        });
+    }
+
+    beforeEach(function () {
+        board = createBoard(jxg, "board");
+        view = null;
     });
 
     afterEach(function () {
@@ -54,7 +71,13 @@ describe("GL3D in View3D", function () {
     });
 
     function surface(z, resolution) {
+        view ??= gl3d.createSurfaceView(board);
         return view.create("glsurface3d", [z, [-1, 1], [-1, 1]], { resolution: resolution });
+    }
+
+    async function waitForMode(layer) {
+        if (layer.mode === "pending")
+            await new Promise((resolve) => board.on("glmode", resolve));
     }
 
     function pick(point) {
@@ -72,13 +95,171 @@ describe("GL3D in View3D", function () {
         return layer.depth();
     }
 
+    it("installs once and leaves Karma's other JSXGraph namespace untouched", function () {
+        const update = jxg.View3D.prototype.update,
+            line = jxg.elements.line3d,
+            graph = jxg.elements.functiongraph3d;
+        expect(gl3d.install(jxg) === gl3d).toBe(true);
+        expect(jxg.View3D.prototype.update).toBe(update);
+        expect(jxg.elements.line3d).toBe(line);
+        expect(jxg.elements.functiongraph3d).toBe(graph);
+        expect(JXG.GL3D).toBeUndefined();
+        expect(JXG.elements.glsurface3d).toBeUndefined();
+        expect(JXG.View3D.prototype.glLayer).toBeUndefined();
+    });
+
+    it("projects an ordinary SVG View3D just like the unextended core", function () {
+        function draw(target) {
+            const r = [-1, 1],
+                plane = { type: "wireframe" },
+                attrs = {
+                    axesPosition: "none",
+                    xPlaneRear: plane,
+                    yPlaneRear: plane,
+                    zPlaneRear: plane
+                },
+                v = target.create(
+                    "view3d",
+                    [
+                        [-1, -1],
+                        [2, 2],
+                        [r, r, r]
+                    ],
+                    attrs
+                ),
+                p = v.create("point3d", [0.25, 0.5, -0.25]),
+                s = v.create("functiongraph3d", [(x, y) => x * y, r, r], {
+                    type: "wireframe",
+                    stepsU: 4,
+                    stepsV: 4
+                });
+            v.setView(0.8, 0.6);
+            expect(s.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+            return [p.element2D.X(), p.element2D.Y(), s.element2D.rendNode.getAttribute("d")];
+        }
+        return withSecondCore(function (core) {
+            const stock = createBoard(core, "stock");
+            try {
+                expect(draw(board)).toEqual(draw(stock));
+                expect(board.containerObj.querySelector(".jxg-gl")).toBeNull();
+            } finally {
+                core.JSXGraph.freeBoard(stock);
+            }
+        });
+    });
+
+    it("keeps element constructors tied to their core after a second install", function () {
+        return withSecondCore(function (second) {
+            expect(surface(() => 0, 8) instanceof jxg.GeometryElement).toBe(true);
+            gl3d.install(second);
+            expect(second.GL3D.install).toBe(gl3d.install);
+            const s = surface((x, y) => x * y, 8),
+                ends = [
+                    [0, 0, 0],
+                    [1, 0, 0]
+                ],
+                elements = [
+                    s,
+                    view.create("glbox3d", []),
+                    view.create("polyline3d", [ends]),
+                    view.create("arrow3d", ends),
+                    view.create("contour3d", [s], { levels: [0.2] })
+                ];
+            for (const el of elements) {
+                expect(el instanceof jxg.GeometryElement)
+                    .withContext(el.elType)
+                    .toBe(true);
+            }
+        });
+    });
+
+    it("keeps vector-valued parametric parents when replacing surface data", function () {
+        view = gl3d.createSurfaceView(board);
+        const r = [-1, 1],
+            s = view.create("parametricsurface3d", [(u, v) => [u, v, 0], r, r], {
+                renderer: "webgl",
+                resolution: 4
+            }),
+            replacement = [(u, v) => [v, -u, 0.5], r, r],
+            graph = surface(() => 0, 4);
+        s.setData(replacement);
+        board.update();
+        expect(s.F(0.25, 0.5)).toEqual([0.5, -0.25, 0.5]);
+        expect(Array.from(s.mesh().positions.slice(0, 3))).toEqual([-1, 1, 0.5]);
+        expect(s.mesh().indices.length).toBe(6 * 4 * 4);
+
+        s.setData([(u) => u, (u, v) => v, () => 0, r, r]);
+        expect(s.F(0.25, 0.5)).toEqual([0.25, 0.5, 0]);
+        s.setData(replacement);
+        expect(s.F(0.25, 0.5)).toEqual([0.5, -0.25, 0.5]);
+
+        graph.setData([(x, y) => x + y, r, r]);
+        expect(graph.F(0.25, 0.5)).toEqual([0.25, 0.5, 0.75]);
+    });
+
+    it("swaps solid and dashed halves of a line when viewed from below", function () {
+        const plane = surface(() => 0, 8),
+            attrs = { occlusion: { dash: [4, 3] } },
+            line = view.create(
+                "line3d",
+                [
+                    [0, 0, -0.5],
+                    [0, 0, 0.5]
+                ],
+                attrs
+            ),
+            solid = line.runCurve.rendNode,
+            dashed = line.hiddenCurve.rendNode;
+        // The same vertical segment projects to the same place from either elevation.
+        view.setView(0, Math.PI / 4);
+        expect(solid.getAttribute("d").match(/M/g).length).toBe(1);
+        expect(dashed.getAttribute("d").match(/M/g).length).toBeGreaterThan(2);
+        expect(dashed.getBBox().y).toBeGreaterThan(solid.getBBox().y);
+        view.setView(0, (7 * Math.PI) / 4);
+        expect(dashed.getBBox().y).toBeLessThan(solid.getBBox().y);
+        expect(dashed.getTotalLength()).toBeGreaterThan(0);
+        plane.setAttribute({ occluder: false });
+        expect(dashed.getTotalLength()).toBe(0);
+        expect(line.occlusionStats.anyHidden).toBe(false);
+    });
+
+    it("draws an SVG wireframe with no GL slots and frees the layer with its board", async function () {
+        const max = gl3d.GLBudget.max,
+            renderer = board.renderer,
+            dump = renderer.dumpToDataURI;
+        gl3d.GLBudget.max = 0;
+        try {
+            view = gl3d.createSurfaceView(board);
+            const s = view.create("functiongraph3d", [() => 0, [-1, 1], [-1, 1]], {
+                    renderer: "webgl",
+                    resolution: 8,
+                    wireframe: { lines: 4 }
+                }),
+                layer = view.glLayer(false),
+                wire = s.element2D.rendNode;
+            await waitForMode(layer);
+            // SVGRenderer queues changes to existing stroke attributes on a 1 ms timer.
+            await new Promise((resolve) => frame.contentWindow.setTimeout(resolve, 1));
+            expect(layer.mode).toBe("cpu");
+            expect(layer.depth().source).toBe("cpu");
+            expect(wire.getTotalLength()).toBeGreaterThan(0);
+            expect(wire.getAttribute("stroke-opacity")).toBe("1");
+            jxg.JSXGraph.freeBoard(board);
+            board = null;
+            expect(layer.destroyed).toBe(true);
+            expect(layer.canvas.isConnected).toBe(false);
+            expect(renderer.dumpToDataURI).toBe(dump);
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
+    }, 15000);
+
     it("picks the front surface at the SVG projection and tests occlusion against it", async function () {
         let hit;
         const lower = surface(() => -0.25, 32),
             upper = surface(() => 0.25, 32),
             layer = view.glLayer();
-        if (layer.mode === "pending")
-            await new Promise((resolve) => board.on("glmode", resolve));
+        await waitForMode(layer);
         expect(["webgl2", "webgl1", "cpu"]).toContain(layer.mode);
         expect(layer.depth().source).toBe(layer.live && layer.caps.highp ? "gpu" : "cpu");
         hit = pick([0, 0, 0.25]);

@@ -83,6 +83,51 @@ function now() {
     return globalThis.performance ? performance.now() : Date.now();
 }
 
+// A board can host several View3Ds. Share one export wrapper per renderer so
+// removing views out of creation order never restores a destroyed layer's wrapper.
+const exportHooks = new WeakMap();
+
+function exportHook(renderer) {
+    if (typeof renderer?.dumpToDataURI !== 'function') return null;
+    const existing = exportHooks.get(renderer);
+    if (existing) return existing;
+
+    const members = new Set(),
+        original = renderer.dumpToDataURI,
+        own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
+    const wrapper = function () {
+        const group = this.layer?.[0];
+        if (!group || !members.size) return original.apply(this, arguments);
+        const images = [];
+        // Set iteration follows the order of the canvases mounted before svgRoot.
+        for (const layer of members) {
+            const image = layer._exportImage();
+            if (image) images.push(image);
+        }
+        group.prepend(...images);
+        try {
+            return original.apply(this, arguments);
+        } finally {
+            for (const image of images) image.remove();
+        }
+    };
+    const hook = {
+        members,
+        remove(layer) {
+            members.delete(layer);
+            if (members.size) return;
+            exportHooks.delete(renderer);
+            // Preserve any later third-party wrapper. Ours is now a pass-through.
+            if (renderer.dumpToDataURI !== wrapper) return;
+            if (own) renderer.dumpToDataURI = original;
+            else delete renderer.dumpToDataURI;
+        }
+    };
+    renderer.dumpToDataURI = wrapper;
+    exportHooks.set(renderer, hook);
+    return hook;
+}
+
 export class GLLayer {
     /** The layer of `view` (view._glLayer); created unless `create` is false. */
     static of(view, { create = true } = {}) {
@@ -142,7 +187,8 @@ export class GLLayer {
             this._update();
         };
         this._watchDpr();
-        this._wrapExport();
+        this._exportHook = exportHook(this.board.renderer);
+        this._exportHook?.members.add(this);
         // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
         // print blank.
         this._beforePrint = () => {
@@ -383,7 +429,8 @@ export class GLLayer {
         }
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
-        if (this._unwrapExport) this._unwrapExport();
+        this._exportHook?.remove(this);
+        this._exportHook = null;
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
@@ -742,43 +789,18 @@ export class GLLayer {
         return this.snapshot();
     }
 
-    // Board export (dumpToDataURI, and through it dumpToCanvas and screenshot) gets the
-    // GL frame as an <image> under every SVG element.
-    _wrapExport() {
-        const renderer = this.board.renderer;
-        if (!renderer || typeof renderer.dumpToDataURI !== 'function') return;
-        const layer = this,
-            original = renderer.dumpToDataURI;
-        const wrapper = function () {
-            if (layer.destroyed) return original.apply(this, arguments);
-            const url = layer._outputSnapshot(),
-                group = this.layer && this.layer[0];
-            let image = null;
-            if (url && group) {
-                image = layer.document.createElementNS(SVGNS, 'image');
-                image.setAttribute('x', '0');
-                image.setAttribute('y', '0');
-                image.setAttribute('width', String(layer.board.canvasWidth));
-                image.setAttribute('height', String(layer.board.canvasHeight));
-                image.setAttribute('preserveAspectRatio', 'none');
-                // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
-                image.setAttribute('href', url);
-                group.insertBefore(image, group.firstChild);
-            }
-            try {
-                return original.apply(this, arguments);
-            } finally {
-                if (image) image.remove();
-            }
-        };
-        wrapper.__gl3dLayer = this;
-        renderer.dumpToDataURI = wrapper;
-        this._unwrapExport = () => {
-            // A wrapper added later stays in place; ours then passes through (destroyed).
-            if (renderer.dumpToDataURI === wrapper) {
-                if (original === Object.getPrototypeOf(renderer).dumpToDataURI) delete renderer.dumpToDataURI;
-                else renderer.dumpToDataURI = original;
-            }
-        };
+    // Board export (dumpToDataURI, dumpToCanvas and screenshot) places the GL frame under the SVG.
+    _exportImage() {
+        const url = this._outputSnapshot();
+        if (!url) return null;
+        const image = this.document.createElementNS(SVGNS, 'image');
+        image.setAttribute('x', '0');
+        image.setAttribute('y', '0');
+        image.setAttribute('width', String(this.board.canvasWidth));
+        image.setAttribute('height', String(this.board.canvasHeight));
+        image.setAttribute('preserveAspectRatio', 'none');
+        // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
+        image.setAttribute('href', url);
+        return image;
     }
 }
