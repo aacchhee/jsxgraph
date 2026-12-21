@@ -101,6 +101,39 @@ describe("SurfaceScene", function () {
         expect(layer.motion).toBe(false);
     });
 
+    it("shares unused playback parameters without lowering or repainting the scene", function () {
+        const config = spec();
+        config.params.push({ name: "b", min: 0, max: 1, step: 0.1, value: 0 });
+        scene = mount(root, { ...config, resolution: 80 });
+        const layer = scene.view.glLayer(),
+            mesh = scene.object("graph").mesh();
+        let updates = 0;
+        scene.board.on("update", () => updates++);
+        scene.params().set("b", 0.5, { source: "play" });
+        expect(scene.shareState().par.b).toBe(0.5);
+        expect(layer.motion).toBe(false);
+        expect(scene.object("graph").mesh()).toBe(mesh);
+        expect(updates).toBe(0);
+        scene.params().set("a", 0.5, { source: "play" });
+        expect(layer.motion).toBe(true);
+        expect(updates).toBe(1);
+        expect(scene.answer().points.P[2]).toBeCloseTo(0.5, 9);
+    });
+
+    it("updates the board only once per visibility or opacity edit", function () {
+        scene = mount(root, spec());
+        let updates = 0;
+        scene.board.on("update", () => updates++);
+        scene.setVisible("graph", false);
+        expect(updates).toBe(1);
+        expect(scene.shareState().vis.graph).toBe(false);
+        scene.setVisible("graph", true);
+        expect(updates).toBe(2);
+        scene.setOpacity("graph", 0.45);
+        expect(updates).toBe(3);
+        expect(scene.object("graph").getAttribute("fillOpacity")).toBe(0.45);
+    });
+
     it("updates the mesh and its glider in place when the slider changes", function () {
         scene = mount(root, spec());
         const graph = scene.object("graph"),

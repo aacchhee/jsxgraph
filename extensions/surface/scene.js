@@ -530,6 +530,12 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 staged.set(id, r.object);
             }
             showParamError(changed, false);
+            // Controls and links can advance even when no object reads these values.
+            if (!staged.size) {
+                scope = candidate;
+                shareChanged();
+                return;
+            }
             // One board update for every object that follows the parameters (batch, SEC-2).
             batch(() => {
                 scope = candidate;
@@ -708,10 +714,9 @@ export function mount(root, spec = {}, JXG = namespace()) {
             return true;
         }
         function setOpacity(id, a) {
-            if (applyOpacity(id, a)) {
-                refresh();
-                shareChanged();
-            }
+            if (destroyed || !elements.has(id) || !Number.isFinite(Number(a))) return;
+            batch(() => applyOpacity(id, a));
+            shareChanged();
         }
         function showOpacity(a) {
             opacityInput.value = String(a);
@@ -730,10 +735,11 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         function setVisible(id, visible) {
             const el = elements.get(id);
-            if (!el) return;
-            el.setAttribute({ visible: !!visible });
-            visibility.set(id, !!visible);
-            refresh();
+            if (destroyed || !el) return;
+            batch(() => {
+                el.setAttribute({ visible: !!visible });
+                visibility.set(id, !!visible);
+            });
             shareChanged();
         }
 
