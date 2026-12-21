@@ -163,6 +163,12 @@ canvas depth precision where available. Both renderers scale the offset by the m
 depth slope per CSS pixel plus one depth unit. The CPU uses a 24-bit unit and WebGL uses
 the driver's unit, so surfaces separated by about one depth step may still differ across devices.
 
+When the colour and pick buffers differ in size, rounding vertices to the raster grid
+can reverse the order of closely spaced sloping triangles. WebGL 2 uses the local depth
+slope to compensate for that rounding in both passes. WebGL 1 does the same with high
+precision fragment shaders, `OES_standard_derivatives` and `EXT_frag_depth`. Without
+these capabilities very close surfaces can still disagree across resolutions.
+
 `boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
 navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
