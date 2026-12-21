@@ -227,6 +227,44 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("clips a crossing polyline before splitting visible and hidden runs", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        surface(() => 0, 8);
+        const path = [
+                [-0.75, 0, -0.75],
+                [0.75, 0, 0.75]
+            ],
+            line = view.create("polyline3d", [path], { occlusion: { dash: [4, 3] } });
+        board.update();
+        let updates = 0;
+        board.on("update", () => updates++);
+        const expectHalves = function (length) {
+            expect(Math.abs(line.occlusionStats.visible - length)).toBeLessThan(1);
+            expect(Math.abs(line.occlusionStats.hidden - length)).toBeLessThan(1);
+            expect(line.hiddenCurve.numberPoints).toBeGreaterThan(0);
+        };
+        expectHalves(75);
+        line.setAttribute({ zClip: [-0.25, 0.25] });
+        expect(updates).toBe(1);
+        expectHalves(25);
+        board.update();
+        expectHalves(25);
+
+        updates = 0;
+        line.setAttribute({ zClip: false, halo: true, strokeWidth: 3 });
+        expect(updates).toBe(1);
+        expectHalves(75);
+        board.suspendUpdate();
+        line.setAttribute({ zClip: [-0.5, 0.5] });
+        expect(updates).toBe(1);
+        expectHalves(75);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expectHalves(50);
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
             attrs = { occlusion: { dash: [4, 3] } },

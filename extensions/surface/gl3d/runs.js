@@ -13,6 +13,31 @@ const defaultLerp = (a, b, t) => {
     return s;
 };
 
+/** Clip a path to a closed z slab, keeping null breaks and interpolating UV or t at each crossing. */
+export function clipSamples(samples, [lo, hi]) {
+    if (lo > hi) return [];
+    const out = [],
+        ascending = lo === hi ? [lo] : [lo, hi],
+        descending = ascending.slice().reverse();
+    let prev = null;
+    for (const s of samples) {
+        if (prev && s) {
+            // Insert only interior crossings, in traversal order. A vertex on a face belongs
+            // to the path already, and an outside vertex separates the two adjacent pieces.
+            const a = prev.p[2], b = s.p[2];
+            for (const z of a < b ? ascending : descending) {
+                if (z <= Math.min(a, b) || z >= Math.max(a, b)) continue;
+                const hit = defaultLerp(prev, s, (z - a) / (b - a));
+                hit.p[2] = z;
+                out.push(hit);
+            }
+        }
+        out.push(s && s.p[2] >= lo && s.p[2] <= hi ? s : null);
+        prev = s;
+    }
+    return out;
+}
+
 /**
  * Splits a sampled 3D path into visible and hidden screen runs (EM §4.4, invariant 8).
  * For central projection provide clipW(p), the clip-space w before perspective division.

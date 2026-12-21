@@ -84,10 +84,14 @@ Labels go through `fmt`, so the locale decides the decimal separator.
 
 ### polyline3d
 
-`view.create('polyline3d', [path], attrs)` where `path` is an array of `[x,y,z(,u,v)]` or `null`
-(a break), or a function returning one. `el.setPath(path)` replaces the data. Attributes: curve attributes plus
-`occlusion`, `zClip: false | [lo, hi]`, `dash: [on, off] | 0` (pixel pattern with a continuous phase),
-`halo`, `tag`.
+`view.create('polyline3d', [path], attrs)` accepts an array of `[x,y,z]`, `[x,y,z,t]`, or
+`[x,y,z,u,v]` entries, or a function returning that array. A `null` entry or non-finite position
+breaks the path. `el.setPath(path)` replaces the data.
+
+`zClip: [lo, hi]` clips each segment to the closed slab before projection. At each crossing
+the renderer interpolates the position and the shared `t` or `u,v` parameters. Set `zClip` to
+`false` to restore the full path. Other options include curve attributes, `occlusion`,
+`dash: [on, off] | 0` (pixel pattern with a continuous phase), `halo`, and `tag`.
 
 ### arrow3d
 
