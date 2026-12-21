@@ -219,8 +219,17 @@ describe("GL3D in View3D", function () {
         expect(dashed.getBBox().y).toBeLessThan(solid.getBBox().y);
         expect(dashed.getTotalLength()).toBeGreaterThan(0);
         plane.setAttribute({ occluder: false });
-        expect(dashed.getTotalLength()).toBe(0);
+        // An empty curve may keep its last SVG path when the renderer hides the node.
+        expect(line.hiddenCurve.numberPoints).toBe(0);
+        const paintedLength = () =>
+            frame.contentWindow.getComputedStyle(dashed).display === "none"
+                ? 0
+                : dashed.getTotalLength();
+        expect(paintedLength()).toBe(0);
         expect(line.occlusionStats.anyHidden).toBe(false);
+        plane.setAttribute({ occluder: true });
+        expect(line.occlusionStats.anyHidden).toBe(true);
+        expect(paintedLength()).toBeGreaterThan(0);
     });
 
     it("draws an SVG wireframe with no GL slots and frees the layer with its board", async function () {
