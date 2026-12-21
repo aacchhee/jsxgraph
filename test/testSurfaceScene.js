@@ -447,6 +447,24 @@ describe("SurfaceScene", function () {
         expect(scene.answer().points.P).toEqual(scene.object("S").F(0.2, 1.5));
     });
 
+    it("evaluates the authored glider coordinates only at mount", function () {
+        const config = spec();
+        config.params[0].value = 0.25;
+        config.objects[0].at.uv = ["sqrt(a)", 0];
+        config.objects[1].z = "a*x";
+        scene = mount(root, config);
+        expect(scene.answer().points.P).toEqual([0.5, 0, 0.125]);
+        scene.applyShareState({ v: 1, k: "scene", pts: { P: [0.25, -0.5] } });
+        scene.params().set("a", -0.5);
+        expect(root.querySelector(".sx-error").textContent).toBe("");
+        expect(scene.shareState().par.a).toBe(-0.5);
+        expect(scene.answer().points.P).toEqual([0.25, -0.5, -0.125]);
+        config.params[0].value = -0.5;
+        scene = mount(root, config);
+        expect(scene.view).toBeNull();
+        expect(root.querySelector(".sx-error").textContent).toContain("objects[0].at.uv[0]");
+    });
+
     it("draws a tangency once and leaves a disjoint step empty in both orders", function () {
         const config = spec(),
             graph = (id, z) => ({ id, type: "graph", z, x: [-1, 1], y: [-1, 1] }),

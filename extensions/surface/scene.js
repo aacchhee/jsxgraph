@@ -408,6 +408,9 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 el = objectType(o.type).build(o, ctx);
             if (el) elements.set(id, el);
         }
+        // A glider's authored UV has already been evaluated at mount. From here
+        // on only its surface can move the glider in response to a parameter.
+        const isGlider = (id) => !!elements.get(id)?.slide;
         // deps(id) = uses(id) ∪ deps(refs) (FEATURES §2).
         const deps = new Map();
         const depsOf = (id, seen = new Set()) => {
@@ -415,7 +418,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             const o = specs.get(id);
             if (!o || seen.has(id)) return [];
             seen.add(id);
-            const names = new Set(o.uses ?? []);
+            const names = new Set(isGlider(id) ? [] : o.uses);
             for (const r of o.refs ?? []) for (const n of depsOf(r, seen)) names.add(n);
             const out = [...names].sort();
             deps.set(id, out);
@@ -521,6 +524,10 @@ export function mount(root, spec = {}, JXG = namespace()) {
             for (const name of changed) candidate[name] = params.get(name);
             for (const id of order) {
                 if (!deps.get(id).some((n) => changed.has(n))) continue;
+                if (isGlider(id)) {
+                    staged.set(id, specs.get(id));
+                    continue;
+                }
                 const r = compile(id, candidate);
                 if (!r.ok) {
                     paramErrors.set(id, { names: [...changed], error: r.errors[0] });
@@ -948,7 +955,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         const shareListeners = new Set();
         let shareFrame = 0,
             lastShared = null;
-        const gliders = () => pointIds.filter((id) => elements.get(id)?.slide);
+        const gliders = () => pointIds.filter(isGlider);
         function shareState({ spec: withSpec = false } = {}) {
             const c = camera(),
                 pts = Object.create(null),
