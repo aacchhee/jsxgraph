@@ -66,6 +66,16 @@ test('fromGrid: indices are grid.triangles, params normalised, unused vertices N
     });
 });
 
+test('fromGrid accepts the full Uint16 lattice and rejects mismatched dimensions', () => {
+    const domain = [[-1, 1], [-1, 1]],
+        vertices = Array(65536).fill([0, 0, 0]),
+        g = { domain, vertices, n: 255, triangles: [[65535, 65534, 65279]] };
+    assert.equal(fromGrid(g).indices[0], 65535);
+    assert.throws(() => fromGrid({ ...g, n: 256 }), /65536/);
+    for (const n of [-1, 0, 1.5, NaN]) assert.throws(() => fromGrid({ ...g, n }), RangeError);
+    assert.throws(() => fromGrid({ ...g, n: 254 }), /vertices/);
+});
+
 test('fromGrid round trip with math.sample (EM invariant 10)', async () => {
     const { sample } = await import('../math.js');
     const g = sample(hills, [[-2, 2], [-2, 2]]);

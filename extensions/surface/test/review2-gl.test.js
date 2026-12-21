@@ -158,38 +158,26 @@ function elementStub() {
                 this.visProp[key.toLowerCase()] = value;
             }
         };
-    // GeometryElement3D.setAttribute as in src/3d/element3d.js (default branch).
-    const JXG = {
-        GeometryElement3D: {
-            prototype: {
-                setAttribute(attrs) {
-                    for (const k of Object.keys(attrs)) {
-                        this._set(k.toLowerCase(), attrs[k]);
-                        this.element2D.setAttribute(attrs);
-                    }
-                }
-            }
-        }
-    };
-    return { JXG, el, log };
+    return { el, log };
 }
 
 test('V3D-4: own keys stay on the 3D element, one board update, no warnings', () => {
-    const { JXG, el, log } = elementStub(),
+    const { el, log } = elementStub(),
         own = new Set(['colormap', 'colorrange', 'backcolor', 'seam']);
-    setOwnAttributes(JXG, el, [{ colorMap: 'ramp', colorRange: 'auto', backColor: null, seam: 'none' }], own);
+    setOwnAttributes(el, [{ colorMap: 'ramp', colorRange: 'auto', backColor: null, seam: 'none' }], own);
     assert.deepEqual(log.warnings, []);
     assert.equal(log.updates, 1);
     assert.deepEqual(log.forwarded, []);
     assert.deepEqual(el.visProp, { colormap: 'ramp', colorrange: 'auto', backcolor: null, seam: 'none' });
     // Curve keys still reach the hook curve; strings and pairs are accepted as in core.
-    setOwnAttributes(JXG, el, [{ visible: false, resolution: 32 }, 'seam: auto', ['layer', 3]], new Set(['resolution', 'seam']));
+    setOwnAttributes(el, [{ visible: false, resolution: 32 }, 'seam: auto', ['layer', 3]], new Set(['resolution', 'seam']));
     assert.deepEqual(log.warnings, []);
     assert.equal(el.visProp.resolution, 32);
     assert.equal(el.visProp.seam, 'auto');
     assert.equal(el.element2D.visProp.visible, false);
     assert.equal(el.element2D.visProp.layer, 3);
-    assert.ok(log.forwarded.every((keys) => !keys.includes('resolution') && !keys.includes('seam')));
+    assert.deepEqual(log.forwarded, [['visible', 'layer']]);
+    assert.equal(log.updates, 2);
 });
 
 test('CRIT-7: missingFeatures names the ES2022 built-ins and structuredClone', () => {

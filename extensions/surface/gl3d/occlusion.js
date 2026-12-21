@@ -444,7 +444,14 @@ function occludePoint(el, opts, text) {
     if (opts.tag !== null && opts.tag !== undefined) setTag(e2, opts.tag);
     // A later setAttribute changes the base the fades start from, not the fades themselves.
     const managed = {};
-    for (const key of Object.keys(base)) if (typeof vp[key] === 'function' && vp[key] !== base[key]) managed[key] = (v) => (base[key] = v);
+    for (const key of Object.keys(base)) {
+        if (typeof vp[key] === 'function' && vp[key] !== base[key]) {
+            managed[key] = (v) => {
+                // Returning true would tell guardAttributes to overwrite the predicate.
+                base[key] = v;
+            };
+        }
+    }
     guardAttributes(e2, managed);
     return el;
 }

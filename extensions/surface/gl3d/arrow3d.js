@@ -10,6 +10,7 @@
 // `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
 // opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
 // text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
+import { worldFraction } from './runs.js';
 import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes } from './occlusion.js';
 import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
 
@@ -27,6 +28,9 @@ export const ARROW_DEFAULTS = {
     fixed: true,
     needsRegularUpdate: true
 };
+
+// The shaft and head derive their style from the arrow.
+const OWN_KEYS = ['mode', 'headsize', 'occlusion', 'halo', 'tag', 'strokecolor', 'strokewidth', 'strokeopacity', 'visible'];
 
 // The legacy head relative to the tip, x along the shaft (px at headSize 9).
 const HEAD = [
@@ -67,7 +71,7 @@ export function registerArrow(JXG) {
         this._occ = null;
     };
 
-    defineElement(JXG, Arrow3D, {
+    defineElement(JXG, Arrow3D, OWN_KEYS, {
         /** [x,y,z] of the start. */
         start() {
             return pointOf(this.from);
@@ -102,8 +106,8 @@ export function registerArrow(JXG) {
                     len = Math.hypot(dx, dy);
                 if (Number.isFinite(len)) {
                     const notch = NOTCH * this._scale(),
-                        // World point of the notch (linear along the shaft; exact in parallel projection).
-                        t = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        screen = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        t = ctx.clipW ? worldFraction(screen, ctx.clipW(a), ctx.clipW(b)) : screen,
                         shaftEnd = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
                     value = { ctx, a, b, sa, sb, len, dir: len > 0 ? [dx / len, dy / len] : [1, 0], shaftEnd };
                 }
@@ -218,8 +222,8 @@ export function registerArrow(JXG) {
             this.dataY = Y;
         };
         el.element2D = el.head;
-        // The head's style follows the arrow's own visProps (set by GeometryElement3D.setAttribute
-        // before it forwards to element2D), so forwarded copies must not replace those functions.
+        // Keep the functions that derive the head's style when a shortcut or a
+        // visibility change reaches the SVG curve.
         const derived = () => {};
         guardAttributes(el.head, {
             strokecolor: derived,
