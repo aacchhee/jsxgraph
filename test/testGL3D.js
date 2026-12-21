@@ -18,7 +18,9 @@ describe("GL3D in View3D", function () {
             <script src="/base/distrib/jsxgraphsrc.js"></script>
             <script type="module">
                 import { install } from '/base/extensions/surface/gl3d/index.js';
+                import { namespace } from '/base/extensions/surface/gl3d/namespace.js';
                 install(window.JXG);
+                window.installedNamespace = namespace;
             </script>`;
         document.body.appendChild(frame);
         await loaded;
@@ -106,6 +108,17 @@ describe("GL3D in View3D", function () {
         expect(JXG.GL3D).toBeUndefined();
         expect(JXG.elements.glsurface3d).toBeUndefined();
         expect(JXG.View3D.prototype.glLayer).toBeUndefined();
+    });
+
+    it("keeps the last successful namespace when installation fails", function () {
+        try {
+            expect(() => gl3d.install({})).toThrow();
+            expect(frame.contentWindow.installedNamespace() === jxg).toBe(true);
+            expect(() => gl3d.install({ GL3D: gl3d })).toThrow();
+            expect(frame.contentWindow.installedNamespace() === jxg).toBe(true);
+        } finally {
+            gl3d.install(jxg);
+        }
     });
 
     it("projects an ordinary SVG View3D just like the unextended core", function () {
