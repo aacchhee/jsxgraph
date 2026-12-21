@@ -80,3 +80,73 @@ test('the explorer plays a constraint parameter without advancing a hidden param
     assert.match(result.value, /^b = /);
     assert.deepEqual(p.errors, []);
 });
+
+test('each gradient map frame paints the final field, contours, labels and point together', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        expression: 'a*x^2+y^2', params: [{ ...parameter, animate: true }], overlays: ['gradient', 'direction']
+    });
+    const r = await p.evaluate(async () => {
+        const frame = () => new Promise(requestAnimationFrame);
+        const map = document.querySelector('.sx-map'), board = fig.mapBoard, updates = [];
+        board.on('update', () => updates.push(board.needsFullUpdate ? 'full' : 'regular'));
+        const image = () => map.querySelector('[data-sx=field]').getAttribute('href');
+        const labels = () => [...map.querySelectorAll('svg text')].filter((el) =>
+            !el.classList.contains('sx-tick') && Number.isFinite(parseFloat(el.textContent)));
+        const placements = () => JSON.stringify(labels().map((el) =>
+            [el.textContent, el.getAttribute('x'), el.getAttribute('y')]));
+        const snapshot = () => JSON.stringify({
+            heat: image(), paths: [...map.querySelectorAll('path')].map((el) => el.getAttribute('d')),
+            labels: placements(),
+            point: fig.inspect().map
+        });
+        const initial = image();
+        fig.params().set('a', 1.5);
+        await frame();
+        const edit = updates.splice(0), changed = image() !== initial;
+        fig.play();
+        for (let i = 0; i < 4; i++) await frame();
+        updates.length = 0;
+        const playback = [];
+        for (let i = 0; i < 4; i++) {
+            await frame();
+            playback.push(updates.splice(0));
+        }
+        fig.pause();
+        const pause = updates.splice(0);
+        fig.restore({ point: [1, 0.5] });
+        const restore = updates.splice(0), painted = snapshot();
+        board.fullUpdate();
+        const result = {
+            changed, edit, playback, pause, restore, stable: snapshot() === painted,
+            labels: labels().length, contours: map.querySelectorAll('[data-sx=contour]').length,
+            aria: document.querySelector('.sx-z').getAttribute('aria-label'),
+            live: document.querySelector('.sx-live').textContent, point: fig.inspect().point.xyz,
+            a: fig.params().get('a')
+        };
+
+        // A held touch defers label placement even if the grid changes under it.
+        const box = map.querySelector('[data-sx=field]').getBoundingClientRect();
+        const touch = (type) => map.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true,
+            clientX: box.left + box.width / 2, clientY: box.top + box.height / 2
+        }));
+        const before = placements();
+        touch('pointerdown');
+        fig.params().set('a', 1);
+        await frame();
+        result.held = placements() === before;
+        updates.length = 0;
+        touch('pointercancel');
+        result.released = placements() !== before;
+        result.release = updates;
+        return result;
+    });
+    assert.ok(r.held && r.released, JSON.stringify(r));
+    assert.ok(r.changed && r.stable && r.labels && r.contours, JSON.stringify(r));
+    assert.deepEqual(r.point, [1, 0.5, r.a + 0.25]);
+    assert.match(r.aria, /f\(P\)/);
+    assert.match(r.live, /∇f/);
+    for (const updates of [r.edit, ...r.playback, r.pause, r.restore, r.release]) assert.deepEqual(updates, ['full']);
+    assert.deepEqual(p.errors, []);
+});

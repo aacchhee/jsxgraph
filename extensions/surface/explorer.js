@@ -311,7 +311,6 @@ export function mount(root, options = {}) {
         }
         lowRes = previewing;
         load(lowRes);
-        render();
     }
 
     // ------------------------------------------------------------------ constraint level c (U5)
@@ -398,7 +397,8 @@ export function mount(root, options = {}) {
         $('.sx-scale span:nth-child(2)').textContent = fmt(state.grid.lo);
         $('.sx-scale span:last-child').textContent = fmt(state.grid.hi);
         panel.load(state.grid, preview);
-        map.load?.(state.grid, preview);
+        // Place contour labels against the new gradient and point on the first paint.
+        render(state.grid, preview);
     }
     function plot(source, { quiet = false } = {}) {
         const fp = paramError ? { error: paramError } : S.formulaParameters(opts, source, declared.params);
@@ -433,7 +433,6 @@ export function mount(root, options = {}) {
             $('.sx-fixed').replaceChildren(typeof label === 'function' ? label() : label);
         }
         load();
-        render();
         commit(state);
         if (result.notify && !quiet) notify();
         analyzeSoon();
@@ -466,7 +465,7 @@ export function mount(root, options = {}) {
             announceEl.textContent = text;
         }, ANNOUNCE_MS);
     }
-    function render() {
+    function render(grid = null, preview = false) {
         scene = S.derive(state, opts, { fmt, pair, tr, fixed, colors });
         if (!scene) return;
         // Unchanged text is not rewritten (each write would invalidate the layout).
@@ -480,7 +479,7 @@ export function mount(root, options = {}) {
             for (const [i, name] of ['x', 'y'].entries()) coords.elements[name].value = S.decimalText(scene.fieldValues[i], fmt);
         put(tipEl, scene.tip);
         put(zEl, scene.zText);
-        if (!profile) map.update(scene.map);
+        if (!profile) map.update(scene.map, grid, preview);
         else if (scene.profile) map.update(scene.profile);
         else map.clear();
         panel.overlay(scene.view);

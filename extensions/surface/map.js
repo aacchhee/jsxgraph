@@ -21,8 +21,8 @@ import { rasterHeat, heatDataURL } from './heat.js';
 const HALO = 'paint-order:stroke;stroke:#fff;stroke-width:3px;';
 const FIXED = { fixed: true, highlight: false, withLabel: false };
 const TAP = 5;
-// Elements that change only on load() or a resize: both end in a full update, so regular updates
-// (one or two per drag frame) skip them (fix f).
+// The static field, contour paths, marks and labels need a full update when they change.
+// Regular updates skip them during a drag.
 const STATIC = { needsRegularUpdate: false };
 const CONTOURS = 3, GRID = 4;
 // Every text is an SVG <text> (A10.1), hidden from assistive technology (B18).
@@ -357,7 +357,6 @@ export function createContourMap(
         shownMarks = null;
     function placeMarks(list) {
         shownMarks = list;
-        B.suspendUpdate();
         if (markEls.length) B.removeObject(markEls);
         markEls = [];
         for (const m of list || []) {
@@ -378,17 +377,15 @@ export function createContourMap(
             }
             markEls.push(mark);
         }
-        B.unsuspendUpdate();
     }
 
     // P follows the accepted (possibly constraint-projected) selection. The
     // handle follows the pointer until release, then returns to its radius.
-    function render() {
+    function positionControls() {
         derive();
         if (model.p) P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
         if (place.handle && pointer?.control !== 'handle')
             handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
-        B.update();
     }
 
     const ctrl = new AbortController();
@@ -503,8 +500,7 @@ export function createContourMap(
         turnLater.flush();
         const { control, drag } = pointer;
         pointer = null;
-        if (control === 'handle') render();
-        relabel();
+        render(control === 'handle');
         if (drag) {
             dragBackground(false);
             dragging?.(false);
@@ -520,45 +516,28 @@ export function createContourMap(
         labelDigitsNow = 2,
         labelKey = '';
     /** Contour labels keep clear of P, the handle, the road and the rim. */
-    function relabel(force) {
-        // Not while P or the handle is dragged: the labels would jump under the
-        // pointer on every frame. release() places them once at the end.
-        if (!force && (!levelLines.length || pointer)) return;
-        const avoid = {
-            points: [model.p, place.handle],
-            curves: [model.road, model.rim]
-        };
-        const key = JSON.stringify(avoid);
-        if (!force && key === labelKey) return;
-        labelKey = key;
-        const [[a, b], [c, d]] = domain,
-            w = b - a,
-            h = d - c;
+    function relabel(avoid) {
         const inset = [
             [a + w * 0.08, b - w * 0.08],
             [c + h * 0.08, d - h * 0.08]
         ];
-        // load() already suspends updates. A point change outside load also
-        // needs a single full update for the static labels in their new positions.
-        const suspended = B.isSuspendedUpdate;
-        if (!suspended) B.suspendUpdate();
-        placements = placeLabels(levelLines, inset, 0.16, [w, h], avoid);
+        // Keep each label's text and position together until the next placement.
+        placements = placeLabels(levelLines, inset, 0.16, [w, h], avoid)
+            .map(({ point, level }) => ({ point, text: fmt(level, labelDigitsNow) }));
         if (labels.length > placements.length) B.removeObject(labels.splice(placements.length));
         while (labels.length < placements.length) {
             const i = labels.length;
             labels.push(text(B, () => placements[i].point[0], () => placements[i].point[1],
-                () => fmt(placements[i].level, labelDigitsNow), {
+                () => placements[i].text, {
                     fontSize: 11,
                     layer: 8,
                     cssStyle: HALO + 'font-weight:600',
                     ...STATIC
                 }));
         }
-        if (!suspended) B.unsuspendUpdate();
     }
-    function load(grid, preview = false) {
+    function loadContours(grid, preview) {
         const { lo, hi } = grid;
-        B.suspendUpdate();
         heatURL = heatDataURL(rasterHeat(grid, preview ? 3 : 5));
         const levels = contourLevels(lo, hi),
             paths = grid.contours ? grid.contours(levels) : levels.map((z) => grid.contour(z)),
@@ -577,20 +556,47 @@ export function createContourMap(
             contours.push(tag(curve(B, () => levelLines[i]?.path, '#14385c', 1.05, 0, { layer: CONTOURS, ...STATIC }), 'contour'));
         }
         labelDigitsNow = digits;
-        relabel(true);
-        B.unsuspendUpdate();
     }
-    function update(data) {
+    function render(moved = true, grid = null, preview = false) {
+        if (moved) positionControls();
+        const marks = marksOf(model);
+        // During a drag the labels stay put. A changed grid invalidates them even if P
+        // ends the drag in the original spot. release() paints the new placements.
+        if (grid) labelKey = null;
+        const avoid = !pointer && (grid || levelLines.length || labels.length)
+            ? { points: [model.p, place.handle], curves: [model.road, model.rim] }
+            : null;
+        const key = avoid && JSON.stringify(avoid);
+        const moveLabels = avoid && key !== labelKey;
+        if (!grid && !moveLabels && marks === shownMarks) {
+            if (moved) B.update();
+            return;
+        }
+
+        // All static elements must see the same model on the single full update.
+        const suspended = B.isSuspendedUpdate;
+        if (!suspended) B.suspendUpdate();
+        try {
+            if (grid) loadContours(grid, preview);
+            if (marks !== shownMarks) placeMarks(marks);
+            if (moveLabels) {
+                relabel(avoid);
+                labelKey = key;
+            }
+        } finally {
+            if (!suspended) B.unsuspendUpdate();
+        }
+    }
+    function update(data, grid, preview) {
         const next = data || { p: null },
-            same = sameModel(model, next);
+            moved = !!grid || pointer?.control === 'handle' || !sameModel(model, next);
         model = next;
-        if (marksOf(next) !== shownMarks) placeMarks(marksOf(next));
-        else if (same && pointer?.control !== 'handle') return relabel();
-        render();
-        relabel();
+        render(moved, grid, preview);
     }
     return {
-        load,
+        load(grid, preview) {
+            update(model, grid, preview);
+        },
         update,
         board: B,
         inspect() {
