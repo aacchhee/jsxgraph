@@ -71,6 +71,9 @@ export function fromGrid(grid) {
 // invalidating the full mesh. Never bridge missing triangles.
 const previews = new WeakMap();
 export function motionMesh(mesh) {
+    // Narrow parametric fans can already fit the triangle budget even with
+    // many samples around the rim. Keep all corners of these small meshes.
+    if (mesh.kind === 'parametric' && mesh.nu * mesh.nv <= 32 * 32) return mesh;
     // A flipped seam must select mirrored samples on opposite edges. Rounding
     // at half steps breaks that symmetry. An odd denominator avoids all ties.
     const count = (n) => (mesh.kind === 'parametric' && n > 32 && n % 32 ? 31 : Math.min(n, 32)),
