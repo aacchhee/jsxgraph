@@ -118,6 +118,15 @@ export function createRenderer(gl, caps = {}) {
             mrt = false;
         }
     }
+    // Match the default framebuffer used for colour. WebGL 1 exposes 24-bit
+    // depth via the packed depth/stencil renderbuffer, without a texture extension.
+    const depthBits = gl.getParameter(gl.DEPTH_BITS),
+        packed = !webgl2 && depthBits > 16,
+        depthAttachment = packed ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
+    let depthFormat = gl.DEPTH_COMPONENT16;
+    if (packed) depthFormat = gl.DEPTH_STENCIL;
+    else if (depthBits === 32) depthFormat = gl.DEPTH_COMPONENT32F;
+    else if (depthBits > 16) depthFormat = gl.DEPTH_COMPONENT24;
     const lineRange = gl.getParameter(gl.ALIASED_LINE_WIDTH_RANGE) || [1, 1];
     const store = new Map(),
         enabled = new Set();
@@ -243,10 +252,12 @@ export function createRenderer(gl, caps = {}) {
         constant('aColor', [1, 1, 1, 1]);
     }
 
-    function offset(value) {
+    // Express slope in depth per CSS pixel, independent of the backing-store
+    // resolution and the smaller pick and motion buffers.
+    function offset(value, scale = 1) {
         if (value) {
             gl.enable(gl.POLYGON_OFFSET_FILL);
-            gl.polygonOffset(value, value);
+            gl.polygonOffset(value * scale, value);
         } else gl.disable(gl.POLYGON_OFFSET_FILL);
     }
 
@@ -255,7 +266,7 @@ export function createRenderer(gl, caps = {}) {
         return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? [c[0], c[1], 1] : [0, 0, 0];
     }
 
-    function drawSurface(d, rec, style, matrix, display, opacity) {
+    function drawSurface(d, rec, style, matrix, display, opacity, dpr) {
         const p = programs.surface,
             u = p.u;
         gl.useProgram(p.program);
@@ -296,7 +307,7 @@ export function createRenderer(gl, caps = {}) {
         );
         gl.uniform4f(u.uLight, LIGHT[0], LIGHT[1], LIGHT[2], style.lighting !== false && rec.lit ? 1 : 0);
         gl.uniform1f(u.uOpacity, opacity);
-        offset(style.polygonOffset || 0);
+        offset(style.polygonOffset || 0, dpr);
         attributes(p, [
             ['aPosition', rec.position, 3],
             ['aParam', rec.param, 2],
@@ -338,11 +349,11 @@ export function createRenderer(gl, caps = {}) {
             style = d.style() || {},
             opacity = Math.max(0, Math.min(1, d.opacity ?? 1));
         if (rec.kind === 'lines') return drawLines(d, rec, style, matrix, opacity, dpr);
-        if (!cull) return drawSurface(d, rec, style, matrix, display, opacity);
+        if (!cull) return drawSurface(d, rec, style, matrix, display, opacity, dpr);
         gl.enable(gl.CULL_FACE);
         for (const face of [gl.FRONT, gl.BACK]) {
             gl.cullFace(face);
-            drawSurface(d, rec, style, matrix, display, opacity);
+            drawSurface(d, rec, style, matrix, display, opacity, dpr);
         }
         gl.disable(gl.CULL_FACE);
     }
@@ -364,7 +375,8 @@ export function createRenderer(gl, caps = {}) {
         gl.clearDepth(1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST);
-        gl.depthFunc(gl.LEQUAL);
+        // The first opaque fragment at equal depth wins, as in both pick passes.
+        gl.depthFunc(gl.LESS);
         gl.disable(gl.BLEND);
         gl.disable(gl.CULL_FACE);
         const opaque = [],
@@ -383,6 +395,7 @@ export function createRenderer(gl, caps = {}) {
                 depth.set(d, c ? ndcZ(matrix, c) : 0);
             }
             translucent.sort((a, b) => depth.get(b) - depth.get(a));
+            gl.depthFunc(gl.LEQUAL);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
@@ -403,7 +416,7 @@ export function createRenderer(gl, caps = {}) {
         gl.bindTexture(gl.TEXTURE_2D, null);
     }
 
-    // RGBA8 texture(s) + DEPTH_COMPONENT16 renderbuffer; a second colour attachment with MRT.
+    // RGBA8 texture(s) + depth renderbuffer; a second colour attachment with MRT.
     function framebuffer(w, h) {
         if (fbo && fbo.w === w && fbo.h === h) return fbo;
         if (!fbo) {
@@ -413,12 +426,12 @@ export function createRenderer(gl, caps = {}) {
         colorTexture(fbo.tex, w, h);
         if (fbo.tex1) colorTexture(fbo.tex1, w, h);
         gl.bindRenderbuffer(gl.RENDERBUFFER, fbo.rb);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+        gl.renderbufferStorage(gl.RENDERBUFFER, depthFormat, w, h);
         gl.bindRenderbuffer(gl.RENDERBUFFER, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fb);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbo.tex, 0);
         if (fbo.tex1) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, fbo.tex1, 0);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fbo.rb);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, depthAttachment, gl.RENDERBUFFER, fbo.rb);
         let status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
         if (status !== gl.FRAMEBUFFER_COMPLETE && fbo.tex1) {
             // No usable second attachment: fall back to two passes.
@@ -435,7 +448,7 @@ export function createRenderer(gl, caps = {}) {
         return fbo;
     }
 
-    function pickPass(list, matrix, mode, p = programs.pick) {
+    function pickPass(list, matrix, mode, scale, p = programs.pick) {
         const u = p.u;
         gl.useProgram(p.program);
         gl.uniformMatrix4fv(u.uMatrix, false, matrix);
@@ -445,7 +458,7 @@ export function createRenderer(gl, caps = {}) {
                 style = d.style() || {};
             gl.uniform1f(u.uId, d.id);
             gl.uniform3fv(u.uClip, clipOf(style));
-            offset(style.polygonOffset || 0);
+            offset(style.polygonOffset || 0, scale);
             attributes(p, [
                 ['aPosition', rec.position, 3],
                 ['aParam', rec.param, 2]
@@ -482,7 +495,7 @@ export function createRenderer(gl, caps = {}) {
             gl.clearBufferfv(gl.COLOR, 0, [1, 1, 1, 0]);
             gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]);
             gl.clear(gl.DEPTH_BUFFER_BIT);
-            pickPass(list, matrix, 1, programs.pickMRT);
+            pickPass(list, matrix, 1, layer.pickScale, programs.pickMRT);
             gl.readBuffer(gl.COLOR_ATTACHMENT0);
             gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgbaDepthId);
             gl.readBuffer(gl.COLOR_ATTACHMENT1);
@@ -494,11 +507,11 @@ export function createRenderer(gl, caps = {}) {
         }
         gl.clearColor(1, 1, 1, 0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        pickPass(list, matrix, 1);
+        pickPass(list, matrix, 1, layer.pickScale);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgbaDepthId);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-        pickPass(list, matrix, 2);
+        pickPass(list, matrix, 2, layer.pickScale);
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgbaUV);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return { rgbaDepthId, rgbaUV };

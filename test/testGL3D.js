@@ -385,6 +385,25 @@ describe("GL3D in View3D", function () {
         expect(view.glLayer()).toBe(lower.layer);
     }, 15000);
 
+    it("keeps the first depth tie and honours polygon offset while moving", function () {
+        view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
+        const first = surface(() => 0, 8),
+            second = surface(() => 0, 8),
+            layer = view.glLayer(),
+            centre = [0, 0, 0];
+        expect(previewDepth(layer).source).toBe("cpu");
+        for (const [offset, front, back] of [
+            [0, first, second],
+            [-1, second, first],
+            [1, first, second]
+        ]) {
+            second.setAttribute({ polygonOffset: offset });
+            expect(pick(centre)?.element === front).withContext("offset " + offset).toBe(true);
+            expect(view.isOccluded(centre, { on: front })).toBe(false);
+            expect(view.isOccluded(centre, { on: back })).toBe(true);
+        }
+    });
+
     it("keeps the full mesh and restores it after a camera preview", function () {
         const s = surface((x, y) => x * y, 96),
             layer = view.glLayer(),

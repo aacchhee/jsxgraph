@@ -249,6 +249,19 @@ test('rasterize: the nearer of two overlapping triangles wins, whatever the orde
     assert.ok(tie.id.every((x) => x === 0 || x === 4));
 });
 
+test('rasterize: depth ties and polygon offsets respect the depth range', () => {
+    const pts = [[0, 0], [8, 0], [0, 8]],
+        // These window depths pack to the same value, a quarter of a step apart.
+        first = tri(1, pts, 0.2 + LSB / 2),
+        second = tri(2, pts, 0.2),
+        draw = (...items) => rasterize(items, screenMatrix(8, 8), 8, 8, 1, 'k');
+    assert.equal(draw(first, second).id[0], 1);
+    assert.equal(draw(second, first).id[0], 2);
+    assert.equal(draw(first, { ...second, polygonOffset: -1 }).id[0], 2);
+    // WebGL clears depth to one. With LESS a positive offset up to that value loses.
+    assert.equal(covered(draw({ ...tri(3, pts, 1 - LSB), polygonOffset: 1 })), 0);
+});
+
 test('rasterize: top-left rule, no double coverage on shared edges and no cracks', () => {
     const W = 16,
         H = 16,

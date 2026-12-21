@@ -499,7 +499,8 @@ export class GLLayer {
                 positions: mesh.positions,
                 params: mesh.params || null,
                 indices: mesh.indices,
-                clip: st.clip || null
+                clip: st.clip || null,
+                polygonOffset: st.polygonOffset || 0
             };
         });
     }
