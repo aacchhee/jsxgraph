@@ -72,7 +72,7 @@ export function registerContour(JXG) {
                 st = s.style(),
                 zr = st.clip || m.zRange || [NaN, NaN],
                 cr = st.colorRange || zr;
-            return { z: zr, color: cr };
+            return { z: zr, color: cr, clip: st.clip };
         },
 
         /** Recomputes levels and paths when the surface data, the levels or the floor changed. */
@@ -83,7 +83,7 @@ export function registerContour(JXG) {
                 floor = this.view.bbox3D[2][0],
                 // A count of one and an explicit level at one describe different paths.
                 specKey = Array.isArray(spec) ? '[' + spec.join(',') + ']' : spec,
-                key = [s.version, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
+                key = [s.version, !!r.clip, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
             if (this._key !== key || this._spec !== specKey) {
                 this._key = key;
                 this._spec = specKey;
@@ -111,7 +111,10 @@ export function registerContour(JXG) {
                         sp.push(null);
                         fp.push(null);
                     }
-                    paths.surface.push(sp);
+                    // Keep explicit levels addressable. A floor contour is a
+                    // separate projection, even if the surface was cut away.
+                    const z = Math.fround(this.levels[paths.surface.length]);
+                    paths.surface.push(r.clip && (z < Math.fround(r.clip[0]) || z > Math.fround(r.clip[1])) ? [] : sp);
                     paths.floor.push(fp);
                 }
                 this._byMesh.set(mesh, paths);

@@ -102,13 +102,18 @@ the renderer interpolates the position and the shared `t` or `u,v` parameters. S
 
 ### arrow3d
 
-`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, tag})`.
-`from` and `to` are `[x,y,z]`, functions, or `point3d`s. The head fades when its tip is hidden.
+`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, halo, tag})`.
+`from` and `to` are `[x,y,z]`, functions, or `point3d`s. With occlusion enabled, the head and
+optional label fade when the tip is hidden. Calling `setAttribute({occlusion, halo, tag})`
+updates the shaft, head and label together.
 
 ### contour3d
 
 `view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+A surface contour follows the surface's inclusive `zClip`. Explicit levels keep their array
+indices when clipped, with an empty surface path. An explicit floor projection shows the
+level on the underlying mesh even when the surface at that height has been cut away.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
 Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
