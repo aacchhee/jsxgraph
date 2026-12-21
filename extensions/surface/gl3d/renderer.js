@@ -96,18 +96,21 @@ function ndcZ(m, p) {
 
 /**
  * @param {WebGLRenderingContext|WebGL2RenderingContext} gl
- * @param {{webgl2:boolean, derivatives:boolean}} caps
+ * @param {{webgl2:boolean, derivatives:boolean, highp:boolean}} caps
  */
 export function createRenderer(gl, caps = {}) {
     const webgl2 = !!caps.webgl2,
         derivatives = webgl2 || !!caps.derivatives,
-        opts = { webgl2, derivatives },
+        fragDepth = webgl2 || (derivatives && caps.highp && !!gl.getExtension('EXT_frag_depth')),
+        opts = { webgl2, derivatives, fragDepth },
         uint32 = webgl2 || !!gl.getExtension('OES_element_index_uint');
     const programs = {
         surface: link(gl, SHADERS.surface.vs, SHADERS.surface.fs, opts),
-        lines: link(gl, SHADERS.lines.vs, SHADERS.lines.fs, opts),
+        lines: link(gl, SHADERS.lines.vs, SHADERS.lines.fs, { webgl2, derivatives }),
         pick: link(gl, SHADERS.pick.vs, SHADERS.pick.fs, opts)
     };
+    // Keep previews of a single surface on the ordinary hardware depth path.
+    if (fragDepth) programs.preview = link(gl, SHADERS.surface.vs, SHADERS.surface.fs, { webgl2, derivatives });
     // WebGL2: depth + id and uv in one pass with two colour attachments (halves the readback cost).
     let mrt = false;
     if (webgl2) {
@@ -266,9 +269,8 @@ export function createRenderer(gl, caps = {}) {
         return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? [c[0], c[1], 1] : [0, 0, 0];
     }
 
-    function drawSurface(d, rec, style, matrix, display, opacity, dpr) {
-        const p = programs.surface,
-            u = p.u;
+    function drawSurface(p, rec, style, matrix, display, opacity, dpr) {
+        const u = p.u;
         gl.useProgram(p.program);
         gl.uniformMatrix4fv(u.uMatrix, false, matrix);
         gl.uniform3fv(u.uDisplay, display);
@@ -344,16 +346,16 @@ export function createRenderer(gl, caps = {}) {
         }
     }
 
-    function drawOne(d, matrix, display, dpr, cull) {
+    function drawOne(d, matrix, display, dpr, cull, surface) {
         const rec = upload(d),
             style = d.style() || {},
             opacity = Math.max(0, Math.min(1, d.opacity ?? 1));
         if (rec.kind === 'lines') return drawLines(d, rec, style, matrix, opacity, dpr);
-        if (!cull) return drawSurface(d, rec, style, matrix, display, opacity, dpr);
+        if (!cull) return drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         gl.enable(gl.CULL_FACE);
         for (const face of [gl.FRONT, gl.BACK]) {
             gl.cullFace(face);
-            drawSurface(d, rec, style, matrix, display, opacity, dpr);
+            drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         }
         gl.disable(gl.CULL_FACE);
     }
@@ -381,13 +383,20 @@ export function createRenderer(gl, caps = {}) {
         gl.disable(gl.CULL_FACE);
         const opaque = [],
             translucent = [];
+        let surfaces = 0;
         for (const d of layer.drawables) {
             if (d.visible === false) continue;
             const a = d.opacity ?? 1;
+            if (a > 0 && d.kind !== 'lines') surfaces++;
             if (a >= 1) opaque.push(d);
             else if (a > 0) translucent.push(d);
         }
-        for (const d of opaque) drawOne(d, matrix, ds, dpr, false);
+        const surface = layer.motion && surfaces <= 1 && programs.preview ? programs.preview : programs.surface;
+        if (surface.u.uHalfViewport) {
+            gl.useProgram(surface.program);
+            gl.uniform2f(surface.u.uHalfViewport, w / 2, h / 2);
+        }
+        for (const d of opaque) drawOne(d, matrix, ds, dpr, false, surface);
         if (translucent.length) {
             const depth = new Map();
             for (const d of translucent) {
@@ -399,7 +408,7 @@ export function createRenderer(gl, caps = {}) {
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
-            for (const d of translucent) drawOne(d, matrix, ds, dpr, d.kind !== 'lines');
+            for (const d of translucent) drawOne(d, matrix, ds, dpr, d.kind !== 'lines', surface);
             gl.depthMask(true);
             gl.disable(gl.BLEND);
         }
@@ -452,6 +461,7 @@ export function createRenderer(gl, caps = {}) {
         const u = p.u;
         gl.useProgram(p.program);
         gl.uniformMatrix4fv(u.uMatrix, false, matrix);
+        if (u.uHalfViewport) gl.uniform2f(u.uHalfViewport, fbo.w / 2, fbo.h / 2);
         gl.uniform1i(u.uMode, mode);
         for (const d of list) {
             const rec = upload(d),

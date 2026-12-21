@@ -325,6 +325,77 @@ test('readback alignment: the uv pass under each SVG point3d on the surface is t
     }
 });
 
+async function slopingPlanes(mode) {
+    if (mode === 'webgl1') {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type === 'webgl2' ? null : get.call(this, type, ...args);
+        };
+    }
+    const { install } = await import('/extensions/surface/gl3d/index.js');
+    const { createSurfaceView } = install(JXG);
+    const frames = [];
+    for (const redFirst of [true, false]) {
+        const div = document.createElement('div');
+        div.style.cssText = 'width:320px;height:320px';
+        document.body.appendChild(div);
+        const board = JXG.JSXGraph.initBoard(div, {
+            boundingbox: [-1.6, 1.6, 1.6, -1.6], axis: false, showNavigation: false, showCopyright: false
+        });
+        try {
+            const view = createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } }),
+                layer = view.glLayer(),
+                surfaces = {};
+            for (const name of redFirst ? ['red', 'green'] : ['green', 'red']) {
+                const red = name === 'red', z = red ? 0 : 0.0001;
+                surfaces[name] = view.create('glsurface3d', [(x) => x / 2 + z, [-1, 1], [-1, 1]], {
+                    resolution: red ? 8 : 31, lighting: false, wire: { visible: false },
+                    colorMap: red ? '#ff0000' : '#00ff00'
+                });
+            }
+            await T.live(layer);
+            const { red, green } = surfaces;
+            // Interior of both planes, about 480 depth steps apart. The colour
+            // and pick passes rasterise the vertices at different pixel scales.
+            const screen = [190.5, 160.5], xy = [0.305, -0.005];
+            for (const phase of ['rest', 'motion', 'settled']) {
+                layer.setMotion(phase === 'motion');
+                board.update();
+                const rgba = T.pixel(layer, ...screen), buf = layer.depth();
+                frames.push({
+                    mode: layer.mode, phase, redFirst, rgba, source: buf.source, width: buf.width,
+                    pickedGreen: view.pick(screen)?.element === green,
+                    greenHidden: view.isOccluded(green.F(...xy), { on: green }),
+                    redHidden: view.isOccluded(red.F(...xy), { on: red })
+                });
+            }
+        } finally {
+            JXG.JSXGraph.freeBoard(board);
+            div.remove();
+        }
+    }
+    return frames;
+}
+
+test('high-DPI picks and overlays follow the nearer of two differently sampled sloping planes', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const mode of ['webgl2', 'webgl1']) {
+        const p = await open(t, { dpr: 2 });
+        const frames = await p.evaluate(slopingPlanes, mode);
+        assert.deepEqual(p.errors, []);
+        for (const row of frames) {
+            const detail = JSON.stringify(row), motion = row.phase === 'motion';
+            assert.equal(row.mode, mode, detail);
+            assert.equal(row.source, motion ? 'cpu' : 'gpu', detail);
+            assert.equal(row.width, motion ? 80 : 320, detail);
+            assert.deepEqual(row.rgba, [0, 255, 0, 255], detail);
+            assert.equal(row.pickedGreen, true, detail);
+            assert.equal(row.greenHidden, false, detail);
+            assert.equal(row.redHidden, true, detail);
+        }
+    }
+});
+
 test('GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
