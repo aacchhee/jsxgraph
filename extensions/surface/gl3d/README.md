@@ -40,7 +40,7 @@ The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and 
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
 | `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
-| `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
+| `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
 | `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
 | `occluder` | `'auto'` | `true`, `false` or `'auto'` (`fillOpacity >= 0.75`). A non-occluder is not pickable |

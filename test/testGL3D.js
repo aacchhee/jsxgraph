@@ -404,6 +404,45 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("keeps the bounds, wireframe and CPU picks of a plane on a decimal clip face", async function () {
+        const max = gl3d.GLBudget.max;
+        gl3d.GLBudget.max = 0;
+        try {
+            view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
+            const plane = surface(() => 0, 8),
+                layer = view.glLayer();
+            await waitForMode(layer);
+            expect(layer.mode).toBe("cpu");
+            // The two magnitudes round in opposite directions in Float32.
+            for (const z of [0.1, -0.1, 0.7, -0.7]) {
+                plane.setData([() => z, [-1, 1], [-1, 1]]);
+                for (const zClip of [[-1, z], [z, 1], "auto"]) {
+                    plane.setAttribute({ zClip });
+                    board.update();
+                    const bounds = [[-1, 1], [-1, 1], [Math.fround(z), Math.fround(z)]];
+                    expect(plane.dataBounds()).toEqual(bounds);
+                    expect(layer.dataBounds()).toEqual(bounds);
+                    expect(plane.element2D.dataX.length).toBeGreaterThan(0);
+                    expect(pick([0, 0, z])?.element === plane).toBe(true);
+                    expect(view.isOccluded([0, 0, -0.9])).toBe(true);
+                }
+            }
+            // An already-rounded sample still belongs to the decimal face.
+            const height = new Float32Array([0.1]);
+            plane.setData([() => height[0], [-1, 1], [-1, 1]]);
+            plane.setAttribute({ zClip: [-1, 0.1] });
+            expect(plane.element2D.dataX.length).toBeGreaterThan(0);
+            new Uint32Array(height.buffer)[0]++;
+            plane.setData([() => height[0], [-1, 1], [-1, 1]]);
+            board.update();
+            expect(plane.element2D.dataX.length).toBe(0);
+            expect(layer.dataBounds()).toBeNull();
+            expect(layer.depth().id.includes(plane.drawable.id)).toBe(false);
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
+    }, 15000);
+
     it("keeps the full mesh and restores it after a camera preview", function () {
         const s = surface((x, y) => x * y, 96),
             layer = view.glLayer(),

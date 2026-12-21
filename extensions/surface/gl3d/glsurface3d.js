@@ -415,8 +415,10 @@ export function registerGLSurface(JXG) {
                 if (z > hi[2]) hi[2] = z;
             }
             if (clip) {
-                lo[2] = Math.max(lo[2], clip[0]);
-                hi[2] = Math.min(hi[2], clip[1]);
+                // Keep the original limits for contour levels. Compare positions
+                // with the Float32 limits received by the shader.
+                lo[2] = Math.max(lo[2], Math.fround(clip[0]));
+                hi[2] = Math.min(hi[2], Math.fround(clip[1]));
             }
             const value = lo.every((v, k) => v <= hi[k]) ? lo.map((v, k) => [v, hi[k]]) : null;
             this._bounds = { key, value };
@@ -472,12 +474,13 @@ export function registerGLSurface(JXG) {
         // world-space sample set, invalidated with the mesh, clip or density.
         _wireSamples(m, range, n) {
             const [[u0, u1], [v0, v1]] = range,
-                clip = this.style().clip,
+                clip = this.style().clip?.map(Math.fround),
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
                 samples = [];
             const push = (u, v) => {
-                const p = this.covers(u, v) ? this.F(u, v) : null;
-                if (!finite3(p) || (clip && (p[2] < clip[0] || p[2] > clip[1]))) samples.push(null);
+                const p = this.covers(u, v) ? this.F(u, v) : null,
+                    z = clip && p ? Math.fround(p[2]) : null;
+                if (!finite3(p) || (clip && (z < clip[0] || z > clip[1]))) samples.push(null);
                 else samples.push({ p, uv: [u, v] });
             };
             for (let k = 0; k <= n; k++) {

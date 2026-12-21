@@ -141,7 +141,7 @@ function clipPolygon(poly, out, intersections) {
     return poly;
 }
 
-// Screen records are packed as x, y (in 1/256 px), window depth, 1/w, u/w, v/w, zWorld/w.
+// Screen records are packed as x, y (in 1/256 px), window depth, 1/w, u/w, v/w, zWorld.
 const STRIDE = 7;
 function project(out, i, v, width, height) {
     const iw = 1 / v[3];
@@ -151,7 +151,7 @@ function project(out, i, v, width, height) {
     out[i + 3] = iw;
     out[i + 4] = v[4] * iw;
     out[i + 5] = v[5] * iw;
-    out[i + 6] = v[6] * iw;
+    out[i + 6] = v[6];
 }
 
 // E(p) = (b−a)×(p−a). Step by one whole pixel in either direction. A centre exactly
@@ -194,6 +194,9 @@ export function rasterize(items, matrix, W, H, scale, key) {
             I = item.indices,
             clip = item.clip || null,
             offset = item.polygonOffset || 0,
+            // WebGL uploads both the positions and the clip uniforms as Float32.
+            lo = clip && Math.fround(clip[0]),
+            hi = clip && Math.fround(clip[1]),
             n = P.length / 3,
             // Each shared vertex is transformed and snapped once on the in-bounds path.
             // Keep three extra records for the fan of a triangle crossing a clip plane.
@@ -217,7 +220,7 @@ export function rasterize(items, matrix, W, H, scale, key) {
             out[3] = m[3] * x + m[7] * y + m[11] * z + m[15];
             out[4] = T ? T[2 * k] : NaN;
             out[5] = T ? T[2 * k + 1] : NaN;
-            out[6] = z;
+            out[6] = Math.fround(z);
             return out;
         }
 
@@ -309,10 +312,20 @@ export function rasterize(items, matrix, W, H, scale, key) {
                         k = j * width + i;
                     // Empty pixels use Infinity for queries. GL clears to 1 with LESS.
                     if (zw >= buf.depth[k] || zw === 1) continue;
-                    const q = l0 * sv[p0 + 3] + l1 * sv[p1 + 3] + l2 * sv[p2 + 3];
+                    const a = l0 * sv[p0 + 3],
+                        b = l1 * sv[p1 + 3],
+                        c = l2 * sv[p2 + 3],
+                        q = a + b + c;
                     if (clip) {
-                        const z = (l0 * sv[p0 + 6] + l1 * sv[p1 + 6] + l2 * sv[p2 + 6]) / q;
-                        if (z < clip[0] || z > clip[1]) continue;
+                        // Interpolate signed distances like the shader. The positive
+                        // denominator q does not affect the sign at either face.
+                        const za = sv[p0 + 6],
+                            zb = sv[p1 + 6],
+                            zc = sv[p2 + 6];
+                        if (
+                            a * (za - lo) + b * (zb - lo) + c * (zc - lo) < 0 ||
+                            a * (hi - za) + b * (hi - zb) + c * (hi - zc) < 0
+                        ) continue;
                     }
                     buf.depth[k] = zw;
                     buf.id[k] = id;
