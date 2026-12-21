@@ -948,7 +948,7 @@ JXG.extend(
          * @function
          * @param {Number} u
          * @param {Number} v
-         * @returns Array of length 3.
+         * @returns {Array} Homogeneous coordinates of the point on the plane.
          */
         F: function (u, v) {
             var i, v1, v2, l1, l2;
@@ -964,9 +964,9 @@ JXG.extend(
 
             return [
                 1,
-                this.point.X() + u * v1[0] + v * v2[0],
-                this.point.Y() + u * v1[1] + v * v2[1],
-                this.point.Z() + u * v1[2] + v * v2[2]
+                this.point.X() + u * v1[1] + v * v2[1],
+                this.point.Y() + u * v1[2] + v * v2[2],
+                this.point.Z() + u * v1[3] + v * v2[3]
             ];
         },
 
@@ -1024,7 +1024,7 @@ JXG.extend(
                 // direction1 is a line
                 this.vec1 = this.direction1.vec.slice();
             } else if (Type.isFunction(this.direction1)) {
-                this.vec1 = Type.evaluate(this.direction1);
+                this.vec1 = Type.evaluate(this.direction1).slice();
                 if (this.vec1.length === 3) {
                     this.vec1.unshift(0);
                 }
@@ -1042,7 +1042,7 @@ JXG.extend(
             if (Type.exists(this.direction2.view) && this.direction2.type === Const.OBJECT_TYPE_LINE3D) {
                 this.vec2 = this.direction2.vec.slice();
             } else if (Type.isFunction(this.direction2)) {
-                this.vec2 = Type.evaluate(this.direction2);
+                this.vec2 = Type.evaluate(this.direction2).slice();
                 if (this.vec2.length === 3) {
                     this.vec2.unshift(0);
                 }
@@ -2037,24 +2037,23 @@ JXG.createIntersectionLine3D = function (board, parents, attributes) {
     var view = parents[0],
         el1 = parents[1],
         el2 = parents[2],
-        ixnLine, i,// f,
+        ixnLine, i,
         attr = Type.copyAttributes(attributes, board.options, 'intersectionline3d'),
         pts = [];
 
-    // var func = Geometry.intersectionFunction3D(view, el1, el2);
+    // A point registers with the board before its coordinate function runs.
+    if (!el1 || !el2 || el1.type !== Const.OBJECT_TYPE_PLANE3D || el2.type !== Const.OBJECT_TYPE_PLANE3D) {
+        throw new Error(
+            "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
+        );
+    }
+
     for (i = 0; i < 2; i++) {
-        try {
-            pts[i] = view.create('point3d', [
-                // Use closures
-                (function (ii) {
-                    return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
-                })(i)
-            ], attr['point' + (i + 1)]);
-        } catch (err) {
-            throw new Error(
-                "JSXGraph: Can't create IntersectionLine3D from the intersection of these types. Please check the intersecting elements."
-            );
-        }
+        pts[i] = view.create('point3d', [
+            (function (ii) {
+                return function () { return Geometry.intersectionFunction3D(view, el1, el2)[ii]; };
+            })(i)
+        ], attr['point' + (i + 1)]);
     }
     ixnLine = view.create('line3d', pts, attr);
 

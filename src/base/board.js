@@ -1540,6 +1540,7 @@ JXG.extend(
                 drag,
                 dragScrCoords,
                 newDragScrCoords,
+                moved,
                 canvasPoint;
 
             if (!(o && o.obj)) {
@@ -1587,7 +1588,10 @@ JXG.extend(
             }
             // Canvas draws points in layer order during the board update. Painting
             // here would overdraw a translucent point even if snapping kept it still.
-            canvasPoint = this.renderer.type === 'canvas' && drag.type === Const.OBJECT_TYPE_POINT;
+            // Text and images can be gliders too. Keep their renderer updates.
+            canvasPoint = this.renderer.type === 'canvas' &&
+                drag.elementClass === Const.OBJECT_CLASS_POINT &&
+                (drag.type === Const.OBJECT_TYPE_POINT || drag.type === Const.OBJECT_TYPE_GLIDER);
 
             // Keep both coordinate updates for gliders and labels.
             if (Type.exists(drag.coords)) {
@@ -1595,7 +1599,6 @@ JXG.extend(
                 if (!canvasPoint) {
                     drag.updateRenderer();
                 }
-                this.updateInfobox(drag);
                 drag.prepareUpdate().update(true);
                 if (!canvasPoint) {
                     drag.updateRenderer();
@@ -1606,12 +1609,17 @@ JXG.extend(
                 newDragScrCoords = drag.coords.scrCoords;
             }
             // No updates for very small movements of coordsElements
-            if (
-                !drag.coords ||
+            moved = !drag.coords ||
                 dragScrCoords[1] !== newDragScrCoords[1] ||
-                dragScrCoords[2] !== newDragScrCoords[2]
-            ) {
+                dragScrCoords[2] !== newDragScrCoords[2];
+            if (moved) {
                 drag.triggerEventHandlers([type + 'drag', 'drag'], [evt]);
+            }
+            // A drag handler may have snapped the point with moveTo().
+            if (drag.coords) {
+                this.updateInfobox(drag);
+            }
+            if (moved) {
                 // Update all elements of the board
                 this.update(drag);
             }
@@ -2854,7 +2862,8 @@ JXG.extend(
             }
 
             if (Type.evaluate(this.attr.movetarget) === null &&
-                Type.exists(evt.target) && Type.exists(evt.target.releasePointerCapture)) {
+                Type.exists(evt.target) && Type.exists(evt.target.hasPointerCapture) &&
+                evt.target.hasPointerCapture(evt.pointerId)) {
                 evt.target.releasePointerCapture(evt.pointerId);
             }
 
@@ -4348,7 +4357,6 @@ JXG.extend(
                     // Otherwise the position is set by a translation.
                     if (Type.exists(el.coords)) {
                         el.setPosition(JXG.COORDS_BY_USER, dir);
-                        this.updateInfobox(el);
                     } else {
                         this.displayInfobox(false);
                         el.setPositionDirectly(
@@ -4360,6 +4368,9 @@ JXG.extend(
 
                     this.triggerEventHandlers(['keymove', 'move'], [evt, this.mode]);
                     el.triggerEventHandlers(['keydrag', 'drag'], [evt]);
+                    if (Type.exists(el.coords)) {
+                        this.updateInfobox(el);
+                    }
                     this.mode = this.BOARD_MODE_NONE;
                 }
             } else {
@@ -4871,6 +4882,13 @@ JXG.extend(
                 vpinfoboxdigits = el.evalVisProp('infoboxdigits');
                 if (typeof el.infoboxText !== 'string') {
                     if (vpinfoboxdigits === 'auto') {
+                        // Suppress round-off on returning to an axis, unless visible at high zoom.
+                        if (Math.abs(xc) < 1e-14 && Math.abs(xc * this.unitX) < 0.5) {
+                            xc = 0;
+                        }
+                        if (Math.abs(yc) < 1e-14 && Math.abs(yc * this.unitY) < 0.5) {
+                            yc = 0;
+                        }
                         if (this.infobox.useLocale()) {
                             x = this.infobox.formatNumberLocale(xc);
                             y = this.infobox.formatNumberLocale(yc);

@@ -648,8 +648,8 @@ JXG.extend(
                 d2x, d2y,
                 last,
                 ang1, ang2,
-                ev_fa = a.evFirst,
-                ev_la = a.evLast;
+                ev_fa = a.evFirst && a.showFirst,
+                ev_la = a.evLast && a.showLast;
 
             if (el.evalVisProp('strokecolor') !== "none" && (ev_fa || ev_la)) {
                 if (el.elementClass === Const.OBJECT_CLASS_LINE) {
@@ -970,7 +970,7 @@ JXG.extend(
                 c2_org,
                 c1 = new Coords(Const.COORDS_BY_USER, el.point1.coords.usrCoords, el.board),
                 c2 = new Coords(Const.COORDS_BY_USER, el.point2.coords.usrCoords, el.board),
-                margin = null,
+                margin,
                 hl,
                 w,
                 arrowData;
@@ -983,9 +983,7 @@ JXG.extend(
             w = el.evalVisProp(hl + 'strokewidth');
             arrowData = this.getArrowHeadData(el, w, hl);
 
-            if (arrowData.evFirst || arrowData.evLast) {
-                margin = -4;
-            }
+            margin = el.evalVisProp('margin');
             Geometry.calcStraight(el, c1, c2, margin);
             this.handleTouchpoints(el, c1, c2, arrowData);
 
