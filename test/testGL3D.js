@@ -125,16 +125,46 @@ describe("GL3D in View3D", function () {
         }
     });
 
-    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
-        const press = (key) => {
-            const event = new frame.contentWindow.KeyboardEvent("keydown", {
-                key: key,
-                bubbles: true,
-                cancelable: true
+    function press(key) {
+        const event = new frame.contentWindow.KeyboardEvent("keydown", {
+            key: key,
+            bubbles: true,
+            cancelable: true
+        });
+        board.containerObj.dispatchEvent(event);
+        return event.defaultPrevented;
+    }
+
+    it("ignores page keys with an explicit empty list of presets", function () {
+        const errors = [],
+            onError = (event) => {
+                errors.push(event.message);
+                event.preventDefault();
+            };
+        // Errors in DOM listeners reach the iframe's window, not dispatchEvent's caller.
+        frame.contentWindow.addEventListener("error", onError);
+        try {
+            view = gl3d.createSurfaceView(board, { navigation: "own", attributes: { values: [] } });
+            expect(press("PageUp")).toBe(false);
+            expect(press("PageDown")).toBe(false);
+            gl3d.createSurfaceView(board, {
+                navigation: "own",
+                attributes: { values: [], az: { keyboard: { enabled: true, key: "none" } } }
             });
-            board.containerObj.dispatchEvent(event);
-            return event.defaultPrevented;
-        };
+            expect(press("ArrowRight")).toBe(true);
+            expect(press("PageUp")).toBe(false);
+            view.setAttribute({ values: [[1.25, 0.7, 1]] });
+            expect(press("PageUp")).toBe(true);
+            expect(view.angles.az).toBeCloseTo(1.25, 8);
+            view.setAttribute({ values: [] });
+            expect(press("PageDown")).toBe(false);
+            expect(errors).toEqual([]);
+        } finally {
+            frame.contentWindow.removeEventListener("error", onError);
+        }
+    });
+
+    it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
         view = gl3d.createSurfaceView(board, { navigation: "own" });
         const original = [view.angles.az, view.angles.el];
         expect(press("PageUp")).toBe(false);
@@ -147,6 +177,8 @@ describe("GL3D in View3D", function () {
         expect(press("PageUp")).toBe(true);
         expect(other.angles.az).toBeCloseTo(1.25, 8);
         expect([view.angles.az, view.angles.el]).toEqual(original);
+        board.removeObject(other);
+        expect(press("PageDown")).toBe(false);
     });
 
     it("projects an ordinary SVG View3D just like the unextended core", function () {
