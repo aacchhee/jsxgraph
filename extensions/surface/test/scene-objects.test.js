@@ -301,6 +301,36 @@ test('intersection: two different surfaces; the pair needs a graph or a plane; r
     if (!r.ok) assert.deepEqual(r.errors.map((e) => e.path + ': ' + e.message), ['objects[2].of: Intersect a surface with a graph or a plane.']);
 });
 
+test('intersection uses the view when an older GL3D bundle calls the two-argument hidden test', () => {
+    const [graph, plane, cut] = ok([
+        G,
+        { id: 'B', type: 'plane', point: [0, 0, 1], normal: [0, 0, 1] },
+        { type: 'intersection', of: ['S', 'B'], resolution: 8 }
+    ]);
+    const surface = { paramRange: () => [graph.x, graph.y], F: objectType('graph').map(graph) };
+    const queries = [];
+    const view = {
+        create: (type, [path], { occlusion }) => ({ path, occlusion }),
+        isOccluded(point, options) {
+            assert.equal(this, view);
+            queries.push([point, options]);
+            return true;
+        }
+    };
+    const curve = objectType('intersection').build(cut, {
+        view,
+        spec: (id) => (id === graph.id ? graph : plane),
+        element: (id) => (id === graph.id ? surface : {}),
+        curveClip: () => false
+    });
+    const q = curve.path().find(Boolean);
+    const sample = { p: q.slice(0, 3), uv: q.slice(3) };
+    assert.equal(curve.occlusion.test({}, sample), true);
+    assert.deepEqual(queries, [[sample.p, { on: surface, uv: sample.uv }], [sample.p, undefined]]);
+    assert.equal(curve.occlusion.test({}, sample, (p, options) => !!options), false);
+    assert.equal(queries.length, 2, 'the pass query takes precedence when supplied');
+});
+
 test('gradient: of a field, at a point or [x, y], scale, position, name', () => {
     const [, , g, h] = ok([
         G,

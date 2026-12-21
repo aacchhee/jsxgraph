@@ -12,7 +12,6 @@ import { objectType } from './registry.js';
 import { sampleGraph } from '../gl3d/mesh.js';
 import { contourLines } from '../gl3d/contour.js';
 import { cross, dot3, normalize3, clipLineToBox } from '../geom3d.js';
-import { classify } from '../gl3d/view-ext.js';
 
 const DEFAULT_RESOLUTION = 160;
 // Types with `implicit`: needed at validation time, where only the author's types are known.
@@ -165,13 +164,14 @@ export default {
             }
             return state.value;
         };
-        const test = (qctx, s) => {
+        // A standalone GL3D loaded first may still call test(context, sample).
+        const viewQuery = (point, options) => ctx.view.isOccluded(point, options);
+        const test = (context, s, isOccluded = viewQuery) => {
             const { F, G } = state.value;
             const hiddenOn = (S, uv) => {
-                if (!S) return classify(qctx, s.p, {}).occluded;
-                if (S.spec.type === 'plane') return classify(qctx, s.p, {}).occluded;
+                if (!S || S.spec.type === 'plane') return isOccluded(s.p);
                 const w = uv ?? (S.def.paramsOf ? S.def.paramsOf(S.spec, s.p) : null);
-                return classify(qctx, s.p, { on: S.el, uv: w }).occluded;
+                return isOccluded(s.p, { on: S.el, uv: w });
             };
             return hiddenOn(F, s.uv) && hiddenOn(G, null);
         };

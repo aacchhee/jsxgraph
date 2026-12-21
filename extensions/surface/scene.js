@@ -16,9 +16,9 @@ import { parse } from './math.js';
 import { normalizeSpec, normalizeObject } from './scene-spec.js';
 import { objectType } from './scene-objects/index.js';
 import { BOUNDS_N } from './scene-objects/common.js';
-import { translator, BOX_ASPECT } from './state.js';
+import { translator, BOX_ASPECT } from './scene-shared.js';
 import { board as makeBoard } from './boards.js';
-import { orbitKeys, quietDefaultAxes, touchOrbit } from './panel3d.js';
+import { orbitKeys, quietDefaultAxes, touchOrbit } from './navigation.js';
 import { createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
@@ -164,8 +164,9 @@ export function mount(root, spec = {}) {
             shareSlot: () => controlsEl,
             inspect: () => ({ mode: 'none', errors: errors.slice(), objects: {} }),
             destroy() {
+                if (root.explorer !== api) return;
                 root.replaceChildren();
-                if (root.explorer === api) delete root.explorer;
+                delete root.explorer;
             }
         };
         root.explorer = api;

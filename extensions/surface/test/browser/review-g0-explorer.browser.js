@@ -170,8 +170,11 @@ test('A11Y-7: a map drag does not flood the live regions; the rest is announced 
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     await mountLesson(p, 'explorer');
+    // Toggling the gradient schedules its own polite announcement. Let that
+    // finish before observing all live regions for the separate drag gesture.
+    await p.locator('.sx-checks input[name=gradient]').click();
+    await p.waitForFunction(() => document.querySelector('.sx-announce').textContent.includes('∇f ≈'));
     await p.evaluate(() => {
-        document.querySelector('.sx-checks input[name=gradient]').click();
         window.liveChanges = [];
         // Every live region: aria-live other than off, and <output> (implicit role status).
         const live = [...document.querySelectorAll('#lesson [aria-live], #lesson output')].filter(

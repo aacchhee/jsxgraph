@@ -246,6 +246,21 @@ test('a bad spec shows its errors in role=alert and creates no board', async (t)
     noErrors(p);
 });
 
+test('destroying an old error handle leaves its replacement scene mounted', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ type: 'unknown' }] });
+    const connected = await p.evaluate(() => {
+        const root = document.querySelector('#scene');
+        const current = SurfaceScene.mount(root, { objects: [{ type: 'graph', z: 'x+y' }] });
+        scene.destroy();
+        const alive = root.contains(current.board.containerObj);
+        current.destroy();
+        return alive;
+    });
+    assert.equal(connected, true);
+    noErrors(p);
+});
+
 test('scene.html mounts the plot3d and parametric presets in its one window', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     // scene.html is one window (FEATURES §8.5): the page global is current = {name, handle, share}.

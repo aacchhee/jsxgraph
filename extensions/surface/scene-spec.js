@@ -8,7 +8,7 @@
 // Scene-level settings are validated here; each object is validated by the `normalize` of its
 // type in scene-objects/ (the registry), with the validators `v` built below.
 import { OBJECT_TYPES, KIND_NAMES, objectType, provides, kindsOf } from './scene-objects/index.js';
-import { BOX_ASPECT } from './state.js';
+import { BOX_ASPECT } from './scene-shared.js';
 import { normalizeParams, snapValue } from './params.js';
 
 export { OBJECT_TYPES };
