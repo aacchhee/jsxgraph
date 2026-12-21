@@ -583,6 +583,65 @@ describe("GL3D in View3D", function () {
         expect(contour.path("surface", 2).length).toBeGreaterThan(0);
     });
 
+    it("updates arrow occlusion, halos and tags like a fresh arrow", async function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        surface(() => 0, 8);
+        await waitForMode(view.glLayer());
+        const a = [-0.7, 0, -0.5],
+            b = [0.7, 0, -0.5],
+            on = { occlusion: true, tag: "new", halo: true },
+            off = { occlusion: false, tag: null, halo: false },
+            arrow = view.create("arrow3d", [a, b], { name: "a", tag: "old", occlusion: false }),
+            enabled = view.create("arrow3d", [b, a], { name: "b", ...on }),
+            disabled = view.create("arrow3d", [a, b], { name: "c", ...off });
+        function read(el) {
+            const { shaft, head, label } = el,
+                parts = [shaft.element2D, shaft.hiddenCurve, ...shaft.haloCurves, head, label];
+            return {
+                tip: el.tipOccluded(),
+                lengths: shaft.occlusionStats,
+                tags: parts.filter(Boolean).map((part) => part.rendNode.dataset.sx),
+                opacity: [
+                    head.evalVisProp("fillopacity"),
+                    head.evalVisProp("strokeopacity"),
+                    label.evalVisProp("strokeopacity"),
+                    shaft.hiddenCurve?.evalVisProp("strokeopacity")
+                ]
+            };
+        }
+        board.update();
+        expect(enabled.tipOccluded()).toBe(true);
+        expect(enabled.shaft.occlusionStats.hidden).toBeCloseTo(129, 5);
+        expect(disabled.shaft.occlusionStats.visible).toBeCloseTo(129, 5);
+        let updates = 0;
+        board.on("update", () => updates++);
+        arrow.setAttribute(on);
+        expect(updates).toBe(1);
+        expect(arrow.getAttribute("occlusion")).toBe(true);
+        expect(read(arrow)).toEqual(read(enabled));
+
+        board.suspendUpdate();
+        arrow.setAttribute({ occlusion: { opacity: 0.25 }, strokeOpacity: 0.8 });
+        expect(updates).toBe(1);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expect(read(arrow).opacity).toEqual([0.2, 0.2, 0.2, 0.2]);
+        // The SVG renderer queues writes to existing stroke and fill attributes.
+        await new Promise((resolve) => frame.contentWindow.setTimeout(resolve, 1));
+        for (const part of [arrow.head, arrow.label])
+            expect(part.rendNode.getAttribute("fill-opacity")).toBe("0.2");
+
+        updates = 0;
+        arrow.setAttribute({ ...off, strokeOpacity: 1 });
+        expect(updates).toBe(1);
+        expect(read(arrow)).toEqual(read(disabled));
+        enabled.setAttribute(off);
+        expect(updates).toBe(2);
+        expect(read(enabled)).toEqual(read(disabled));
+    }, 15000);
+
     it("draws new contour levels and positions in the first update", async function () {
         const s = surface((x) => x, 8),
             levels = (lo, hi) => [lo / 2, 0, hi / 2],

@@ -102,8 +102,10 @@ the renderer interpolates the position and the shared `t` or `u,v` parameters. S
 
 ### arrow3d
 
-`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, tag})`.
-`from` and `to` are `[x,y,z]`, functions, or `point3d`s. The head fades when its tip is hidden.
+`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, halo, tag})`.
+`from` and `to` are `[x,y,z]`, functions, or `point3d`s. With occlusion enabled, the head and
+optional label fade when the tip is hidden. Calling `setAttribute({occlusion, halo, tag})`
+updates the shaft, head and label together.
 
 ### contour3d
 
