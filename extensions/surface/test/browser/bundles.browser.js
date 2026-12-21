@@ -1,4 +1,4 @@
-/* global JXG, view, board, surface, height */
+/* global JXG, view, board, surface, height, line */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, page, serve, skipUnlessPlaywright } from './helpers.js';
@@ -14,16 +14,17 @@ test('the standalone example uses stock core, one renderer and a live slider', a
     await p.waitForFunction(() => view.glLayer().mode !== 'pending');
     const result = await p.evaluate(() => {
         const first = surface.mesh().positions[2];
-        height.setValue(0.25);
+        const split = line.occlusionStats.hidden > 0 && line.occlusionStats.visible > 0;
+        height.setValue(0.125);
         board.update();
         return {
-            change: surface.mesh().positions[2] - first,
+            split, change: surface.mesh().positions[2] - first,
             canvases: document.querySelectorAll('canvas.jxg-gl').length,
             mode: view.glLayer().mode,
             installed: !!JXG.GL3D,
             leaked: 'SurfaceScene' in JXG || 'SurfaceExplorer' in window || 'SurfaceScene' in window
         };
     });
-    assert.deepEqual(result, { change: 0.25, canvases: 1, mode: 'webgl2', installed: true, leaked: false });
+    assert.deepEqual(result, { split: true, change: 0.25, canvases: 1, mode: 'webgl2', installed: true, leaked: false });
     assert.deepEqual(p.errors, []);
 });

@@ -173,6 +173,30 @@ describe("GL3D in View3D", function () {
         });
     });
 
+    it("keeps vector-valued parametric parents when replacing surface data", function () {
+        view = gl3d.createSurfaceView(board);
+        const r = [-1, 1],
+            s = view.create("parametricsurface3d", [(u, v) => [u, v, 0], r, r], {
+                renderer: "webgl",
+                resolution: 4
+            }),
+            replacement = [(u, v) => [v, -u, 0.5], r, r],
+            graph = surface(() => 0, 4);
+        s.setData(replacement);
+        board.update();
+        expect(s.F(0.25, 0.5)).toEqual([0.5, -0.25, 0.5]);
+        expect(Array.from(s.mesh().positions.slice(0, 3))).toEqual([-1, 1, 0.5]);
+        expect(s.mesh().indices.length).toBe(6 * 4 * 4);
+
+        s.setData([(u) => u, (u, v) => v, () => 0, r, r]);
+        expect(s.F(0.25, 0.5)).toEqual([0.25, 0.5, 0]);
+        s.setData(replacement);
+        expect(s.F(0.25, 0.5)).toEqual([0.5, -0.25, 0.5]);
+
+        graph.setData([(x, y) => x + y, r, r]);
+        expect(graph.F(0.25, 0.5)).toEqual([0.25, 0.5, 0.75]);
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
             attrs = { occlusion: { dash: [4, 3] } },

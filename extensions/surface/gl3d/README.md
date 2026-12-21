@@ -29,10 +29,11 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 ```
 
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
+The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
 | attribute | default | meaning |
 |---|---|---|
-| `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` when a closed-over value changes. Camera moves reuse the mesh. |
+| `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
 | `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |

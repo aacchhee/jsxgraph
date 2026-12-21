@@ -19,7 +19,7 @@ Dashes mark the parts hidden behind the saddle.</p>
         boundingbox: [-1.8, 1.8, 1.8, -1.8], axis: false,
         pan: { enabled: false }, zoom: { enabled: false }, showNavigation: false
     });
-    const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, 0, 0.35]], { name: 'h' });
+    const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, -0.125, 0.35]], { name: 'h' });
     const view = JXG.GL3D.createSurfaceView(board, {
         boxAspect: [1, 1, 0.8], navigation: 'view3d'
     });
@@ -27,8 +27,8 @@ Dashes mark the parts hidden behind the saddle.</p>
     const surface = view.create('functiongraph3d', [
         (x, y) => 0.6 * (x * x - y * y) + height.Value(), [-1, 1], [-1, 1]
     ], { renderer: 'webgl', resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
-    view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
-        strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: 2, opacity: 0.45 }
+    const line = view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
+        strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: [5, 4], opacity: 0.45 }
     });
 </script>
 </html>

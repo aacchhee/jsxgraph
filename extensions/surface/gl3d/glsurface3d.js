@@ -105,7 +105,7 @@ export function rgb01(JXG, color) {
     }
 }
 
-function parseParents(JXG, board, parents) {
+function parseParents(JXG, board, parents, parametric) {
     const fn = (f, vars) => {
         if (typeof f === 'function') return f;
         if (typeof f === 'string' && JXG.createFunction) return JXG.createFunction(f, board, vars);
@@ -115,6 +115,8 @@ function parseParents(JXG, board, parents) {
     const p = parents;
     if (p.length >= 1 && isGrid(p[0]))
         return { kind: 'grid', grid: p[0], f: typeof p[1] === 'function' ? p[1] : typeof p[0].f === 'function' ? p[0].f : null };
+    if (p.length === 3 && parametric && typeof p[0] === 'function')
+        return { kind: 'parametric', vector: safe(p[0]), ranges: [p[1], p[2]] };
     if (p.length === 3) return { kind: 'graph', f: fn(p[0], 'x, y'), ranges: [p[1], p[2]] };
     if (p.length === 5)
         return { kind: 'parametric', X: fn(p[0], 'u, v'), Y: fn(p[1], 'u, v'), Z: fn(p[2], 'u, v'), ranges: [p[3], p[4]] };
@@ -222,7 +224,7 @@ export function registerGLSurface(JXG) {
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
         setData(parents) {
-            this._setSpec(parseParents(JXG, this.board, parents));
+            this._setSpec(parseParents(JXG, this.board, parents, this._parametricParents));
             this._data++;
             this._mesh = null;
             this.mesh();
@@ -561,14 +563,24 @@ export function registerGLSurface(JXG) {
             return JXG.GeometryElement3D.prototype.projectScreenCoords.call(this, pScr, params, cyclic);
         },
 
+        // An earlier element may need this surface's depth before update() runs.
+        // View3D replaces matrix3D on each update, including on canvas boards
+        // where the core skips updateRenderer() for 3D elements.
+        _checkDataKey() {
+            if (!this.needsUpdate || (this.visProp.datakey === null && this._dataKey === null)) return;
+            if (this._dataFrame === this.view.matrix3D) return;
+            this._dataFrame = this.view.matrix3D;
+            const key = this.evalVisProp('datakey');
+            if (!Object.is(key, this._dataKey)) {
+                this._dataKey = key;
+                this._data++;
+                this.mesh();
+            }
+        },
+
         update() {
             if (this.needsUpdate) {
-                // Check once per regular update, never inside mesh()'s per-point callers.
-                const key = this.evalVisProp('datakey');
-                if (!Object.is(key, this._dataKey)) {
-                    this._dataKey = key;
-                    this._data++;
-                }
+                this._checkDataKey();
                 this.mesh();
                 this._sync();
             }
@@ -576,6 +588,7 @@ export function registerGLSurface(JXG) {
         },
 
         updateRenderer() {
+            this._dataFrame = null;
             this.needsUpdate = false;
             return this;
         },
@@ -609,6 +622,7 @@ export function registerGLSurface(JXG) {
             element: el,
             kind: 'surface',
             get version() {
+                el._checkDataKey();
                 // The renderer caches uploads by drawable version. Switching detail
                 // must invalidate that upload even when the source mesh is unchanged.
                 return preview() ? el.version + ':motion' : el.version;
@@ -628,21 +642,25 @@ export function registerGLSurface(JXG) {
                 const mesh = el.mesh();
                 return preview() ? motionMesh(mesh) : mesh;
             },
-            bounds: () => el.dataBounds(),
+            bounds() {
+                el._checkDataKey();
+                return el.dataBounds();
+            },
             style: () => el.style(),
             paramRange: () => el.paramRange(),
             surfacePoint: (u, v) => el.F(u, v)
         };
     }
 
-    function create(board, parents, attributes, vector = false) {
+    function create(board, parents, attributes, parametric = false) {
         ensureOptions(JXG, board, 'glsurface3d');
         const view = parents[0],
-            spec = vector
-                ? { kind: 'parametric', vector: safe(parents[1]), ranges: parents.slice(2) }
-                : parseParents(JXG, board, parents.slice(1)),
+            spec = parseParents(JXG, board, parents.slice(1), parametric),
             attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d'),
             el = new GLSurface3D(view, spec, attr);
+        // [F, uRange, vRange] means a vector only for the parametricsurface3d creator.
+        // Keep that convention for setData, even after a three-function replacement.
+        el._parametricParents = parametric;
         el.layer = GLLayer.of(view);
         el.drawable = drawableOf(el);
         el.layer.add(el.drawable);
@@ -699,7 +717,7 @@ export function registerGLSurface(JXG) {
             // [view, base, transform] stays with core.
             if (!isWebGL(attributes) || parents.length === 3) return orig(board, parents, attributes);
             // [view, F(u,v) → [x,y,z], range_u, range_v] or the three-function form.
-            return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), parents.length === 4);
+            return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), true);
         }
     );
 }
