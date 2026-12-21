@@ -259,6 +259,33 @@ describe("SurfaceScene", function () {
         expect(scene.answer().points.P).toEqual(scene.object("S").F(0.2, 1.5));
     });
 
+    it("draws a tangency once and leaves a disjoint step empty in both orders", function () {
+        const config = spec(),
+            graph = (id, z) => ({ id, type: "graph", z, x: [-1, 1], y: [-1, 1] }),
+            cut = (id, a, b) => ({ id, type: "intersection", of: [a, b], resolution: 16 });
+        config.objects = [
+            graph("A", 0),
+            graph("B", "x^2"),
+            graph("C", "(x-0.123)/abs(x-0.123)"),
+            cut("AB", "A", "B"),
+            cut("BA", "B", "A"),
+            cut("AC", "A", "C"),
+            cut("CA", "C", "A")
+        ];
+        scene = mount(root, config);
+        const { AB, BA, AC, CA } = scene.inspect().objects;
+        for (const line of [AC, CA]) {
+            expect(line.pieces).toBe(0);
+            expect(line.vertices).toBe(0);
+            expect(line.stats.visible + line.stats.hidden).toBe(0);
+        }
+        for (const line of [AB, BA]) {
+            expect(line.pieces).toBe(1);
+            expect(line.vertices).toBe(17);
+            expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
+        }
+    });
+
     it("leaves an ordinary SVG board usable across scene creation and teardown", function () {
         const board = jxg.JSXGraph.initBoard("other", {
             renderer: "svg",
