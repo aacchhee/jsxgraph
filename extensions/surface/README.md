@@ -274,6 +274,32 @@ returns the front-most surface.
   `mountSurfaceLesson(node, name, attrs)` mounts one. `scene.html` shows each of them in one window with a
   Custom spec editor and a Copy link button.
 
+A glider's `at.uv` sets its initial surface parameters, even when expressed in terms of a
+slider. Later slider edits keep the current glider parameters and clamp them to the new domain.
+The saved `answer().points[id]` remains an XYZ triple. A glider on a parametric surface also
+saves `answer().uv[id]` to identify its sheet. To restore older XYZ-only answers, the scene
+searches for matching parameters on the current surface. It skips a glider if the recovered
+point differs by more than 10⁻⁶ in any coordinate. At a self-intersection, XYZ alone cannot
+distinguish coincident sheets. `restore` returns true if it restored at least one glider.
+
+If a parameter edit makes a range or another object invalid, the controls and
+`inspect().params` show the attempted values. The alert identifies the error.
+The scene keeps the last valid geometry, point answers and shared values for that
+edit until the affected objects pass validation together. A glider must have finite
+coordinates at its clamped position on the proposed surface. A shared link can
+change the surface and move the glider to a valid position in the same edit.
+
+The opacity slider sets all surfaces together and saves that value in
+`shareState().ctl.opacity`. A later `setOpacity(id, value)` changes just that object
+for the current session. It leaves the slider and shared value unchanged. The next
+slider change applies to all surfaces again.
+
+Intersections are sampled. The solver refines crossings, checks the residual on
+both surfaces and breaks paths at detected discontinuities. Features smaller than
+a grid cell and tangencies between samples can escape detection. Increase the
+intersection's own `resolution` when checking a fine feature. A cone apex or a
+sharp ridge has no unique normal, so the normal arrow disappears there.
+
 The explorer is not built on `SurfaceScene`. Both use the same element layer in `gl3d/`.
 
 ### The object registry and how to add a type
