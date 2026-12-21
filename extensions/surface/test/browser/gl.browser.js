@@ -535,9 +535,10 @@ test('canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on boar
             board.resizeContainer(401, 277);
             board.update();
             const second = [layer.canvas.width, layer.canvas.height, board.canvasWidth, board.canvasHeight];
-            const svg = board.renderer.svgRoot;
-            return { first, second, dpr: layer.dpr, cls: layer.canvas.className, before: layer.canvas.nextSibling === svg,
-                position: getComputedStyle(svg).position, pe: getComputedStyle(layer.canvas).pointerEvents,
+            const host = layer.canvas.parentNode;
+            return { first, second, dpr: layer.dpr, cls: layer.canvas.className,
+                inLayer: host.localName === 'foreignObject' && host.parentNode === board.renderer.layer[0],
+                size: [layer.canvas.clientWidth, layer.canvas.clientHeight], pe: getComputedStyle(layer.canvas).pointerEvents,
                 top: (() => { const b = div.getBoundingClientRect(), e = document.elementFromPoint(b.left + 200, b.top + 138); return e && e.tagName; })() };
         });
         const k = Math.min(2, dpr);
@@ -545,8 +546,8 @@ test('canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on boar
         assert.deepEqual(r.first.slice(0, 2), [Math.round(r.first[2] * k), Math.round(r.first[3] * k)]);
         assert.deepEqual(r.second.slice(0, 2), [Math.round(r.second[2] * k), Math.round(r.second[3] * k)]);
         assert.equal(r.cls, 'jxg-gl');
-        assert.ok(r.before, 'canvas is inserted before svgRoot');
-        assert.equal(r.position, 'relative');
+        assert.ok(r.inLayer, 'canvas is in the first SVG layer');
+        assert.deepEqual(r.size, r.second.slice(2));
         assert.equal(r.pe, 'none');
         assert.notEqual(r.top, 'CANVAS', 'hit tests reach the SVG, not the canvas');
         assert.deepEqual(p.errors, []);
@@ -604,12 +605,13 @@ test('export: dumpToDataURI contains the GL frame as an <image> PNG with an opaq
             m = /<image[^>]*href="(data:image\/png;base64,[^"]+)"/.exec(svg);
         return { hasImage: svg.includes('<image'), png: m && m[1].split(',')[1], W: board.canvasWidth, H: board.canvasHeight,
             firstIsImage: /<g[^>]*>\s*<image/.test(svg), left: board.renderer.layer[0].querySelectorAll('image').length,
-            nextSibling: !!layer.canvas.nextSibling };
+            restored: layer.canvas.parentNode === board.renderer.layer[0].firstChild };
     });
     assert.ok(r.hasImage, 'export contains <image');
     assert.ok(r.png, 'the image is a PNG data URL');
     assert.ok(r.firstIsImage, 'the image is the first child of a layer group');
     assert.equal(r.left, 0, 'the image is removed after export');
+    assert.ok(r.restored, 'the live host is restored in place');
     const png = pngPixel(Buffer.from(r.png, 'base64'), 0, 0);
     const centre = pngPixel(Buffer.from(r.png, 'base64'), png.w >> 1, png.h >> 1);
     assert.equal(png.w, Math.round(r.W * 2));

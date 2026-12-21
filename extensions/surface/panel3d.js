@@ -457,7 +457,8 @@ export function createSurfacePanel(
             }
         }
         if (!start.drag || !own) return;
-        rotate(start.azimuth + dx * 0.012, clamp(start.elevation + dy * 0.01, EL_MIN, EL_MAX));
+        // Match View3D's drag direction through az = π − azimuth.
+        rotate(start.azimuth - dx * 0.012, clamp(start.elevation + dy * 0.01, EL_MIN, EL_MAX));
     });
     function end() {
         const dragged = start?.drag;

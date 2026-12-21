@@ -1,9 +1,7 @@
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
-// GLLayer.of(view) mounts a canvas (class jxg-gl) as the first painted layer
-// of the board container: it is inserted before board.renderer.svgRoot, which
-// gets position:relative so every SVG element paints above it, and it has
-// pointer-events:none so hit tests stay with JSXGraph.
+// GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
+// view.webglLayer. The foreignObject passes hit tests through to JSXGraph.
 //
 // Lifecycle (mode, announced as board event 'glmode' with (mode, layer)):
 //   pending   no context yet; acquired on the first IntersectionObserver hit
@@ -22,7 +20,9 @@ import { createRenderer, isOccluder } from './renderer.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg',
     CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
-    OVERLAY = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;',
+    FILL = 'width:100%;height:100%;pointer-events:none;',
+    IN_SVG = 'position:static;display:block;' + FILL,
+    OVERLAY = 'position:absolute;left:0;top:0;' + FILL,
     MAX_ID = 254;
 
 // Every layer that has not been destroyed (one registry per window and bundle).
@@ -96,19 +96,30 @@ function exportHook(renderer) {
         original = renderer.dumpToDataURI,
         own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
     const wrapper = function () {
-        const group = this.layer?.[0];
-        if (!group || !members.size) return original.apply(this, arguments);
-        const images = [];
-        // Set iteration follows the order of the canvases mounted before svgRoot.
+        if (!members.size) return original.apply(this, arguments);
+        // Taking a snapshot may wake a view and update the board. Finish that
+        // work before touching the tree. A canvas cannot be serialized, even
+        // when the view is using its SVG wireframe instead of a GL context.
+        const frames = [], swaps = [];
+        // A glmode listener can add another view as a pending layer wakes.
+        // Iterate the live set so the new canvas is exported as well.
         for (const layer of members) {
-            const image = layer._exportImage();
-            if (image) images.push(image);
+            if (layer._host?.parentNode) frames.push([layer, layer._exportImage()]);
         }
-        group.prepend(...images);
         try {
+            for (const [layer, image] of frames) {
+                if (!layer._host?.parentNode) continue;
+                const node = image || layer.document.createTextNode('');
+                layer._host.replaceWith(node);
+                swaps.push([layer, node]);
+            }
             return original.apply(this, arguments);
         } finally {
-            for (const image of images) image.remove();
+            // A nested export must only restore hosts it replaced itself.
+            for (const [layer, node] of swaps) {
+                if (layer.destroyed) node.remove();
+                else node.replaceWith(layer._host);
+            }
         }
     };
     const hook = {
@@ -175,8 +186,18 @@ export class GLLayer {
         this.document = container.ownerDocument;
         this.window = this.document.defaultView || globalThis;
         this.canvas = this._makeCanvas();
+        // Older views predate installDefaults. Core accepts setAttribute only
+        // for keys already present on the element.
+        if (view.visProp) view.visProp.webgllayer ??= 0;
+        // The selector itself can call view.glLayer(). Publish this instance
+        // before evaluating it, but allow a retry if the selector throws.
         view._glLayer = this;
-        this._mount(this.canvas);
+        try {
+            this._mount(this.canvas);
+        } catch (error) {
+            delete view._glLayer;
+            throw error;
+        }
         this.img = null;
 
         this._onUpdate = () => this._update();
@@ -360,6 +381,13 @@ export class GLLayer {
         if (this.canvas.height !== h) this.canvas.height = h;
         if (!(w > 0 && h > 0)) return;
         this.renderer.drawColor(this, this.matrix(state), w, h);
+        if (this._presentation) {
+            const ctx = this._presentation;
+            if (ctx.canvas.width !== w) ctx.canvas.width = w;
+            if (ctx.canvas.height !== h) ctx.canvas.height = h;
+            ctx.globalCompositeOperation = 'copy';
+            ctx.drawImage(this.canvas, 0, 0);
+        }
         if (this.motion && this.caps.webgl2) {
             const gl = this.gl;
             if (this._fences.length === 3) gl.deleteSync(this._fences.shift());
@@ -441,6 +469,7 @@ export class GLLayer {
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
+        this._host?.remove();
         layers.delete(this);
         syncDprTimer();
         if (this.view._glLayer === this) delete this.view._glLayer;
@@ -457,7 +486,7 @@ export class GLLayer {
         const canvas = this.document.createElement('canvas');
         canvas.className = 'jxg-gl';
         canvas.setAttribute('aria-hidden', 'true');
-        canvas.style.cssText = OVERLAY;
+        canvas.style.cssText = this.board.renderer?.svgRoot ? IN_SVG : OVERLAY;
         return canvas;
     }
 
@@ -547,7 +576,9 @@ export class GLLayer {
 
     _update() {
         this._settling = false;
-        if (this.destroyed || !this.live || this._deferOutputDraw) return;
+        if (this.destroyed) return;
+        if (this._host?.parentNode) this._placeHost();
+        if (!this.live || this._deferOutputDraw) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
         if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
@@ -593,14 +624,58 @@ export class GLLayer {
         this._refresh();
     }
 
-    // Inserts a canvas before svgRoot (or first), with svgRoot positioned so it paints above.
     _mount(canvas) {
-        const container = this.board.containerObj,
-            svg = this.board.renderer && this.board.renderer.svgRoot;
-        if (svg && svg.parentNode === container) {
-            svg.style.position = 'relative';
-            container.insertBefore(canvas, svg);
-        } else container.insertBefore(canvas, container.firstChild);
+        const { renderer, containerObj } = this.board;
+        if (!renderer?.svgRoot || !renderer.layer?.length) {
+            // Non-SVG boards have no layer groups.
+            containerObj.insertBefore(canvas, containerObj.firstChild);
+            return;
+        }
+        if (!this._host) {
+            const host = this.document.createElementNS(SVGNS, 'foreignObject');
+            host.setAttribute('class', 'jxg-gl-layer');
+            host.setAttribute('width', '100%');
+            host.setAttribute('height', '100%');
+            host.setAttribute('aria-hidden', 'true');
+            host.style.pointerEvents = 'none';
+            this._host = host;
+        }
+        this._host.appendChild(canvas);
+        this._placeHost();
+    }
+
+    _placeHost() {
+        const groups = this.board.renderer.layer,
+            level = Number(this.view.evalVisProp?.('webgllayer')),
+            index = Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0,
+            group = groups[index];
+        if (this._host.parentNode === group) return;
+        // Keep same-layer SVG elements above GL, including ones drawn first.
+        // Views in a group paint in the order in which they entered it.
+        let next = group.firstChild;
+        while (next?.classList?.contains('jxg-gl-layer')) next = next.nextSibling;
+        group.insertBefore(this._host, next);
+    }
+
+    // WebKit composites an accelerated canvas over later SVG siblings even
+    // inside a foreignObject. Keep the GL context for drawing and picking,
+    // but present its pixels on a non-accelerated canvas in SVG paint order.
+    // getCSSCanvasContext is specific to WebKit. Other engines draw directly.
+    _startPresentation() {
+        if (!this._host || !this.document.getCSSCanvasContext) return;
+        const front = this._makeCanvas(),
+            ctx = front.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        front.className = 'jxg-gl-frame';
+        this.canvas.style.display = 'none';
+        this.canvas.before(front);
+        this._presentation = ctx;
+    }
+
+    _stopPresentation() {
+        if (!this._presentation) return;
+        this._presentation.canvas.remove();
+        this._presentation = null;
     }
 
     // Keep drawing and picking in CPU mode while the slots are occupied. Unlike a
@@ -679,6 +754,7 @@ export class GLLayer {
         }
         this.gl = gl;
         if (gl) {
+            this._startPresentation();
             this.canvas.addEventListener('webglcontextlost', this._onLost);
             this.canvas.addEventListener('webglcontextrestored', this._onRestored);
         } else {
@@ -714,6 +790,7 @@ export class GLLayer {
     _dropContext() {
         const gl = this.gl;
         if (!gl) return;
+        this._stopPresentation();
         this._clearFences();
         this.canvas.removeEventListener('webglcontextlost', this._onLost);
         this.canvas.removeEventListener('webglcontextrestored', this._onRestored);
@@ -733,6 +810,7 @@ export class GLLayer {
         e.preventDefault();
         if (this.destroyed) return;
         this._fences.length = 0;
+        this._stopPresentation();
         this.renderer = null;
         this._setMode('lost');
         this._emit('glcontextlost', [this]);
@@ -762,6 +840,7 @@ export class GLLayer {
             this.caps = null;
         }
         this._dirty = true;
+        if (this.gl) this._startPresentation();
         this._setMode(mode);
         this._emit('glcontextrestored', [this]);
         this._firstFrame();
@@ -775,19 +854,22 @@ export class GLLayer {
             img.className = 'jxg-gl-snapshot';
             img.alt = '';
             img.setAttribute('aria-hidden', 'true');
-            img.style.cssText = OVERLAY;
+            img.style.cssText = this._host ? IN_SVG : OVERLAY;
             this.img = img;
         }
         if (this.img.parentNode !== this.canvas.parentNode || this.img.previousSibling !== this.canvas) {
             this.canvas.after(this.img);
         }
+        // A translucent surface must only be composited once, also in print.
+        (this._presentation?.canvas || this.canvas).style.display = 'none';
         this.img.src = url;
         this.img.hidden = false;
-        this.img.style.display = '';
+        this.img.style.display = 'block';
     }
 
     _hideSnapshot() {
         if (!this.img) return;
+        (this._presentation?.canvas || this.canvas).style.display = 'block';
         this.img.hidden = true;
         this.img.style.display = 'none';
     }
@@ -809,7 +891,7 @@ export class GLLayer {
         return this.snapshot();
     }
 
-    // Board export (dumpToDataURI, dumpToCanvas and screenshot) places the GL frame under the SVG.
+    // Board export (dumpToDataURI, dumpToCanvas and screenshot) keeps the GL frame in its SVG layer.
     _exportImage() {
         const url = this._outputSnapshot();
         if (!url) return null;
