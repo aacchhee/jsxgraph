@@ -166,11 +166,12 @@ describe("GL3D in View3D", function () {
 
     it("leaves PageUp and PageDown to the owner without disabling a neighbouring view", function () {
         view = gl3d.createSurfaceView(board, { navigation: "own" });
+        let other;
         const original = [view.angles.az, view.angles.el];
         expect(press("PageUp")).toBe(false);
         expect([view.angles.az, view.angles.el]).toEqual(original);
         expect(press("PageDown")).toBe(false);
-        const other = gl3d.createSurfaceView(board, {
+        other = gl3d.createSurfaceView(board, {
             navigation: "own",
             attributes: { values: [[1.25, 0.7, 1]] }
         });
@@ -585,11 +586,11 @@ describe("GL3D in View3D", function () {
         board.update();
         let updates = 0;
         board.on("update", () => updates++);
-        const expectHalves = function (length) {
+        function expectHalves(length) {
             expect(Math.abs(line.occlusionStats.visible - length)).toBeLessThan(1);
             expect(Math.abs(line.occlusionStats.hidden - length)).toBeLessThan(1);
             expect(line.hiddenCurve.numberPoints).toBeGreaterThan(0);
-        };
+        }
         expectHalves(75);
         line.setAttribute({ zClip: [-0.25, 0.25] });
         expect(updates).toBe(1);
@@ -657,10 +658,11 @@ describe("GL3D in View3D", function () {
         plane.setAttribute({ occluder: false });
         // An empty curve may keep its last SVG path when the renderer hides the node.
         expect(line.hiddenCurve.numberPoints).toBe(0);
-        const paintedLength = () =>
-            frame.contentWindow.getComputedStyle(dashed).display === "none"
+        function paintedLength() {
+            return frame.contentWindow.getComputedStyle(dashed).display === "none"
                 ? 0
                 : dashed.getTotalLength();
+        }
         expect(paintedLength()).toBe(0);
         expect(line.occlusionStats.anyHidden).toBe(false);
         plane.setAttribute({ occluder: true });
@@ -927,7 +929,8 @@ describe("GL3D in View3D", function () {
         try {
             view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
             const plane = surface(() => 0, 8),
-                layer = view.glLayer();
+                layer = view.glLayer(),
+                height = new Float32Array([0.1]);
             await waitForMode(layer);
             expect(layer.mode).toBe("cpu");
             // The two magnitudes round in opposite directions in Float32.
@@ -945,7 +948,6 @@ describe("GL3D in View3D", function () {
                 }
             }
             // An already-rounded sample still belongs to the decimal face.
-            const height = new Float32Array([0.1]);
             plane.setData([() => height[0], [-1, 1], [-1, 1]]);
             plane.setAttribute({ zClip: [-1, 0.1] });
             expect(plane.element2D.dataX.length).toBeGreaterThan(0);
@@ -1036,13 +1038,15 @@ describe("GL3D in View3D", function () {
             previewDepth(s.layer);
             expect(s.layer.mode).toBe("cpu");
             expect(s.drawable.mesh().nu).toBeLessThan(128);
-            const samples = s._wf.samples;
-            expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] < y)).toBe(true);
-            expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] > y)).toBe(true);
-            expect(samples.some((a, i) => {
-                const b = samples[i + 1];
-                return a && b && a.uv[0] === 0 && b.uv[0] === 0 && a.uv[1] < y && b.uv[1] > y;
-            })).toBe(false);
+            checkGap(s._wf.samples);
+            function checkGap(samples) {
+                expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] < y)).toBe(true);
+                expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] > y)).toBe(true);
+                expect(samples.some((a, i) => {
+                    const b = samples[i + 1];
+                    return a && b && a.uv[0] === 0 && b.uv[0] === 0 && a.uv[1] < y && b.uv[1] > y;
+                })).toBe(false);
+            }
         } finally {
             gl3d.GLBudget.max = max;
         }
@@ -1094,8 +1098,9 @@ describe("GL3D in View3D", function () {
         const base = surface(() => 0, 8),
             other = surface(() => -0.5, 8),
             layer = view.glLayer();
+        let before;
         other.setAttribute({ visible: false });
-        const before = previewDepth(layer);
+        before = previewDepth(layer);
         other.setData([() => 0.5, [-1, 1], [-1, 1]]);
         board.update();
         expect(layer.depth() === before).toBe(true);
