@@ -216,9 +216,17 @@ restores the configured line count on the next board update, even at the same ca
 
 Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
 board on release. The preview uses half-size colour and a quarter-size CPU depth buffer at the
-current pose. Both passes share a subset of the original vertices with at most 32 steps per axis.
-Meshes with missing triangles or a custom per-vertex colour function keep all their vertices.
-The full mesh remains available through `mesh()`. During a map drag, `{overlayOnly: true}` keeps
+current pose. Both passes use the same `motionMesh` preview, normally sampled at up to 32 steps
+per axis. Each reduced vertex has its original index in `sourceIndices`, so a custom `colorMap`
+reuses the corresponding colours without calling the function again. The full mesh and colours
+remain available through `mesh()` and `style()`.
+
+For sampled graphs with up to 16 missing triangles, the preview keeps additional samples along
+hole boundaries. Graphs with more missing triangles and parametric meshes with any missing
+triangles keep the full mesh. Narrow parametric meshes of at most 32² cells also keep all their
+corners, even when one axis exceeds 32 steps.
+
+During a map drag, `{overlayOnly: true}` keeps
 the colour canvas unchanged and preserves the stationary depth buffer for reuse on release.
 
 During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks

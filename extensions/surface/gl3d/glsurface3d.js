@@ -661,9 +661,11 @@ export function registerGLSurface(JXG) {
         }
     });
 
+    // Each full style belongs to one mesh and is replaced when the callback changes.
+    const previewStyles = new WeakMap();
+
     function drawableOf(el) {
-        // A custom colour array is indexed by the original vertex number.
-        const preview = () => el.layer?.motion && typeof el.visProp.colormap !== 'function';
+        const preview = () => el.layer?.motion;
         return {
             id: 0,
             element: el,
@@ -693,7 +695,21 @@ export function registerGLSurface(JXG) {
                 el._checkDataKey();
                 return el.dataBounds();
             },
-            style: () => el.style(),
+            style() {
+                const style = el.style();
+                if (!preview() || !style.colors) return style;
+                if (previewStyles.has(style)) return previewStyles.get(style);
+                const { sourceIndices } = this.mesh();
+                if (!sourceIndices) return style;
+                const colors = new Float32Array(3 * sourceIndices.length);
+                for (let k = 0; k < sourceIndices.length; k++) {
+                    const p = sourceIndices[k];
+                    for (let c = 0; c < 3; c++) colors[3 * k + c] = style.colors[3 * p + c];
+                }
+                const reduced = { ...style, colors };
+                previewStyles.set(style, reduced);
+                return reduced;
+            },
             paramRange: () => el.paramRange(),
             surfacePoint: (u, v) => el.F(u, v)
         };
