@@ -197,6 +197,36 @@ describe("GL3D in View3D", function () {
         expect(graph.F(0.25, 0.5)).toEqual([0.25, 0.5, 0.75]);
     });
 
+    it("keeps point and text occlusion through visibility changes", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        const plane = surface(() => 0, 8),
+            occlusion = { hide: true },
+            point = view.create("point3d", [[0, 0, -0.2]], { occlusion, withLabel: false }),
+            text = view.create("text3d", [[0, 0, -0.2], "label"], {
+                occlusion,
+                display: "internal"
+            }),
+            drawn = (el) =>
+                frame.contentWindow.getComputedStyle(el.element2D.rendNode).display !== "none";
+        board.update();
+        for (const el of [point, text]) {
+            expect(el.occluded).toBe(true);
+            expect(drawn(el)).toBe(false);
+            el.setAttribute({ visible: false });
+            el.setAttribute({ visible: true });
+            expect(el.occluded).toBe(true);
+            expect(drawn(el)).withContext(el.elType).toBe(false);
+        }
+        plane.setAttribute({ occluder: false });
+        for (const el of [point, text]) {
+            expect(drawn(el)).toBe(true);
+            el.setAttribute({ visible: false });
+            expect(drawn(el)).toBe(false);
+        }
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
             attrs = { occlusion: { dash: [4, 3] } },
