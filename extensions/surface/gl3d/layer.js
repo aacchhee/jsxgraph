@@ -169,6 +169,7 @@ export class GLLayer {
         this._timer = null;
         this._canvasUsed = false;
         this._printing = false;
+        this._deferOutputDraw = false;
 
         const container = this.board.containerObj;
         this.document = container.ownerDocument;
@@ -408,13 +409,9 @@ export class GLLayer {
 
     /** PNG data URL of a frame rendered now; null unless the mode is webgl2 or webgl1. */
     snapshot() {
-        return this._captureFrame(true);
-    }
-
-    _captureFrame(redraw) {
         if (!this.live || this.gl.isContextLost()) return null;
         try {
-            if (redraw) this.render();
+            this.render();
             const url = this.canvas.toDataURL('image/png');
             this.snapshotURL = url;
             return url;
@@ -550,7 +547,7 @@ export class GLLayer {
 
     _update() {
         this._settling = false;
-        if (this.destroyed || !this.live) return;
+        if (this.destroyed || !this.live || this._deferOutputDraw) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
         if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
@@ -694,14 +691,13 @@ export class GLLayer {
         this._setMode(mode);
         if (this.live && !this._printing) this._hideSnapshot();
         this._firstFrame();
-        return this.live && !this._dirty;
     }
 
     // Let overlays read depth before queuing colour work. The board's update
     // event draws colour last. A suspended board still needs its first frame.
     _firstFrame() {
         this._refresh();
-        if (this.live && this._dirty) this.render();
+        if (this.live && this._dirty && !this._deferOutputDraw) this.render();
     }
 
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
@@ -799,12 +795,18 @@ export class GLLayer {
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
     _outputSnapshot() {
-        // An acquisition draws synchronously. Only that frame can be read without
-        // redrawing, since the browser may discard the buffer between tasks.
-        const needsContext = this.mode === 'pending' || this.mode === 'released' || this._waiting,
-            fresh = needsContext && this._acquire();
+        if (this.mode === 'pending' || this.mode === 'released' || this._waiting) {
+            // Rebuild the overlays now, but let snapshot() draw once after all
+            // board update handlers have had a chance to change the surface.
+            this._deferOutputDraw = true;
+            try {
+                this._acquire();
+            } finally {
+                this._deferOutputDraw = false;
+            }
+        }
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
-        return this._captureFrame(!fresh);
+        return this.snapshot();
     }
 
     // Board export (dumpToDataURI, dumpToCanvas and screenshot) places the GL frame under the SVG.
