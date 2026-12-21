@@ -358,6 +358,59 @@ describe("GL3D in View3D", function () {
         expect(s.mesh().positions[2]).toBe(0.5);
     });
 
+    it("passes the live surface to attribute callbacks throughout setData", function () {
+        view = gl3d.createSurfaceView(board);
+        const r = [-1, 1],
+            settings = new WeakMap(),
+            missed = new Set(),
+            read = (el, name, fallback) => {
+                if (settings.has(el)) return settings.get(el)[name];
+                missed.add(name);
+                return fallback;
+            },
+            s = view.create("glsurface3d", [0, r, r], {
+                dataKey: (el) => read(el, "key", 0),
+                resolution: (el) => read(el, "steps", 2),
+                colorRange: (el) => read(el, "colors", "auto")
+            }),
+            version = s.version;
+        settings.set(s, { key: 1, steps: 4, colors: [-2, 2] });
+        missed.clear();
+        s.setData([0.25, r, r]);
+        expect([...missed]).toEqual([]);
+        expect(s.mesh().nu).toBe(4);
+        expect(s.style().colorRange).toEqual([-2, 2]);
+        board.update();
+        expect(s.version).toBe(version + 1);
+    });
+
+    it("keeps the committed data visible to a callback that rejects a replacement", function () {
+        view = gl3d.createSurfaceView(board);
+        let reject = false, observed;
+        const error = Error("bad color range"),
+            r = [-1, 1],
+            s = view.create("glsurface3d", [0.25, r, r], {
+                resolution: 4,
+                colorRange(el) {
+                    if (reject) {
+                        observed = el.F(0, 0);
+                        throw error;
+                    }
+                    return "auto";
+                }
+            }),
+            mesh = s.mesh(),
+            version = s.version;
+        reject = true;
+        expect(() => s.setData([0.5, r, r])).toThrow(error);
+        reject = false;
+        board.update();
+        expect(observed).toEqual([0, 0, 0.25]);
+        expect(s.F(0, 0)).toEqual(observed);
+        expect(s.mesh()).toBe(mesh);
+        expect(s.version).toBe(version);
+    });
+
     it("rolls back late failures without removing existing elements or their layer", function () {
         view = gl3d.createSurfaceView(board);
         let s;
