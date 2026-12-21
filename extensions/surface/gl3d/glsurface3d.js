@@ -551,7 +551,10 @@ export function registerGLSurface(JXG) {
             // The drag can end without changing the camera. Keep the density in the cache key.
             if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
             const params = { range: this.paramRange(), wrap: this.uvWrap() },
-                mesh = this.drawable.mesh(),
+                displayed = this.drawable.mesh(),
+                // Sparse previews have irregular cuts at holes. The SVG fallback
+                // samples at uniform intervals, so keep its original density there.
+                mesh = displayed.indices.length < 6 * displayed.nu * displayed.nv ? this.mesh() : displayed,
                 old = this._wf,
                 samples = old && old.mesh === mesh && old.sig === this._sig && old.n === n
                     ? old.samples

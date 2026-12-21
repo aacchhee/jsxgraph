@@ -1023,6 +1023,31 @@ describe("GL3D in View3D", function () {
         expect(s.drawable.style().colors).toBeNull();
     });
 
+    it("keeps a gap in the SVG wire crossing an isolated hole during motion", async function () {
+        const max = gl3d.GLBudget.max;
+        gl3d.GLBudget.max = 0;
+        try {
+            view = gl3d.createSurfaceView(board, { camera: { azimuth: 0, elevation: Math.PI / 2 } });
+            const y = -1 + 6 / 64,
+                s = view.create("glsurface3d", [
+                    (u, v) => (u === 0 && v === y ? NaN : 0), [-1, 1], [-1, 1]
+                ], { resolution: 128, occluder: false });
+            await waitForMode(s.layer);
+            previewDepth(s.layer);
+            expect(s.layer.mode).toBe("cpu");
+            expect(s.drawable.mesh().nu).toBeLessThan(128);
+            const samples = s._wf.samples;
+            expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] < y)).toBe(true);
+            expect(samples.some((a) => a && a.uv[0] === 0 && a.uv[1] > y)).toBe(true);
+            expect(samples.some((a, i) => {
+                const b = samples[i + 1];
+                return a && b && a.uv[0] === 0 && b.uv[0] === 0 && a.uv[1] < y && b.uv[1] > y;
+            })).toBe(false);
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
+    });
+
     it("preserves missing triangles across a singularity while moving", function () {
         const s = surface((x) => 1 / x, 64),
             mesh = s.mesh();
