@@ -132,3 +132,19 @@ test('motion reads surface parameters once per path and refreshes them on the ne
     assert.equal(hidden(), true);
     assert.deepEqual([ranges, wraps], [3, 3]);
 });
+
+test('custom hidden tests can query the current depth pass without importing renderer internals', () => {
+    const view = fixture(), queries = [];
+    view._glLayer.depth = () => null;
+    computeRuns(view, [{ p: [2, 2, 0] }, { p: [16, 2, 0] }], {
+        occlusion: {
+            test(ctx, sample, isOccluded) {
+                queries.push(isOccluded);
+                return isOccluded(sample.p, { bias: 0 });
+            }
+        }
+    });
+    assert.ok(queries.length > 1);
+    assert.equal(new Set(queries).size, 1, 'one bound query shared by the whole pass');
+    assert.equal(queries[0]([10, 2, 0]), false, 'no occlusion without a depth buffer');
+});

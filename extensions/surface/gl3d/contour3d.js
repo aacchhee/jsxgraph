@@ -15,7 +15,7 @@
 import { contourLinesForLevels, levelsFor } from './contour.js';
 import { rampColor } from './colors.js';
 import { batchCurves, normalizeOcclusion } from './occlusion.js';
-import { ensureOptions, defineElement, construct3D, isGLSurface } from './view-ext.js';
+import { ensureOptions, defineElement, construct3D, isGLSurface, setOwnAttributes } from './view-ext.js';
 
 export const CONTOUR_DEFAULTS = {
     levels: 12,
@@ -43,13 +43,11 @@ const hex = (c, k = 1) =>
         )
         .join('');
 
-let Contour3D = null;
-
 /** Registers contour3d (idempotent). */
 export function registerContour(JXG) {
-    if (Contour3D && JXG.elements.contour3d && JXG.elements.contour3d.__gl3dCreator) return;
+    if (JXG.elements.contour3d?.__gl3dCreator) return;
 
-    Contour3D = function (view, surface, attr) {
+    const Contour3D = function (view, surface, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'contour3d');
         this.surface = surface;
         /** The current levels (ascending as given). */
@@ -61,7 +59,7 @@ export function registerContour(JXG) {
         this._growing = false;
     };
 
-    defineElement(JXG, Contour3D, {
+    defineElement(JXG, Contour3D, [], {
         positions() {
             const p = String(this.evalVisProp('position') || 'surface').toLowerCase();
             return p === 'both' ? ['surface', 'floor'] : p === 'floor' ? ['floor'] : ['surface'];
@@ -74,7 +72,7 @@ export function registerContour(JXG) {
                 st = s.style(),
                 zr = st.clip || m.zRange || [NaN, NaN],
                 cr = st.colorRange || zr;
-            return { z: zr, color: cr };
+            return { z: zr, color: cr, clip: st.clip };
         },
 
         /** Recomputes levels and paths when the surface data, the levels or the floor changed. */
@@ -83,8 +81,9 @@ export function registerContour(JXG) {
                 spec = this.visProp.levels,
                 r = this._ranges(),
                 floor = this.view.bbox3D[2][0],
-                specKey = typeof spec === 'function' ? spec : Array.isArray(spec) ? spec.join(',') : String(spec),
-                key = [s.version, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
+                // A count of one and an explicit level at one describe different paths.
+                specKey = Array.isArray(spec) ? '[' + spec.join(',') + ']' : spec,
+                key = [s.version, !!r.clip, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
             if (this._key !== key || this._spec !== specKey) {
                 this._key = key;
                 this._spec = specKey;
@@ -112,7 +111,10 @@ export function registerContour(JXG) {
                         sp.push(null);
                         fp.push(null);
                     }
-                    paths.surface.push(sp);
+                    // Keep explicit levels addressable. A floor contour is a
+                    // separate projection, even if the surface was cut away.
+                    const z = Math.fround(this.levels[paths.surface.length]);
+                    paths.surface.push(r.clip && (z < Math.fround(r.clip[0]) || z > Math.fround(r.clip[1])) ? [] : sp);
                     paths.floor.push(fp);
                 }
                 this._byMesh.set(mesh, paths);
@@ -173,13 +175,17 @@ export function registerContour(JXG) {
 
         setAttribute(...args) {
             const vp = this.visProp, { occlusion, halo, tag } = vp;
-            JXG.GeometryElement3D.prototype.setAttribute.apply(this, args);
-            if (vp.occlusion !== occlusion || vp.halo !== halo || vp.tag !== tag) {
-                batchCurves(this.board, () => {
+            batchCurves(this.board, () => {
+                setOwnAttributes(this, args);
+                if (vp.occlusion !== occlusion || vp.halo !== halo || vp.tag !== tag) {
                     for (const c of [...this.curves.surface, ...this.curves.floor])
                         c.setAttribute(this._paintAttrs(c.position, c.level));
-                });
-            }
+                }
+                // Grow before the update. Inside an update new curves would have to
+                // wait for a second pass, including on a position-only edit.
+                this.compute();
+                this._ensurePool();
+            });
             return this;
         },
 

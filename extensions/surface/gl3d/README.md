@@ -30,26 +30,35 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 ```
 
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
+The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
+
+Each range must supply two distinct finite numbers. For live ranges, use a function returning
+a pair or functions for the endpoints. A pre-sampled square grid with `n` steps must have
+`(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces
+and boxes. If `setData` throws, the previous surface and mesh remain available.
 
 | attribute | default | meaning |
 |---|---|---|
+| `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
 | `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
 | `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
-| `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
+| `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
 | `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
 | `occluder` | `'auto'` | `true`, `false` or `'auto'` (`fillOpacity >= 0.75`). A non-occluder is not pickable |
-| `polygonOffset` | `0` | e.g. `-1` for a tangent plane |
+| `polygonOffset` | `0` | Negative values pull the surface toward the viewer, e.g. `-1` for a tangent plane. Positive values push it back. |
 | `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
 
 Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
 `projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
 this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
 SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
+For GL3D settings, `getAttribute('colorMap')` and `getAttributes().colormap` return the configured value,
+including a callback if supplied. The latter method returns a copy with lower-case keys.
 
 `uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
 `'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests compare
@@ -83,22 +92,33 @@ Labels go through `fmt`, so the locale decides the decimal separator.
 
 ### polyline3d
 
-`view.create('polyline3d', [path], attrs)` where `path` is an array of `[x,y,z(,u,v)]` or `null`
-(a break), or a function returning one. `el.setPath(path)` replaces the data. Attributes: curve attributes plus
-`occlusion`, `zClip: false | [lo, hi]`, `dash: [on, off] | 0` (pixel pattern with a continuous phase),
-`halo`, `tag`.
+`view.create('polyline3d', [path], attrs)` accepts an array of `[x,y,z]`, `[x,y,z,t]`, or
+`[x,y,z,u,v]` entries, or a function returning that array. A `null` entry or non-finite position
+breaks the path. `el.setPath(path)` replaces the data.
+
+`zClip: [lo, hi]` clips each segment to the closed slab before projection. At each crossing
+the renderer interpolates the position and the shared `t` or `u,v` parameters. Set `zClip` to
+`false` to restore the full path. Other options include curve attributes, `occlusion`,
+`dash: [on, off] | 0` (pixel pattern with a continuous phase), `halo`, and `tag`.
 
 ### arrow3d
 
-`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, tag})`.
-`from` and `to` are `[x,y,z]`, functions, or `point3d`s. The head fades when its tip is hidden.
+`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, halo, tag})`.
+`from` and `to` are `[x,y,z]`, functions, or `point3d`s. With occlusion enabled, the head and
+optional label fade when the tip is hidden. Calling `setAttribute({occlusion, halo, tag})`
+updates the shaft, head and label together.
 
 ### contour3d
 
 `view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+A surface contour follows the surface's inclusive `zClip`. Explicit levels keep their array
+indices when clipped, with an empty surface path. An explicit floor projection shows the
+level on the underlying mesh even when the surface at that height has been cut away.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
+Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
+they appear when the caller resumes updates.
 
 ### occlusion attribute
 
@@ -115,6 +135,11 @@ explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is se
 A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
 the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
 segment, which is kept for hit tests, stays at stroke opacity 0 (`guardAttributes` in `occlusion.js`).
+
+For custom curve visibility, `occlusion.test(context, sample, isOccluded)` returns true for a
+hidden sample. Call `isOccluded(sample.p, { on: surface, uv: sample.uv })` inside the callback
+to query the current depth pass. For an intersection, return true only when both surfaces hide
+the point. The query is local to the pass, so do not cache it across updates.
 
 ## View methods
 
@@ -133,10 +158,26 @@ accuracy. By default Newton steps refine the parameters against the projected su
 periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
 the pointer by more than 0.75 CSS px.
 
+When two opaque occluders have the same depth after applying `polygonOffset`, the first one
+drawn wins the colour and pick tests, including during motion. The GPU pick pass uses the
+canvas depth precision where available. Both renderers scale the offset by the maximum
+depth slope per CSS pixel plus one depth unit. The CPU uses a 24-bit unit and WebGL uses
+the driver's unit, so surfaces separated by about one depth step may still differ across devices.
+
+When the colour and pick buffers differ in size, rounding vertices to the raster grid
+can reverse the order of closely spaced sloping triangles. WebGL 2 uses the local depth
+slope to compensate for that rounding in both passes. WebGL 1 does the same with high
+precision fragment shaders, `OES_standard_derivatives` and `EXT_frag_depth`. Without
+these capabilities very close surfaces can still disagree across resolutions.
+
 `boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
 navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
 View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
+With `navigation: 'own'`, the default view leaves PageUp and PageDown to the page.
+Pass a non-empty `attributes.values` list to opt into the core preset shortcuts.
+On the original 1.14.4 keyboard handler, enabling native axis keys also retains the native presets
+unless you supply `attributes.values: []`.
 
 ## GLLayer
 
@@ -176,9 +217,17 @@ restores the configured line count on the next board update, even at the same ca
 
 Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
 board on release. The preview uses half-size colour and a quarter-size CPU depth buffer at the
-current pose. Both passes share a subset of the original vertices with at most 32 steps per axis.
-Meshes with missing triangles or a custom per-vertex colour function keep all their vertices.
-The full mesh remains available through `mesh()`. During a map drag, `{overlayOnly: true}` keeps
+current pose. Both passes use the same `motionMesh` preview, normally sampled at up to 32 steps
+per axis. Each reduced vertex has its original index in `sourceIndices`, so a custom `colorMap`
+reuses the corresponding colours without calling the function again. The full mesh and colours
+remain available through `mesh()` and `style()`.
+
+For sampled graphs with up to 16 missing triangles, the preview keeps additional samples along
+hole boundaries. Graphs with more missing triangles and parametric meshes with any missing
+triangles keep the full mesh. Narrow parametric meshes of at most 32² cells also keep all their
+corners, even when one axis exceeds 32 steps.
+
+During a map drag, `{overlayOnly: true}` keeps
 the colour canvas unchanged and preserves the stationary depth buffer for reuse on release.
 
 During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks

@@ -56,6 +56,20 @@ async function mount(p, spec = SPEC) {
 }
 const shared = (p) => p.evaluate(() => scene.shareState());
 
+// The scene coalesces changes on the next frame. Only then does the link's
+// debounce start. A long frame can exhaust a sleep in the Node test runner.
+async function checkDebouncedEdit(p, debounce, edit) {
+    const original = await p.evaluate(() => location.hash);
+    await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await p.evaluate(edit, debounce);
+    await p.clock.runFor(16 + debounce - 1);
+    assert.equal(await p.evaluate(() => location.hash), original, 'no early hash write');
+    await p.clock.runFor(1);
+    assert.notEqual(await p.evaluate(() => location.hash), original, 'write at the debounce deadline');
+    await p.clock.resume();
+}
+
 test('shareState / applyShareState round trip: camera, params, glider uv, visibility, controls', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
@@ -162,12 +176,11 @@ test('SurfaceShare.attach writes the hash with replaceState only, a reload resto
     });
     await mount(p);
     const length = await p.evaluate(() => history.length);
-    await p.evaluate(() => {
-        window.share = SurfaceShare.attach(scene, { key: 'wave', button: true, debounce: 50 });
+    await checkDebouncedEdit(p, 50, (debounce) => {
+        window.share = SurfaceShare.attach(scene, { key: 'wave', button: true, debounce });
         scene.setCamera({ azimuth: 0.8, elevation: 0.4 });
         scene.params().set('a', 0.35);
     });
-    await p.waitForTimeout(300);
     const written = await p.evaluate(() => ({
         hash: location.hash,
         pushes: window.pushes,
@@ -220,11 +233,10 @@ test('a custom spec travels in the link with spec: true and mounts again from it
     const custom = { objects: [{ id: 'B', type: 'graph', z: 'x^2-y^2', x: [-1, 1], y: [-1, 1] }, { id: 'R', type: 'point', at: { on: 'B', uv: [0.2, 0.3] } }] };
     const p = await open(t);
     await mount(p, custom);
-    await p.evaluate(() => {
-        window.share = SurfaceShare.attach(scene, { key: 'custom', spec: true, debounce: 20 });
+    await checkDebouncedEdit(p, 20, (debounce) => {
+        window.share = SurfaceShare.attach(scene, { key: 'custom', spec: true, debounce });
         scene.setCamera({ azimuth: 0.2 });
     });
-    await p.waitForTimeout(200);
     // What scene.html does on load: decode the entry, mount its spec, apply the rest.
     await p.reload();
     const r = await p.evaluate(async () => {

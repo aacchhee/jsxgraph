@@ -7,7 +7,7 @@
 //     <button type="button" class="sx-play" aria-pressed="false">Play</button>  (only with animate)
 //   </div>
 //
-// One requestAnimationFrame loop advances every animated parameter (params.advance) and writes
+// One requestAnimationFrame loop advances each active animated parameter (params.advance) and writes
 // them with one setValues(…, {snap: false, source: 'play'}) per frame. It stops on a finished
 // 'once' animation, on Pause, when the user moves a slider, when the page is hidden, on `signal`
 // abort and on destroy. Autoplay runs only without prefers-reduced-motion.
@@ -18,12 +18,13 @@ const MAX_DT = 0.1; // s: a long frame (tab switch, debugger) does not jump the 
 /**
  * @param {HTMLElement} container  the element is appended to it
  * @param {object} params  ParamSet (params.js createParams)
- * @param {{tr?: Function, fmt?: Function, signal?: AbortSignal, onInput?: Function, onPause?: Function}} [options]
+ * @param {{tr?: Function, fmt?: Function, signal?: AbortSignal, onInput?: Function, onPause?: Function, active?: Set<string>}} [options]
+ *   active contains the names to display and animate. Omit it to enable all controls.
  *   onInput(name, value) after a slider moved (the ParamSet has already been set).
  *   onPause(source) receives 'input' when a slider interrupted playback, or 'pause' otherwise.
- * @returns {{element: HTMLElement, play(): void, pause(): void, toggle(): void, playing(): boolean, destroy(): void}}
+ * @returns {{element: HTMLElement, setActive(names: Set<string>): void, play(): void, pause(): void, toggle(): void, playing(): boolean, destroy(): void}}
  */
-export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput, onPause } = {}) {
+export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput, onPause, active } = {}) {
     const doc = container.ownerDocument,
         win = doc.defaultView ?? globalThis,
         el = (tag, attrs = {}) => {
@@ -61,7 +62,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         span.textContent = def.label;
         label.append(span, input, output);
         element.append(label);
-        inputs.set(def.name, { def, input, output });
+        inputs.set(def.name, { def, label, input, output });
         input.addEventListener(
             'input',
             () => {
@@ -75,9 +76,9 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         show(def.name);
     }
 
-    const animated = params.defs.filter((d) => d.animate);
-    let button = null;
-    if (animated.length) {
+    const animations = params.defs.filter((d) => d.animate);
+    let animated = [], button = null;
+    if (animations.length) {
         button = el('button', { type: 'button', class: 'sx-play', 'aria-pressed': 'false', title: tr('Play the parameter animation') });
         button.textContent = tr('Play');
         button.addEventListener('click', () => toggle(), signal ? { signal } : undefined);
@@ -95,7 +96,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     let frame = 0,
         last = 0,
         running = false;
-    const direction = new Map(animated.map((d) => [d.name, 1]));
+    const direction = new Map(animations.map((d) => [d.name, 1]));
     function step(now) {
         frame = 0;
         if (destroyed) return;
@@ -157,8 +158,23 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     }
     signal?.addEventListener('abort', destroy, { once: true });
 
-    const reduce = typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!reduce && animated.some((d) => d.animate.autoplay)) play();
+    // Formula edits can change which controls apply without changing the ParamSet.
+    // Retain values and directions while hidden, but never advance a hidden animation.
+    function setActive(names) {
+        const enabled = (name) => !names || names.has(name);
+        for (const [name, { label }] of inputs) label.hidden = !enabled(name);
+        element.hidden = !params.names.some(enabled);
+        if (!button) return;
 
-    return { element, play, pause, toggle, playing, destroy };
+        const previous = animated;
+        animated = animations.filter((d) => enabled(d.name));
+        button.hidden = !animated.length;
+        if (playing() && !animated.some((d) => previous.includes(d))) pause();
+        // An edit retaining the same parameters must respect a manual pause.
+        const reduce = win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!reduce && animated.some((d) => d.animate.autoplay && !previous.includes(d))) play();
+    }
+    setActive(active);
+
+    return { element, setActive, play, pause, toggle, playing, destroy };
 }

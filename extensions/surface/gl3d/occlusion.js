@@ -28,7 +28,7 @@ export const OCCLUSION_DEFAULTS = Object.freeze({
     step: 1,
     refine: 2,
     tag: null,
-    // (ctx, sample) → boolean: a custom hidden test that replaces on/uv/bias, e.g. a curve that
+    // (ctx, sample, isOccluded) → boolean: a custom hidden test that replaces on/uv/bias, e.g. a curve that
     // lies on two surfaces and is hidden only where both hide it (intersection, FEATURES §5.6).
     test: null
 });
@@ -88,7 +88,11 @@ export function sampleOf(entry) {
 
 // The hidden test for one compute: opts.on / opts.uv (a function of the sample) / sample.uv.
 function hiddenFor(ctx, occl) {
-    if (typeof occl.test === 'function') return (s) => !!occl.test(ctx, s);
+    if (typeof occl.test === 'function') {
+        // Reuse this pass's projection and depth buffer for every query along a curve.
+        const isOccluded = (point, options) => classify(ctx, point, options).occluded;
+        return (s) => !!occl.test(ctx, s, isOccluded);
+    }
     const on = occl.on && isGLSurface(occl.on) ? occl.on : null,
         uvf = typeof occl.uv === 'function' ? occl.uv : null,
         // A contour can touch thousands of pixels of the same surface. Read its
@@ -440,7 +444,14 @@ function occludePoint(el, opts, text) {
     if (opts.tag !== null && opts.tag !== undefined) setTag(e2, opts.tag);
     // A later setAttribute changes the base the fades start from, not the fades themselves.
     const managed = {};
-    for (const key of Object.keys(base)) if (typeof vp[key] === 'function' && vp[key] !== base[key]) managed[key] = (v) => (base[key] = v);
+    for (const key of Object.keys(base)) {
+        if (typeof vp[key] === 'function' && vp[key] !== base[key]) {
+            managed[key] = (v) => {
+                // Returning true would tell guardAttributes to overwrite the predicate.
+                base[key] = v;
+            };
+        }
+    }
     guardAttributes(e2, managed);
     return el;
 }

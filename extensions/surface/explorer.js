@@ -232,6 +232,7 @@ export function mount(root, options = {}) {
     let sampled = new Map();
     const getter = (name) => (getters[name] ??= () => sampled.get(name) ?? NaN);
     let params = null,
+        used = new Set(),
         paramUI = null,
         unsubscribe = null,
         previewing = false,
@@ -240,7 +241,8 @@ export function mount(root, options = {}) {
     const paramHost = $('.sx-param-host');
     function ensureParams(defs) {
         const names = defs.map((d) => d.name).join();
-        if (params && params.names.join() === names) return;
+        used = new Set([...state.uses, ...(constraint ? freeParameters(constraint.g) : [])]);
+        if (params && params.names.join() === names) return paramUI.setActive(used);
         unsubscribe?.();
         paramUI?.destroy();
         params = paramUI = unsubscribe = null;
@@ -249,7 +251,7 @@ export function mount(root, options = {}) {
         for (const [k, v] of Object.entries(params.values())) values.set(k, v);
         unsubscribe = params.subscribe(onParams);
         paramUI = createParamControls(paramHost, params, {
-            tr, fmt, signal: controller.signal,
+            tr, fmt, signal: controller.signal, active: used,
             onPause(source) {
                 if (!previewing || controller.signal.aborted) return;
                 // The first slider input may leave the value unchanged, so even
@@ -261,28 +263,14 @@ export function mount(root, options = {}) {
         // The constraint slider stays last.
         if (levelUI) paramHost.append(levelUI);
     }
-    // Sliders only for the parameters the formula and the constraint use.
-    function showUsedParams() {
-        if (!paramUI) return;
-        const used = new Set([...state.uses, ...(constraint ? freeParameters(constraint.g) : [])]);
-        let any = false,
-            animated = false;
-        for (const def of params.defs) {
-            const el = paramUI.element.querySelector('[name="param-' + def.name + '"]')?.closest('label');
-            const show = used.has(def.name);
-            if (el) el.hidden = !show;
-            any ||= show;
-            animated ||= show && !!def.animate;
-        }
-        paramUI.element.hidden = !any;
-        const play = paramUI.element.querySelector('.sx-play');
-        if (play) play.hidden = !animated;
-    }
     function onParams(names, source) {
         for (const name of names) values.set(name, params.get(name));
-        previewing = source === 'play' || source === 'input' || !!paramUI?.playing();
-        replotLater();
-        if (!paramUI?.playing()) settleLater();
+        // API edits of hidden parameters are still available to sharing and later formulas.
+        if (names.some((name) => used.has(name))) {
+            previewing = source === 'play' || source === 'input' || !!paramUI?.playing();
+            replotLater();
+            if (!paramUI?.playing()) settleLater();
+        }
         shareChanged(true);
     }
     function settleLater() {
@@ -323,7 +311,6 @@ export function mount(root, options = {}) {
         }
         lowRes = previewing;
         load(lowRes);
-        render();
     }
 
     // ------------------------------------------------------------------ constraint level c (U5)
@@ -410,7 +397,8 @@ export function mount(root, options = {}) {
         $('.sx-scale span:nth-child(2)').textContent = fmt(state.grid.lo);
         $('.sx-scale span:last-child').textContent = fmt(state.grid.hi);
         panel.load(state.grid, preview);
-        map.load?.(state.grid, preview);
+        // Place contour labels against the new gradient and point on the first paint.
+        render(state.grid, preview);
     }
     function plot(source, { quiet = false } = {}) {
         const fp = paramError ? { error: paramError } : S.formulaParameters(opts, source, declared.params);
@@ -437,7 +425,6 @@ export function mount(root, options = {}) {
         // The error line is written after render, as before (lost point text).
         state = result.state;
         ensureParams(fp.defs);
-        showUsedParams();
         if (input) {
             input.value = source;
             $('.sx-interpreted span:last-child').textContent = result.parsedText;
@@ -446,7 +433,6 @@ export function mount(root, options = {}) {
             $('.sx-fixed').replaceChildren(typeof label === 'function' ? label() : label);
         }
         load();
-        render();
         commit(state);
         if (result.notify && !quiet) notify();
         analyzeSoon();
@@ -479,7 +465,7 @@ export function mount(root, options = {}) {
             announceEl.textContent = text;
         }, ANNOUNCE_MS);
     }
-    function render() {
+    function render(grid = null, preview = false) {
         scene = S.derive(state, opts, { fmt, pair, tr, fixed, colors });
         if (!scene) return;
         // Unchanged text is not rewritten (each write would invalidate the layout).
@@ -493,7 +479,7 @@ export function mount(root, options = {}) {
             for (const [i, name] of ['x', 'y'].entries()) coords.elements[name].value = S.decimalText(scene.fieldValues[i], fmt);
         put(tipEl, scene.tip);
         put(zEl, scene.zText);
-        if (!profile) map.update(scene.map);
+        if (!profile) map.update(scene.map, grid, preview);
         else if (scene.profile) map.update(scene.profile);
         else map.clear();
         panel.overlay(scene.view);
@@ -646,7 +632,7 @@ export function mount(root, options = {}) {
                 const good = ok.par !== undefined && !!params && Object.keys(ok.par).every((k) => params.names.includes(k));
                 if (good) {
                     params.setValues(ok.par, { source: 'share' });
-                    replotNow();
+                    if (replotFrame) replotNow();
                 }
                 result('par', good);
             }

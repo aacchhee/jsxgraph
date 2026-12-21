@@ -23,6 +23,14 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         t.after(() => p.context().close());
         if (!explorer) await p.selectOption('#preset', 'wave');
         await p.waitForFunction((exp) => (exp ? figure : current.handle).inspect().mode === 'webgl2', explorer);
+        // A loaded renderer can take longer than the 150 ms idle timeout between
+        // two real animation frames. Keep pointer moves one browser frame apart.
+        // Playback and the separate interaction benchmark still run in real time.
+        if (interaction !== 'play') {
+            await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+            await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+            await p.exposeFunction('advanceDrag', (ms) => p.clock.runFor(ms));
+        }
         const result = await p.evaluate(async (action) => {
             const h = action === 'orbit' ? figure : current.handle,
                 layer = (h.view3d || h.view)._glLayer,
@@ -31,7 +39,7 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
                 read = gl.readPixels.bind(gl),
                 el = layer.board.containerObj,
                 rect = el.getBoundingClientRect(),
-                next = () => new Promise(requestAnimationFrame);
+                next = action === 'play' ? () => new Promise(requestAnimationFrame) : () => window.advanceDrag(16);
             let reads = 0;
             gl.readPixels = (...args) => {
                 reads++;
@@ -61,7 +69,25 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
             if (play) h.pause();
             else send('pointerup', 100);
             await next();
-            return { before, frames, stalled, after: surface.mesh().indices.length, source: layer.depth().source };
+            const after = surface.mesh().indices.length, source = layer.depth().source;
+            const idle = [];
+            if (action === 'trackball') {
+                // A second gesture stays down. Check the exact transition, then
+                // resume moving and require fresh preview depth again.
+                send('pointerdown', 100);
+                reads = 0;
+                send('pointermove', 112);
+                await window.advanceDrag(149);
+                idle.push([layer.motion, layer.depth().source, reads]);
+                await window.advanceDrag(1);
+                idle.push([layer.motion, layer.depth().source, surface.mesh().indices.length]);
+                reads = 0;
+                send('pointermove', 124);
+                await next();
+                idle.push([layer.motion, layer.depth().source, reads]);
+                send('pointerup', 124);
+            }
+            return { before, frames, stalled, after, source, idle };
         }, interaction);
         assert.equal(result.stalled, 0, 'no synchronous readPixels during motion');
         assert.equal(new Set(result.frames.map((f) => f[1])).size, 3, 'fresh camera or data for every frame');
@@ -72,6 +98,9 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         assert.equal(result.source, 'gpu');
         assert.ok(result.before > 6 * 32 * 32);
         assert.equal(result.after, result.before);
+        if (interaction === 'trackball') {
+            assert.deepEqual(result.idle, [[true, 'cpu', 0], [false, 'gpu', result.before], [true, 'cpu', 0]]);
+        }
         assert.deepEqual(p.errors, []);
     });
 }
@@ -123,7 +152,7 @@ test('a busy GL queue never blocks release and the next pose resumes GPU picking
     assert.deepEqual(p.errors, []);
 });
 
-test('changing the colour map during motion invalidates the matching mesh and depth together', async (t) => {
+test('motion keeps callback colours aligned with the preview and invalidates depth when the mesh changes', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, server.url + '/extensions/surface/scene.html');
     t.after(() => p.context().close());
@@ -132,15 +161,28 @@ test('changing the colour map during motion invalidates the matching mesh and de
         const layer = current.handle.view._glLayer;
         const surface = layer.drawables.find((d) => d.kind === 'surface');
         layer.setMotion(true);
-        return ['ramp', (x, y, z, u, v) => [255 * v, 0, 0], 'ramp'].map((colorMap) => {
-            surface.element.setAttribute({ colorMap });
-            return { count: layer.renderer.upload(surface).count, mesh: surface.mesh().indices.length, key: layer.depth().key };
+        const callback = (x, y, z, u, v) => [255 * v, 0, 0];
+        return [{ colorMap: 'ramp' }, { colorMap: callback }, { colorMap: 'ramp' }, { resolution: 16 }].map((attrs) => {
+            surface.element.setAttribute(attrs);
+            const mesh = surface.mesh(), colors = surface.style().colors, full = surface.element.style().colors;
+            return {
+                count: layer.renderer.upload(surface).count, mesh: mesh.indices.length, key: layer.depth().key,
+                full: surface.element.mesh().indices.length,
+                aligned: colors && !!mesh.sourceIndices && colors.length === mesh.positions.length &&
+                    colors.every((c, i) => c === full[3 * mesh.sourceIndices[Math.floor(i / 3)] + i % 3])
+            };
         });
     });
     for (const f of frames) assert.equal(f.count, f.mesh);
-    assert.ok(frames[1].mesh > frames[0].mesh);
-    assert.equal(frames[2].mesh, frames[0].mesh);
-    for (const i of [0, 2]) assert.notEqual(frames[1].key, frames[i].key);
+    assert.ok(frames[1].mesh < frames[1].full);
+    assert.equal(frames[1].aligned, true);
+    for (const i of [0, 2]) {
+        assert.equal(frames[i].aligned, null);
+        assert.equal(frames[i].mesh, frames[1].mesh);
+        assert.equal(frames[i].key, frames[1].key);
+    }
+    assert.equal(frames[3].mesh, 6 * 16 * 16);
+    assert.notEqual(frames[3].key, frames[2].key);
     assert.deepEqual(p.errors, []);
 });
 

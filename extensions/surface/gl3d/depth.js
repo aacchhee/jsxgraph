@@ -141,7 +141,7 @@ function clipPolygon(poly, out, intersections) {
     return poly;
 }
 
-// Screen records are packed as x, y (in 1/256 px), window depth, 1/w, u/w, v/w, zWorld/w.
+// Screen records are packed as x, y (in 1/256 px), window depth, 1/w, u/w, v/w, zWorld.
 const STRIDE = 7;
 function project(out, i, v, width, height) {
     const iw = 1 / v[3];
@@ -151,7 +151,7 @@ function project(out, i, v, width, height) {
     out[i + 3] = iw;
     out[i + 4] = v[4] * iw;
     out[i + 5] = v[5] * iw;
-    out[i + 6] = v[6] * iw;
+    out[i + 6] = v[6];
 }
 
 // E(p) = (b−a)×(p−a). Step by one whole pixel in either direction. A centre exactly
@@ -171,9 +171,10 @@ function setEdge(edge, sv, a, b, px, py) {
  * edge belong to exactly one of the two triangles). Window depth is interpolated linearly in
  * screen space, params and the world z perspective-correctly (param/w and 1/w), as the GPU
  * does. `clip: [zlo, zhi]` discards pixels whose world z is outside (the shader z-clip).
- * Depth test LESS: a nearer pixel replaces a farther one; on a tie the earlier item stays.
+ * Depth test LESS: a nearer pixel replaces a farther one. At equal depth the earlier item stays.
+ * polygonOffset scales both the triangle's maximum depth slope per CSS pixel and one depth unit.
  * @param {{id: number, positions: ArrayLike<number>, params?: ArrayLike<number>|null,
- *          indices: ArrayLike<number>, clip?: number[]|null}[]} items the occluders
+ *          indices: ArrayLike<number>, clip?: number[]|null, polygonOffset?: number}[]} items the occluders
  * @param {ArrayLike<number>} matrix glMatrix (column-major)
  * @param {number} W CSS width of the container
  * @param {number} H CSS height
@@ -186,13 +187,16 @@ export function rasterize(items, matrix, W, H, scale, key) {
         height = Math.max(1, Math.round(H * scale)),
         withUV = items.some((it) => it.params),
         buf = emptyBuffer(width, height, withUV, scale, key, 'cpu', W, H),
-        zbuf = new Float64Array(width * height).fill(Infinity),
         m = matrix;
     for (const item of items) {
         const P = item.positions,
             T = item.params || null,
             I = item.indices,
             clip = item.clip || null,
+            offset = item.polygonOffset || 0,
+            // WebGL uploads both the positions and the clip uniforms as Float32.
+            lo = clip && Math.fround(clip[0]),
+            hi = clip && Math.fround(clip[1]),
             n = P.length / 3,
             // Each shared vertex is transformed and snapped once on the in-bounds path.
             // Keep three extra records for the fan of a triangle crossing a clip plane.
@@ -216,7 +220,7 @@ export function rasterize(items, matrix, W, H, scale, key) {
             out[3] = m[3] * x + m[7] * y + m[11] * z + m[15];
             out[4] = T ? T[2 * k] : NaN;
             out[5] = T ? T[2 * k + 1] : NaN;
-            out[6] = z;
+            out[6] = Math.fround(z);
             return out;
         }
 
@@ -285,6 +289,16 @@ export function rasterize(items, matrix, W, H, scale, key) {
             setEdge(E0, sv, p1, p2, px, py);
             setEdge(E1, sv, p2, p0, px, py);
             setEdge(E2, sv, p0, p1, px, py);
+            const dz1 = sv[p1 + 2] - sv[p0 + 2],
+                dz2 = sv[p2 + 2] - sv[p0 + 2];
+            let z0 = sv[p0 + 2];
+            if (offset) {
+                // The edge increments give the change in each weight per buffer pixel.
+                const dx = E1.sx * dz1 + E2.sx * dz2,
+                    dy = E1.sy * dz1 + E2.sy * dz2,
+                    slope = Math.max(Math.abs(dx), Math.abs(dy)) * inv * scale;
+                z0 += offset * (slope + 1 / DEPTH_MAX);
+            }
             for (let j = j0; j <= j1; j++) {
                 let w0 = E0.e0 + (j - j0) * E0.sy,
                     w1 = E1.e0 + (j - j0) * E1.sy,
@@ -294,16 +308,26 @@ export function rasterize(items, matrix, W, H, scale, key) {
                     const l0 = w0 * inv,
                         l1 = w1 * inv,
                         l2 = w2 * inv,
-                        zw = l0 * sv[p0 + 2] + l1 * sv[p1 + 2] + l2 * sv[p2 + 2],
+                        zw = quantizeDepth(z0 + l1 * dz1 + l2 * dz2),
                         k = j * width + i;
-                    if (!(zw < zbuf[k])) continue;
-                    const q = l0 * sv[p0 + 3] + l1 * sv[p1 + 3] + l2 * sv[p2 + 3];
+                    // Empty pixels use Infinity for queries. GL clears to 1 with LESS.
+                    if (zw >= buf.depth[k] || zw === 1) continue;
+                    const a = l0 * sv[p0 + 3],
+                        b = l1 * sv[p1 + 3],
+                        c = l2 * sv[p2 + 3],
+                        q = a + b + c;
                     if (clip) {
-                        const z = (l0 * sv[p0 + 6] + l1 * sv[p1 + 6] + l2 * sv[p2 + 6]) / q;
-                        if (z < clip[0] || z > clip[1]) continue;
+                        // Interpolate signed distances like the shader. The positive
+                        // denominator q does not affect the sign at either face.
+                        const za = sv[p0 + 6],
+                            zb = sv[p1 + 6],
+                            zc = sv[p2 + 6];
+                        if (
+                            a * (za - lo) + b * (zb - lo) + c * (zc - lo) < 0 ||
+                            a * (hi - za) + b * (hi - zb) + c * (hi - zc) < 0
+                        ) continue;
                     }
-                    zbuf[k] = zw;
-                    buf.depth[k] = quantizeDepth(zw);
+                    buf.depth[k] = zw;
                     buf.id[k] = id;
                     if (withUV) {
                         if (T) {

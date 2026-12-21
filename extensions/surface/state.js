@@ -6,6 +6,8 @@ import * as M from './math.js';
 import { lagrangeAt, projectToConstraint, levelSet } from './analysis.js';
 import { toNaNSeparated } from './gl3d/contour.js';
 
+export { BOX_ASPECT, translator } from './scene-shared.js';
+
 export const EXAMPLES = Object.freeze({
     Hills: '7xy/e^(x^2+y^2)',
     Bowl: 'x^2+y^2',
@@ -35,10 +37,6 @@ export const CONTROL_LABELS = Object.freeze({
 const AUTO_PARAM = { min: 0, max: 2, value: 1, step: 0.01, animate: null };
 const MAX_AUTO_PARAMS = 4;
 const MAX_PARAMETERS = 6;
-// Displayed box proportions [x, y, z] of the explorer's 3D panel (B9) and of SurfaceScene's
-// boxAspect 'box'. The only place this number is written down (checklist 3d).
-export const BOX_ASPECT = Object.freeze([1, 1, 0.74]);
-
 const POINT_ERROR = 'Choose a point in the domain with a finite height.';
 export const NUMBER_ERROR = 'Type a number such as 0.5 or 0,5.';
 
@@ -158,12 +156,6 @@ export function normalizeConstraint(o) {
     }
     if (o.label !== undefined && typeof o.label !== 'string') throw Error('Use a text label for the constraint.');
     return { g: o.g, c, cRange, label: o.label ?? null, snap: o.snap !== false };
-}
-
-// Own keys only: an author string such as 'toString' or 'constructor' (an example name, a
-// slider label) must not read Object.prototype.
-export function translator(labels = {}) {
-    return (s) => (labels && Object.hasOwn(labels, s) && labels[s]) || s;
 }
 
 export function createState(opts) {

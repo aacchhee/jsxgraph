@@ -23,8 +23,7 @@ function freeId(node) {
  * box [l, t, r, b] or a function (width, height) → box, re-evaluated whenever the
  * node is resized. Returns {b, destroy(), refit()}.
  */
-export function board(node, box, attrs = {}) {
-    const JXG = namespace();
+export function board(node, box, attrs = {}, JXG = namespace()) {
     const fit = typeof box === 'function' ? box : () => box;
     node.id = freeId(node);
     const b = JXG.JSXGraph.initBoard(node, {

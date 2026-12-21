@@ -83,6 +83,51 @@ function now() {
     return globalThis.performance ? performance.now() : Date.now();
 }
 
+// A board can host several View3Ds. Share one export wrapper per renderer so
+// removing views out of creation order never restores a destroyed layer's wrapper.
+const exportHooks = new WeakMap();
+
+function exportHook(renderer) {
+    if (typeof renderer?.dumpToDataURI !== 'function') return null;
+    const existing = exportHooks.get(renderer);
+    if (existing) return existing;
+
+    const members = new Set(),
+        original = renderer.dumpToDataURI,
+        own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
+    const wrapper = function () {
+        const group = this.layer?.[0];
+        if (!group || !members.size) return original.apply(this, arguments);
+        const images = [];
+        // Set iteration follows the order of the canvases mounted before svgRoot.
+        for (const layer of members) {
+            const image = layer._exportImage();
+            if (image) images.push(image);
+        }
+        group.prepend(...images);
+        try {
+            return original.apply(this, arguments);
+        } finally {
+            for (const image of images) image.remove();
+        }
+    };
+    const hook = {
+        members,
+        remove(layer) {
+            members.delete(layer);
+            if (members.size) return;
+            exportHooks.delete(renderer);
+            // Preserve any later third-party wrapper. Ours is now a pass-through.
+            if (renderer.dumpToDataURI !== wrapper) return;
+            if (own) renderer.dumpToDataURI = original;
+            else delete renderer.dumpToDataURI;
+        }
+    };
+    renderer.dumpToDataURI = wrapper;
+    exportHooks.set(renderer, hook);
+    return hook;
+}
+
 export class GLLayer {
     /** The layer of `view` (view._glLayer); created unless `create` is false. */
     static of(view, { create = true } = {}) {
@@ -124,12 +169,13 @@ export class GLLayer {
         this._timer = null;
         this._canvasUsed = false;
         this._printing = false;
-        view._glLayer = this;
+        this._deferOutputDraw = false;
 
         const container = this.board.containerObj;
         this.document = container.ownerDocument;
         this.window = this.document.defaultView || globalThis;
         this.canvas = this._makeCanvas();
+        view._glLayer = this;
         this._mount(this.canvas);
         this.img = null;
 
@@ -142,7 +188,8 @@ export class GLLayer {
             this._update();
         };
         this._watchDpr();
-        this._wrapExport();
+        this._exportHook = exportHook(this.board.renderer);
+        this._exportHook?.members.add(this);
         // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
         // print blank.
         this._beforePrint = () => {
@@ -194,12 +241,17 @@ export class GLLayer {
         return this.drawables.length;
     }
 
+    /** Check before allocating an element and again when committing its id. */
+    checkCapacity() {
+        if (this.count >= MAX_ID) throw Error('GLLayer: at most ' + MAX_ID + ' drawables per view');
+    }
+
     /** Registers a drawable and returns its id (1..254), also stored as drawable.id. */
     add(drawable) {
         if (this.drawables.includes(drawable)) return drawable.id;
+        this.checkCapacity();
         let id = 1;
         while (this._ids.has(id)) id++;
-        if (id > MAX_ID) throw Error('GLLayer: at most ' + MAX_ID + ' drawables per view');
         drawable.id = id;
         this._ids.set(id, drawable);
         this.drawables.push(drawable);
@@ -335,12 +387,13 @@ export class GLLayer {
         // can classify the current frame without a fence or one-frame picking lag.
         // A backlogged queue can also stall release. In that case rasterise
         // the restored mesh at full size and cache it for this pose only.
-        if (!this.previewDepth && !this._settling && this.live && this.caps.highp && this.caps.readback && !this.gl.isContextLost()) {
+        if (!this.previewDepth && !this._settling && this.live && this.caps.highp &&
+            this.caps.readback && !this.gl.isContextLost() && this.drawables.some(isOccluder)) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));
             let raw = null;
             try {
-                for (const d of this.drawables) this.renderer.upload(d);
+                // pickPass uploads the occluders. Hidden geometry can wait until reveal.
                 raw = this.renderer.readDepth(this, m, w, h);
             } catch (e) {
                 // An unusable framebuffer: stay on the CPU from now on.
@@ -377,13 +430,14 @@ export class GLLayer {
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
         try {
-            this.board.off('update', this._onUpdate);
+            if (this._onUpdate) this.board.off('update', this._onUpdate);
         } catch (e) {
             // a freed board
         }
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
-        if (this._unwrapExport) this._unwrapExport();
+        this._exportHook?.remove(this);
+        this._exportHook = null;
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
@@ -429,8 +483,11 @@ export class GLLayer {
         let s = this._epoch + '|';
         if (depth) s += (!this.previewDepth && this.live && this.caps.highp && this.caps.readback ? 'g' : 'c') + this.pickScale;
         for (const d of this.drawables) {
+            // cameraKey still includes the bounds of every visible drawable.
+            // A translucent surface may change the projection's depth range.
+            if (depth ? !isOccluder(d) : d.visible === false) continue;
             s += ';' + d.id + ':' + d.version;
-            if (isOccluder(d)) {
+            if (depth) {
                 const st = d.style() || {},
                     c = st.clip;
                 s += ':o' + (c ? c[0] + ',' + c[1] : '') + ':' + (st.polygonOffset || 0);
@@ -448,7 +505,8 @@ export class GLLayer {
                 positions: mesh.positions,
                 params: mesh.params || null,
                 indices: mesh.indices,
-                clip: st.clip || null
+                clip: st.clip || null,
+                polygonOffset: st.polygonOffset || 0
             };
         });
     }
@@ -489,7 +547,7 @@ export class GLLayer {
 
     _update() {
         this._settling = false;
-        if (this.destroyed || !this.live) return;
+        if (this.destroyed || !this.live || this._deferOutputDraw) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
         if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
@@ -639,7 +697,7 @@ export class GLLayer {
     // event draws colour last. A suspended board still needs its first frame.
     _firstFrame() {
         this._refresh();
-        if (this.live && this._dirty) this.render();
+        if (this.live && this._dirty && !this._deferOutputDraw) this.render();
     }
 
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
@@ -737,48 +795,32 @@ export class GLLayer {
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
     _outputSnapshot() {
-        if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
+        if (this.mode === 'pending' || this.mode === 'released' || this._waiting) {
+            // Rebuild the overlays now, but let snapshot() draw once after all
+            // board update handlers have had a chance to change the surface.
+            this._deferOutputDraw = true;
+            try {
+                this._acquire();
+            } finally {
+                this._deferOutputDraw = false;
+            }
+        }
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
         return this.snapshot();
     }
 
-    // Board export (dumpToDataURI, and through it dumpToCanvas and screenshot) gets the
-    // GL frame as an <image> under every SVG element.
-    _wrapExport() {
-        const renderer = this.board.renderer;
-        if (!renderer || typeof renderer.dumpToDataURI !== 'function') return;
-        const layer = this,
-            original = renderer.dumpToDataURI;
-        const wrapper = function () {
-            if (layer.destroyed) return original.apply(this, arguments);
-            const url = layer._outputSnapshot(),
-                group = this.layer && this.layer[0];
-            let image = null;
-            if (url && group) {
-                image = layer.document.createElementNS(SVGNS, 'image');
-                image.setAttribute('x', '0');
-                image.setAttribute('y', '0');
-                image.setAttribute('width', String(layer.board.canvasWidth));
-                image.setAttribute('height', String(layer.board.canvasHeight));
-                image.setAttribute('preserveAspectRatio', 'none');
-                // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
-                image.setAttribute('href', url);
-                group.insertBefore(image, group.firstChild);
-            }
-            try {
-                return original.apply(this, arguments);
-            } finally {
-                if (image) image.remove();
-            }
-        };
-        wrapper.__gl3dLayer = this;
-        renderer.dumpToDataURI = wrapper;
-        this._unwrapExport = () => {
-            // A wrapper added later stays in place; ours then passes through (destroyed).
-            if (renderer.dumpToDataURI === wrapper) {
-                if (original === Object.getPrototypeOf(renderer).dumpToDataURI) delete renderer.dumpToDataURI;
-                else renderer.dumpToDataURI = original;
-            }
-        };
+    // Board export (dumpToDataURI, dumpToCanvas and screenshot) places the GL frame under the SVG.
+    _exportImage() {
+        const url = this._outputSnapshot();
+        if (!url) return null;
+        const image = this.document.createElementNS(SVGNS, 'image');
+        image.setAttribute('x', '0');
+        image.setAttribute('y', '0');
+        image.setAttribute('width', String(this.board.canvasWidth));
+        image.setAttribute('height', String(this.board.canvasHeight));
+        image.setAttribute('preserveAspectRatio', 'none');
+        // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
+        image.setAttribute('href', url);
+        return image;
     }
 }

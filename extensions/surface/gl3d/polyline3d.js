@@ -9,6 +9,7 @@
 // element2D is the curve of the visible runs; with `occlusion`, `hiddenCurve` draws the hidden
 // runs; `haloCurves` lie underneath. All of them carry `element3d`, so they re-run while the
 // view rotates (F7).
+import { clipSamples } from './runs.js';
 import { attachRuns, batchCurves, normalizeOcclusion, sampleOf, attrValue, withoutKeys } from './occlusion.js';
 import { ensureOptions, defineElement, construct3D, updateTick } from './view-ext.js';
 
@@ -34,13 +35,11 @@ const OWN_SET = ['occlusion', 'zclip', 'halo', 'tag'];
 
 const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 && Number(d[1]) > 0;
 
-let Polyline3D = null;
-
 /** Registers polyline3d (idempotent). */
 export function registerPolyline(JXG) {
-    if (Polyline3D && JXG.elements.polyline3d && JXG.elements.polyline3d.__gl3dCreator) return;
+    if (JXG.elements.polyline3d?.__gl3dCreator) return;
 
-    Polyline3D = function (view, path, attr) {
+    const Polyline3D = function (view, path, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'polyline3d');
         this.path = path;
         /** Bumps on setPath and on every update of a function path. */
@@ -52,7 +51,7 @@ export function registerPolyline(JXG) {
         this.occlusionStats = { visible: 0, hidden: 0, anyHidden: false };
     };
 
-    defineElement(JXG, Polyline3D, {
+    defineElement(JXG, Polyline3D, [...OWN_SET, 'dash'], {
         /** Replaces the path (array or function); the caller updates the board. */
         setPath(path) {
             this.path = path;
@@ -82,21 +81,17 @@ export function registerPolyline(JXG) {
             return Number.isFinite(lo) && Number.isFinite(hi) ? [lo, hi] : null;
         },
 
-        /** C6 samples of the path: zClip and non-finite entries become breaks (null). */
+        /** Clip each unbroken path in world coordinates before projection and occlusion. */
         samples() {
             // A function path is re-read once per board update (it may follow the camera).
             const clip = this._zClip(),
                 tick = typeof this.path === 'function' ? updateTick(this.board) : '',
                 key = this.pathVersion + '|' + tick + '|' + (clip ? clip.join(',') : '');
             if (this._samples && this._samplesKey === key) return this._samples;
-            const out = this.points3D().map((e) => {
-                const s = sampleOf(e);
-                if (s && clip && (s.p[2] < clip[0] || s.p[2] > clip[1])) return null;
-                return s;
-            });
-            this._samples = out;
+            const samples = this.points3D().map(sampleOf);
+            this._samples = clip ? clipSamples(samples, clip) : samples;
             this._samplesKey = key;
-            return out;
+            return this._samples;
         },
 
         update() {
@@ -137,13 +132,18 @@ export function registerPolyline(JXG) {
                     else rest[k] = v;
                 }
             }
-            for (const key of Object.keys(own)) this._set(key, own[key]);
+            const keys = Object.keys(own), forwarded = Object.keys(rest).length;
+            if (!keys.length && !forwarded) return this;
+            for (const key of keys) this._set(key, own[key]);
             this.pathVersion++;
             this._samples = null;
-            if ('dash' in own && this.element2D) this.element2D.setAttribute({ dash: 0 });
-            if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(this, rest);
-            if ('occlusion' in own || 'halo' in own || 'tag' in own) {
-                batchCurves(this.board, () => {
+            // A clip-only change has no SVG setter to trigger a redraw. Batch style changes
+            // with any helper rebuild so a mixed edit also produces a single board update.
+            if (keys.length === 1 && 'zclip' in own && !forwarded) this.board.update();
+            else batchCurves(this.board, () => {
+                if ('dash' in own && this.element2D) this.element2D.setAttribute({ dash: 0 });
+                if (forwarded) JXG.GeometryElement3D.prototype.setAttribute.call(this, rest);
+                if ('occlusion' in own || 'halo' in own || 'tag' in own) {
                     const old = [this.hiddenCurve, ...this.haloCurves].filter(Boolean);
                     if (old.length) {
                         this.inherits = this.inherits.filter((e) => !old.includes(e));
@@ -151,8 +151,8 @@ export function registerPolyline(JXG) {
                     }
                     const occl = 'occlusion' in own ? normalizeOcclusion(own.occlusion) : this.occlusion;
                     this._paint(occl, this.visProp.halo, this.visProp.tag);
-                });
-            }
+                }
+            });
             return this;
         },
 

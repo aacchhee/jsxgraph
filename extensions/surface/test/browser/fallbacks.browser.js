@@ -498,20 +498,35 @@ test('GLRT-8: export and print redraw a released surface and return their contex
         const initial = layer.img.src;
         view.setView(2.5, 0.2);
         board.update();
+        let draws = 0;
+        const render = layer.render.bind(layer);
+        layer.render = () => { draws++; return render(); };
+        // This handler runs after the layer's own update listener. Both images
+        // must include edits made during acquisition, even without another update.
+        let opacity = 0.45;
+        board.on('update', () => {
+            if (layer.live) s.drawable.opacity = opacity;
+        });
         const svg = atob(board.renderer.dumpToDataURI().split(',')[1]);
+        const exportDraws = draws;
+        draws = 0;
         const current = layer.snapshot();
+        const liveDraws = draws;
         const exported = !!current && current !== initial && svg.includes(current) && !svg.includes(initial);
         await T.until(() => layer.mode === 'released');
         const previous = layer.img.src;
         view.setView(1.2, 0.8);
         board.update();
+        opacity = 0.85;
+        draws = 0;
         window.dispatchEvent(new Event('beforeprint'));
+        const printDraws = draws;
         const printed = !layer.img.hidden && layer.img.src !== previous && layer.img.src === layer.snapshot();
         window.dispatchEvent(new Event('afterprint'));
         await T.until(() => layer.mode === 'released');
-        return { exported, printed, live: T.GLBudget.live() };
+        return { exported, printed, live: T.GLBudget.live(), exportDraws, liveDraws, printDraws };
     });
-    assert.deepEqual(result, { exported: true, printed: true, live: 0 });
+    assert.deepEqual(result, { exported: true, printed: true, live: 0, exportDraws: 1, liveDraws: 1, printDraws: 1 });
     assert.deepEqual(p.errors, []);
 });
 
@@ -646,7 +661,10 @@ test('TEST-4: twenty losses and restores retain one set of handlers and switch b
         const surface = s.view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], {
             resolution: 16, wireframe: { lines: 4 }
         });
-        const wire = () => surface.element2D.rendNode.getAttribute('d')?.length > 100;
+        const wire = () => {
+            const node = surface.element2D.rendNode;
+            return getComputedStyle(node).display !== 'none' && node.getAttribute('d')?.length > 100;
+        };
         await T.until(() => layer.live);
         const gl = layer.gl, ext = gl.getExtension('WEBGL_lose_context');
         const initial = JSON.stringify(window.resources());
@@ -659,7 +677,7 @@ test('TEST-4: twenty losses and restores retain one set of handlers and switch b
             ext.restoreContext();
             await T.until(() => layer.live);
             if (T.GLBudget.live() !== 1 || gl.isContextLost() || layer.depth().source !== 'gpu' ||
-                wire() || T.centre(layer)[3] !== 255 || JSON.stringify(window.resources()) !== initial)
+                wire() || surface.element2D.numberPoints !== 0 || T.centre(layer)[3] !== 255 || JSON.stringify(window.resources()) !== initial)
                 failures.push(['restored', i]);
         }
         return { failures, events: s.events };

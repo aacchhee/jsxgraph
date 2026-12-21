@@ -1,7 +1,7 @@
 // gl3d/runs.js (C6): visible/hidden runs, dashes and the section arrowhead.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitRuns, dashify, toNaN, arrowHead } from '../gl3d/runs.js';
+import { clipSamples, splitRuns, dashify, toNaN, arrowHead } from '../gl3d/runs.js';
 
 const flat = (p) => [p[0], p[1]]; // "projection": world x, y are screen px
 const S = (x, y = 0, extra = {}) => ({ p: [x, y, 0], ...extra });
@@ -94,6 +94,38 @@ test('sub-samples are capped at 4·(W+H) per segment (or maxSteps)', () => {
     calls = 0;
     splitRuns([S(0), S(7.2)], { project: flat, hidden: counting, W: 100, H: 50 });
     assert.equal(calls, 8); // ⌈7.2 px⌉
+});
+
+test('slab crossings interpolate position and parameters in path order', () => {
+    const path = [
+        { p: [0, 1, -2], uv: [0, 1] },
+        { p: [8, 5, 2], uv: [1, 0] },
+        null,
+        { p: [8, 5, 2], t: 10 },
+        { p: [0, 1, -2], t: 2 }
+    ];
+    assert.deepEqual(clipSamples(path, [-1, 1]).filter(Boolean), [
+        { p: [2, 2, -1], uv: [0.25, 0.75] },
+        { p: [6, 4, 1], uv: [0.75, 0.25] },
+        { p: [6, 4, 1], t: 8 },
+        { p: [2, 2, -1], t: 4 }
+    ]);
+    const clipped = clipSamples(path, [-0.1, 0.1]);
+    assert.deepEqual(clipped.filter(Boolean).map((s) => s.p[2]), [-0.1, 0.1, 0.1, -0.1]);
+});
+
+test('slab clipping preserves breaks and separates excursions outside the slab', () => {
+    const path = [
+        S(0), { p: [2, 0, 2] }, S(4), null,
+        { p: [6, 0, -1] }, { p: [8, 0, -1] }, { p: [9, 0, -2] }
+    ];
+    const clipped = clipSamples(path, [-1, 1]);
+    const res = splitRuns(clipped, { project: flat, hidden: () => false });
+    assert.deepEqual(res.runs.map((r) => r.points), [
+        [[0, 0], [1, 0]],
+        [[3, 0], [4, 0]],
+        [[6, 0], [8, 0]]
+    ]);
 });
 
 test('null breaks the path and resets the arc length', () => {

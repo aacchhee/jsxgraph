@@ -15,24 +15,26 @@
 // back faces, the side opposite F_u × F_v), seam ('none' | 'auto' | {u, v}: see uvWrap(), used
 // by the seam-aware hidden-line tests), zClip, wire, lighting, occluder, polygonOffset.
 import { GLLayer } from './layer.js';
-import { sampleGraph, sampleParametric, fromGrid, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
+import { sampleGraph, sampleParametric, fromGrid, gridSize, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import {
     viewContext,
     classify,
+    clampParameter,
     screenOf,
     ensureOptions,
     defineElement,
-    construct3D,
+    constructDrawable,
     child2D,
-    xyzOf,
-    setOwnAttributes
+    xyzOf
 } from './view-ext.js';
 import { attrValue, withoutKeys, runsToUser } from './occlusion.js';
 
 export const GLSURFACE_DEFAULTS = {
     resolution: 96,
+    // A stable value that changes when a function's inputs change, e.g. () => slider.Value().
+    dataKey: null,
     colorMap: 'ramp',
     colorRange: 'auto',
     // The colour of the back faces (the side opposite F_u × F_v): a CSS colour, or null for the
@@ -57,9 +59,11 @@ export const GLSURFACE_DEFAULTS = {
     needsRegularUpdate: true
 };
 
-// The keys setAttribute keeps on the 3D element: its hook curve has none of them (V3D-4).
-const OWN_KEYS = new Set([
+// Surface settings live on the 3D element. Visibility is shared with the hook curve.
+const OWN_KEYS = [
+    'visible',
     'resolution',
+    'datakey',
     'colormap',
     'colorrange',
     'backcolor',
@@ -71,12 +75,37 @@ const OWN_KEYS = new Set([
     'occluder',
     'polygonoffset',
     'wireframe'
-]);
+];
 
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
 const isGrid = (g) =>
     !!g && typeof g === 'object' && !g.is3D && Array.isArray(g.vertices) && Array.isArray(g.triangles) && Array.isArray(g.domain);
+
+function gridMesh(grid) {
+    if (typeof grid.mesh !== 'function') return fromGrid(grid);
+    const m = grid.mesh(),
+        n = grid.vertices.length;
+    if (m?.nu !== grid.n || m.nv !== grid.n ||
+        m.positions?.length !== 3 * n || m.params?.length !== 2 * n ||
+        m.indices?.length !== 3 * grid.triangles.length)
+        throw RangeError('glsurface3d: cached mesh does not match its grid');
+    return m;
+}
+
+// Core's minimizers require increasing numeric bounds. Evaluate the original surface
+// with its own range order, in particular when interpolating a grid or crossing a seam.
+function projectionTarget(el) {
+    const [u, v] = el.paramRange();
+    return {
+        view: el.view,
+        range_u: u[0] < u[1] ? u : [u[1], u[0]],
+        range_v: v[0] < v[1] ? v : [v[1], v[0]],
+        X: el.X.bind(el),
+        Y: el.Y.bind(el),
+        Z: el.Z.bind(el)
+    };
+}
 
 // A user function that never throws (a throw counts as a hole in the surface).
 function safe(f) {
@@ -102,7 +131,7 @@ export function rgb01(JXG, color) {
     }
 }
 
-function parseParents(JXG, board, parents) {
+function parseParents(JXG, board, parents, parametric) {
     const fn = (f, vars) => {
         if (typeof f === 'function') return f;
         if (typeof f === 'string' && JXG.createFunction) return JXG.createFunction(f, board, vars);
@@ -112,22 +141,38 @@ function parseParents(JXG, board, parents) {
     const p = parents;
     if (p.length >= 1 && isGrid(p[0]))
         return { kind: 'grid', grid: p[0], f: typeof p[1] === 'function' ? p[1] : typeof p[0].f === 'function' ? p[0].f : null };
+    if (p.length === 3 && parametric && typeof p[0] === 'function')
+        return { kind: 'parametric', vector: safe(p[0]), ranges: [p[1], p[2]] };
     if (p.length === 3) return { kind: 'graph', f: fn(p[0], 'x, y'), ranges: [p[1], p[2]] };
     if (p.length === 5)
         return { kind: 'parametric', X: fn(p[0], 'u, v'), Y: fn(p[1], 'u, v'), Z: fn(p[2], 'u, v'), ranges: [p[3], p[4]] };
     throw Error('glsurface3d: parents are [F, [x0,x1], [y0,y1]], [X, Y, Z, [u0,u1], [v0,v1]] or [grid]');
 }
 
-let GLSurface3D = null,
-    RAMP32 = null;
+let RAMP32 = null;
 
 /** Registers glsurface3d and wraps functiongraph3d / parametricsurface3d (renderer:'webgl'). */
 export function registerGLSurface(JXG) {
-    if (GLSurface3D && JXG.elements.glsurface3d && JXG.elements.glsurface3d.__gl3dCreator) return;
+    if (JXG.elements.glsurface3d?.__gl3dCreator) return;
     const ev = (v) => (JXG.evaluate ? JXG.evaluate(v) : typeof v === 'function' ? v() : v);
 
-    GLSurface3D = function (view, spec, attr) {
-        construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_SURFACE3D, 'glsurface3d');
+    function checkedSpec(board, parents, parametric) {
+        const spec = parseParents(JXG, board, parents, parametric),
+            ranges = spec.grid ? spec.grid.domain : spec.ranges;
+        if (spec.grid) gridSize(spec.grid);
+        // Keep the original ranges so sliders and other function-valued endpoints stay live.
+        for (const r of [ranges[0], ranges[1]]) {
+            const v = typeof r === 'function' ? r() : r;
+            if (!(Array.isArray(v) || ArrayBuffer.isView(v)) || v.length !== 2)
+                throw TypeError('glsurface3d: expected a two-element parameter range');
+            const a = ev(v[0]), b = ev(v[1]);
+            if (!Number.isFinite(a) || !Number.isFinite(b) || a === b)
+                throw RangeError('glsurface3d: expected distinct finite parameter endpoints');
+        }
+        return spec;
+    }
+
+    const GLSurface3D = function () {
         /** Bumps whenever the mesh is rebuilt (data, resolution or range change). */
         this.version = 0;
         this._data = 0;
@@ -142,14 +187,14 @@ export function registerGLSurface(JXG) {
         this._wireOn = false;
         this.layer = null;
         this.drawable = null;
-        this._setSpec(spec);
     };
 
-    defineElement(JXG, GLSurface3D, {
+    defineElement(JXG, GLSurface3D, OWN_KEYS, {
         _setSpec(spec) {
             this.kind = spec.kind;
             this.grid = spec.grid || null;
             this._f = spec.f ? safe(spec.f) : null;
+            this._vector = spec.vector || null;
             this._X = spec.X ? safe(spec.X) : null;
             this._Y = spec.Y ? safe(spec.Y) : null;
             this._Z = spec.Z ? safe(spec.Z) : null;
@@ -160,6 +205,7 @@ export function registerGLSurface(JXG) {
                 this.range_u = spec.ranges[0];
                 this.range_v = spec.ranges[1];
             }
+            this._dataKey = this.evalVisProp('datakey');
         },
 
         _range(r) {
@@ -174,17 +220,24 @@ export function registerGLSurface(JXG) {
 
         /** The surface point of world params (u, v): analytic, or interpolated on a grid without f. */
         F(u, v) {
+            if (this._vector) {
+                const p = this._vector(u, v);
+                return p ? [p[0], p[1], p[2]] : [NaN, NaN, NaN];
+            }
             if (this.kind === 'parametric') return [this._X(u, v), this._Y(u, v), this._Z(u, v)];
             if (this._f) return [u, v, this._f(u, v)];
             return this._meshPoint(u, v);
         },
         X(u, v) {
+            if (this._vector) return this.F(u, v)[0];
             return this.kind === 'parametric' ? this._X(u, v) : u;
         },
         Y(u, v) {
+            if (this._vector) return this.F(u, v)[1];
             return this.kind === 'parametric' ? this._Y(u, v) : v;
         },
         Z(u, v) {
+            if (this._vector) return this.F(u, v)[2];
             if (this.kind === 'parametric') return this._Z(u, v);
             return this._f ? this._f(u, v) : this._meshPoint(u, v)[2];
         },
@@ -211,11 +264,16 @@ export function registerGLSurface(JXG) {
 
         /** Replaces the data (same parent forms as the creator) and rebuilds the mesh. */
         setData(parents) {
-            this._setSpec(parseParents(JXG, this.board, parents));
-            this._data++;
-            this._mesh = null;
-            this.mesh();
-            this._sync();
+            // Stage data and caches, but evaluate attributes on the registered surface.
+            // The non-enumerable binding stays on the draft when Object.assign commits it.
+            const next = Object.create(this, {
+                evalVisProp: { value: this.evalVisProp.bind(this) }
+            });
+            next._setSpec(checkedSpec(this.board, parents, this._parametricParents));
+            next._data++;
+            next.mesh();
+            next._sync();
+            Object.assign(this, next);
             return this;
         },
 
@@ -249,9 +307,18 @@ export function registerGLSurface(JXG) {
                 key = this._data + '|' + nu + 'x' + nv + '|' + (ranges ? ranges.join(',') : '');
             if (this._mesh && key === this._meshKey) return this._mesh;
             let m;
-            if (this.kind === 'grid') m = typeof this.grid.mesh === 'function' ? this.grid.mesh() : fromGrid(this.grid);
+            if (this.kind === 'grid') m = gridMesh(this.grid);
             else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv });
-            else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv });
+            else if (this._vector) {
+                // sampleParametric reads X, Y, Z in order. Share the evaluation only within
+                // that triple: an analytic query at the same (u, v) must see fresh inputs.
+                let point;
+                const X = (u, v) => {
+                    point = this._vector(u, v) || [NaN, NaN, NaN];
+                    return point[0];
+                };
+                m = sampleParametric(X, () => point[1], () => point[2], ranges[0], ranges[1], { nu, nv });
+            } else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv });
             this._mesh = m;
             this._meshKey = key;
             this._cells = null;
@@ -393,8 +460,10 @@ export function registerGLSurface(JXG) {
                 if (z > hi[2]) hi[2] = z;
             }
             if (clip) {
-                lo[2] = Math.max(lo[2], clip[0]);
-                hi[2] = Math.min(hi[2], clip[1]);
+                // Keep the original limits for contour levels. Compare positions
+                // with the Float32 limits received by the shader.
+                lo[2] = Math.max(lo[2], Math.fround(clip[0]));
+                hi[2] = Math.min(hi[2], Math.fround(clip[1]));
             }
             const value = lo.every((v, k) => v <= hi[k]) ? lo.map((v, k) => [v, hi[k]]) : null;
             this._bounds = { key, value };
@@ -432,11 +501,17 @@ export function registerGLSurface(JXG) {
             const layer = this.layer;
             if (!layer || layer.destroyed || !this.drawable) return;
             const d = this.drawable,
+                visible = d.visible,
                 st = this.style(),
-                sig = this.version + '|' + d.visible + '|' + d.opacity + '|' + d.occluder + '|' + st.__key;
-            if (sig !== this._sig) {
+                sig = this.version + '|' + visible + '|' + d.opacity + '|' + d.occluder + '|' + st.__key;
+            // All callbacks share one string key. The renderer caches their array by identity.
+            if (sig !== this._sig || st.colors !== this._syncedColors) {
                 this._sig = sig;
-                layer.invalidate();
+                this._syncedColors = st.colors;
+                // Hiding must erase the previous frame. Later hidden edits
+                // still update the public mesh but cannot affect that frame.
+                if (visible || this._wasVisible) layer.invalidate();
+                this._wasVisible = visible;
             }
         },
 
@@ -444,12 +519,13 @@ export function registerGLSurface(JXG) {
         // world-space sample set, invalidated with the mesh, clip or density.
         _wireSamples(m, range, n) {
             const [[u0, u1], [v0, v1]] = range,
-                clip = this.style().clip,
+                clip = this.style().clip?.map(Math.fround),
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
                 samples = [];
             const push = (u, v) => {
-                const p = this.covers(u, v) ? this.F(u, v) : null;
-                if (!finite3(p) || (clip && (p[2] < clip[0] || p[2] > clip[1]))) samples.push(null);
+                const p = this.covers(u, v) ? this.F(u, v) : null,
+                    z = clip && p ? Math.fround(p[2]) : null;
+                if (!finite3(p) || (clip && (z < clip[0] || z > clip[1]))) samples.push(null);
                 else samples.push({ p, uv: [u, v] });
             };
             for (let k = 0; k <= n; k++) {
@@ -475,7 +551,10 @@ export function registerGLSurface(JXG) {
             // The drag can end without changing the camera. Keep the density in the cache key.
             if (this._wf && this._wf.ctx === ctx && this._wf.sig === this._sig && this._wf.n === n) return this._wf.data;
             const params = { range: this.paramRange(), wrap: this.uvWrap() },
-                mesh = this.drawable.mesh(),
+                displayed = this.drawable.mesh(),
+                // Sparse previews have irregular cuts at holes. The SVG fallback
+                // samples at uniform intervals, so keep its original density there.
+                mesh = displayed.indices.length < 6 * displayed.nu * displayed.nv ? this.mesh() : displayed,
                 old = this._wf,
                 samples = old && old.mesh === mesh && old.sig === this._sig && old.n === n
                     ? old.samples
@@ -500,10 +579,10 @@ export function registerGLSurface(JXG) {
         /** Exact for graphs (vertical projection); Cobyla in 3D for parametric surfaces, as core. */
         projectCoords(p, params) {
             const q = xyzOf(p);
-            const [[u0, u1], [v0, v1]] = this.paramRange();
             if (this.kind !== 'parametric') {
-                const x = Math.min(u1, Math.max(u0, q[0])),
-                    y = Math.min(v1, Math.max(v0, q[1]));
+                const [[u0, u1], [v0, v1]] = this.paramRange(),
+                    x = clampParameter(q[0], u0, u1),
+                    y = clampParameter(q[1], v0, v1);
                 params[0] = x;
                 params[1] = y;
                 const c = this.F(x, y);
@@ -516,7 +595,7 @@ export function registerGLSurface(JXG) {
                 if (finite3(c) && Math.abs(c[0] - q[0]) <= tol && Math.abs(c[1] - q[1]) <= tol && Math.abs(c[2] - q[2]) <= tol)
                     return [1, c[0], c[1], c[2]];
             }
-            return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], this, 2, params);
+            return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], projectionTarget(this), 2, params);
         },
 
         /**
@@ -533,16 +612,33 @@ export function registerGLSurface(JXG) {
                 params[1] = hit.uv[1];
                 return [1, hit.xyz[0], hit.xyz[1], hit.xyz[2]];
             }
+            const target = projectionTarget(this);
             if (params.length < 2 || !Number.isFinite(params[0]) || !Number.isFinite(params[1])) {
-                const [[u0, u1], [v0, v1]] = this.paramRange();
+                const { range_u: [u0, u1], range_v: [v0, v1] } = target;
                 params[0] = (u0 + u1) / 2;
                 params[1] = (v0 + v1) / 2;
             }
-            return JXG.GeometryElement3D.prototype.projectScreenCoords.call(this, pScr, params, cyclic);
+            return JXG.GeometryElement3D.prototype.projectScreenCoords.call(target, pScr, params, cyclic);
+        },
+
+        // An earlier element may need this surface's depth before update() runs.
+        // View3D replaces matrix3D on each update, including on canvas boards
+        // where the core skips updateRenderer() for 3D elements.
+        _checkDataKey() {
+            if (!this.needsUpdate || (this.visProp.datakey === null && this._dataKey === null)) return;
+            if (this._dataFrame === this.view.matrix3D) return;
+            this._dataFrame = this.view.matrix3D;
+            const key = this.evalVisProp('datakey');
+            if (!Object.is(key, this._dataKey)) {
+                this._dataKey = key;
+                this._data++;
+                this.mesh();
+            }
         },
 
         update() {
             if (this.needsUpdate) {
+                this._checkDataKey();
                 this.mesh();
                 this._sync();
             }
@@ -550,16 +646,9 @@ export function registerGLSurface(JXG) {
         },
 
         updateRenderer() {
+            this._dataFrame = null;
             this.needsUpdate = false;
             return this;
-        },
-
-        /**
-         * As GeometryElement3D.setAttribute, but the glsurface3d keys (resolution, colorMap,
-         * zClip, ...) stay on the 3D element: forwarded to the hook curve, each would warn.
-         */
-        setAttribute(...args) {
-            return setOwnAttributes(JXG, this, args, OWN_KEYS);
         },
 
         /** Leaves the GL layer; the last drawable destroys it. */
@@ -575,14 +664,17 @@ export function registerGLSurface(JXG) {
         }
     });
 
+    // Each full style belongs to one mesh and is replaced when the callback changes.
+    const previewStyles = new WeakMap();
+
     function drawableOf(el) {
-        // A custom colour array is indexed by the original vertex number.
-        const preview = () => el.layer?.motion && typeof el.visProp.colormap !== 'function';
+        const preview = () => el.layer?.motion;
         return {
             id: 0,
             element: el,
             kind: 'surface',
             get version() {
+                el._checkDataKey();
                 // The renderer caches uploads by drawable version. Switching detail
                 // must invalidate that upload even when the source mesh is unchanged.
                 return preview() ? el.version + ':motion' : el.version;
@@ -602,19 +694,46 @@ export function registerGLSurface(JXG) {
                 const mesh = el.mesh();
                 return preview() ? motionMesh(mesh) : mesh;
             },
-            bounds: () => el.dataBounds(),
-            style: () => el.style(),
+            bounds() {
+                el._checkDataKey();
+                return el.dataBounds();
+            },
+            style() {
+                const style = el.style();
+                if (!preview() || !style.colors) return style;
+                if (previewStyles.has(style)) return previewStyles.get(style);
+                const { sourceIndices } = this.mesh();
+                if (!sourceIndices) return style;
+                const colors = new Float32Array(3 * sourceIndices.length);
+                for (let k = 0; k < sourceIndices.length; k++) {
+                    const p = sourceIndices[k];
+                    for (let c = 0; c < 3; c++) colors[3 * k + c] = style.colors[3 * p + c];
+                }
+                const reduced = { ...style, colors };
+                previewStyles.set(style, reduced);
+                return reduced;
+            },
             paramRange: () => el.paramRange(),
             surfacePoint: (u, v) => el.F(u, v)
         };
     }
 
-    function create(board, parents, attributes) {
+    function create(board, parents, attributes, parametric = false) {
         ensureOptions(JXG, board, 'glsurface3d');
         const view = parents[0],
-            spec = parseParents(JXG, board, parents.slice(1)),
-            attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d'),
-            el = new GLSurface3D(view, spec, attr);
+            spec = checkedSpec(board, parents.slice(1), parametric),
+            attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d');
+        return constructDrawable(JXG, new GLSurface3D(), view, attr, 'glsurface3d', (el) => {
+            el._setSpec(spec);
+            setup(el, attr, parametric);
+        });
+    }
+
+    function setup(el, attr, parametric) {
+        const view = el.view;
+        // [F, uRange, vRange] means a vector only for the parametricsurface3d creator.
+        // Keep that convention for setData, even after a three-function replacement.
+        el._parametricParents = parametric;
         el.layer = GLLayer.of(view);
         el.drawable = drawableOf(el);
         el.layer.add(el.drawable);
@@ -647,7 +766,6 @@ export function registerGLSurface(JXG) {
             }
         };
         el._sync();
-        return el;
     }
     create.__gl3dCreator = true;
     JXG.registerElement('glsurface3d', create);
@@ -670,24 +788,8 @@ export function registerGLSurface(JXG) {
         function (board, parents, attributes) {
             // [view, base, transform] stays with core.
             if (!isWebGL(attributes) || parents.length === 3) return orig(board, parents, attributes);
-            let p = parents.slice(1);
-            if (p.length === 3) {
-                // [F(u,v) → [x,y,z], range_u, range_v]
-                const F = p[0];
-                let lu = NaN,
-                    lv = NaN,
-                    last = null;
-                const at = (u, v) => {
-                    if (u !== lu || v !== lv || !last) {
-                        lu = u;
-                        lv = v;
-                        last = F(u, v);
-                    }
-                    return last;
-                };
-                p = [(u, v) => at(u, v)[0], (u, v) => at(u, v)[1], (u, v) => at(u, v)[2], p[1], p[2]];
-            }
-            return JXG.elements.glsurface3d(board, [parents[0], ...p], withoutKeys(attributes, ['renderer']));
+            // [view, F(u,v) → [x,y,z], range_u, range_v] or the three-function form.
+            return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), true);
         }
     );
 }

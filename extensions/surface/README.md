@@ -1,5 +1,12 @@
 # Linked surfaces
 
+See the [14 core comparisons](CORE-PRS.md) and the
+[upstream branch and test index](BOUNDARY-AUDIT-2026-12-21.md) for the
+standalone GL3D and scene candidates. The [follow-up audit](AUDIT-2026-12-21.md)
+records the original failures and how to reproduce them. The
+[verification after fixes](RECHECK-2026-12-21.md) lists the revised branches,
+regression tests, performance measurements and remaining limits.
+
 Build the browser runtime from this checkout with Node 24 and GNU Make.
 The extension is ES modules under `extensions/surface/`, bundled by JSXGraph's own
 webpack setup into three classic scripts.
@@ -269,6 +276,32 @@ returns the front-most surface.
   `parametric`, `mobius`, `intersect`, `vectors`, `wave`, `coordinates`, `planes`, `frenet`.
   `mountSurfaceLesson(node, name, attrs)` mounts one. `scene.html` shows each of them in one window with a
   Custom spec editor and a Copy link button.
+
+A glider's `at.uv` sets its initial surface parameters, even when expressed in terms of a
+slider. Later slider edits keep the current glider parameters and clamp them to the new domain.
+The saved `answer().points[id]` remains an XYZ triple. A glider on a parametric surface also
+saves `answer().uv[id]` to identify its sheet. To restore older XYZ-only answers, the scene
+searches for matching parameters on the current surface. It skips a glider if the recovered
+point differs by more than 10⁻⁶ in any coordinate. At a self-intersection, XYZ alone cannot
+distinguish coincident sheets. `restore` returns true if it restored at least one glider.
+
+If a parameter edit makes a range or another object invalid, the controls and
+`inspect().params` show the attempted values. The alert identifies the error.
+The scene keeps the last valid geometry, point answers and shared values for that
+edit until the affected objects pass validation together. A glider must have finite
+coordinates at its clamped position on the proposed surface. A shared link can
+change the surface and move the glider to a valid position in the same edit.
+
+The opacity slider sets all surfaces together and saves that value in
+`shareState().ctl.opacity`. A later `setOpacity(id, value)` changes just that object
+for the current session. It leaves the slider and shared value unchanged. The next
+slider change applies to all surfaces again.
+
+Intersections are sampled. The solver refines crossings, checks the residual on
+both surfaces and breaks paths at detected discontinuities. Features smaller than
+a grid cell and tangencies between samples can escape detection. Increase the
+intersection's own `resolution` when checking a fine feature. A cone apex or a
+sharp ridge has no unique normal, so the normal arrow disappears there.
 
 The explorer is not built on `SurfaceScene`. Both use the same element layer in `gl3d/`.
 

@@ -10,8 +10,12 @@
 // `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
 // opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
 // text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
-import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes } from './occlusion.js';
-import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
+import { worldFraction } from './runs.js';
+import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes, batchCurves } from './occlusion.js';
+import {
+    viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag,
+    ensureOptions, defineElement, construct3D, child2D, setOwnAttributes
+} from './view-ext.js';
 
 export const ARROW_DEFAULTS = {
     mode: 'points',
@@ -27,6 +31,24 @@ export const ARROW_DEFAULTS = {
     fixed: true,
     needsRegularUpdate: true
 };
+
+// The shaft and head derive their style from the arrow.
+const OWN_KEYS = new Set(['mode', 'headsize', 'occlusion', 'halo', 'tag', 'strokecolor', 'strokewidth', 'strokeopacity', 'visible']);
+
+function shaftStyle(el) {
+    return {
+        occlusion: el.occlusion ? { ...el.occlusion, tag: null } : false,
+        halo: el.visProp.halo,
+        tag: el.visProp.tag
+    };
+}
+
+function tagParts(el) {
+    const tag = el.visProp.tag,
+        tagged = tag !== null && tag !== undefined && tag !== '';
+    setTag(el.head, tagged ? tag + '-head' : null);
+    setTag(el.label, tagged ? tag + '-label' : null);
+}
 
 // The legacy head relative to the tip, x along the shaft (px at headSize 9).
 const HEAD = [
@@ -53,13 +75,11 @@ function pointOf(src) {
     return xyzOf(src);
 }
 
-let Arrow3D = null;
-
 /** Registers arrow3d (idempotent). */
 export function registerArrow(JXG) {
-    if (Arrow3D && JXG.elements.arrow3d && JXG.elements.arrow3d.__gl3dCreator) return;
+    if (JXG.elements.arrow3d?.__gl3dCreator) return;
 
-    Arrow3D = function (view, from, to, attr) {
+    const Arrow3D = function (view, from, to, attr) {
         construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'arrow3d');
         this.from = from;
         this.to = to;
@@ -69,7 +89,7 @@ export function registerArrow(JXG) {
         this._occ = null;
     };
 
-    defineElement(JXG, Arrow3D, {
+    defineElement(JXG, Arrow3D, OWN_KEYS, {
         /** [x,y,z] of the start. */
         start() {
             return pointOf(this.from);
@@ -104,8 +124,8 @@ export function registerArrow(JXG) {
                     len = Math.hypot(dx, dy);
                 if (Number.isFinite(len)) {
                     const notch = NOTCH * this._scale(),
-                        // World point of the notch (linear along the shaft; exact in parallel projection).
-                        t = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        screen = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        t = ctx.clipW ? worldFraction(screen, ctx.clipW(a), ctx.clipW(b)) : screen,
                         shaftEnd = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
                     value = { ctx, a, b, sa, sb, len, dir: len > 0 ? [dx / len, dy / len] : [1, 0], shaftEnd };
                 }
@@ -125,6 +145,21 @@ export function registerArrow(JXG) {
                 value = classify(g.ctx, g.b, { on, uv: null, bias: o.bias }).occluded;
             this._occ = { ctx: g.ctx, b: g.b, value };
             return value;
+        },
+
+        setAttribute(...args) {
+            const vp = this.visProp, { occlusion, halo, tag } = vp;
+            batchCurves(this.board, () => {
+                setOwnAttributes(this, args, OWN_KEYS);
+                if (vp.occlusion !== occlusion) {
+                    this.occlusion = normalizeOcclusion(vp.occlusion);
+                    this._occ = null;
+                }
+                if (vp.tag !== tag) tagParts(this);
+                if (vp.occlusion !== occlusion || vp.halo !== halo || vp.tag !== tag)
+                    this.shaft.setAttribute(shaftStyle(this));
+            });
+            return this;
         },
 
         update() {
@@ -149,10 +184,7 @@ export function registerArrow(JXG) {
             raw = attributes || {},
             attr = JXG.copyAttributes(raw, board.options, 'arrow3d'),
             el = new Arrow3D(view, from, to, attr);
-        const occl = normalizeOcclusion(attrValue(raw, 'occlusion') ?? attr.occlusion),
-            tag = attrValue(raw, 'tag') ?? attr.tag ?? null,
-            halo = attrValue(raw, 'halo') ?? attr.halo ?? null;
-        el.occlusion = occl;
+        el.occlusion = normalizeOcclusion(attrValue(raw, 'occlusion') ?? attr.occlusion);
         for (const p of [from, to]) if (p && p.is3D && typeof p.addChild === 'function') {
             p.addChild(el);
             el.addParents(p);
@@ -173,24 +205,22 @@ export function registerArrow(JXG) {
                 strokeOpacity: () => el.evalVisProp('strokeopacity'),
                 visible: () => el.evalVisProp('visible') !== false,
                 lineCap: 'butt',
-                occlusion: occl ? { ...occl, tag: null } : false,
-                halo,
-                tag
+                ...shaftStyle(el)
             }
         );
         el.addChild(el.shaft);
         el.shaft.setParents(el);
-        const fade = (key) => () => {
-            const v = Number(el.evalVisProp(key));
+        const opacity = () => {
+            const v = Number(el.evalVisProp('strokeopacity'));
             const a = Number.isFinite(v) ? v : 1;
-            return el.tipOccluded() ? a * occl.opacity : a;
+            return el.tipOccluded() ? a * el.occlusion.opacity : a;
         };
         el.head = child2D(view, el, 'curve', [[], []], {
             strokeColor: () => el.evalVisProp('strokecolor'),
             fillColor: () => el.evalVisProp('strokecolor'),
             strokeWidth: 1,
-            strokeOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
-            fillOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+            strokeOpacity: opacity,
+            fillOpacity: opacity,
             highlight: false,
             fixed: true,
             withLabel: false,
@@ -220,8 +250,8 @@ export function registerArrow(JXG) {
             this.dataY = Y;
         };
         el.element2D = el.head;
-        // The head's style follows the arrow's own visProps (set by GeometryElement3D.setAttribute
-        // before it forwards to element2D), so forwarded copies must not replace those functions.
+        // Keep the functions that derive the head's style when a shortcut or a
+        // visibility change reaches the SVG curve.
         const derived = () => {};
         guardAttributes(el.head, {
             strokecolor: derived,
@@ -233,7 +263,6 @@ export function registerArrow(JXG) {
             strokewidth: derived,
             visible: derived
         });
-        if (tag !== null && tag !== undefined && tag !== '') setTag(el.head, tag + '-head');
         const name = attrValue(raw, 'name');
         el.label = null;
         if (typeof name === 'string' && name !== '') {
@@ -250,14 +279,14 @@ export function registerArrow(JXG) {
                 anchorY: 'middle',
                 fontSize: 14,
                 strokeColor: () => el.evalVisProp('strokecolor'),
-                strokeOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+                strokeOpacity: opacity,
                 highlight: false,
                 fixed: true,
                 visible: () => el.evalVisProp('visible') !== false && !!el.geometry(),
                 ...(attr.layer !== undefined ? { layer: attr.layer } : {})
             });
-            if (tag !== null && tag !== undefined && tag !== '') setTag(el.label, tag + '-label');
         }
+        tagParts(el);
         return el;
     }
     create.__gl3dCreator = true;

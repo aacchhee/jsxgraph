@@ -54,6 +54,44 @@ const settle = (p) =>
 const inspect = (p) => p.evaluate(() => JSON.parse(JSON.stringify(scene.inspect())));
 const noErrors = (p) => assert.deepEqual(p.errors, [], 'page errors');
 
+test('a parameter edit and an empty click stay silent, a glider drag reports one answer', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        resolution: 16,
+        camera: { azimuth: 0, elevation: Math.PI / 2 },
+        params: [{ name: 'a', min: 0, max: 1, value: 0, step: 0.1 }],
+        objects: [
+            { id: 'S', type: 'graph', x: [-1, 1], y: [-1, 1], z: 'a*x' },
+            { id: 'P', type: 'point', at: { on: 'S', uv: [0.25, 0.25] } }
+        ]
+    });
+    const edited = await p.evaluate(() => {
+        window.changes = 0;
+        scene.onChange(() => window.changes++);
+        scene.params().set('a', 0.5);
+        return scene.answer();
+    });
+    assert.deepEqual(edited, { points: { P: [0.25, 0.25, 0.125] } });
+    const box = await p.locator('#scene .sx-view').boundingBox();
+    await p.mouse.click(box.x + 15, box.y + 15);
+    await settle(p);
+    assert.equal(await p.evaluate(() => window.changes), 0);
+    const point = await p.locator('#scene .sx-glider').boundingBox();
+    const x = point.x + point.width / 2, y = point.y + point.height / 2;
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + 32, y + 14, { steps: 8 });
+    // A playback frame between the last move and release must preserve the pending drag.
+    await p.evaluate(() => scene.params().set('a', 0.6));
+    await p.mouse.up();
+    await settle(p);
+    const result = await p.evaluate(() => ({ changes: window.changes, xyz: scene.answer().points.P }));
+    assert.equal(result.changes, 1);
+    assert.ok(Math.abs(result.xyz[0] - 0.25) > 0.02);
+    assert.ok(Math.abs(result.xyz[2] - 0.6 * result.xyz[0]) < 1e-8);
+    noErrors(p);
+});
+
 test('every object type is created, tagged and drawn; DOM, keys and destroy', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
@@ -243,6 +281,21 @@ test('a bad spec shows its errors in role=alert and creates no board', async (t)
     assert.equal(r.boards, 0);
     assert.equal(r.view, null);
     assert.deepEqual(r.errors, ['objects[0].type', 'objects[1].of']);
+    noErrors(p);
+});
+
+test('destroying an old error handle leaves its replacement scene mounted', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ type: 'unknown' }] });
+    const connected = await p.evaluate(() => {
+        const root = document.querySelector('#scene');
+        const current = SurfaceScene.mount(root, { objects: [{ type: 'graph', z: 'x+y' }] });
+        scene.destroy();
+        const alive = root.contains(current.board.containerObj);
+        current.destroy();
+        return alive;
+    });
+    assert.equal(connected, true);
     noErrors(p);
 });
 

@@ -41,3 +41,17 @@ test('motion meshes keep the sampled coordinates, UVs, winding and boundaries wi
     const holes = sampleGraph((x) => 1 / x, [-1, 1], [-1, 1]);
     assert.equal(motionMesh(holes), holes);
 });
+
+test('motion preserves the corners of a thin parametric fan within the preview budget', () => {
+    // A plane cut through the centre of the cube has six corners. The regular
+    // fan contains only 96 cells, but skipping boundary samples cuts the tips.
+    const ring = [[1, 0, -1], [0, 1, -1], [-1, 1, 0], [-1, 0, 1], [0, -1, 1], [1, -1, 0]],
+        axis = (k) => (u, v) => {
+            const i = Math.floor(v), f = v - i;
+            return u * (ring[i % 6][k] * (1 - f) + ring[(i + 1) % 6][k] * f);
+        },
+        full = sampleParametric(axis(0), axis(1), axis(2), [0, 1], [0, 6], { nu: 2, nv: 48 }),
+        preview = motionMesh(full);
+    const contains = (p) => preview.indices.some((i) => p.every((v, k) => preview.positions[3 * i + k] === v));
+    for (const p of ring) assert.ok(contains(p), 'missing corner ' + p);
+});
