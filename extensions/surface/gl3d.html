@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>View3D · A moving saddle</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<style>
+    body { font: 1rem/1.5 system-ui, sans-serif; margin: 1rem auto; width: min(90%, 36rem); color: #18304a }
+    #board { width: 100%; aspect-ratio: 1; position: relative }
+</style>
+<h1>A moving saddle</h1>
+<p>Drag to rotate. Use the slider to lift the saddle through the horizontal line.
+Dashes mark the parts hidden behind the saddle.</p>
+<div id="board" class="jxgbox"></div>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="../../distrib/jsxgraph-gl3d.js"></script>
+<script>
+    const board = JXG.JSXGraph.initBoard('board', {
+        boundingbox: [-1.8, 1.8, 1.8, -1.8], axis: false,
+        pan: { enabled: false }, zoom: { enabled: false }, showNavigation: false
+    });
+    const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, 0, 0.35]], { name: 'h' });
+    const view = JXG.GL3D.createSurfaceView(board, {
+        boxAspect: [1, 1, 0.8], navigation: 'view3d'
+    });
+    view.create('glbox3d', [], {});
+    const surface = view.create('functiongraph3d', [
+        (x, y) => 0.6 * (x * x - y * y) + height.Value(), [-1, 1], [-1, 1]
+    ], { renderer: 'webgl', resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
+    view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
+        strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: 2, opacity: 0.45 }
+    });
+</script>
+</html>
