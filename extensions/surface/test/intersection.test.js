@@ -29,6 +29,44 @@ test('a sign change across a jump or pole gives no intersection in either order'
     }
 });
 
+test('a jump along the cut breaks the path even when its implicit residual is zero', () => {
+    const step = (y) => (y - 0.123) / Math.abs(y - 0.123),
+        graph = surface((x, y) => step(y)),
+        parametric = {
+            spec: { type: 'parametric' }, def: {},
+            el: { F: (u, v) => [step(v), v, u], paramRange: () => [unit, unit] }
+        };
+    for (const [a, b, axis] of [
+        [graph, flat([1, 0, 0]), 2],
+        [graph, surface((x, y) => x + step(y)), 2],
+        [parametric, flat([0, 0, 1]), 0]
+    ]) {
+        for (const path of cuts(a, b, 16)) {
+            assert.equal(path.filter((p) => !p).length, 1);
+            near(Math.abs(path[0][1] - path.at(-1)[1]), 2);
+            for (const [i, p] of path.entries()) {
+                if (p && path[i - 1]) near(p[axis], path[i - 1][axis]);
+            }
+        }
+    }
+    const smooth = surface((x, y) => Math.tanh(6 * (y - 0.123)));
+    for (const path of cuts(smooth, flat([1, 0, 0]), 16)) {
+        assert.ok(path.length > 1 && path.every(Boolean));
+        near(Math.abs(path[0][1] - path.at(-1)[1]), 2);
+    }
+});
+
+test('coarse smooth cuts retain a connected parabola and closed circle', () => {
+    for (const path of cuts(surface((x, y) => y * y), flat([1, 0, 0]), 2)) {
+        assert.ok(path.length > 1 && path.every(Boolean));
+        near(Math.abs(path[0][1] - path.at(-1)[1]), 2);
+    }
+    for (const path of cuts(surface((x, y) => x * x + y * y - 1), zero, 2)) {
+        assert.ok(path.length > 1 && path.every(Boolean));
+        assert.deepEqual(path[0], path.at(-1));
+    }
+});
+
 test('a flat cubic crossing still converges, and an invalid midpoint breaks a grid edge', () => {
     for (const path of cuts(zero, surface((x) => (x - 0.127) ** 3), 16)) {
         assert.ok(path.length > 1 && path.every(Boolean));

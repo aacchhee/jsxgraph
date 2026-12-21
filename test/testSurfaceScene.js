@@ -578,42 +578,50 @@ describe("SurfaceScene", function () {
         }
     });
 
-    it("keeps a graph cut by a plane on the top face of the box", function () {
+    function mountCut(first, second, resolution = 16) {
         const config = spec();
         config.objects = [
-            { id: "A", type: "graph", z: "1.123*x+y", x: [-1, 1], y: [-1, 1] },
-            { id: "B", type: "plane", normal: [0, 0, 1], point: [0, 0, 1] },
-            { id: "I", type: "intersection", of: ["B", "A"], resolution: 16 }
+            { id: "A", ...first },
+            { id: "B", ...second },
+            { id: "I", type: "intersection", of: ["A", "B"], resolution }
         ];
         scene = mount(root, config);
-        const line = scene.inspect().objects.I;
+        return scene.inspect().objects.I;
+    }
+
+    it("breaks a plane cut at a jump along the graph", function () {
+        const line = mountCut(
+                { type: "graph", z: "(y-0.123)/abs(y-0.123)", x: [-1, 1], y: [-1, 1] },
+                { type: "plane", normal: [1, 0, 0] }
+            ),
+            samples = scene.object("I").samples();
+        expect(line.pieces).toBe(2);
+        expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
+        expect(samples.every((p, i) => !p || !samples[i - 1] || p.p[2] === samples[i - 1].p[2])).toBe(true);
+    });
+
+    it("keeps a graph cut by a plane on the top face of the box", function () {
+        const line = mountCut(
+            { type: "plane", normal: [0, 0, 1], point: [0, 0, 1] },
+            { type: "graph", z: "1.123*x+y", x: [-1, 1], y: [-1, 1] }
+        );
         expect(line.pieces).toBe(1);
         expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
         expect(line.points.every(([x, y, z]) => Math.abs(z - 1) + Math.abs(z - 1.123 * x - y) < 1e-6)).toBe(true);
     });
 
     it("draws no line between coincident planes with proportional normals", function () {
-        const config = spec();
-        config.objects = [
-            { id: "A", type: "plane", normal: [1, 1, 3] },
-            { id: "B", type: "plane", normal: [3, 3, 9] },
-            { id: "I", type: "intersection", of: ["A", "B"] }
-        ];
-        scene = mount(root, config);
-        const line = scene.inspect().objects.I;
+        const line = mountCut({ type: "plane", normal: [1, 1, 3] }, { type: "plane", normal: [3, 3, 9] }, 160);
         expect(line.vertices).toBe(0);
         expect(line.stats.visible + line.stats.hidden).toBe(0);
     });
 
     it("draws the entire cut of a small plane square at two steps", function () {
-        const config = spec();
-        config.objects = [
-            { id: "A", type: "plane", normal: [1, 0, 0] },
-            { id: "B", type: "plane", normal: [0, 0, 1], size: 0.25 },
-            { id: "I", type: "intersection", of: ["A", "B"], resolution: 2 }
-        ];
-        scene = mount(root, config);
-        const line = scene.inspect().objects.I;
+        const line = mountCut(
+            { type: "plane", normal: [1, 0, 0] },
+            { type: "plane", normal: [0, 0, 1], size: 0.25 },
+            2
+        );
         expect(line.pieces).toBe(1);
         expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
         expect(line.points.map((p) => p[1]).sort((a, b) => a - b)).toEqual([-0.25, 0, 0.25]);
