@@ -221,11 +221,15 @@ function checkReferences(references, kindOf, fail) {
 }
 
 // The summed `cost` of the compiled objects (BUDGET).
-function specCost(objects) {
+function specCost(objects, fail) {
     const total = { vertices: 0, contour: 0 };
     for (const o of objects) {
         const c = objectType(o.type).cost?.(o) ?? {};
-        for (const k of Object.keys(total)) if (Number.isFinite(c[k])) total[k] += c[k];
+        for (const k of Object.keys(total)) {
+            if (!Object.hasOwn(c, k)) continue;
+            if (!Number.isSafeInteger(c[k]) || c[k] < 0) fail('objects', 'Cannot determine the sampling cost of ' + o.id + '.');
+            else total[k] += c[k];
+        }
     }
     return total;
 }
@@ -431,7 +435,7 @@ export function normalizeSpec(spec, { parse, values } = {}) {
             (id) => (ids.has(id) ? kindsOf(ids.get(id), compiled.get(id)) : undefined),
             fail
         );
-        cost = specCost(objects);
+        cost = specCost(objects, fail);
         if (cost.vertices > BUDGET.vertices)
             fail(
                 'objects',

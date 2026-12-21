@@ -13,7 +13,7 @@
 // applyShareState / onShareChange / shareSlot, used by share.js attachShare. The box gets nice
 // ranges and ticks (gl3d/ticks.js, fix a); drags lower the GL render and pick scales (fix g).
 import { parse } from './math.js';
-import { normalizeSpec, normalizeObject } from './scene-spec.js';
+import { MAX_RESOLUTION, normalizeSpec, normalizeObject } from './scene-spec.js';
 import { objectType } from './scene-objects/index.js';
 import { BOUNDS_N } from './scene-objects/common.js';
 import { translator, BOX_ASPECT } from './scene-shared.js';
@@ -98,12 +98,31 @@ function autoBox(s, compile) {
 }
 
 
+// Check the external geometry modules before exposing the bundle API and again at mount,
+// including direct source imports. The scene budget assumes exactly this renderer limit.
+export function requireGL3D(JXG) {
+    const G = JXG?.GL3D;
+    if (!G) throw Error('Load jsxgraphcore.js and jsxgraph-gl3d.js before jsxgraph-scene.js');
+    if (G.mesh?.MAX_STEPS !== MAX_RESOLUTION)
+        throw Error('SurfaceScene requires GL3D.mesh.MAX_STEPS = ' + MAX_RESOLUTION);
+    for (const [path, source, names] of [
+        ['GL3D', G, ['createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']],
+        ['GL3D.mesh', G.mesh, ['detectWrap', 'sampleGraph', 'fromGrid']],
+        ['GL3D.contour', G.contour, ['contourLines', 'contourLinesForLevels', 'toNaNSeparated']]
+    ]) {
+        for (const name of names) {
+            if (typeof source?.[name] !== 'function') throw Error('SurfaceScene requires ' + path + '.' + name);
+        }
+    }
+    return G;
+}
+
 /**
  * Mounts a scene in `root` (it becomes `.sx.sx-scene`). Never throws for a bad spec: the errors
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
 export function mount(root, spec = {}, JXG = namespace()) {
-    const G = JXG.GL3D;
+    const G = requireGL3D(JXG);
     root[OWNER]?.destroy();
     const classes = ['sx', 'sx-scene'].filter((name) => !root.classList.contains(name));
     root.classList.add(...classes);

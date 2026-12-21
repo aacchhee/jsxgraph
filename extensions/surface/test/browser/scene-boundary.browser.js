@@ -98,6 +98,55 @@ test('a scene host has one owner across source, compiled scripts and a second co
     assert.deepEqual(p.errors, []);
 });
 
+test('the scene script rejects incompatible GL3D exports before board allocation', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser);
+    const load = (name) => p.addScriptTag({ url: server.url + '/distrib/jsxgraph' + name + '.js' });
+    await load('core');
+    await load('-gl3d');
+    await p.evaluate(() => {
+        window.renderer = JXG.GL3D;
+        window.allocations = 0;
+        JXG.JSXGraph.initBoard = () => {
+            window.allocations++;
+            throw Error('unexpected board allocation');
+        };
+        window.tryScene = () => {
+            const host = document.createElement('div');
+            document.body.append(host);
+            const objects = Array.from({ length: 16 }, () => ({ type: 'graph', z: 'x+y' }));
+            const handle = JXG.SurfaceScene?.mount(host, { objects });
+            const message = host.textContent;
+            handle?.destroy();
+            host.remove();
+            return { exposed: !!handle, allocations: window.allocations, message };
+        };
+    });
+    for (const path of ['mesh.MAX_STEPS', 'mesh.detectWrap', 'contour.contourLines', 'createSurfaceView', 'toViewAngles']) {
+        await p.evaluate((path) => {
+            const gl = window.renderer;
+            JXG.GL3D = { ...gl, mesh: { ...gl.mesh }, contour: { ...gl.contour } };
+            const [key, prop] = path.split('.');
+            if (prop) delete JXG.GL3D[key][prop];
+            else delete JXG.GL3D[key];
+        }, path);
+        await load('-scene');
+        assert.deepEqual(await p.evaluate(() => window.tryScene()), { exposed: false, allocations: 0, message: '' }, path);
+        assert.match(p.errors.pop(), /GL3D/);
+    }
+    await p.evaluate(() => { JXG.GL3D = window.renderer; });
+    await load('-scene');
+    const result = await p.evaluate(() => window.tryScene());
+    assert.equal(result.exposed, true);
+    assert.equal(result.allocations, 0);
+    assert.match(result.message, /1008016 vertices/);
+    assert.deepEqual(p.errors, []);
+});
+
 test('the example moves the level set to the other axis', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const server = await serve();

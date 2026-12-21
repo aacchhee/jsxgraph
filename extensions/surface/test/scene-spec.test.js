@@ -349,6 +349,20 @@ test('dash: true, false, 0 or two finite positive lengths in px', () => {
     }
 });
 
+test('invalid mesh and contour costs cannot evade the scene budget', () => {
+    const type = TYPES.get('graph'), original = type.cost;
+    try {
+        for (const cost of [{ vertices: NaN }, { vertices: -1 }, { contour: Infinity }]) {
+            type.cost = () => cost;
+            const result = norm({ objects: [graph] });
+            assert.equal(result.ok, false);
+            assert.deepEqual(paths(result), ['objects']);
+        }
+    } finally {
+        type.cost = original;
+    }
+});
+
 test('the cost of level curves includes each displayed position', () => {
     assert.deepEqual(BUDGET, { vertices: 1000000, contour: 4000000 });
     const levels = { type: 'levels', of: 'S', levels: 9, on: 'both' };

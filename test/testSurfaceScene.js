@@ -131,6 +131,20 @@ describe("SurfaceScene", function () {
         expect(root.querySelector('[role="alert"]').textContent).toBe("");
     });
 
+    it("checks the renderer before replacing a mounted scene", function () {
+        scene = mount(root, spec());
+        const gl = jxg.GL3D,
+            mesh = gl.mesh;
+        try {
+            gl.mesh = { ...mesh, MAX_STEPS: NaN };
+            expect(() => mount(root, spec()).destroy()).toThrowError(/GL3D/);
+            expect(root.contains(scene.board.containerObj)).toBe(true);
+            expect(Object.keys(jxg.boards)).toEqual([scene.board.id]);
+        } finally {
+            gl.mesh = mesh;
+        }
+    });
+
     it("keeps a saved scene API on its own core for boards and keyboard input", async function () {
         const saved = jxg.SurfaceScene.mount,
             script = win.document.createElement("script");
