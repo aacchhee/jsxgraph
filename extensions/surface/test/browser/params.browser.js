@@ -135,7 +135,8 @@ test('play advances a, lowers the resolution to 64 and restores it; a slider inp
     assert.ok(Math.abs(playing.z - playing.params.a) < 1e-12, 'z follows a');
     // A slider input stops the animation and sets the value.
     await p.locator('[name=param-a]').fill('0.5');
-    await p.waitForTimeout(300);
+    // Queue this check behind the scene's 150 ms idle timer, even on a busy browser thread.
+    await p.evaluate(() => new Promise((done) => setTimeout(done, 300)));
     const paused = await state(p);
     assert.equal(paused.playing, false);
     assert.deepEqual([paused.pressed, paused.button], ['false', 'Play']);
@@ -151,6 +152,27 @@ test('play advances a, lowers the resolution to 64 and restores it; a slider inp
     assert.equal(end.playing, false);
     assert.equal(end.vertices, full);
     assert.equal(end.changes, 0);
+    assert.deepEqual(p.errors, []);
+});
+
+test('a slider edit during playback restores full resolution at exactly 150 ms idle', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const full = (await state(p)).vertices;
+    // Advance the browser clock explicitly so rendering load cannot move these observations.
+    await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await p.click('.sx-play');
+    await p.clock.runFor(500);
+    assert.equal((await state(p)).playing, true);
+    await p.locator('[name=param-a]').fill('0.5');
+    await p.clock.runFor(149);
+    const preview = await state(p);
+    assert.equal(preview.playing, false);
+    assert.equal(preview.params.a, 0.5);
+    assert.ok(preview.vertices < full, 'still using preview resolution at 149 ms');
+    await p.clock.runFor(1);
+    assert.equal((await state(p)).vertices, full, 'full resolution at 150 ms');
     assert.deepEqual(p.errors, []);
 });
 
