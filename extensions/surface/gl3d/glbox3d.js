@@ -21,8 +21,7 @@ import {
     ensureOptions,
     defineElement,
     construct3D,
-    child2D,
-    setOwnAttributes
+    child2D
 } from './view-ext.js';
 import { rgb01 } from './glsurface3d.js';
 
@@ -42,9 +41,9 @@ export const GLBOX_DEFAULTS = {
     needsRegularUpdate: true
 };
 
-// The keys setAttribute keeps on the 3D element (V3D-4): the hook curve has no walls, floor, grid
-// or gridLines, and reads its colours and widths from the 3D element through functions.
-const OWN_KEYS = new Set([
+// The hook derives its colours and widths from the box and shares its visibility.
+const OWN_KEYS = [
+    'visible',
     'walls',
     'floor',
     'grid',
@@ -53,7 +52,7 @@ const OWN_KEYS = new Set([
     'strokewidth',
     'fillcolor',
     'fillopacity'
-]);
+];
 
 /** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
@@ -174,7 +173,7 @@ export function registerGLBox(JXG) {
         this.drawable = null;
     };
 
-    defineElement(JXG, GLBox3D, {
+    defineElement(JXG, GLBox3D, OWN_KEYS, {
         _gridLines() {
             const g = this.evalVisProp('gridlines');
             return Array.isArray(g) && g.length === 3 && g.every((a) => !a || Array.isArray(a)) ? g : null;
@@ -257,11 +256,6 @@ export function registerGLBox(JXG) {
         updateRenderer() {
             this.needsUpdate = false;
             return this;
-        },
-
-        /** As GeometryElement3D.setAttribute, but the glbox3d keys stay on the 3D element. */
-        setAttribute(...args) {
-            return setOwnAttributes(JXG, this, args, OWN_KEYS);
         },
 
         remove() {

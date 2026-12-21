@@ -29,6 +29,9 @@ export const ARROW_DEFAULTS = {
     needsRegularUpdate: true
 };
 
+// The shaft and head derive their style from the arrow.
+const OWN_KEYS = ['mode', 'headsize', 'occlusion', 'halo', 'tag', 'strokecolor', 'strokewidth', 'strokeopacity', 'visible'];
+
 // The legacy head relative to the tip, x along the shaft (px at headSize 9).
 const HEAD = [
     [0, 0],
@@ -68,7 +71,7 @@ export function registerArrow(JXG) {
         this._occ = null;
     };
 
-    defineElement(JXG, Arrow3D, {
+    defineElement(JXG, Arrow3D, OWN_KEYS, {
         /** [x,y,z] of the start. */
         start() {
             return pointOf(this.from);
@@ -219,8 +222,8 @@ export function registerArrow(JXG) {
             this.dataY = Y;
         };
         el.element2D = el.head;
-        // The head's style follows the arrow's own visProps (set by GeometryElement3D.setAttribute
-        // before it forwards to element2D), so forwarded copies must not replace those functions.
+        // Keep the functions that derive the head's style when a shortcut or a
+        // visibility change reaches the SVG curve.
         const derived = () => {};
         guardAttributes(el.head, {
             strokecolor: derived,

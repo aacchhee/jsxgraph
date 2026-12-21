@@ -464,40 +464,64 @@ export function ensureOptions(JXG, board, type) {
     if (board.options && !board.options[type] && JXG.Options[type]) board.options[type] = JXG.deepCopy(JXG.Options[type]);
 }
 
-/** Sets up a 3D element class with the VM §3 pattern. */
-export function defineElement(JXG, Ctor, proto) {
+/**
+ * A GL3D element owns its renderer settings. Keep the usual SVG attributes on the
+ * core path, but read the 3D values (including callbacks) for the keys in `own`.
+ * An element with no hook curve, such as contour3d, owns all of its attributes.
+ */
+export function defineElement(JXG, Ctor, own, proto) {
+    const keys = new Set(own);
     Ctor.prototype = new JXG.GeometryElement();
     JXG.copyPrototypeMethods(Ctor, JXG.GeometryElement3D, 'constructor3D');
-    JXG.extend(Ctor.prototype, proto);
+    const { getAttribute: get, getAttributes: getAll } = Ctor.prototype;
+    JXG.extend(Ctor.prototype, {
+        getAttribute(key) {
+            key = key.toLowerCase();
+            if (!this.element2D || keys.has(key)) return this.visProp[key];
+            return get.call(this, key);
+        },
+
+        getAttributes() {
+            if (!this.element2D) return JXG.GeometryElement.prototype.getAttributes.call(this);
+            const attrs = getAll.call(this);
+            for (const key of keys) attrs[key] = JXG.deepCopy(this.visProp[key]);
+            return attrs;
+        },
+
+        setAttribute(...args) {
+            return setOwnAttributes(this, args, keys);
+        },
+
+        ...proto
+    });
     return Ctor;
 }
 
 /**
- * setAttribute of a 3D element whose element2D is a hook curve (V3D-4). GeometryElement3D's
- * setAttribute forwards the whole attribute object to element2D once per key, so a call with
- * n keys warns n times for each key the curve does not have, and each forward updates the
- * board. Keys in `own` (a Set of lower-case names) are set on the 3D element only; the others
- * take the core path. As after any setAttribute, the board is updated (once).
+ * Apply the whole edit before updating the board. Calling the stock 3D setter
+ * for the remaining keys would forward the same object once per key.
  */
-export function setOwnAttributes(JXG, el, args, own) {
-    const mine = {},
+export function setOwnAttributes(el, args, own) {
+    const attrs = {},
         rest = {};
     for (const arg of args) {
-        let entries = [];
         if (typeof arg === 'string') {
-            const pair = arg.split(':');
-            entries = [[pair[0].trim(), (pair[1] ?? '').trim()]];
-        } else if (Array.isArray(arg)) entries = [arg];
-        else if (arg && typeof arg === 'object') entries = Object.entries(arg);
-        for (const [k, v] of entries) {
-            const key = String(k).replace(/\s+/g, '').toLowerCase();
-            if (own.has(key)) mine[key] = v;
-            else rest[k] = v;
-        }
+            const i = arg.indexOf(':');
+            if (i > 0) attrs[arg.slice(0, i).trim()] = arg.slice(i + 1).trim();
+        } else if (Array.isArray(arg)) attrs[arg[0]] = arg[1];
+        else if (arg && typeof arg === 'object') Object.assign(attrs, arg);
     }
-    for (const key of Object.keys(mine)) el._set(key, mine[key]);
-    if (Object.keys(rest).length) JXG.GeometryElement3D.prototype.setAttribute.call(el, rest);
-    else if (Object.keys(mine).length) el.board.update();
+    for (const [k, raw] of Object.entries(attrs)) {
+        const key = k.replace(/\s+/g, '').toLowerCase(),
+            // Match GeometryElement.setAttribute for the string form "visible: false".
+            value = key === 'visible' && (raw === 'false' || raw === 'true') ? raw === 'true' : raw;
+        el._set(key, value);
+        // The hook and the drawable both use visibility. The hook may initially
+        // contain a wrapper around the 3D predicate, so read back the original.
+        if (el.element2D && (key === 'visible' || !own.has(key))) rest[k] = value;
+    }
+    if (Object.keys(rest).length) el.element2D.setAttribute(rest);
+    else if (!el.board.isSuspendedUpdate && Object.keys(attrs).length) el.board.update();
     return el;
 }
 

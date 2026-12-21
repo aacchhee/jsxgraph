@@ -51,7 +51,7 @@ export function registerPolyline(JXG) {
         this.occlusionStats = { visible: 0, hidden: 0, anyHidden: false };
     };
 
-    defineElement(JXG, Polyline3D, {
+    defineElement(JXG, Polyline3D, [...OWN_SET, 'dash'], {
         /** Replaces the path (array or function); the caller updates the board. */
         setPath(path) {
             this.path = path;

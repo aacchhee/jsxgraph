@@ -336,6 +336,119 @@ describe("GL3D in View3D", function () {
         expect(paintedLength()).toBeGreaterThan(0);
     });
 
+    it("reads the GL attributes and applies mixed SVG and surface edits once", function () {
+        const s = surface((x) => x, 4),
+            box = view.create("glbox3d", []),
+            color = () => [0, 0, 255],
+            opacity = () => 0.6,
+            stroke = () => "#123456";
+        let updates = 0, attrs;
+        expect(s.getAttribute("visible")).toBe(true);
+        expect(box.getAttributes().visible).toBe(true);
+        board.on("update", () => updates++);
+
+        s.setAttribute(["resolution", 8], "colorMap: blue", {
+            fillOpacity: 0.4,
+            visible: false,
+            layer: 4
+        });
+        expect(updates).toBe(1);
+        attrs = s.getAttributes();
+        expect(attrs.resolution).toBe(8);
+        expect(attrs.colormap).toBe("blue");
+        expect(attrs.fillopacity).toBe(0.4);
+        expect(s.getAttribute("Resolution")).toBe(8);
+        expect(s.getAttribute("colorMap")).toBe("blue");
+        expect(s.getAttribute("fillOpacity")).toBe(0.4);
+        expect(s.element2D.getAttribute("visible")).toBe(false);
+        expect(s.getAttribute("layer")).toBe(4);
+        expect(s.element2D.getAttribute("layer")).toBe(4);
+
+        board.suspendUpdate();
+        s.setAttribute({ colorMap: color, fillOpacity: opacity, visible: true });
+        box.setAttribute({ walls: ["x"], strokeColor: stroke, layer: 2 });
+        expect(board.isSuspendedUpdate).toBe(true);
+        expect(updates).toBe(1);
+        board.unsuspendUpdate();
+        expect(updates).toBe(2);
+        expect(s.getAttribute("colorMap")).toBe(color);
+        expect(s.getAttributes().fillopacity).toBe(opacity);
+        expect(s.mesh().nu).toBe(8);
+        expect(box.getAttribute("strokeColor")).toBe(stroke);
+        attrs = box.getAttributes();
+        expect(attrs.walls).toEqual(["x"]);
+        expect(box.element2D.evalVisProp("strokecolor")).toBe("#123456");
+        attrs.walls?.push("y");
+        expect(box.getAttribute("walls")).toEqual(["x"]);
+        s.setAttribute("visible: false");
+        expect(s.drawable.visible).toBe(false);
+        expect(s.getAttribute("visible")).toBe(false);
+    });
+
+    it("reads polyline patterns and arrow settings independently of the SVG helpers", function () {
+        view = gl3d.createSurfaceView(board);
+        const ends = [
+                [0, 0, 0],
+                [1, 1, 1]
+            ],
+            clip = () => [0, 1],
+            width = () => 3,
+            line = view.create("polyline3d", [ends], { zClip: clip, dash: [6, 3] }),
+            arrow = view.create("arrow3d", ends, { headSize: 8 });
+        expect(line.getAttribute("zClip")).toBe(clip);
+        expect(line.getAttributes().dash).toEqual([6, 3]);
+        expect(line.element2D.getAttribute("dash")).toBe(0);
+        line.setAttribute({ dash: 2 });
+        expect(line.getAttribute("dash")).toBe(2);
+        expect(line.element2D.getAttribute("dash")).toBe(2);
+
+        let updates = 0;
+        board.on("update", () => updates++);
+        arrow.setAttribute({ headSize: 12, strokeWidth: width });
+        expect(updates).toBe(1);
+        expect(arrow.getAttribute("headSize")).toBe(12);
+        expect(arrow.getAttributes().strokewidth).toBe(width);
+        expect(arrow.head.evalVisProp("strokewidth")).toBe(1);
+        expect(arrow.shaft.evalVisProp("strokewidth")).toBe(3);
+    });
+
+    it("draws new contour levels and positions in the first update", async function () {
+        const s = surface((x) => x, 8),
+            levels = (lo, hi) => [lo / 2, 0, hi / 2],
+            contour = view.create("contour3d", [s], { levels: [0], occlusion: false });
+        let updates = 0;
+        board.on("update", () => updates++);
+        contour.setAttribute({ levels: [-0.3, 0.3] });
+        expect(updates).toBe(1);
+        expect(contour.getAttribute("levels")).toEqual([-0.3, 0.3]);
+        expect(contour.levels).toEqual([-0.3, 0.3]);
+        expect(contour.curves.surface.length).toBe(2);
+        for (const c of contour.curves.surface)
+            expect(c.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+        await Promise.resolve();
+        expect(updates).toBe(1);
+
+        contour.setAttribute({ position: "both" });
+        expect(updates).toBe(2);
+        expect(contour.curves.floor.length).toBe(2);
+
+        board.suspendUpdate();
+        contour.setAttribute({ levels: levels, tag: "new" });
+        expect(board.isSuspendedUpdate).toBe(true);
+        expect(updates).toBe(2);
+        board.unsuspendUpdate();
+        expect(contour.getAttributes().levels).toBe(levels);
+        expect(contour.curves.floor.length).toBe(3);
+        for (const c of contour.curves.floor)
+            expect(c.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+        await Promise.resolve();
+        expect(updates).toBe(3);
+
+        contour.setAttribute({ levels: 1 });
+        contour.setAttribute({ levels: [1] });
+        expect(contour.levels).toEqual([1]);
+    });
+
     it("draws an SVG wireframe with no GL slots and frees the layer with its board", async function () {
         const max = gl3d.GLBudget.max,
             renderer = board.renderer,

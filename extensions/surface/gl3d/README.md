@@ -51,6 +51,8 @@ Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh
 `projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
 this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
 SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
+For GL3D settings, `getAttribute('colorMap')` and `getAttributes().colormap` return the configured value,
+including a callback if supplied. The latter method returns a copy with lower-case keys.
 
 `uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
 `'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests compare
@@ -104,6 +106,8 @@ the renderer interpolates the position and the shared `t` or `u,v` parameters. S
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
+Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
+they appear when the caller resumes updates.
 
 ### occlusion attribute
 

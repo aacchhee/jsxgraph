@@ -26,8 +26,7 @@ import {
     defineElement,
     construct3D,
     child2D,
-    xyzOf,
-    setOwnAttributes
+    xyzOf
 } from './view-ext.js';
 import { attrValue, withoutKeys, runsToUser } from './occlusion.js';
 
@@ -59,8 +58,9 @@ export const GLSURFACE_DEFAULTS = {
     needsRegularUpdate: true
 };
 
-// The keys setAttribute keeps on the 3D element: its hook curve has none of them (V3D-4).
-const OWN_KEYS = new Set([
+// Surface settings live on the 3D element. Visibility is shared with the hook curve.
+const OWN_KEYS = [
+    'visible',
     'resolution',
     'datakey',
     'colormap',
@@ -74,7 +74,7 @@ const OWN_KEYS = new Set([
     'occluder',
     'polygonoffset',
     'wireframe'
-]);
+];
 
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
@@ -149,7 +149,7 @@ export function registerGLSurface(JXG) {
         this._setSpec(spec);
     };
 
-    defineElement(JXG, GLSurface3D, {
+    defineElement(JXG, GLSurface3D, OWN_KEYS, {
         _setSpec(spec) {
             this.kind = spec.kind;
             this.grid = spec.grid || null;
@@ -600,14 +600,6 @@ export function registerGLSurface(JXG) {
             this._dataFrame = null;
             this.needsUpdate = false;
             return this;
-        },
-
-        /**
-         * As GeometryElement3D.setAttribute, but the glsurface3d keys (resolution, colorMap,
-         * zClip, ...) stay on the 3D element: forwarded to the hook curve, each would warn.
-         */
-        setAttribute(...args) {
-            return setOwnAttributes(JXG, this, args, OWN_KEYS);
         },
 
         /** Leaves the GL layer; the last drawable destroys it. */
