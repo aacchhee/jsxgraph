@@ -1,13 +1,8 @@
-// Board helper shared by the contour map, the profile, the time lessons and the
-// 3D panel (C10). Owner WP5. It imports only gl3d/namespace.js (no surface code):
-// jsxgraph-time.js carries it without any surface code (B3), and it reads JXG only
-// when called, from the namespace the bundle bound (GLRT-4).
+// The scene supplies the JSXGraph namespace that owns the board.
 import { namespace } from './gl3d/namespace.js';
 
 /**
- * The first id `linked-jxg-N` free in the node's document (A10.4). The surface
- * and time bundles each carry their own copy of this module and may share a page,
- * so a module counter alone could collide.
+ * Find an unused board id even when multiple bundles share the document.
  */
 function freeId(node) {
     const doc = node.ownerDocument;
@@ -65,42 +60,4 @@ export function board(node, box, attrs = {}, JXG = namespace()) {
             JXG.JSXGraph.freeBoard(b);
         }
     };
-}
-
-/**
- * Coalesces calls to one per animation frame, run with the latest arguments.
- * wrapped.flush() runs a pending call now and returns its result;
- * wrapped.cancel() drops it; wrapped.pending() tells whether one waits.
- */
-export function batched(fn) {
-    let args = null,
-        frame = 0;
-    const raf = (cb) =>
-        globalThis.requestAnimationFrame
-            ? globalThis.requestAnimationFrame(cb)
-            : setTimeout(cb, 16);
-    const caf = (id) =>
-        globalThis.cancelAnimationFrame ? globalThis.cancelAnimationFrame(id) : clearTimeout(id);
-    function run() {
-        frame = 0;
-        if (!args) return undefined;
-        const next = args;
-        args = null;
-        return fn(...next);
-    }
-    function wrapped(...next) {
-        args = next;
-        if (!frame) frame = raf(run);
-    }
-    wrapped.flush = () => {
-        if (frame) caf(frame);
-        return run();
-    };
-    wrapped.cancel = () => {
-        if (frame) caf(frame);
-        frame = 0;
-        args = null;
-    };
-    wrapped.pending = () => args !== null;
-    return wrapped;
 }

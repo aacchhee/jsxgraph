@@ -38,7 +38,9 @@ and physical touch devices still need separate checks.
 
 Run `make core scene` to build both scripts and open [a moving intersection](scene.html)
 from the same local server. Include `scene.css` and load `jsxgraph-scene.js` after
-`jsxgraph-gl3d.js`. The scene bundle reuses the installed mesh and contour functions.
+`jsxgraph-gl3d.js`. The scene bundle reads the mesh resolution limit and seam detector
+from `JXG.GL3D.mesh` and sets tick spacing with `JXG.GL3D.contour.niceStep`.
+It creates level curves through View3D's `contour3d` element.
 The renderer and its elements work independently of this script.
 
 ```js
