@@ -408,9 +408,13 @@ export class GLLayer {
 
     /** PNG data URL of a frame rendered now; null unless the mode is webgl2 or webgl1. */
     snapshot() {
+        return this._captureFrame(true);
+    }
+
+    _captureFrame(redraw) {
         if (!this.live || this.gl.isContextLost()) return null;
         try {
-            this.render();
+            if (redraw) this.render();
             const url = this.canvas.toDataURL('image/png');
             this.snapshotURL = url;
             return url;
@@ -690,6 +694,7 @@ export class GLLayer {
         this._setMode(mode);
         if (this.live && !this._printing) this._hideSnapshot();
         this._firstFrame();
+        return this.live && !this._dirty;
     }
 
     // Let overlays read depth before queuing colour work. The board's update
@@ -794,9 +799,12 @@ export class GLLayer {
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
     _outputSnapshot() {
-        if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
+        // An acquisition draws synchronously. Only that frame can be read without
+        // redrawing, since the browser may discard the buffer between tasks.
+        const needsContext = this.mode === 'pending' || this.mode === 'released' || this._waiting,
+            fresh = needsContext && this._acquire();
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
-        return this.snapshot();
+        return this._captureFrame(!fresh);
     }
 
     // Board export (dumpToDataURI, dumpToCanvas and screenshot) places the GL frame under the SVG.
