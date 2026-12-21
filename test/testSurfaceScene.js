@@ -81,6 +81,75 @@ describe("SurfaceScene", function () {
         expect(scene.answer().points.P[2]).toBeCloseTo(-0.25, 6);
     });
 
+    it("keeps the last valid surface and its dependents when a parameter reverses a range", function () {
+        const config = spec();
+        config.params[0] = { name: "a", min: -1, max: 1, step: 0.1, value: 0.5 };
+        config.params.push({ name: "b", min: 0, max: 1 });
+        config.objects[0].at.uv = [0.25, -0.25];
+        config.objects[1].x = [0, "a"];
+        config.objects[1].z = "a*x";
+        config.objects.push(
+            { id: "C", type: "curve", on: "graph", u: "t", v: 0, t: [0, 0.25] },
+            { id: "N", type: "normal", of: "graph", at: "P" },
+            { id: "B", type: "point", at: [0, "b", 0] }
+        );
+        scene = mount(root, config);
+        const graph = scene.object("graph"),
+            slider = root.querySelector('[name="param-a"]'),
+            error = root.querySelector(".sx-error");
+        function check(a) {
+            const mesh = graph.mesh();
+            expect(scene.shareState().par.a).toBe(a);
+            expect(graph.paramRange()[0][1]).toBe(a);
+            expect(graph.F(a, 0)[2]).toBeCloseTo(a * a, 7);
+            expect(mesh.positions[3 * mesh.nu + 2]).toBeCloseTo(a * a, 6);
+            expect(scene.answer().points.P[2]).toBeCloseTo(a / 4, 6);
+            expect(scene.object("C").samples().filter(Boolean).at(-1).p[2]).toBeCloseTo(a / 4, 6);
+            expect(scene.inspect().objects.N.normal[0]).toBeCloseTo(-a / Math.hypot(a, 1), 6);
+        }
+        check(0.5);
+        const initial = graph.mesh();
+        input(slider, -0.5);
+        expect(scene.inspect().params.a).toBe(-0.5);
+        expect(slider.getAttribute("aria-invalid")).toBe("true");
+        expect(error.textContent).toContain("objects[1].x");
+        expect(graph.mesh() === initial).toBe(true);
+        check(0.5);
+        scene.params().set("b", 0.4);
+        expect(scene.answer().points.B[1]).toBeCloseTo(0.4, 6);
+        expect(scene.shareState().par.b).toBe(0.4);
+        scene.setResolution(20);
+        expect(graph.mesh().nu).toBe(20);
+        expect(error.textContent).toContain("objects[1].x");
+        check(0.5);
+        scene.params().set("a", 0.6);
+        expect(error.textContent).toBe("");
+        expect(slider.hasAttribute("aria-invalid")).toBe(false);
+        check(0.6);
+        const result = scene.applyShareState({ k: "scene", v: 1, par: { a: -0.5 } });
+        expect(result.rejected).toEqual(["par.a"]);
+        expect(result.applied).not.toContain("par.a");
+        check(0.6);
+    });
+
+    it("validates the whole parameter edit before updating an earlier graph", function () {
+        const config = spec();
+        config.params.push({ name: "b", min: -1, max: 1, step: 0.25, value: 0.5 });
+        config.objects.push({ id: "Q", type: "point", at: ["sqrt(b)", 0, "a"] });
+        scene = mount(root, config);
+        const graph = scene.object("graph"),
+            mesh = graph.mesh();
+        scene.params().setValues({ a: 0.75, b: -0.25 });
+        expect(graph.mesh() === mesh).toBe(true);
+        expect(graph.F(0, 0)[2]).toBe(0);
+        expect(scene.answer().points.P[2]).toBeCloseTo(0, 6);
+        expect(scene.shareState().par).toEqual({ a: 0, b: 0.5 });
+        scene.params().set("b", 0.25);
+        expect(scene.shareState().par).toEqual({ a: 0.75, b: 0.25 });
+        expect(scene.answer().points.P[2]).toBeCloseTo(0.75, 6);
+        expect(scene.answer().points.Q).toEqual([0.5, 0, 0.75]);
+    });
+
     it("keeps keyboard input and answer listeners local to each scene", function () {
         const config = spec(),
             other = win.document.getElementById("other"),

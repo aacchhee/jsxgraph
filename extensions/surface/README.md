@@ -70,6 +70,11 @@ searches for matching parameters on the current surface. It skips a glider if th
 point differs by more than 10⁻⁶ in any coordinate. At a self-intersection, XYZ alone cannot
 distinguish coincident sheets. `restore` returns true if it restored at least one glider.
 
+If a parameter edit makes a range or another object invalid, the controls and
+`inspect().params` show the attempted values. The alert identifies the error.
+The scene keeps the last valid geometry, point answers and shared values for that
+edit until the affected objects pass validation together.
+
 The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
 intersection curves, tangent vectors and moving frames. The optional builder uses no

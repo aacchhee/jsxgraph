@@ -217,10 +217,10 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 if (isSurface(o)) surfaces++;
             });
         }
-        const scope = s.scope;
-        const compile = (id) => {
+        let scope = s.scope;
+        const compile = (id, values = scope) => {
             const info = infos.get(id);
-            return normalizeObject(info.raw, info.index, { parse, scope, ids: specs, surfaceIndex: info.surfaceIndex });
+            return normalizeObject(info.raw, info.index, { parse, scope: values, ids: specs, surfaceIndex: info.surfaceIndex });
         };
         const box = s.box === 'auto' ? autoBox(s, (id) => compile(id).object) : s.box.map((r) => r.slice());
         const ticks = box.map((r) => niceTicks(r));
@@ -424,8 +424,8 @@ export function mount(root, spec = {}, JXG = namespace()) {
         setMode(layer?.mode ?? 'none');
         board.unsuspendUpdate();
 
-        // A parameter changed: objects that depend on it are compiled again, in phase order, and
-        // updated in place. A failure keeps the previous element and shows a non-fatal error.
+        // Controls keep attempted values so playback can advance through an invalid interval.
+        // The geometry and shared state use only the most recently accepted values.
         const paramErrors = new Map();
         const lowered = new Map();
         let lowTimer = null;
@@ -475,37 +475,68 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (destroyed || !lowTimer) return;
             batch(() => restoreLowered({ surfaces: true }));
         }
+        function showParamError(changed, rejected) {
+            const failure = paramErrors.values().next().value?.error;
+            if (!failure && !errorEl.textContent) return;
+            const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
+            if (errorEl.textContent !== message) errorEl.textContent = message;
+            for (const name of changed) {
+                const input = controls?.element.querySelector('[name="param-' + name + '"]');
+                if (!input) continue;
+                if (rejected) {
+                    input.setAttribute('aria-invalid', 'true');
+                    input.title = tr('The scene still uses the previous value') + ' ' + fmt(scope[name]);
+                } else {
+                    input.removeAttribute('aria-invalid');
+                    input.removeAttribute('title');
+                }
+            }
+        }
         function onParams(names, source) {
             if (destroyed) return;
             // Preserve a drag that has already moved when playback advances before pointerup.
             const pendingDrag = pressed && JSON.stringify(answer()) !== last;
+
+            const changed = new Set(names);
+            // Retry a rejected multi-parameter edit together when one of its inputs
+            // changes. Independent edits still use the last accepted values.
+            for (const [id, edit] of paramErrors) {
+                if (!edit.names.some((n) => changed.has(n)) && !deps.get(id).some((n) => changed.has(n))) continue;
+                for (const n of edit.names) changed.add(n);
+                paramErrors.delete(id);
+            }
+            // Expressions capture their scope by reference. Compile against a fresh
+            // snapshot before changing any live function, mesh or dependent element.
+            const candidate = { ...scope },
+                staged = new Map();
+            for (const name of changed) candidate[name] = params.get(name);
+            for (const id of order) {
+                if (!deps.get(id).some((n) => changed.has(n))) continue;
+                const r = compile(id, candidate);
+                if (!r.ok) {
+                    paramErrors.set(id, { names: [...changed], error: r.errors[0] });
+                    showParamError(changed, true);
+                    return;
+                }
+                staged.set(id, r.object);
+            }
+            showParamError(changed, false);
             // One board update for every object that follows the parameters (batch, SEC-2).
             batch(() => {
-                Object.assign(scope, params.values());
-                const changed = new Set(names);
+                scope = candidate;
                 // setData samples immediately, so cap the mesh before the very first update.
                 if (source === 'play' || source === 'input') lowResolution(changed);
-                for (const id of order) {
-                    if (!deps.get(id).some((n) => changed.has(n))) continue;
-                    const r = compile(id);
-                    if (!r.ok) {
-                        paramErrors.set(id, r.errors[0]);
-                        continue;
-                    }
-                    paramErrors.delete(id);
+                for (const [id, object] of staged) {
                     const previous = specs.get(id),
                         def = objectType(previous.type),
                         el = elements.get(id);
-                    specs.set(id, r.object);
+                    specs.set(id, object);
                     // Also for a type that built no element (a readout-only object).
                     if (def.update) {
-                        const next = def.update(el ?? null, r.object, ctx, previous);
+                        const next = def.update(el ?? null, object, ctx, previous);
                         if (next && next !== el) elements.set(id, next);
                     }
                 }
-                const failure = paramErrors.values().next().value;
-                const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
-                if (errorEl.textContent !== message) errorEl.textContent = message;
                 refresh();
             });
             // Moving the surface or a fixed point is not a learner's answer.
@@ -903,7 +934,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 v: 1,
                 k: 'scene',
                 cam: { azimuth: c.azimuth, elevation: c.elevation, bank: c.bank, zoom: c.zoom, projection: c.projection },
-                par: params ? params.values() : {},
+                par: { ...scope },
                 pts,
                 vis,
                 ctl
@@ -974,12 +1005,15 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 else {
                     const values = {};
                     for (const [name, x] of Object.entries(state.par)) {
-                        if (params && params.names.includes(name) && finite(x)) {
-                            values[name] = x;
-                            ok('par.' + name);
-                        } else bad('par.' + name);
+                        if (params && params.names.includes(name) && finite(x)) values[name] = x;
+                        else bad('par.' + name);
                     }
                     params?.setValues(values, { source: 'share' });
+                    // A finite value may still have failed a dependent range check.
+                    for (const name of Object.keys(values)) {
+                        if (scope[name] === params.get(name)) ok('par.' + name);
+                        else bad('par.' + name);
+                    }
                 }
             }
             if (state.pts !== undefined) {
