@@ -83,13 +83,14 @@ describe("SurfaceScene", function () {
                 pointerId: id, pointerType: "mouse", isPrimary: id === 1, button: 0, buttons: type === "up" ? 0 : 1,
                 screenX: x, screenY: 130, clientX: x, clientY: 130, bubbles: true, cancelable: true
             }));
+        let keyed, rotated;
         pointer("down", 100);
         pointer("move", 120);
         expect(layer.motion).toBe(true);
         el.dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        const keyed = scene.camera().azimuth;
+        keyed = scene.camera().azimuth;
         pointer("move", 140);
-        const rotated = scene.camera().azimuth;
+        rotated = scene.camera().azimuth;
         expect(rotated).not.toBeCloseTo(keyed, 6);
         pointer("up", 150, 2);
         await Promise.resolve();
@@ -105,9 +106,9 @@ describe("SurfaceScene", function () {
         const config = spec();
         config.params.push({ name: "b", min: 0, max: 1, step: 0.1, value: 0 });
         scene = mount(root, { ...config, resolution: 80 });
-        const layer = scene.view.glLayer(),
+        let updates = 0,
+            layer = scene.view.glLayer(),
             mesh = scene.object("graph").mesh();
-        let updates = 0;
         scene.board.on("update", () => updates++);
         scene.params().set("b", 0.5, { source: "play" });
         expect(scene.shareState().par.b).toBe(0.5);
@@ -165,9 +166,11 @@ describe("SurfaceScene", function () {
             { id: "B", type: "point", at: [0, "b", 0] }
         );
         scene = mount(root, config);
-        const graph = scene.object("graph"),
+        let graph = scene.object("graph"),
             slider = root.querySelector('[name="param-a"]'),
-            error = root.querySelector(".sx-error");
+            error = root.querySelector(".sx-error"),
+            initial = graph.mesh(),
+            result;
         function check(a) {
             const mesh = graph.mesh();
             expect(scene.shareState().par.a).toBe(a);
@@ -179,7 +182,6 @@ describe("SurfaceScene", function () {
             expect(scene.inspect().objects.N.normal[0]).toBeCloseTo(-a / Math.hypot(a, 1), 6);
         }
         check(0.5);
-        const initial = graph.mesh();
         input(slider, -0.5);
         expect(scene.inspect().params.a).toBe(-0.5);
         expect(slider.getAttribute("aria-invalid")).toBe("true");
@@ -197,7 +199,7 @@ describe("SurfaceScene", function () {
         expect(error.textContent).toBe("");
         expect(slider.hasAttribute("aria-invalid")).toBe(false);
         check(0.6);
-        const result = scene.applyShareState({ k: "scene", v: 1, par: { a: -0.5 } });
+        result = scene.applyShareState({ k: "scene", v: 1, par: { a: -0.5 } });
         expect(result.rejected).toEqual(["par.a"]);
         expect(result.applied).not.toContain("par.a");
         check(0.6);
@@ -208,7 +210,7 @@ describe("SurfaceScene", function () {
         config.params.push({ name: "b", min: -1, max: 1, step: 0.25, value: 0.5 });
         config.objects.push({ id: "Q", type: "point", at: ["sqrt(b)", 0, "a"] });
         scene = mount(root, config);
-        const graph = scene.object("graph"),
+        let graph = scene.object("graph"),
             mesh = graph.mesh();
         scene.params().setValues({ a: 0.75, b: -0.25 });
         expect(graph.mesh() === mesh).toBe(true);
@@ -222,9 +224,10 @@ describe("SurfaceScene", function () {
     });
 
     it("restores a paused animation between slider steps without resnapping the scene", function () {
-        const config = spec();
-        config.params[0] = { name: "a", min: 0, max: 1, step: 0.1, value: 0.2, animate: true };
-        scene = mount(root, config);
+        scene = mount(root, {
+            ...spec(),
+            params: [{ name: "a", min: 0, max: 1, step: 0.1, value: 0.2, animate: true }]
+        });
         scene.play();
         scene.params().setValues({ a: 0.243 }, { snap: false, source: "play" });
         scene.pause();
@@ -239,7 +242,9 @@ describe("SurfaceScene", function () {
         expect(root.querySelector(".sx-param output").textContent).toBe("0.243");
         expect(scene.inspect().playing).toBe(false);
         expect(scene.params().set("a", 0.243)).toBe(0.2);
-        const restore = (a) => scene.applyShareState({ k: "scene", v: 1, par: { a } });
+        function restore(a) {
+            return scene.applyShareState({ k: "scene", v: 1, par: { a } });
+        }
         expect(restore(NaN).rejected).toEqual(["par.a"]);
         restore(2);
         expect(scene.params().get("a")).toBe(1);
@@ -311,7 +316,7 @@ describe("SurfaceScene", function () {
         expect(scene.board).toBeNull();
         expect(Object.keys(jxg.boards)).toEqual([]);
         expect(root.querySelector('[role="alert"]').textContent).toContain("objects[0].at.on");
-        const previous = scene;
+        let previous = scene;
         scene = mount(root, spec());
         previous.destroy();
         expect(root.contains(scene.board.containerObj)).toBe(true);
@@ -370,7 +375,7 @@ describe("SurfaceScene", function () {
             const second = win.JXG,
                 gl = jxg.GL3D.install(second),
                 angles = gl.fromViewAngles;
-            let calls = 0;
+            let calls = 0, before;
             gl.fromViewAngles = (arg) => {
                 calls++;
                 return angles(arg);
@@ -379,7 +384,7 @@ describe("SurfaceScene", function () {
             scene = saved(root, spec());
             expect(jxg.boards[scene.board.id] === scene.board).toBe(true);
             expect(Object.keys(second.boards)).toEqual([]);
-            const before = scene.camera().azimuth;
+            before = scene.camera().azimuth;
             scene.board.containerObj.dispatchEvent(
                 new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
             );
@@ -589,7 +594,7 @@ describe("SurfaceScene", function () {
             cut("CA", "C", "A")
         ];
         scene = mount(root, config);
-        const { AB, BA, AC, CA } = scene.inspect().objects;
+        let { AB, BA, AC, CA } = scene.inspect().objects;
         for (const line of [AC, CA]) {
             expect(line.pieces).toBe(0);
             expect(line.vertices).toBe(0);
