@@ -5,11 +5,26 @@ suggested title and description in the link. Review the draft and submit it
 from your GitHub account. The [core patch index](BOUNDARY-AUDIT-2026-12-21.md#core-patch-index)
 has the branch names, plain comparisons, test files and failures on stock.
 
-All 14 branches are independent. The first 13 fix bugs. The final change adds
+All 16 branches are independent. Fifteen fix bugs. The finite plane change adds
 an opt-in performance setting for finite planes. None includes GL3D or requires
-an extension. The two `integration/` branches exist only for combined testing.
+an extension. Use the `fix/` branches for individual PRs.
 
-## Individual results
+## Two board fixes from testing Quarto on narrow screens
+
+Both use `test/testBoardResize.js` in the existing Karma suite. Each branch
+changes that file and `src/base/board.js`. Neither depends on Quarto. Four
+cases on the resize branch and three on the Home branch failed on stock.
+The other six cases protect behavior that already worked. Each branch passed
+`npm run eslint` and `npm run test` under Chromium 154.
+
+| Suggested title and GitHub comparison | Head | Karma passed |
+|---|---|---:|
+| [Handle the first board resize and ignore repeated measurements](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-first-resize?expand=1&title=Handle%20the%20first%20board%20resize%20and%20ignore%20repeated%20measurements&body=A%20board%20created%20at%20600%20%C3%97%20200%20and%20narrowed%20to%20273%20%C3%97%20200%20before%20the%20first%20observer%20notification%20could%20show%20x%20only%20up%20to%206.19%20instead%20of%2014.%20Later%20notifications%20compared%20both%20dimensions%20to%20the%20previous%20width.%20This%20could%20undo%20a%20pan%20on%20a%20repeated%20measurement%20or%20miss%20a%20height%20change%20to%20a%20square.%0A%0ACompare%20the%20first%20measurement%20with%20the%20initial%20client%20dimensions%2C%20then%20compare%20width%20and%20height%20separately.%20Reuse%20the%20initialization%20defaults%20for%20missing%20units%20and%20origins%20when%20resizing.%0A%0AFour%20of%20eight%20new%20Jasmine%20cases%20failed%20on%20upstream%2056dad6f8.%20The%20remaining%20cases%20cover%20fractional%20sizes%20and%20explicit%20units.%20All%20386%20tests%20passed%20in%20headless%20Chromium%20with%20npm%20run%20test.%20npm%20run%20eslint%20passed.) | `8172bf0e` | 386 |
+| [Restore the full bounding box when pressing Home on a resized board](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-home-viewport?expand=1&title=Restore%20the%20full%20bounding%20box%20when%20pressing%20Home%20on%20a%20resized%20board&body=When%20a%20600%20%C3%97%20150%20board%20narrows%20to%20273%20%C3%97%20150%2C%20the%20full%20horizontal%20interval%20from%200%20to%2014%20still%20fits.%20After%20zooming%2C%20Home%20can%20crop%20it%20to%201.54%20through%2012.46.%0A%0AFor%20a%20standard%20keepAspectRatio%20board%2C%20fit%20both%20intervals%20on%20reset%20using%20the%20smaller%20absolute%20scale.%20Respect%20reversed%20axes%20and%20preserve%20the%20existing%20behavior%20for%20explicit%20units%20and%20custom%20initial%20zoom%20factors.%0A%0AThree%20of%20five%20new%20Jasmine%20cases%20failed%20on%20upstream%2056dad6f8.%20The%20others%20check%20custom%20scales.%20All%20383%20tests%20passed%20in%20headless%20Chromium%20with%20npm%20run%20test.%20npm%20run%20eslint%20passed.) | `82815c3c` | 383 |
+
+[All 16 changes together](https://github.com/aacchhee/jsxgraph/tree/1f064d1666999312d5e6ea1453adbded7b860e99) passed all 441 native tests. Git's merge simulation passed for all 120 pairs.
+
+## Original 14 changes
 
 I checked the fork revisions and ran upstream's `npm run test` and `npm run eslint`
 on each checkout separately with Node 24 and headless Chromium 154. All 14 lint
@@ -33,7 +48,7 @@ including the 378 existing cases discovered by Karma.
 | [Release the event recursion guard when a handler throws](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/event-handler-recovery?expand=1&title=Release%20the%20event%20recursion%20guard%20when%20a%20handler%20throws&body=An%20exception%20in%20an%20event%20handler%20could%20leave%20that%20event%20disabled%20for%20subsequent%20calls.%20Restore%20the%20guard%20when%20the%20callback%20exits%2C%20including%20on%20error.%20The%20regression%20checks%20recursion%20protection%2C%20exception%20propagation%20and%20the%20next%20delivery.%0A%0AAdded%20coverage%20in%20%60test%2FtestEventRecovery.js%60.%20The%20new%20test%20failed%20on%20upstream%20%6056dad6f8%60.%20On%20this%20branch%2C%20all%20379%20Karma%20tests%20passed%20with%20%60npm%20run%20test%60%20in%20headless%20Chromium.%20%60npm%20run%20eslint%60%20also%20passed.) | `3f057bd5` | 379 |
 | [Allow finite Plane3D objects to omit rendering at construction](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-walls?expand=1&title=Allow%20finite%20Plane3D%20objects%20to%20omit%20rendering%20at%20construction&body=A%20hidden%20View3D%20wall%20can%20still%20allocate%20an%20outline%2C%20mesh%20and%20faces.%20Add%20the%20opt-in%20plane%20type%20%60%27none%27%60%20to%20skip%20those%20allocations%20while%20retaining%20the%20geometry%20used%20for%20clipping.%20The%20tests%20also%20check%20default%20face%20and%20wireframe%20rendering%20and%20intersection%20with%20an%20infinite%20plane.%0A%0AAdded%20coverage%20in%20%60test%2Ftest3DPlaneRendering.js%60.%201%20of%203%20new%20tests%20failed%20on%20upstream%20%6056dad6f8%60.%20On%20this%20branch%2C%20all%20381%20Karma%20tests%20passed%20with%20%60npm%20run%20test%60%20in%20headless%20Chromium.%20%60npm%20run%20eslint%60%20also%20passed.) | `449bb4bb` | 381 |
 
-## Combined checks
+## Combined checks for the original 14 changes
 
 Upstream was at [`56dad6f8`](https://github.com/jsxgraph/jsxgraph/commit/56dad6f892a8e22cbb22f71b03d8070df235be2a).
 Each branch was one or two commits ahead, with zero commits behind.

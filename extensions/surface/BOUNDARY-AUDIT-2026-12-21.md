@@ -1,6 +1,6 @@
 # JSXGraph upstream boundary review · 21 December 2026
 
-The [core patch index](#core-patch-index) has 14 independent changes based on
+The [core patch index](#core-patch-index) has 16 independent changes based on
 [upstream main at 56dad6f8](https://github.com/jsxgraph/jsxgraph/commit/56dad6f892a8e22cbb22f71b03d8070df235be2a).
 The comparison links open GitHub with the upstream base and fork branch selected.
 The [PR drafts and results](CORE-PRS.md) include each branch’s native Karma
@@ -81,13 +81,13 @@ The [individual test results](CORE-PRS.md) include suggested titles and
 descriptions. For each PR, select **one** `fix/*` head and target
 `jsxgraph/jsxgraph:main`. The `Plane3D`
 change on `fix/view3d-walls` is an opt-in performance improvement.
-Default wall shading stays enabled. The remaining 13 changes
+Default wall shading stays enabled. The remaining 15 changes
 fix incorrect behavior. None depends on either extension.
 
 Each branch starts at `56dad6f8`. Each carries a native Jasmine
 regression under `test/`, discovered by the existing Karma glob and `npm run test`.
 The last column counts failing cases on stock out of the new cases on that
-branch. Each count links to the complete change from upstream. All 91 pairs of
+branch. Each count links to the complete change from upstream. All 120 pairs of
 branch tips merged cleanly in Git's merge simulation at these revisions. The
 integration branches are test combinations only.
 
@@ -107,6 +107,8 @@ integration branches are test combinations only.
 | Minor | [fix/curve3d-endpoint](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/curve3d-endpoint?expand=1) · `482e4337` | Sample ascending ranges by index and include the exact endpoint. Cover singleton, constant, descending and nonfinite cases. `testCurve3D.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...482e43379b4361b3435b4dd30e570532719f3c6e) |
 | Major | [fix/board-update-recovery](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-update-recovery?expand=1) · `b82e1808` | Restore update flags, redraw state, detached SVG and focus after an exception. `testBoard.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b82e1808a9e4a7da1fab1be8bcbb8bd88d1f26bd) |
 | Minor | [fix/event-handler-recovery](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/event-handler-recovery?expand=1) · `3f057bd5` | Clear the recursion guard if an event callback throws. `testEventRecovery.js` | [1/1](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...3f057bd5effb28945a9959382865fbd4c1da6eef) |
+| Major | [fix/board-first-resize](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-first-resize?expand=1) · `8172bf0e` | Fit a first resize, preserve a pan on repeated measurements and handle missing unit defaults. `testBoardResize.js` | [4/8](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...8172bf0eaaef90a269579b35f1e53db1879fcf5d) |
+| Major | [fix/board-home-viewport](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-home-viewport?expand=1) · `82815c3c` | Fit both axes on Home and preserve reversed axes and custom scales. `testBoardResize.js` | [3/5](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...82815c3cb0d568d9100b1ec2409e3203175f9c29) |
 
 ### Original verification
 
