@@ -59,6 +59,45 @@ const screenOf = (p, xyz) =>
 const noErrors = (p) => assert.deepEqual(p.errors, [], 'page errors');
 const close = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} vs ${b}`);
 
+test('the interpreted formula typesets the plotted expression and keeps source editable', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { viewport: { width: 360, height: 780 } });
+    const input = p.locator('input[name=formula]');
+    const label = p.locator('.sx-interpreted');
+    const math = label.locator('math');
+    assert.equal(await input.inputValue(), '7xy/e^(x^2+y^2)');
+    assert.equal(await math.count(), 1);
+    assert.equal(await math.locator('mfrac').count(), 1);
+    assert.equal(await math.locator('msup').count(), 3);
+    assert.equal(await math.locator('mfrac > :first-child').textContent(), '7·x·y');
+    assert.ok(await label.evaluate((node) => node.scrollHeight <= node.clientHeight), 'unclipped fraction');
+    const plot = async (source) => {
+        await input.fill(source);
+        await input.press('Enter');
+    };
+    await plot('sqrt(x^2+y^2)+sin(pi*x)');
+    assert.equal(await math.locator('msqrt msup').count(), 2);
+    assert.match(await math.textContent(), /sin\(π·x\)/);
+    await plot('(-x)^2-x^2^3');
+    assert.equal(await math.textContent(), '(−x)2−x23');
+    assert.equal(await math.locator('msup > msup').count(), 1);
+    const previous = await label.innerHTML();
+    await plot('<img src=invalid>');
+    assert.equal(await label.innerHTML(), previous);
+    assert.ok(await p.locator('.sx-error').innerText());
+    await plot('x+y+'.repeat(30) + '1');
+    assert.equal(await math.locator('mi').count(), 60);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    noErrors(p);
+});
+
+test('the interpreted formula retains operator text without MathML support', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: () => Object.defineProperty(window, 'MathMLElement', { value: undefined }) });
+    assert.equal(await p.locator('.sx-interpreted span:last-child').textContent(), '7·x·y/e^(x^2+y^2)');
+    noErrors(p);
+});
+
 test('mount, remount and destroy: two boards, one live GL context, nothing left after destroy', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);

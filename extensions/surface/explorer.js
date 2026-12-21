@@ -2,6 +2,7 @@ import { RAMP } from './gl3d/colors.js';
 import { createSurfacePanel } from './panel3d.js';
 import { createContourMap, createProfile } from './map.js';
 import { parse, freeParameters } from './math.js';
+import { formulaLabel } from './formula-label.js';
 import { normalizeParams, createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
 import { criticalPoints, constrainedExtrema } from './analysis.js';
@@ -427,7 +428,7 @@ export function mount(root, options = {}) {
         ensureParams(fp.defs);
         if (input) {
             input.value = source;
-            $('.sx-interpreted span:last-child').textContent = result.parsedText;
+            $('.sx-interpreted span:last-child').replaceChildren(formulaLabel(result.parsedTree, result.parsedText));
         } else {
             const label = opts.formulaLabel || source;
             $('.sx-fixed').replaceChildren(typeof label === 'function' ? label() : label);
