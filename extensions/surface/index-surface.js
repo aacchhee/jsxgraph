@@ -14,7 +14,7 @@ if (!JXG) throw Error('Load jsxgraphcore.js before jsxgraph-surface.js');
 install(JXG);
 const api = {
     SurfaceExplorer: { mount },
-    SurfaceScene: { mount: mountScene },
+    SurfaceScene: { mount: (root, spec) => mountScene(root, spec, JXG) },
     mountSurfaceLesson,
     SurfaceMath: { parse, unit, dot, at, sample, section },
     LinkedBoards: { board },

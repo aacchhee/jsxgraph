@@ -58,7 +58,7 @@
 //                                 Surfaces are lowered through setResolution instead.
 //   inspect?(el, o, ctx) → object extra fields of inspect().objects[id] (besides type, visible)
 //   answer?(el, o) → [x, y, z]    the object is part of answer().points (points)
-//   restore?(el, o, p) → boolean  restore(answer) for this object
+//   restore?(el, o, p, uv) → boolean  restore this object's XYZ and optional glider parameters
 //   dispose?(el, o, ctx)          scene destroy, before the board is freed
 //
 //   Geometry hooks (FEATURES §2, §5), read by other types (intersection, normal, frame):

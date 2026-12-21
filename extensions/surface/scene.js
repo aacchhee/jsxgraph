@@ -13,7 +13,7 @@
 // applyShareState / onShareChange / shareSlot, used by share.js attachShare. The box gets nice
 // ranges and ticks (gl3d/ticks.js, fix a); drags lower the GL render and pick scales (fix g).
 import { parse } from './math.js';
-import { normalizeSpec, normalizeObject } from './scene-spec.js';
+import { MAX_RESOLUTION, normalizeSpec, normalizeObject } from './scene-spec.js';
 import { objectType } from './scene-objects/index.js';
 import { BOUNDS_N } from './scene-objects/common.js';
 import { translator, BOX_ASPECT } from './scene-shared.js';
@@ -24,6 +24,8 @@ import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
 import { namespace } from './gl3d/namespace.js';
 
+// Source modules, compiled scripts and separate JSXGraph cores can share a host.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
 const RESOLUTIONS = ['auto', 16, 32, 64, 96, 128, 192, 250];
 const ZOOM_MIN = 0.5,
     ZOOM_MAX = 2;
@@ -96,20 +98,53 @@ function autoBox(s, compile) {
 }
 
 
+// Check the external geometry modules before exposing the bundle API and again at mount,
+// including direct source imports. The scene budget assumes exactly this renderer limit.
+export function requireGL3D(JXG) {
+    const G = JXG?.GL3D;
+    if (!G) throw Error('Load jsxgraphcore.js and jsxgraph-gl3d.js before jsxgraph-scene.js');
+    if (G.mesh?.MAX_STEPS !== MAX_RESOLUTION)
+        throw Error('SurfaceScene requires GL3D.mesh.MAX_STEPS = ' + MAX_RESOLUTION);
+    for (const [path, source, names] of [
+        ['GL3D', G, ['createSurfaceView', 'createBoxAxes', 'toViewAngles', 'fromViewAngles']],
+        ['GL3D.mesh', G.mesh, ['detectWrap', 'fromGrid']],
+        ['GL3D.contour', G.contour, ['contourLines', 'contourLinesForLevels', 'toNaNSeparated']]
+    ]) {
+        for (const name of names) {
+            if (typeof source?.[name] !== 'function') throw Error('SurfaceScene requires ' + path + '.' + name);
+        }
+    }
+    return G;
+}
+
 /**
  * Mounts a scene in `root` (it becomes `.sx.sx-scene`). Never throws for a bad spec: the errors
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
-export function mount(root, spec = {}) {
-    // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
-    const JXG = namespace(),
-        G = JXG.GL3D;
-    root.explorer?.destroy?.();
-    root.classList.add('sx', 'sx-scene');
+export function mount(root, spec = {}, JXG = namespace()) {
+    const G = requireGL3D(JXG);
+    // The downstream explorer and scene API also expose the active handle on the host.
+    (root[OWNER] ?? root.explorer)?.destroy?.();
+    const classes = ['sx', 'sx-scene'].filter((name) => !root.classList.contains(name));
+    root.classList.add(...classes);
     const viewEl = element('div', 'sx-view'),
         controlsEl = element('div', 'sx-controls'),
         errorEl = element('div', 'sx-error', { role: 'alert' });
-    root.replaceChildren(viewEl, controlsEl, errorEl);
+    root.append(viewEl, controlsEl, errorEl);
+
+    function claimHost(api) {
+        root.explorer = api;
+        Object.defineProperty(root, OWNER, { value: api, configurable: true });
+        return api;
+    }
+
+    function releaseHost(api) {
+        if (root[OWNER] !== api) return;
+        delete root[OWNER];
+        if (root.explorer === api) delete root.explorer;
+        root.classList.remove(...classes);
+        for (const node of [viewEl, controlsEl, errorEl]) if (node.parentNode === root) node.remove();
+    }
 
     const result = normalizeSpec(spec, { parse });
     // A spec that fails elsewhere still translates its errors, but only with labels that are an
@@ -119,7 +154,7 @@ export function mount(root, spec = {}) {
     if (!result.ok) return failed(result.errors);
     // A throw while building (a limit the spec check cannot see, a bug in a type) frees what was
     // built and shows the error like a bad spec; the board, its observers and the GL layer would
-    // otherwise leak, and root.explorer would never be set (SCENE-1).
+    // otherwise leak, and the handle would never be registered (SCENE-1).
     const built = { teardown: null };
     try {
         return build();
@@ -132,7 +167,6 @@ export function mount(root, spec = {}) {
         globalThis.console?.error?.(error);
         viewEl.replaceChildren();
         controlsEl.replaceChildren();
-        root.replaceChildren(viewEl, controlsEl, errorEl);
         return failed([{ path: '', message: String(error?.message ?? error) }]);
     }
 
@@ -164,13 +198,10 @@ export function mount(root, spec = {}) {
             shareSlot: () => controlsEl,
             inspect: () => ({ mode: 'none', errors: errors.slice(), objects: {} }),
             destroy() {
-                if (root.explorer !== api) return;
-                root.replaceChildren();
-                delete root.explorer;
+                releaseHost(api);
             }
         };
-        root.explorer = api;
-        return api;
+        return claimHost(api);
     }
 
     function build() {
@@ -189,10 +220,10 @@ export function mount(root, spec = {}) {
                 if (isSurface(o)) surfaces++;
             });
         }
-        const scope = s.scope;
-        const compile = (id) => {
+        let scope = s.scope;
+        const compile = (id, values = scope) => {
             const info = infos.get(id);
-            return normalizeObject(info.raw, info.index, { parse, scope, ids: specs, surfaceIndex: info.surfaceIndex });
+            return normalizeObject(info.raw, info.index, { parse, scope: values, ids: specs, surfaceIndex: info.surfaceIndex });
         };
         const box = s.box === 'auto' ? autoBox(s, (id) => compile(id).object) : s.box.map((r) => r.slice());
         const ticks = box.map((r) => niceTicks(r));
@@ -213,7 +244,7 @@ export function mount(root, spec = {}) {
             // resolution; until then the share state leaves the spec's resolutions alone (SCENE-3).
             resolutionSet = false,
             // The resolution and projection controls, when the spec asks for them.
-            resolutionInput = null,
+            syncResolution = null,
             opacityInput = null,
             // Moves the z-clip slider to the current clip (shared links).
             syncZClip = null,
@@ -224,7 +255,7 @@ export function mount(root, spec = {}) {
             // have a fixed size in px (on a phone the box would otherwise push them out of the view).
             const sc = zoom * Math.min(w / (3.31 * kx), (h - LABEL_PAD) / (3.05 * ky)) || 1;
             return [-w / 2 / sc, h / 2 / sc, w / 2 / sc, -h / 2 / sc];
-        });
+        }, {}, JXG);
         const board = handle.b;
         built.teardown = () => handle.destroy();
         const view = G.createSurfaceView(board, {
@@ -233,6 +264,15 @@ export function mount(root, spec = {}) {
             projection: s.camera.projection,
             navigation: 'view3d',
             trackball: s.camera.trackball,
+            // The scene and its saved cameras use signed elevation in either orbit mode.
+            attributes: {
+                el: {
+                    slider: { visible: false, min: -Math.PI / 2, max: Math.PI / 2 },
+                    pointer: { enabled: true, key: 'none' },
+                    keyboard: { enabled: false },
+                    continuous: false
+                }
+            },
             camera: { azimuth: s.camera.azimuth, elevation: s.camera.elevation }
         });
         quietDefaultAxes(view);
@@ -297,7 +337,7 @@ export function mount(root, spec = {}) {
         // ------------------------------------------------------------------ updates
         let frame = 0,
             // A pointer is down on the view (a rotation or a glider drag in progress).
-            pressed = false;
+            activePointer = null;
         // A full update (not a navigation frame). View3D's az/el pointer handlers (trackball off)
         // act only while board._change3DView is set, which its pointerdown sets and its pointerup
         // clears: a drag in progress keeps the flag, or it would stop rotating after the first
@@ -306,7 +346,7 @@ export function mount(root, spec = {}) {
             const navigating = board._change3DView;
             board._change3DView = false;
             update();
-            if (pressed && navigating) board._change3DView = true;
+            if (activePointer !== null && navigating) board._change3DView = true;
         }
         function refresh() {
             if (destroyed) return;
@@ -371,6 +411,9 @@ export function mount(root, spec = {}) {
                 el = objectType(o.type).build(o, ctx);
             if (el) elements.set(id, el);
         }
+        // A glider's authored UV has already been evaluated at mount. From here
+        // on only its surface can move the glider in response to a parameter.
+        const isGlider = (id) => !!elements.get(id)?.slide;
         // deps(id) = uses(id) ∪ deps(refs) (FEATURES §2).
         const deps = new Map();
         const depsOf = (id, seen = new Set()) => {
@@ -378,7 +421,7 @@ export function mount(root, spec = {}) {
             const o = specs.get(id);
             if (!o || seen.has(id)) return [];
             seen.add(id);
-            const names = new Set(o.uses ?? []);
+            const names = new Set(isGlider(id) ? [] : o.uses);
             for (const r of o.refs ?? []) for (const n of depsOf(r, seen)) names.add(n);
             const out = [...names].sort();
             deps.set(id, out);
@@ -396,8 +439,8 @@ export function mount(root, spec = {}) {
         setMode(layer?.mode ?? 'none');
         board.unsuspendUpdate();
 
-        // A parameter changed: objects that depend on it are compiled again, in phase order, and
-        // updated in place. A failure keeps the previous element and shows a non-fatal error.
+        // Controls keep attempted values so playback can advance through an invalid interval.
+        // The geometry and shared state use only the most recently accepted values.
         const paramErrors = new Map();
         const lowered = new Map();
         let lowTimer = null;
@@ -447,37 +490,82 @@ export function mount(root, spec = {}) {
             if (destroyed || !lowTimer) return;
             batch(() => restoreLowered({ surfaces: true }));
         }
+        function showParamError(changed, rejected) {
+            const failure = paramErrors.values().next().value?.error;
+            if (!failure && !errorEl.textContent) return;
+            const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
+            if (errorEl.textContent !== message) errorEl.textContent = message;
+            for (const name of changed) {
+                const input = controls?.element.querySelector('[name="param-' + name + '"]');
+                if (!input) continue;
+                if (rejected) {
+                    input.setAttribute('aria-invalid', 'true');
+                    input.title = tr('The scene still uses the previous value') + ' ' + fmt(scope[name]);
+                } else {
+                    input.removeAttribute('aria-invalid');
+                    input.removeAttribute('title');
+                }
+            }
+        }
         function onParams(names, source) {
             if (destroyed) return;
+            // Preserve a drag that has already moved when playback advances before pointerup.
+            const pendingDrag = activePointer !== null && JSON.stringify(answer()) !== last;
+
+            const changed = new Set(names);
+            // Retry a rejected multi-parameter edit together when one of its inputs
+            // changes. Independent edits still use the last accepted values.
+            for (const [id, edit] of paramErrors) {
+                if (!edit.names.some((n) => changed.has(n)) && !deps.get(id).some((n) => changed.has(n))) continue;
+                for (const n of edit.names) changed.add(n);
+                paramErrors.delete(id);
+            }
+            // Expressions capture their scope by reference. Compile against a fresh
+            // snapshot before changing any live function, mesh or dependent element.
+            const candidate = { ...scope },
+                staged = new Map();
+            for (const name of changed) candidate[name] = params.get(name);
+            for (const id of order) {
+                if (!deps.get(id).some((n) => changed.has(n))) continue;
+                if (isGlider(id)) {
+                    staged.set(id, specs.get(id));
+                    continue;
+                }
+                const r = compile(id, candidate);
+                if (!r.ok) {
+                    paramErrors.set(id, { names: [...changed], error: r.errors[0] });
+                    showParamError(changed, true);
+                    return;
+                }
+                staged.set(id, r.object);
+            }
+            showParamError(changed, false);
+            // Controls and links can advance even when no object reads these values.
+            if (!staged.size) {
+                scope = candidate;
+                shareChanged();
+                return;
+            }
             // One board update for every object that follows the parameters (batch, SEC-2).
             batch(() => {
-                Object.assign(scope, params.values());
-                const changed = new Set(names);
+                scope = candidate;
                 // setData samples immediately, so cap the mesh before the very first update.
                 if (source === 'play' || source === 'input') lowResolution(changed);
-                for (const id of order) {
-                    if (!deps.get(id).some((n) => changed.has(n))) continue;
-                    const r = compile(id);
-                    if (!r.ok) {
-                        paramErrors.set(id, r.errors[0]);
-                        continue;
-                    }
-                    paramErrors.delete(id);
+                for (const [id, object] of staged) {
                     const previous = specs.get(id),
                         def = objectType(previous.type),
                         el = elements.get(id);
-                    specs.set(id, r.object);
+                    specs.set(id, object);
                     // Also for a type that built no element (a readout-only object).
                     if (def.update) {
-                        const next = def.update(el ?? null, r.object, ctx, previous);
+                        const next = def.update(el ?? null, object, ctx, previous);
                         if (next && next !== el) elements.set(id, next);
                     }
                 }
-                const failure = paramErrors.values().next().value;
-                const message = failure ? (failure.path ? failure.path + ': ' : '') + tr(failure.message) : '';
-                if (errorEl.textContent !== message) errorEl.textContent = message;
                 refresh();
             });
+            // Moving the surface or a fixed point is not a learner's answer.
+            if (pointIds.length && !pendingDrag) last = JSON.stringify(answer());
             shareChanged();
         }
         params?.subscribe(onParams);
@@ -529,6 +617,7 @@ export function mount(root, spec = {}) {
             shareChanged();
         }
         orbitKeys(viewEl, view, {
+            gl3d: G,
             elevationRange: [-Math.PI / 2, Math.PI / 2],
             zoom: (factor) => setCamera({ zoom: zoom * factor }),
             signal
@@ -555,22 +644,31 @@ export function mount(root, spec = {}) {
         }
         viewEl.addEventListener(
             'pointerdown',
-            () => {
-                pressed = true;
+            (e) => {
+                if (activePointer !== null) return;
+                activePointer = e.pointerId;
                 lowGL();
             },
             { signal }
         );
         viewEl.addEventListener(
             'pointermove',
-            () => {
-                if (pressed) lowGL();
+            (e) => {
+                if (activePointer === e.pointerId) lowGL();
             },
             { signal }
         );
-        const release = () => {
-            if (!pressed) return;
-            pressed = false;
+        // Older View3D attaches a document listener to this method without a
+        // pointer filter. Scope it to this view, leaving other boards' events alone.
+        const pointerUp = view.pointerUpHandler;
+        view.pointerUpHandler = function (e) {
+            if (e && activePointer !== null && e.pointerId !== activePointer) return;
+            return pointerUp.call(this, e);
+        };
+        const release = (e) => {
+            if (activePointer !== e.pointerId) return;
+            if (e.type === 'pointercancel' && board._change3DView) view.pointerUpHandler(e);
+            activePointer = null;
             // After JSXGraph's own pointerup handling (the glider's last position).
             queueMicrotask(fullGL);
         };
@@ -598,7 +696,7 @@ export function mount(root, spec = {}) {
                 restoreLowered();
                 each('setResolution', n);
             });
-            if (resolutionInput) resolutionInput.value = String(n);
+            syncResolution?.();
             shareChanged();
         }
         function setZClip(z) {
@@ -626,10 +724,9 @@ export function mount(root, spec = {}) {
             return true;
         }
         function setOpacity(id, a) {
-            if (applyOpacity(id, a)) {
-                refresh();
-                shareChanged();
-            }
+            if (destroyed || !elements.has(id) || !Number.isFinite(Number(a))) return;
+            batch(() => applyOpacity(id, a));
+            shareChanged();
         }
         function showOpacity(a) {
             opacityInput.value = String(a);
@@ -648,10 +745,11 @@ export function mount(root, spec = {}) {
         }
         function setVisible(id, visible) {
             const el = elements.get(id);
-            if (!el) return;
-            el.setAttribute({ visible: !!visible });
-            visibility.set(id, !!visible);
-            refresh();
+            if (destroyed || !el) return;
+            batch(() => {
+                el.setAttribute({ visible: !!visible });
+                visibility.set(id, !!visible);
+            });
             shareChanged();
         }
 
@@ -660,9 +758,15 @@ export function mount(root, spec = {}) {
         const pointIds = s.objects.filter((o) => objectType(o.type).answer).map((o) => o.id);
         function answer() {
             // Null-prototype maps keyed by id: no id can reach Object.prototype (SEC-6).
-            const points = Object.create(null);
-            for (const id of pointIds) points[id] = objectType(specs.get(id).type).answer(elements.get(id), specs.get(id));
-            return { points };
+            const data = { points: Object.create(null) };
+            for (const id of pointIds) {
+                const el = elements.get(id), o = specs.get(id);
+                data.points[id] = objectType(o.type).answer(el, o);
+                // XYZ alone need not identify a sheet. Ordinary graph answers
+                // already carry their parameters in the first two coordinates.
+                if (el.slide?.kind === 'parametric') (data.uv ??= Object.create(null))[id] = el.position.slice();
+            }
+            return data;
         }
         let last = JSON.stringify(answer());
         function changed() {
@@ -681,12 +785,14 @@ export function mount(root, spec = {}) {
         );
         function restore(data) {
             const points = data && data.points;
-            if (!points || typeof points !== 'object') return false;
+            if (!isPlain(points) || (data.uv !== undefined && !isPlain(data.uv))) return false;
             let any = false;
             for (const id of pointIds) {
+                if (!Object.hasOwn(points, id)) continue;
                 const o = specs.get(id),
-                    def = objectType(o.type);
-                if (def.restore?.(elements.get(id), o, points[id])) any = true;
+                    def = objectType(o.type),
+                    uv = data.uv && Object.hasOwn(data.uv, id) ? data.uv[id] : undefined;
+                if (def.restore?.(elements.get(id), o, points[id], uv)) any = true;
             }
             if (any) {
                 refresh();
@@ -788,10 +894,17 @@ export function mount(root, spec = {}) {
         }
         for (const name of s.controls) {
             if (name === 'resolution') {
-                resolutionInput = element('select', '', { name: 'resolution' });
+                const resolutionInput = element('select', '', { name: 'resolution' });
                 const values = RESOLUTIONS.includes(resolution) ? RESOLUTIONS : [...RESOLUTIONS, resolution];
                 for (const v of values) resolutionInput.add(new Option(v === 'auto' ? tr('Auto') : String(v), String(v)));
-                resolutionInput.value = String(resolution);
+                syncResolution = () => {
+                    // Keep the presets and authored option, plus at most one custom value.
+                    resolutionInput.length = values.length;
+                    const value = String(resolution);
+                    if (!values.includes(resolution)) resolutionInput.add(new Option(value, value));
+                    resolutionInput.value = value;
+                };
+                syncResolution();
                 resolutionInput.addEventListener(
                     'change',
                     () => setResolution(resolutionInput.value === 'auto' ? 'auto' : Number(resolutionInput.value)),
@@ -845,7 +958,7 @@ export function mount(root, spec = {}) {
         const shareListeners = new Set();
         let shareFrame = 0,
             lastShared = null;
-        const gliders = () => pointIds.filter((id) => elements.get(id)?.slide);
+        const gliders = () => pointIds.filter(isGlider);
         function shareState({ spec: withSpec = false } = {}) {
             const c = camera(),
                 pts = Object.create(null),
@@ -862,7 +975,7 @@ export function mount(root, spec = {}) {
                 v: 1,
                 k: 'scene',
                 cam: { azimuth: c.azimuth, elevation: c.elevation, bank: c.bank, zoom: c.zoom, projection: c.projection },
-                par: params ? params.values() : {},
+                par: { ...scope },
                 pts,
                 vis,
                 ctl
@@ -933,12 +1046,17 @@ export function mount(root, spec = {}) {
                 else {
                     const values = {};
                     for (const [name, x] of Object.entries(state.par)) {
-                        if (params && params.names.includes(name) && finite(x)) {
-                            values[name] = x;
-                            ok('par.' + name);
-                        } else bad('par.' + name);
+                        if (params && params.names.includes(name) && finite(x)) values[name] = x;
+                        else bad('par.' + name);
                     }
-                    params?.setValues(values, { source: 'share' });
+                    // Playback can pause between slider steps. Restore the recorded
+                    // values exactly, still clamping to each parameter's range.
+                    params?.setValues(values, { snap: false, source: 'share' });
+                    // A finite value may still have failed a dependent range check.
+                    for (const name of Object.keys(values)) {
+                        if (scope[name] === params.get(name)) ok('par.' + name);
+                        else bad('par.' + name);
+                    }
                 }
             }
             if (state.pts !== undefined) {
@@ -1086,6 +1204,7 @@ export function mount(root, spec = {}) {
             destroy() {
                 if (destroyed) return;
                 destroyed = true;
+                if (activePointer !== null && board._change3DView) view.pointerUpHandler();
                 controls?.destroy();
                 controller.abort();
                 listeners.clear();
@@ -1102,11 +1221,9 @@ export function mount(root, spec = {}) {
                 }
                 if (layer && !layer.destroyed) layer.destroy();
                 handle.destroy();
-                root.replaceChildren();
-                if (root.explorer === api) delete root.explorer;
+                releaseHost(api);
             }
         };
-        root.explorer = api;
-        return api;
+        return claimHost(api);
     }
 }
