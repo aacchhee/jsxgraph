@@ -451,6 +451,8 @@ export function mount(root, spec = {}) {
         }
         function onParams(names, source) {
             if (destroyed) return;
+            // Preserve a drag that has already moved when playback advances before pointerup.
+            const pendingDrag = pressed && JSON.stringify(answer()) !== last;
             // One board update for every object that follows the parameters (batch, SEC-2).
             batch(() => {
                 Object.assign(scope, params.values());
@@ -480,6 +482,8 @@ export function mount(root, spec = {}) {
                 if (errorEl.textContent !== message) errorEl.textContent = message;
                 refresh();
             });
+            // Moving the surface or a fixed point is not a learner's answer.
+            if (pointIds.length && !pendingDrag) last = JSON.stringify(answer());
             shareChanged();
         }
         params?.subscribe(onParams);
