@@ -24,8 +24,8 @@ import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
 import { namespace } from './gl3d/namespace.js';
 
-// A scene owns its mounts. Embedding pages keep all their own DOM properties.
-const mounted = new WeakMap();
+// Source modules, compiled scripts and separate JSXGraph cores can share a host.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
 const RESOLUTIONS = ['auto', 16, 32, 64, 96, 128, 192, 250];
 const ZOOM_MIN = 0.5,
     ZOOM_MAX = 2;
@@ -102,16 +102,27 @@ function autoBox(s, compile) {
  * Mounts a scene in `root` (it becomes `.sx.sx-scene`). Never throws for a bad spec: the errors
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
-export function mount(root, spec = {}) {
-    // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
-    const JXG = namespace(),
-        G = JXG.GL3D;
-    mounted.get(root)?.destroy();
-    root.classList.add('sx', 'sx-scene');
+export function mount(root, spec = {}, JXG = namespace()) {
+    const G = JXG.GL3D;
+    root[OWNER]?.destroy();
+    const classes = ['sx', 'sx-scene'].filter((name) => !root.classList.contains(name));
+    root.classList.add(...classes);
     const viewEl = element('div', 'sx-view'),
         controlsEl = element('div', 'sx-controls'),
         errorEl = element('div', 'sx-error', { role: 'alert' });
-    root.replaceChildren(viewEl, controlsEl, errorEl);
+    root.append(viewEl, controlsEl, errorEl);
+
+    function claimHost(api) {
+        Object.defineProperty(root, OWNER, { value: api, configurable: true });
+        return api;
+    }
+
+    function releaseHost(api) {
+        if (root[OWNER] !== api) return;
+        delete root[OWNER];
+        root.classList.remove(...classes);
+        for (const node of [viewEl, controlsEl, errorEl]) if (node.parentNode === root) node.remove();
+    }
 
     const result = normalizeSpec(spec, { parse });
     // A spec that fails elsewhere still translates its errors, but only with labels that are an
@@ -134,7 +145,6 @@ export function mount(root, spec = {}) {
         globalThis.console?.error?.(error);
         viewEl.replaceChildren();
         controlsEl.replaceChildren();
-        root.replaceChildren(viewEl, controlsEl, errorEl);
         return failed([{ path: '', message: String(error?.message ?? error) }]);
     }
 
@@ -166,13 +176,10 @@ export function mount(root, spec = {}) {
             shareSlot: () => controlsEl,
             inspect: () => ({ mode: 'none', errors: errors.slice(), objects: {} }),
             destroy() {
-                if (mounted.get(root) !== api) return;
-                root.replaceChildren();
-                mounted.delete(root);
+                releaseHost(api);
             }
         };
-        mounted.set(root, api);
-        return api;
+        return claimHost(api);
     }
 
     function build() {
@@ -226,7 +233,7 @@ export function mount(root, spec = {}) {
             // have a fixed size in px (on a phone the box would otherwise push them out of the view).
             const sc = zoom * Math.min(w / (3.31 * kx), (h - LABEL_PAD) / (3.05 * ky)) || 1;
             return [-w / 2 / sc, h / 2 / sc, w / 2 / sc, -h / 2 / sc];
-        });
+        }, {}, JXG);
         const board = handle.b;
         built.teardown = () => handle.destroy();
         const view = G.createSurfaceView(board, {
@@ -535,6 +542,7 @@ export function mount(root, spec = {}) {
             shareChanged();
         }
         orbitKeys(viewEl, view, {
+            gl3d: G,
             elevationRange: [-Math.PI / 2, Math.PI / 2],
             zoom: (factor) => setCamera({ zoom: zoom * factor }),
             signal
@@ -1116,11 +1124,9 @@ export function mount(root, spec = {}) {
                 }
                 if (layer && !layer.destroyed) layer.destroy();
                 handle.destroy();
-                root.replaceChildren();
-                if (mounted.get(root) === api) mounted.delete(root);
+                releaseHost(api);
             }
         };
-        mounted.set(root, api);
-        return api;
+        return claimHost(api);
     }
 }

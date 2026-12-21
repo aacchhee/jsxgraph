@@ -19,11 +19,13 @@ describe("SurfaceScene", function () {
                 import { install } from '/base/extensions/surface/gl3d/index.js';
                 import { mount } from '/base/extensions/surface/scene.js';
                 install(window.JXG);
+                window.sceneReady = import('/base/extensions/surface/index-scene.js');
                 window.mountScene = mount;
             </script>`;
         document.body.appendChild(frame);
         await loaded;
         win = frame.contentWindow;
+        await win.sceneReady;
         jxg = win.JXG;
         root = win.document.getElementById("scene");
         mount = win.mountScene;
@@ -127,6 +129,53 @@ describe("SurfaceScene", function () {
         expect(root.contains(scene.board.containerObj)).toBe(true);
         expect(scene.view.board).toBe(scene.board);
         expect(root.querySelector('[role="alert"]').textContent).toBe("");
+    });
+
+    it("keeps a saved scene API on its own core for boards and keyboard input", async function () {
+        const saved = jxg.SurfaceScene.mount,
+            script = win.document.createElement("script");
+        script.src = "/base/distrib/jsxgraphsrc.js";
+        try {
+            await new Promise((resolve, reject) => {
+                script.onload = resolve;
+                script.onerror = reject;
+                win.document.head.appendChild(script);
+            });
+            const second = win.JXG,
+                gl = jxg.GL3D.install(second),
+                angles = gl.fromViewAngles;
+            let calls = 0;
+            gl.fromViewAngles = (arg) => {
+                calls++;
+                return angles(arg);
+            };
+            expect(() => jxg.GL3D.install({})).toThrow();
+            scene = saved(root, spec());
+            expect(jxg.boards[scene.board.id] === scene.board).toBe(true);
+            expect(Object.keys(second.boards)).toEqual([]);
+            const before = scene.camera().azimuth;
+            scene.board.containerObj.dispatchEvent(
+                new win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+            );
+            expect(scene.camera().azimuth).not.toBeCloseTo(before, 4);
+            expect(calls).toBe(0);
+        } finally {
+            script.remove();
+            win.JXG = jxg;
+            jxg.GL3D.install(jxg);
+        }
+    });
+
+    it("removes only scene nodes on teardown, including after validation failure", function () {
+        for (const config of [spec(), { objects: [] }]) {
+            scene = mount(root, config);
+            const sibling = win.document.createElement("aside");
+            root.append(sibling);
+            scene.destroy();
+            expect(root.contains(sibling)).toBe(true);
+            sibling.remove();
+            expect(root.childElementCount).toBe(0);
+        }
     });
 
     it("frees the previous board, layer and input listeners on remount", function () {

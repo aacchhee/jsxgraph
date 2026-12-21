@@ -11,9 +11,9 @@ export const EL_MIN = 0.06, EL_MAX = 1.56, TAP = 5;
  * Ctrl+PageUp switches tabs (A11Y-5). Keys aimed at a focusable child of `el` (a scene glider)
  * are left to it. Returns a function that removes the listener.
  */
-export function orbitKeys(el, view, { zoom = null, onChange = null, elevationRange = [EL_MIN, EL_MAX], signal } = {}) {
-    // The installed namespace, not globalThis.JXG, which a later second core replaces (GLRT-4).
-    const G = namespace().GL3D;
+export function orbitKeys(el, view, {
+    zoom = null, onChange = null, elevationRange = [EL_MIN, EL_MAX], signal, gl3d: G = namespace().GL3D
+} = {}) {
     function keydown(e) {
         const modified = e.ctrlKey || e.metaKey || e.altKey;
         if (e.key === 'PageUp' || e.key === 'PageDown') {
