@@ -646,7 +646,10 @@ test('TEST-4: twenty losses and restores retain one set of handlers and switch b
         const surface = s.view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], {
             resolution: 16, wireframe: { lines: 4 }
         });
-        const wire = () => surface.element2D.rendNode.getAttribute('d')?.length > 100;
+        const wire = () => {
+            const node = surface.element2D.rendNode;
+            return getComputedStyle(node).display !== 'none' && node.getAttribute('d')?.length > 100;
+        };
         await T.until(() => layer.live);
         const gl = layer.gl, ext = gl.getExtension('WEBGL_lose_context');
         const initial = JSON.stringify(window.resources());
@@ -659,7 +662,7 @@ test('TEST-4: twenty losses and restores retain one set of handlers and switch b
             ext.restoreContext();
             await T.until(() => layer.live);
             if (T.GLBudget.live() !== 1 || gl.isContextLost() || layer.depth().source !== 'gpu' ||
-                wire() || T.centre(layer)[3] !== 255 || JSON.stringify(window.resources()) !== initial)
+                wire() || surface.element2D.numberPoints !== 0 || T.centre(layer)[3] !== 255 || JSON.stringify(window.resources()) !== initial)
                 failures.push(['restored', i]);
         }
         return { failures, events: s.events };

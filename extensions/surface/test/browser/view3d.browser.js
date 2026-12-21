@@ -130,7 +130,9 @@ T.clearView = (view, F, p, [[x0, x1], [y0, y1]], margin = 0.03) => {
 // Number of drawn vertices of an SVG path (0 for an empty curve).
 T.vertices = (node) => (node && node.getAttribute('d') ? (node.getAttribute('d').match(/[ML]/g) || []).length : 0);
 T.pieces = (node) => (node && node.getAttribute('d') ? (node.getAttribute('d').match(/M/g) || []).length : 0);
-T.drawn = (node) => T.vertices(node) >= 2 && /L/.test(node.getAttribute('d'));
+// A hidden empty curve can retain its last SVG path. Check what is painted
+// and check the cleared geometry separately when switching back to WebGL.
+T.drawn = (node) => T.vertices(node) >= 2 && /L/.test(node.getAttribute('d')) && getComputedStyle(node).display !== 'none';
 T.attr = (el, name) => el.rendNode.getAttribute(name);
 
 // RGBA of the layer canvas at CSS px (render and read in the same task).
@@ -1093,6 +1095,7 @@ test('glbox3d: the back walls switch sides with the camera; depth-tested lines, 
         board.update();
         await T.settle();
         out.svgRestored = T.drawn(B.element2D.rendNode);
+        out.boxPoints = B.element2D.numberPoints;
         return out;
     });
     assert.equal(r.a.x, -r.b.x, 'x wall switches');
@@ -1110,6 +1113,7 @@ test('glbox3d: the back walls switch sides with the camera; depth-tested lines, 
     assert.equal(r.svgInGL, false);
     assert.ok(r.svgLost);
     assert.equal(r.svgRestored, false);
+    assert.equal(r.boxPoints, 0);
     noErrors(p);
 });
 
@@ -1484,13 +1488,19 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
         await T.until(() => layer.mode === 'webgl2');
         board.update();
         await T.settle();
-        out.restored = { wire: T.drawn(S.element2D.rendNode), opacity: T.attr(S.element2D, 'stroke-opacity'), source: layer.depth().source };
+        const wire = S.element2D;
+        out.restored = {
+            wire: T.drawn(wire.rendNode), points: wire.numberPoints,
+            opacity: wire.evalVisProp('strokeopacity'),
+            paintedOpacity: getComputedStyle(wire.rendNode).display === 'none' ? '0' : T.attr(wire, 'stroke-opacity'),
+            source: layer.depth().source
+        };
         out.modes = modes;
         return out;
     });
     assert.deepEqual(r.gl, { wire: false, opacity: '0', occ: true });
     assert.deepEqual(r.lost, { wire: true, opacity: '1', stroke: '#5a7fa8', width: '0.8px', source: 'cpu', pick: true, occ: true, moved: true });
-    assert.deepEqual(r.restored, { wire: false, opacity: '0', source: 'gpu' });
+    assert.deepEqual(r.restored, { wire: false, points: 0, opacity: 0, paintedOpacity: '0', source: 'gpu' });
     assert.deepEqual(r.modes, ['webgl2', 'lost', 'webgl2']);
     noErrors(p);
 
