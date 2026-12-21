@@ -1,13 +1,16 @@
 # JSXGraph upstream boundary review · 21 December 2026
 
-The two layers build and run separately on upstream JSXGraph 1.14.4 at
-[56dad6f8](https://github.com/jsxgraph/jsxgraph/commit/56dad6f892a8e22cbb22f71b03d8070df235be2a).
-The renderer can be reviewed first. The scene builder can follow as a second change.
-**Hold both extension PRs for the correctness findings in the
-[follow-up audit](AUDIT-2026-12-21.md).** Core patches can be offered individually.
-No JSXGraph PR has been opened.
+The [core patch index](#core-patch-index) has 14 independent changes based on
+[upstream main at 56dad6f8](https://github.com/jsxgraph/jsxgraph/commit/56dad6f892a8e22cbb22f71b03d8070df235be2a).
+The comparison links open GitHub with the upstream base and fork branch selected.
+The [PR drafts and results](CORE-PRS.md) include each branch’s native Karma
+count. The two extension branches are separate proposals.
 
-## What each change contains
+See the [verification after fixes](RECHECK-2026-12-21.md) for the current layer revisions,
+test results and remaining limits. The original measurements and issue descriptions
+below record what prompted the [follow-up audit](AUDIT-2026-12-21.md).
+
+## Original candidates
 
 | Review | Compare | Scope | How to run |
 |---|---|---|---|
@@ -68,13 +71,20 @@ output redirected to fresh directories.
 | Minor | A setup checkbox announcement could be counted as drag output. A 530 ms pre-press delay captured the announcement at the initial point before pointerdown. | `review-g0-explorer.browser.js` waits for that separate announcement, then observes the whole drag including its 900 ms pause and the single release announcement. No performance budget changed. |
 | Minor | Tests interpreted the path data of a hidden SVG curve as visible ink on the patched core. The stored path measured 19.73 px, with zero points and `display:none`. | Karma and Playwright assert current point count, painted visibility and restored ink. Twenty context loss and recovery cycles check the SVG and GPU transitions. |
 
-The application and candidate variants use the same GL3D implementation. The
-standalone scene uses a module-local ownership map, while the downstream application
-retains its established host handle. This matters when mixing delivery formats.
+These original versions used separate host ownership mechanisms. The reviewed versions
+now share one host record across source modules and scripts. The application also keeps
+its established host handle for integration with the explorer.
 
 ## Core patch index
 
-Each branch below starts directly at `56dad6f8`. Each carries a native Jasmine
+The [individual test results](CORE-PRS.md) include suggested titles and
+descriptions. For each PR, select **one** `fix/*` head and target
+`jsxgraph/jsxgraph:main`. The `Plane3D`
+change on `fix/view3d-walls` is an opt-in performance improvement.
+Default wall shading stays enabled. The remaining 13 changes
+fix incorrect behavior. None depends on either extension.
+
+Each branch starts at `56dad6f8`. Each carries a native Jasmine
 regression under `test/`, discovered by the existing Karma glob and `npm run test`.
 The last column counts failing cases on stock out of the new cases on that
 branch. Each count links to the complete change from upstream. All 91 pairs of
@@ -83,22 +93,22 @@ integration branches are test combinations only.
 
 | Severity | Fork branch | Fix and test file | Failed on stock |
 |---|---|---|---:|
-| Major | [fix/view3d-trackball](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-trackball) · `1e7b6e1a` | Consume each move once and compose suspended turns in order. `test3DTrackball.js` | [5/5](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...1e7b6e1adf85f5e7d7a9a6eb5e160cf22134bfa6) |
-| Major | [fix/view3d-pointer](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-pointer) · `7a105341` | Respect disabled gestures and pointer ownership. Remove document listeners on cancellation and view removal. `test3DPointer.js` | [7/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...7a105341e786010ddcc22fbd0da2e7504dd0c1bc) |
-| Major | [fix/view3d-attributes](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-attributes) · `cce6e41d` | Apply 3D changes before the single 2D redraw. `test3DAttributes.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...cce6e41dec3e97b9ec84fd42e15e89c11ea691f3) |
-| Major | [fix/curve-shrinking-data](https://github.com/aacchhee/jsxgraph/tree/fix/curve-shrinking-data) · `53a639c6` | Drop stale samples from bounds, smoothing and hit tests. Cover empty and regrown intersections, cubic bounds, glider tangents and normals. `testPlot.js` | [6/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...53a639c6d16236133b09cd34f2debbab67273a53) |
-| Minor | [fix/view3d-keyboard](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-keyboard) · `5f529e81` | Restore rotation shortcuts, support empty presets and leave editable controls and modified keys alone. `test3DKeyboard.js` | [6/6](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...5f529e81c5da88476d2b9d58119ea713fb5e8df1) |
-| Minor | [fix/options3d-inherit](https://github.com/aacchhee/jsxgraph/tree/fix/options3d-inherit) · `913f1010` | Repair six visibility defaults and the inheritance links through ticks and labels. `test3DBox.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...913f1010d6df567a6b0edd98f15d81f9c132a929) |
-| Minor | [fix/polyhedron3d-suspension](https://github.com/aacchhee/jsxgraph/tree/fix/polyhedron3d-suspension) · `c5280b80` | Respect outer board suspension, unwind a failed construction and remove diagnostic timers. `testPolyhedron3D.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...c5280b8098a86ca89a79fdc82c52ec7ea27c4c11) |
-| Minor | [fix/canvas-point-drag](https://github.com/aacchhee/jsxgraph/tree/fix/canvas-point-drag) · `b941b2af` | Preserve update-handler drawings and translucent point opacity during Canvas dragging. `testEvent.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b941b2afe25d504bb1f1151552dbeddbaf7247d0) |
-| Minor | [fix/slider-teardown](https://github.com/aacchhee/jsxgraph/tree/fix/slider-teardown) · `b1a0cc3c` | Prevent duplicate removal of slider and slope-triangle parts in `freeBoard`. `testRemove.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b1a0cc3c53eb0cc2f8120735acf8e48f6fed40c7) |
-| Minor · opt-in | [fix/view3d-walls](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-walls) · `449bb4bb` | Allow finite planes with no rendered mesh or faces. Default shading stays intact. `test3DPlaneRendering.js` | [1/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...449bb4bbe1c0eb6d7bdb9f5f20f98511f10e65ae) |
-| Minor | [fix/view3d-axis-speed](https://github.com/aacchhee/jsxgraph/tree/fix/view3d-axis-speed) · `da0c72ba` | Apply elevation speed, range and board height independently during a combined drag. `test3DAxisSpeed.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...da0c72ba28be956bb6a73969773aeb8f19ca532e) |
-| Minor | [fix/curve3d-endpoint](https://github.com/aacchhee/jsxgraph/tree/fix/curve3d-endpoint) · `482e4337` | Sample ascending ranges by index and include the exact endpoint. Cover singleton, constant, descending and nonfinite cases. `testCurve3D.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...482e43379b4361b3435b4dd30e570532719f3c6e) |
-| Major | [fix/board-update-recovery](https://github.com/aacchhee/jsxgraph/tree/fix/board-update-recovery) · `b82e1808` | Restore update flags, redraw state, detached SVG and focus after an exception. `testBoard.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b82e1808a9e4a7da1fab1be8bcbb8bd88d1f26bd) |
-| Minor | [fix/event-handler-recovery](https://github.com/aacchhee/jsxgraph/tree/fix/event-handler-recovery) · `3f057bd5` | Clear the recursion guard if an event callback throws. `testEventRecovery.js` | [1/1](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...3f057bd5effb28945a9959382865fbd4c1da6eef) |
+| Major | [fix/view3d-trackball](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-trackball?expand=1) · `1e7b6e1a` | Consume each move once and compose suspended turns in order. `test3DTrackball.js` | [5/5](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...1e7b6e1adf85f5e7d7a9a6eb5e160cf22134bfa6) |
+| Major | [fix/view3d-pointer](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-pointer?expand=1) · `7a105341` | Respect disabled gestures and pointer ownership. Remove document listeners on cancellation and view removal. `test3DPointer.js` | [7/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...7a105341e786010ddcc22fbd0da2e7504dd0c1bc) |
+| Major | [fix/view3d-attributes](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-attributes?expand=1) · `cce6e41d` | Apply 3D changes before the single 2D redraw. `test3DAttributes.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...cce6e41dec3e97b9ec84fd42e15e89c11ea691f3) |
+| Major | [fix/curve-shrinking-data](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/curve-shrinking-data?expand=1) · `53a639c6` | Drop stale samples from bounds, smoothing and hit tests. Cover empty and regrown intersections, cubic bounds, glider tangents and normals. `testPlot.js` | [6/7](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...53a639c6d16236133b09cd34f2debbab67273a53) |
+| Minor | [fix/view3d-keyboard](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-keyboard?expand=1) · `5f529e81` | Restore rotation shortcuts, support empty presets and leave editable controls and modified keys alone. `test3DKeyboard.js` | [6/6](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...5f529e81c5da88476d2b9d58119ea713fb5e8df1) |
+| Minor | [fix/options3d-inherit](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/options3d-inherit?expand=1) · `913f1010` | Repair six visibility defaults and the inheritance links through ticks and labels. `test3DBox.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...913f1010d6df567a6b0edd98f15d81f9c132a929) |
+| Minor | [fix/polyhedron3d-suspension](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/polyhedron3d-suspension?expand=1) · `c5280b80` | Respect outer board suspension, unwind a failed construction and remove diagnostic timers. `testPolyhedron3D.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...c5280b8098a86ca89a79fdc82c52ec7ea27c4c11) |
+| Minor | [fix/canvas-point-drag](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/canvas-point-drag?expand=1) · `b941b2af` | Preserve update-handler drawings and translucent point opacity during Canvas dragging. `testEvent.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b941b2afe25d504bb1f1151552dbeddbaf7247d0) |
+| Minor | [fix/slider-teardown](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/slider-teardown?expand=1) · `b1a0cc3c` | Prevent duplicate removal of slider and slope-triangle parts in `freeBoard`. `testRemove.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b1a0cc3c53eb0cc2f8120735acf8e48f6fed40c7) |
+| Minor · opt-in | [fix/view3d-walls](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-walls?expand=1) · `449bb4bb` | Allow finite planes with no rendered mesh or faces. Default shading stays intact. `test3DPlaneRendering.js` | [1/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...449bb4bbe1c0eb6d7bdb9f5f20f98511f10e65ae) |
+| Minor | [fix/view3d-axis-speed](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/view3d-axis-speed?expand=1) · `da0c72ba` | Apply elevation speed, range and board height independently during a combined drag. `test3DAxisSpeed.js` | [2/2](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...da0c72ba28be956bb6a73969773aeb8f19ca532e) |
+| Minor | [fix/curve3d-endpoint](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/curve3d-endpoint?expand=1) · `482e4337` | Sample ascending ranges by index and include the exact endpoint. Cover singleton, constant, descending and nonfinite cases. `testCurve3D.js` | [2/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...482e43379b4361b3435b4dd30e570532719f3c6e) |
+| Major | [fix/board-update-recovery](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/board-update-recovery?expand=1) · `b82e1808` | Restore update flags, redraw state, detached SVG and focus after an exception. `testBoard.js` | [3/3](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...b82e1808a9e4a7da1fab1be8bcbb8bd88d1f26bd) |
+| Minor | [fix/event-handler-recovery](https://github.com/jsxgraph/jsxgraph/compare/main...aacchhee:fix/event-handler-recovery?expand=1) · `3f057bd5` | Clear the recursion guard if an event callback throws. `testEventRecovery.js` | [1/1](https://github.com/aacchhee/jsxgraph/compare/56dad6f892a8e22cbb22f71b03d8070df235be2a...3f057bd5effb28945a9959382865fbd4c1da6eef) |
 
-### Verification
+### Original verification
 
 The combined baseline comparison used the complete set of core tests from the
 integration checkout, including the new tests on all 14 branches. The unmodified

@@ -39,5 +39,5 @@ Upstream was at [`56dad6f8`](https://github.com/jsxgraph/jsxgraph/commit/56dad6f
 Each branch was one or two commits ahead, with zero commits behind.
 Git's merge simulation succeeded on all 91 pairs. The 14 branches together
 added 50 tests. On stock, 45 exposed failures and five were passing controls.
-On [the combined core](https://github.com/aacchhee/jsxgraph/tree/9ad68dab)
+On [the combined core](https://github.com/aacchhee/jsxgraph/tree/9ad68dab350618d58231e3892843a8b93175a00a)
 all 428 tests passed. Check GitHub's base and head again if upstream changes.

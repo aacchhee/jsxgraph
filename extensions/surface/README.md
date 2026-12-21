@@ -1,8 +1,11 @@
 # Linked surfaces
 
-See the [upstream branch and test index](BOUNDARY-AUDIT-2026-12-21.md) for the
+See the [14 core comparisons](CORE-PRS.md) and the
+[upstream branch and test index](BOUNDARY-AUDIT-2026-12-21.md) for the
 standalone GL3D and scene candidates. The [follow-up audit](AUDIT-2026-12-21.md)
-documents open rendering and performance findings and the commands to reproduce them.
+records the original failures and how to reproduce them. The
+[verification after fixes](RECHECK-2026-12-21.md) lists the revised branches,
+regression tests, performance measurements and remaining limits.
 
 Build the browser runtime from this checkout with Node 24 and GNU Make.
 The extension is ES modules under `extensions/surface/`, bundled by JSXGraph's own
