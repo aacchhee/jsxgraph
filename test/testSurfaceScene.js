@@ -492,6 +492,19 @@ describe("SurfaceScene", function () {
         }
     });
 
+    it("draws no line between coincident planes with proportional normals", function () {
+        const config = spec();
+        config.objects = [
+            { id: "A", type: "plane", normal: [1, 1, 3] },
+            { id: "B", type: "plane", normal: [3, 3, 9] },
+            { id: "I", type: "intersection", of: ["A", "B"] }
+        ];
+        scene = mount(root, config);
+        const line = scene.inspect().objects.I;
+        expect(line.vertices).toBe(0);
+        expect(line.stats.visible + line.stats.hidden).toBe(0);
+    });
+
     it("retains every clipped plane corner when a parameter changes the edge count", function () {
         const config = spec();
         config.objects = [{ id: "P", type: "plane", normal: ["a", "a", 1], resolution: 2 }];

@@ -23,15 +23,30 @@ function side(id, ctx) {
     return spec && def && el ? { id, spec, def, el } : null;
 }
 
+function dominantAxis(vector) {
+    const magnitudes = vector.map(Math.abs);
+    return magnitudes.indexOf(Math.max(...magnitudes));
+}
+
 function planeLine(a, b, box, ctx, n) {
     const n1 = normalize3(a.spec.normal), n2 = normalize3(b.spec.normal);
     if (!box || !n1 || !n2) return [];
-    const d = cross(n1, n2), direction = normalize3(d);
+    // Subtract a multiple of n1 before crossing. This keeps the direction
+    // perpendicular to n1 even when the normals nearly coincide. Ignore
+    // roundoff from proportional normals relative to each component.
+    const pivot = dominantAxis(n1),
+        factor = n2[pivot] / n1[pivot],
+        reduced = n2.map((x, i) => {
+            const y = factor * n1[i];
+            return Math.abs(x - y) <= 4 * Number.EPSILON * (Math.abs(x) + Math.abs(y)) ? 0 : x - y;
+        }),
+        d = cross(n1, reduced),
+        direction = normalize3(d);
     if (!direction) return [];
 
     // Keep coordinate k of a point on the first plane. The other two coordinates
     // solve a 2 × 2 system whose largest available determinant is d[k].
-    const magnitudes = d.map(Math.abs), k = magnitudes.indexOf(Math.max(...magnitudes)),
+    const k = dominantAxis(d),
         i = (k + 1) % 3, j = (k + 2) % 3,
         p = a.spec.point.slice(),
         delta = dot3(n2, b.spec.point.map((x, m) => x - p[m])) / d[k];

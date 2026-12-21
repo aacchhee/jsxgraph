@@ -16,6 +16,7 @@ function cuts(a, b, resolution) {
 }
 
 const zero = surface(() => 0);
+const flat = (normal, point = [0, 0, 0], size = 'box') => ({ spec: { type: 'plane', normal, point, size }, def: plane });
 const near = (x, expected, tol = 1e-6) => assert.ok(Math.abs(x - expected) <= tol, x + ' vs ' + expected);
 
 test('a sign change across a jump or pole gives no intersection in either order', () => {
@@ -102,8 +103,27 @@ test('the saddle section stays on both graphs through its four boundary endpoint
     }
 });
 
+test('scaling or reversing the normal of a coincident plane never defines a line', () => {
+    for (const scale of [3, -3]) {
+        const same = flat([scale, scale, 3 * scale]);
+        for (const path of cuts(flat([1, 1, 3]), same, 16)) assert.equal(path.length, 0);
+    }
+    // A small determinant without cancellation still defines a direction.
+    for (const path of cuts(flat([1, 0, 0]), flat([1, 1e-16, 0]), 16)) assert.equal(path.length, 17);
+});
+
 test('nearly parallel planes intersect on the given line for every pivot axis', () => {
-    const flat = (normal, point) => ({ spec: { type: 'plane', normal, point, size: 'box' }, def: plane });
+    for (const s of [-1, 1]) {
+        const tilted = flat([s * (1 + 1e-8), s * 2, s * 3]);
+        for (const path of cuts(flat([1, 2, 3]), tilted, 16)) {
+            assert.equal(path.length, 17);
+            near(Math.abs(path[0][1] - path.at(-1)[1]), 2);
+            for (const [x, y, z] of path) {
+                near(x, 0);
+                near(2 * y + 3 * z, 0);
+            }
+        }
+    }
     for (let i = 0; i < 3; i++) {
         const j = (i + 1) % 3, k = (i + 2) % 3;
         const n = [0, 0, 0], p = [0, 0, 0];
