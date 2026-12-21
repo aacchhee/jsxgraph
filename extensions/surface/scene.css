@@ -1,0 +1,201 @@
+/* SurfaceScene.mount adds sx-scene to the host. */
+.sx-scene,
+.sx-scene * {
+    box-sizing: border-box;
+}
+.sx-scene {
+    --teal: #076e72;
+    color: #192e45;
+    font:
+        15px/1.45 system-ui,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    container-type: inline-size;
+    min-width: 0;
+}
+.sx-scene .sx-view {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.33;
+    overflow: hidden;
+    border-radius: 14px;
+    user-select: none;
+    cursor: grab;
+    /* Core sets touch-action inline on setup and pointerdown. Keep page scrolling and zoom. */
+    touch-action: pan-y pinch-zoom !important;
+}
+.sx-scene .sx-view:active {
+    cursor: grabbing;
+}
+.sx-scene .sx-glider {
+    touch-action: pinch-zoom;
+}
+/* The SVG sits above the GL canvas or its snapshot. */
+.sx-scene .sx-view > svg {
+    position: relative;
+}
+.sx-scene canvas.jxg-gl,
+.sx-scene img.jxg-gl-snapshot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    pointer-events: none;
+}
+.sx-scene .sx-view text {
+    font-family: system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+.sx-scene text.gl3d-axis-name {
+    font-family: Georgia, serif;
+}
+
+.sx-scene :focus-visible {
+    outline: 3px solid #208cea;
+    outline-offset: 2px;
+}
+.sx-scene .sx-view:focus-visible {
+    outline-offset: -4px;
+}
+.sx-scene input[type="range"]:focus-visible {
+    outline-offset: 1px;
+}
+.sx-scene .sx-glider:focus {
+    outline: none;
+}
+.sx-scene .sx-glider:focus-visible {
+    stroke: #1a73e8;
+    stroke-width: 4px;
+    stroke-opacity: 1;
+}
+/* Keep glider announcements available to screen readers. */
+.sx-scene .sx-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.sx-scene .sx-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin-top: 12px;
+    padding: 14px 18px;
+    background: white;
+    border: 1px solid #d9e2e9;
+    border-radius: 14px;
+}
+.sx-scene button,
+.sx-scene input,
+.sx-scene select,
+.sx-scene label {
+    margin: 0;
+    text-transform: none;
+    letter-spacing: normal;
+    line-height: inherit;
+    font-family: inherit;
+    max-width: none;
+}
+.sx-scene label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.sx-scene input,
+.sx-scene select,
+.sx-scene button {
+    color: inherit;
+    font: inherit;
+    border-radius: 8px;
+    background: #fff;
+    min-height: 38px;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid #cbd7e0;
+    cursor: pointer;
+}
+.sx-scene button,
+.sx-scene select {
+    font-size: 14px;
+    font-weight: 550;
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    justify-content: center;
+}
+.sx-scene button:hover,
+.sx-scene select:hover {
+    background: #eff8fa;
+}
+.sx-scene input[type="range"] {
+    accent-color: var(--teal);
+    padding: 0;
+}
+.sx-scene .sx-params {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 100%;
+}
+.sx-scene label.sx-param {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 5em auto;
+    gap: 12px;
+}
+.sx-scene .sx-param input[type="range"] {
+    width: 100%;
+}
+.sx-scene .sx-param output {
+    text-align: right;
+}
+.sx-scene .sx-play {
+    min-width: 38px;
+    padding-inline: 8px;
+    align-self: flex-start;
+}
+.sx-scene .sx-play[aria-pressed="true"] {
+    background: #e6f3f4;
+    border-color: var(--teal);
+}
+.sx-scene .sx-readout {
+    flex: 1 1 100%;
+    margin: 10px 0 0;
+    white-space: pre-wrap;
+    color: #28445c;
+    font-variant-numeric: tabular-nums;
+}
+.sx-scene .sx-error {
+    font-size: 13px;
+    color: #ad233a;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+.sx-scene .sx-error:empty,
+.sx-scene .sx-readout:empty,
+.sx-scene [hidden] {
+    display: none;
+}
+@container (max-width: 810px) {
+    .sx-scene .sx-controls {
+        padding: 12px;
+    }
+}
+@container (max-width: 620px) {
+    .sx-scene button,
+    .sx-scene select {
+        font-size: 13px;
+        padding: 5px 8px;
+    }
+}

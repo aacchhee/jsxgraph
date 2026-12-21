@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import webpack from 'webpack';
+import scene from '../../../config/webpack.config.scene.js';
 import gl3d from '../../../config/webpack.config.gl3d.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -29,4 +30,12 @@ test('the WebGL entry builds solely from the GL3D source tree', async (t) => {
     const files = await modules(t, gl3d);
     assert.ok(files.includes('gl3d/renderer.js'));
     assert.deepEqual(files.filter((file) => file !== 'index-gl3d.js' && !file.startsWith('gl3d/')), []);
+});
+
+test('the scene entry excludes the rendering engine and the explorer', async (t) => {
+    const files = await modules(t, scene);
+    assert.ok(files.includes('scene.js'));
+    const helpers = ['gl3d/namespace.js', 'gl3d/ticks.js'];
+    assert.deepEqual(files.filter((file) => file.startsWith('gl3d/') && !helpers.includes(file)), []);
+    assert.deepEqual(files.filter((file) => /^(?:\.\.\/|(?:explorer|panel3d|analysis|state|presets)\.js$)/.test(file)), []);
 });

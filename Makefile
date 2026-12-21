@@ -1,4 +1,4 @@
-.PHONY: gl3d test docs core core-min prettier release lint eslint readers
+.PHONY: scene gl3d test docs core core-min prettier release lint eslint readers
 
 # Build tools
 WEBPACK=./node_modules/.bin/webpack
@@ -204,6 +204,9 @@ compressor: core
 
 gl3d:
 	$(WEBPACK) --config config/webpack.config.gl3d.js
+
+scene: gl3d
+	$(WEBPACK) --config config/webpack.config.scene.js
 
 plot:
 	$(MKDIR) $(MKDIRFLAGS) $(BUILDBIN)

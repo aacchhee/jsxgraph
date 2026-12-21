@@ -33,3 +33,36 @@ NODE_PATH="$pw/node_modules" JXG_REQUIRE_BROWSER=1 node --test --test-concurrenc
 The browser harness uses ANGLE with SwiftShader. It exercises WebGL 2, WebGL 1, disabled
 WebGL, context loss and restoration, multiple views and the CPU fallback. Hardware drivers
 and physical touch devices still need separate checks.
+
+## Optional scene builder
+
+Run `make core scene` to build both scripts and open [a moving intersection](scene.html)
+from the same local server. Include `scene.css` and load `jsxgraph-scene.js` after
+`jsxgraph-gl3d.js`. The scene bundle reuses the installed mesh and contour functions.
+The renderer and its elements work independently of this script.
+
+```js
+const handle = JXG.SurfaceScene.mount(document.getElementById('scene'), {
+    params: [{ name: 'a', min: 0, max: 2, step: 0.1, value: 1 }],
+    objects: [
+        { id: 'S', type: 'graph', z: 'a*sin(x)*cos(y)', x: [-3, 3], y: [-3, 3] },
+        { id: 'P', type: 'point', at: { on: 'S', uv: [1, 0.5] }, name: 'P' },
+        { id: 'L', type: 'levels', of: 'S', levels: 5, on: 'floor' }
+    ]
+});
+```
+
+The builder validates expressions, domains, object references and sampling limits
+before allocating a board. On a bad specification it returns a handle with `view === null`
+and displays the errors in the host. A new mount replaces the previous scene there.
+
+Use `handle.object('S')` to get the underlying View3D element, `handle.params().set('a', 0.5)`
+to update a parameter and `handle.setCamera({projection: 'central'})` to change projection.
+A point on a surface can be dragged or focused and moved with the arrow keys. The
+`answer()` and `restore(state)` methods save and restore point positions. Call
+`handle.destroy()` when removing the host. It releases the board, listeners and renderer.
+
+The [object registry](scene-objects/index.js) lists the available constructions.
+The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
+intersection curves, tangent vectors and moving frames. The optional builder uses no
+preset gallery, application UI or assessment package.
