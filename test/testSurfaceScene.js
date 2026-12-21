@@ -465,6 +465,92 @@ describe("SurfaceScene", function () {
         expect(root.querySelector(".sx-error").textContent).toContain("objects[0].at.uv[0]");
     });
 
+    it("rejects edits that put a glider in a hole and recovers at the same UV", function () {
+        let mesh, saved, alert;
+        const config = spec(),
+            uv = [0, 0.25];
+        config.params[0].value = 0.5;
+        config.objects[0].at.uv = uv;
+        config.objects[1].z = "sqrt(x+a)";
+        config.objects.push({ id: "Q", type: "point", at: ["a", 0, 0] });
+        scene = mount(root, config);
+        mesh = scene.object("graph").mesh();
+        saved = scene.answer();
+        alert = root.querySelector(".sx-error");
+        scene.params().set("a", -0.5);
+        expect(scene.params().get("a")).toBe(-0.5);
+        expect(alert.textContent).toContain("objects[0].at");
+        expect(scene.object("graph").mesh() === mesh).toBe(true);
+        expect(scene.shareState().par.a).toBe(0.5);
+        expect(scene.answer()).toEqual(saved);
+        scene.setResolution(24);
+        expect(scene.answer()).toEqual(saved);
+        scene.params().set("a", 0.25);
+        expect(alert.textContent).toBe("");
+        expect(scene.shareState().pts.P).toEqual(uv);
+        expect(scene.answer().points.P).toEqual([0, 0.25, 0.5]);
+        expect(scene.answer().points.Q).toEqual([0.25, 0, 0]);
+    });
+
+    it("validates shared parameters with the incoming glider position", function () {
+        let original, saved, rejected;
+        const config = spec(),
+            shared = { v: 1, k: "scene", par: { a: -0.5 }, pts: { P: [0.75, 0.25] } };
+        config.params[0].value = 0.5;
+        config.objects[1].z = "sqrt(x+a)";
+        scene = mount(root, config);
+        original = scene.shareState();
+        expect(scene.applyShareState(shared).rejected).toEqual([]);
+        expect(scene.answer().points.P).toEqual([0.75, 0.25, 0.5]);
+        saved = JSON.parse(JSON.stringify(scene.shareState()));
+        scene.applyShareState(original);
+        // The incoming position works on the old surface only.
+        rejected = scene.applyShareState({ ...shared, pts: { P: [0.25, 0.25] } });
+        expect(rejected.rejected).toEqual(["par.a", "pts.P"]);
+        expect(scene.shareState().pts.P).toEqual(original.pts.P);
+        // The parameter in the saved state matches the rejected slider value.
+        // The saved point is valid even though the current point would disappear.
+        scene.params().set("a", -0.5);
+        expect(scene.shareState().par.a).toBe(0.5);
+        expect(scene.applyShareState(saved).rejected).toEqual([]);
+        expect(root.querySelector(".sx-error").textContent).toBe("");
+        expect(scene.shareState().par.a).toBe(-0.5);
+        expect(scene.answer().points.P).toEqual([0.75, 0.25, 0.5]);
+    });
+
+    it("keeps the plane and its glider when an edit would empty the cut", function () {
+        let before, result;
+        const config = spec();
+        config.objects[0].at.uv = [0.5, 2];
+        config.objects[1] = {
+            type: "plane",
+            id: "graph",
+            point: [0, 0, "2a"],
+            normal: [0, 0, 1]
+        };
+        scene = mount(root, config);
+        before = scene.answer();
+        result = scene.applyShareState({ v: 1, k: "scene", par: { a: 1 } });
+        expect(result.rejected).toEqual(["par.a"]);
+        expect(scene.answer()).toEqual(before);
+        expect(scene.inspect().objects.graph.area).toBe(4);
+        scene.params().set("a", 0.25);
+        expect(scene.answer().uv.P).toEqual([0.5, 2]);
+        expect(scene.answer().points.P[2]).toBeCloseTo(0.5, 8);
+    });
+
+    it("clamps a glider to the proposed domain before checking its height", function () {
+        const config = spec();
+        config.params[0].value = 1;
+        config.objects[0].at.uv = [0.75, 0];
+        config.objects[1].x = [0, "a"];
+        config.objects[1].z = "sqrt(a-x)";
+        scene = mount(root, config);
+        scene.params().set("a", 0.5);
+        expect(root.querySelector(".sx-error").textContent).toBe("");
+        expect(scene.answer().points.P).toEqual([0.5, 0, 0]);
+    });
+
     it("draws a tangency once and leaves a disjoint step empty in both orders", function () {
         const config = spec(),
             graph = (id, z) => ({ id, type: "graph", z, x: [-1, 1], y: [-1, 1] }),

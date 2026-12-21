@@ -73,7 +73,9 @@ distinguish coincident sheets. `restore` returns true if it restored at least on
 If a parameter edit makes a range or another object invalid, the controls and
 `inspect().params` show the attempted values. The alert identifies the error.
 The scene keeps the last valid geometry, point answers and shared values for that
-edit until the affected objects pass validation together.
+edit until the affected objects pass validation together. A glider must have finite
+coordinates at its clamped position on the proposed surface. A shared link can
+change the surface and move the glider to a valid position in the same edit.
 
 The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
