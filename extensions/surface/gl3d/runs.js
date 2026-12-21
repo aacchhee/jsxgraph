@@ -38,6 +38,11 @@ export function clipSamples(samples, [lo, hi]) {
     return out;
 }
 
+/** Undo perspective division for a screen fraction t along a segment with endpoint clip w values. */
+export function worldFraction(t, wa, wb) {
+    return wa === wb ? t : (t * wa) / ((1 - t) * wb + t * wa);
+}
+
 /**
  * Splits a sampled 3D path into visible and hidden screen runs (EM §4.4, invariant 8).
  * For central projection provide clipW(p), the clip-space w before perspective division.
@@ -86,7 +91,7 @@ export function splitRuns(
         // their attributes with the corresponding 3D fraction (perspective division undone).
         const sampleAt = (k, t) => {
             const a = pts[k], b = pts[k + 1];
-            return lerp(a.s, b.s, a.w === b.w ? t : (t * a.w) / ((1 - t) * b.w + t * a.w));
+            return lerp(a.s, b.s, worldFraction(t, a.w, b.w));
         };
         // The sample at arc length s (segment index found from the left).
         const at = (s, from = 0) => {

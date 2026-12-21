@@ -265,6 +265,29 @@ describe("GL3D in View3D", function () {
         expectHalves(50);
     });
 
+    it("joins the projected shaft to the arrowhead notch in either direction", function () {
+        view = gl3d.createSurfaceView(board, {
+            camera: { azimuth: 0, elevation: Math.PI / 2 }
+        });
+        const a = [-0.5, 0, -0.9],
+            b = [0.5, 0, 0.9],
+            arrows = [
+                view.create("arrow3d", [a, b], { headSize: 9 }),
+                view.create("arrow3d", [b, a], { headSize: 9 })
+            ];
+        for (const projection of ["parallel", "central"]) {
+            view.setAttribute({ projection });
+            board.update();
+            for (const { shaft, head } of arrows) {
+                const gap = Math.hypot(
+                    (shaft.element2D.dataX.at(-1) - head.dataX[2]) * board.unitX,
+                    (shaft.element2D.dataY.at(-1) - head.dataY[2]) * board.unitY
+                );
+                expect(gap).withContext(projection).toBeLessThan(0.1);
+            }
+        }
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
             attrs = { occlusion: { dash: [4, 3] } },

@@ -10,6 +10,7 @@
 // `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
 // opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
 // text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
+import { worldFraction } from './runs.js';
 import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes } from './occlusion.js';
 import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
 
@@ -102,8 +103,8 @@ export function registerArrow(JXG) {
                     len = Math.hypot(dx, dy);
                 if (Number.isFinite(len)) {
                     const notch = NOTCH * this._scale(),
-                        // World point of the notch (linear along the shaft; exact in parallel projection).
-                        t = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        screen = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        t = ctx.clipW ? worldFraction(screen, ctx.clipW(a), ctx.clipW(b)) : screen,
                         shaftEnd = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
                     value = { ctx, a, b, sa, sb, len, dir: len > 0 ? [dx / len, dy / len] : [1, 0], shaftEnd };
                 }
