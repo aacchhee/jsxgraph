@@ -43,6 +43,14 @@ const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const TAU = 2 * Math.PI;
 const wrapPi = (x) => x - TAU * Math.floor((x + Math.PI) / TAU);
 
+// Use the same domain clamp when checking a proposed edit and applying a shared point.
+function gliderPosition(uv, domain, map) {
+    if (!Array.isArray(uv) || uv.length !== 2 || !uv.every(Number.isFinite)) return null;
+    const position = domain.map(([lo, hi], i) => clamp(uv[i], lo, hi)),
+        xyz = map(...position);
+    return xyz?.every(Number.isFinite) ? { position, xyz } : null;
+}
+
 function element(tag, className, attrs = {}) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -507,12 +515,29 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 }
             }
         }
+        // setValues notifies synchronously. Include the incoming point positions
+        // in this edit even if a rejected slider already shows the requested value.
+        let sharedEdit = null;
+        function setSharedParams(values, pts) {
+            if (!params) return;
+            const retry = Object.keys(values).filter((name) => scope[name] !== params.get(name));
+            sharedEdit = { retry, pts: isPlain(pts) ? pts : null };
+            try {
+                const changed = params.setValues(values, { snap: false, source: 'share' });
+                if (!changed && retry.length) onParams(retry, 'share');
+            } finally {
+                sharedEdit = null;
+            }
+        }
         function onParams(names, source) {
             if (destroyed) return;
+            const shared = sharedEdit;
+            sharedEdit = null;
             // Preserve a drag that has already moved when playback advances before pointerup.
             const pendingDrag = activePointer !== null && JSON.stringify(answer()) !== last;
 
             const changed = new Set(names);
+            for (const name of shared?.retry ?? []) changed.add(name);
             // Retry a rejected multi-parameter edit together when one of its inputs
             // changes. Independent edits still use the last accepted values.
             for (const [id, edit] of paramErrors) {
@@ -523,20 +548,36 @@ export function mount(root, spec = {}, JXG = namespace()) {
             // Expressions capture their scope by reference. Compile against a fresh
             // snapshot before changing any live function, mesh or dependent element.
             const candidate = { ...scope },
-                staged = new Map();
+                staged = new Map(),
+                positions = new Map();
+            const reject = (id, error) => {
+                paramErrors.set(id, { names: [...changed], error });
+                showParamError(changed, true);
+            };
             for (const name of changed) candidate[name] = params.get(name);
             for (const id of order) {
                 if (!deps.get(id).some((n) => changed.has(n))) continue;
                 if (isGlider(id)) {
-                    staged.set(id, specs.get(id));
+                    // A valid expression can still have a hole at the glider.
+                    // Surface definitions run first, so test the proposed map
+                    // without changing the live surface or the learner's point.
+                    const point = specs.get(id),
+                        surface = staged.get(point.on),
+                        def = objectType(surface.type),
+                        domain = def.domain(surface, ctx),
+                        map = def.map(surface, ctx),
+                        uv = shared?.pts && Object.hasOwn(shared.pts, id) ? shared.pts[id] : null,
+                        next = gliderPosition(uv, domain, map) ?? gliderPosition(elements.get(id).position, domain, map);
+                    if (!next) return reject(id, {
+                        path: 'objects[' + infos.get(id).index + '].at',
+                        message: 'The surface is undefined at this point.'
+                    });
+                    positions.set(id, next.position);
+                    staged.set(id, point);
                     continue;
                 }
                 const r = compile(id, candidate);
-                if (!r.ok) {
-                    paramErrors.set(id, { names: [...changed], error: r.errors[0] });
-                    showParamError(changed, true);
-                    return;
-                }
+                if (!r.ok) return reject(id, r.errors[0]);
                 staged.set(id, r.object);
             }
             showParamError(changed, false);
@@ -556,6 +597,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                         def = objectType(previous.type),
                         el = elements.get(id);
                     specs.set(id, object);
+                    if (positions.has(id)) el.position = positions.get(id);
                     // Also for a type that built no element (a readout-only object).
                     if (def.update) {
                         const next = def.update(el ?? null, object, ctx, previous);
@@ -1041,6 +1083,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                     setCamera(next);
                 }
             }
+            const rejectedParams = new Set();
             if (state.par !== undefined) {
                 if (!isPlain(state.par)) bad('par');
                 else {
@@ -1051,35 +1094,32 @@ export function mount(root, spec = {}, JXG = namespace()) {
                     }
                     // Playback can pause between slider steps. Restore the recorded
                     // values exactly, still clamping to each parameter's range.
-                    params?.setValues(values, { snap: false, source: 'share' });
+                    setSharedParams(values, state.pts);
                     // A finite value may still have failed a dependent range check.
                     for (const name of Object.keys(values)) {
                         if (scope[name] === params.get(name)) ok('par.' + name);
-                        else bad('par.' + name);
+                        else {
+                            rejectedParams.add(name);
+                            bad('par.' + name);
+                        }
                     }
                 }
             }
             if (state.pts !== undefined) {
                 if (!isPlain(state.pts)) bad('pts');
                 else {
-                    const ids = gliders();
+                    // A rejected surface edit must not move its points on the old surface.
+                    const ids = gliders().filter((id) => !deps.get(id).some((n) => rejectedParams.has(n)));
                     for (const [id, uv] of Object.entries(state.pts)) {
-                        const el = elements.get(id);
-                        if (!ids.includes(id) || !Array.isArray(uv) || uv.length !== 2 || !uv.every(finite)) {
+                        const el = elements.get(id),
+                            surface = el?.slide,
+                            next = ids.includes(id) && gliderPosition(uv, surface.paramRange(), (u, v) => surface.F(u, v));
+                        if (!next) {
                             bad('pts.' + id);
                             continue;
                         }
-                        const surface = el.slide,
-                            [[u0, u1], [v0, v1]] = surface.paramRange(),
-                            u = clamp(uv[0], u0, u1),
-                            v = clamp(uv[1], v0, v1),
-                            p = surface.F(u, v);
-                        if (!p || !p.every(Number.isFinite)) {
-                            bad('pts.' + id);
-                            continue;
-                        }
-                        el.position = [u, v];
-                        el.setPosition(p, true);
+                        el.position = next.position;
+                        el.setPosition(next.xyz, true);
                         ok('pts.' + id);
                     }
                 }

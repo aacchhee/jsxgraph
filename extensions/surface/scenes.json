@@ -22,6 +22,8 @@
       "Perspective": "Perspektiv",
       "3D scene. Drag to rotate. Arrow keys rotate. Plus and minus zoom.": "3D-scene. Dra for å rotere. Piltastene roterer. Pluss og minus zoomer.",
       "Parameters": "Parametere",
+      "The scene still uses the previous value": "Scenen bruker fortsatt den forrige verdien",
+      "The surface is undefined at this point.": "Flaten er ikke definert i dette punktet.",
       "Play": "Spill av",
       "Pause": "Pause",
       "Play the parameter animation": "Spill av parameteranimasjonen",
