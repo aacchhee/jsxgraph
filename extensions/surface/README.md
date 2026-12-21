@@ -1,0 +1,68 @@
+# WebGL surfaces for View3D
+
+Run `npm ci` and `make core gl3d` at the repository root. Serve that directory over HTTP
+and open [the moving saddle](gl3d.html). The example combines a JSXGraph slider with a
+surface and a polyline. Drag the view to see how the solid and dashed segments change.
+
+Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
+`JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
+default behavior. Opt in with `renderer: 'webgl'` on a function graph or parametric surface.
+The board should use the SVG renderer. If WebGL is unavailable the same construction uses an
+SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
+the API, the limits of picking near folds, and context management.
+
+## Tests
+
+`npm run test` builds core and runs the normal Jasmine suite through Karma. The
+extension specs import the source into a separate iframe to avoid changing other tests.
+They also run when the browser lacks a WebGL context.
+
+The additional job in [gl3d.yaml](../../.github/workflows/gl3d.yaml) compares two builds,
+checks the module boundary and exercises the built script and source modules in Chromium.
+To reproduce it locally with Node 24 after building, run the following from the repository root.
+
+```sh
+npx eslint extensions/surface
+node --test 'extensions/surface/test/*.test.js'
+pw=$(mktemp -d)
+npm install --prefix "$pw" playwright@1.63.0
+"$pw/node_modules/.bin/playwright" install chromium
+NODE_PATH="$pw/node_modules" JXG_REQUIRE_BROWSER=1 node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+```
+
+The browser harness uses ANGLE with SwiftShader. It exercises WebGL 2, WebGL 1, disabled
+WebGL, context loss and restoration, multiple views and the CPU fallback. Hardware drivers
+and physical touch devices still need separate checks.
+
+## Optional scene builder
+
+Run `make core scene` to build both scripts and open [a moving intersection](scene.html)
+from the same local server. Include `scene.css` and load `jsxgraph-scene.js` after
+`jsxgraph-gl3d.js`. The scene bundle reuses the installed mesh and contour functions.
+The renderer and its elements work independently of this script.
+
+```js
+const handle = JXG.SurfaceScene.mount(document.getElementById('scene'), {
+    params: [{ name: 'a', min: 0, max: 2, step: 0.1, value: 1 }],
+    objects: [
+        { id: 'S', type: 'graph', z: 'a*sin(x)*cos(y)', x: [-3, 3], y: [-3, 3] },
+        { id: 'P', type: 'point', at: { on: 'S', uv: [1, 0.5] }, name: 'P' },
+        { id: 'L', type: 'levels', of: 'S', levels: 5, on: 'floor' }
+    ]
+});
+```
+
+The builder validates expressions, domains, object references and sampling limits
+before allocating a board. On a bad specification it returns a handle with `view === null`
+and displays the errors in the host. A new mount replaces the previous scene there.
+
+Use `handle.object('S')` to get the underlying View3D element, `handle.params().set('a', 0.5)`
+to update a parameter and `handle.setCamera({projection: 'central'})` to change projection.
+A point on a surface can be dragged or focused and moved with the arrow keys. The
+`answer()` and `restore(state)` methods save and restore point positions. Call
+`handle.destroy()` when removing the host. It releases the board, listeners and renderer.
+
+The [object registry](scene-objects/index.js) lists the available constructions.
+The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
+intersection curves, tangent vectors and moving frames. The optional builder uses no
+preset gallery, application UI or assessment package.

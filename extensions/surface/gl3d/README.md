@@ -1,0 +1,203 @@
+# gl3d: a WebGL backend for JSXGraph View3D
+
+Load the extension after JSXGraph core, or import `install` from `./index.js`
+and call `install(JXG)` for an existing JSXGraph namespace. A second installation
+on the same namespace reuses the registered elements and GL budget.
+
+```html
+<script src="jsxgraphcore.js"></script>
+<script src="jsxgraph-gl3d.js"></script>
+<script>
+const board = JXG.JSXGraph.initBoard('box', {boundingbox: [-1, 1, 1, -1], axis: false});
+const view = JXG.GL3D.createSurfaceView(board, {box3D: [[-3, 3], [-3, 3], [-1, 1]], boxAspect: [1, 1, 0.74]});
+const s = view.create('glsurface3d', [(x, y) => Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {resolution: 96});
+</script>
+```
+
+The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on every draw, so the
+trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
+curves, text and axes stay ordinary SVG elements with View3D depth ordering.
+
+## Elements
+
+### glsurface3d
+
+```js
+view.create('glsurface3d', [F, [x0, x1], [y0, y1]], attrs)         // F(x, y) -> z
+view.create('glsurface3d', [X, Y, Z, [u0, u1], [v0, v1]], attrs)   // functions of (u, v)
+view.create('glsurface3d', [grid], attrs)                           // a pre-sampled grid that shares its triangles
+```
+
+`functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
+The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
+
+| attribute | default | meaning |
+|---|---|---|
+| `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
+| `resolution` | `96` | `n`, `[nu, nv]` or `'auto'` (from the container size and the number of surfaces). Capped at 250 |
+| `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
+| `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
+| `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
+| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
+| `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
+| `zClip` | `false` | `false`, `'auto'` or `[zlo, zhi]`; clipped in the shader and in the CPU raster |
+| `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
+| `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
+| `occluder` | `'auto'` | `true`, `false` or `'auto'` (`fillOpacity >= 0.75`). A non-occluder is not pickable |
+| `polygonOffset` | `0` | e.g. `-1` for a tangent plane |
+| `wireframe` | `{strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24}` | SVG hidden-line wireframe used in `cpu` mode |
+
+Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
+`projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
+this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
+SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
+
+`uvWrap()` returns `{u, v}`, each `'none'`, `'periodic'` (the edge u = u0 is the edge u = u1, as on a torus) or
+`'flip'` (glued with the other parameter reversed, as on a Möbius strip). The hidden-line tests compare
+parameters on both sides of the seam. A contour crossing it keeps the two parameter values at the join,
+so each segment interpolates on its own side. Graphs and grids are never wrapped. With `seam: 'auto'` the
+wrap is detected once per mesh by comparing the opposite edges (`mesh.detectWrap`).
+
+Near silhouettes and folds, neighbouring pixels can belong to different sheets. A short span within
+about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
+At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` it spans four.
+
+### glbox3d
+
+`view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
+draws the floor and the two back walls (those whose outward normal points away from the camera)
+depth-tested behind everything. It never occludes. The floor is a back face too: z = z0 seen from above and
+z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
+`createBoxAxes` puts the x and y labels on the edges of that face.
+
+### Box axes and ticks
+
+`JXG.GL3D.createBoxAxes(view, {ticks, fmt, fmtZ, …})` labels the box edges. `ticks: 4` (default) puts labels at
+0, ½ and 1 of each live range. `ticks: [xs, ys, zs]` gives the label values per axis, for example
+from `gl3d/ticks.js`: `niceRange([lo, hi])` widens a range to round ends (symmetric when it nearly is), and
+`niceTicks([a, b])` uses a step of 1, 2, 2.5 or 5 times a power of ten. It falls back to the endpoints
+when fewer than two ticks fit. For example, widen [−3, 4] to [−4, 4] with ticks −4, −2, 0, 2, 4.
+Labels go through `fmt`, so the locale decides the decimal separator.
+
+- `niceTicks([0, 10]) → [0, 2.5, 5, 7.5, 10]`
+- `niceTicks([0, 1]) → [0, 0.25, 0.5, 0.75, 1]`
+
+### polyline3d
+
+`view.create('polyline3d', [path], attrs)` where `path` is an array of `[x,y,z(,u,v)]` or `null`
+(a break), or a function returning one. `el.setPath(path)` replaces the data. Attributes: curve attributes plus
+`occlusion`, `zClip: false | [lo, hi]`, `dash: [on, off] | 0` (pixel pattern with a continuous phase),
+`halo`, `tag`.
+
+### arrow3d
+
+`view.create('arrow3d', [from, to], {mode: 'points' | 'vector', headSize: 9, strokeColor, strokeWidth, occlusion, tag})`.
+`from` and `to` are `[x,y,z]`, functions, or `point3d`s. The head fades when its tip is hidden.
+
+### contour3d
+
+`view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
+Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
+Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
+Contour updates apply to existing curves and to curves created later when the level count grows.
+
+### occlusion attribute
+
+On `point3d`, `curve3d`, `line3d`, `text3d` (and on `polyline3d`, `arrow3d`, `contour3d`):
+
+```js
+occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill: null, hiddenStroke: null,
+                   hiddenStrokeWidth: null, on: null, uv: null, bias: 4 / 16777215, step: 1, refine: 2, tag: null}
+```
+
+Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
+(hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
+explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is set after every update.
+A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
+the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
+segment, which is kept for hit tests, stays at stroke opacity 0 (`guardAttributes` in `occlusion.js`).
+
+For custom curve visibility, `occlusion.test(context, sample, isOccluded)` returns true for a
+hidden sample. Call `isOccluded(sample.p, { on: surface, uv: sample.uv })` inside the callback
+to query the current depth pass. For an intersection, return true only when both surfaces hide
+the point. The query is local to the pass, so do not cache it across updates.
+
+## View methods
+
+```js
+view.glLayer(create = true)                 // the GLLayer of this view
+view.pick([sx, sy] | PointerEvent, opts)    // {element, uv, xyz, screen, depth} | null   (the frontmost surface)
+view.isOccluded(p, {on, uv, bias})          // p: [x,y,z] | [1,x,y,z] | point3d
+view.occlusionInfo(p, opts)                 // {occluded, outside, by, depth, test: 'uv' | 'depth'}
+view.getDisplayScale()                      // [sx, sy, sz] from boxAspect
+```
+
+`view.pick` returns world parameters of the frontmost occluding surface. The buffer stores
+perspective-correct parameters at pixel centres. A raw pick (`{refine: false}`) interpolates bilinearly
+within a smooth patch and otherwise uses a nearby pixel, so grazing angles and seams can reduce its
+accuracy. By default Newton steps refine the parameters against the projected surface, following
+periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
+the pointer by more than 0.75 CSS px.
+
+`boxAspect: null | [ax, ay, az]` is a view3d attribute: the displayed extents relative to x. World coordinates
+stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
+navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
+View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
+
+## GLLayer
+
+One per view, a canvas inserted before the SVG root. Modes: `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
+`released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
+`board.triggerEventHandlers`. A view requests a context within 200 CSS px of the viewport. By default,
+`JXG.GL3D.GLBudget.max` allows six contexts per runtime. When full, the least recently visible offscreen
+view gives up its context and displays a snapshot. If all contexts are in use near the viewport, additional
+views use the SVG wireframe and CPU picking until a slot becomes available. A lost context keeps its slot
+until restored or released. Offscreen views give up their contexts after `GLBudget.offscreenMs` (30 s).
+An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
+run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
+
+SVG export (`dumpToDataURI`) and print include the surface. `webgl1` uses `OES_standard_derivatives` when
+available, and uploads indices
+as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
+`OES_element_index_uint`. A layer destroys itself when its board is freed (`JXG.JSXGraph.freeBoard` deletes
+`board.renderer`); it does not consult `globalThis.JXG`, which a second `jsxgraphcore.js` loaded later replaces.
+A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
+it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again. Without it, shading
+uses per-vertex normals and omits the wire grid.
+
+The depth range of the GL projection (`projection.depthRadius`) covers the box and the drawn data
+(`layer.dataBounds()`, the union of the visible surfaces' finite vertices within their z clip) up to
+`MAX_DEPTH_FACTOR` (16) box half-diagonals, so surface parts that stick out of the box are not cut by the near
+or far plane.
+
+Two resolution factors, both public properties of the layer:
+
+| property | default | meaning |
+|---|---|---|
+| `pickScale` | `1` | buffer pixels per CSS pixel of the depth/uv pick buffer that `pick`, `isOccluded` and the hidden-line tests read. `0.5` makes each readback 4× cheaper; the depth tolerance adapts to the pixel spacing |
+| `renderScale` | `1` | a factor in (0, 1] on the colour canvas' backing store, relative to CSS px × `min(2, devicePixelRatio)`. Values outside (0, 1] mean 1. A change takes effect at the next render; the canvas is upscaled by CSS. It does not touch the pick buffer, which `pickScale` controls |
+
+In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Returning it to 1
+restores the configured line count on the next board update, even at the same camera position.
+
+Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
+board on release. The preview uses half-size colour and a quarter-size CPU depth buffer at the
+current pose. Both passes share a subset of the original vertices with at most 32 steps per axis.
+Meshes with missing triangles or a custom per-vertex colour function keep all their vertices.
+The full mesh remains available through `mesh()`. During a map drag, `{overlayOnly: true}` keeps
+the colour canvas unchanged and preserves the stationary depth buffer for reuse on release.
+
+During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks
+the oldest of those three once with a zero timeout. If it is still pending, the CPU rasterises the
+full mesh at full pick resolution for this pose. Subsequent camera or geometry changes can use GPU
+readback again. WebGL 1 uses the ordinary full-resolution readback on release.
+
+## Files
+
+`projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests, seam-aware uv test),
+`mesh.js` (sampling, seam detection), `contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads),
+`colors.js` and `ticks.js` (nice ranges and ticks) are pure and tested in Node.
+`programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
+namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
+
+Use a modern browser with ES2022 support. WebGL is optional.

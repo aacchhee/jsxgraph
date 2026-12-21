@@ -50,4 +50,32 @@ export default [...compat.extends("eslint:recommended"), {
         "one-var": ["warn", "always"],
         "semi": ["error", "always"],
     },
+}, {
+    // The surface extension: ES modules with JSON import attributes; tests run in Node.
+    files: ["extensions/surface/**/*.js", "extensions/surface/**/*.mjs"],
+    languageOptions: {
+        ecmaVersion: 2025,
+        sourceType: "module",
+    },
+    rules: {
+        "one-var": "off",
+    },
+}, {
+    files: ["extensions/surface/test/**/*.js"],
+    languageOptions: {
+        globals: {
+            ...globals.node,
+        },
+    },
+    rules: {
+        "no-sequences": "off",
+    },
+}, {
+    // Runs inside page.evaluate in the browser.
+    files: ["extensions/surface/test/fixtures/record-views.js"],
+    languageOptions: {
+        globals: {
+            viewState: "readonly",
+        },
+    },
 }];

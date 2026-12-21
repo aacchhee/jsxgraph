@@ -1,0 +1,409 @@
+/* global scene, JXG */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { skipUnlessPlaywright } from './helpers.js';
+import { open, inspect, settle, noErrors } from './scene-helpers.js';
+
+const SPEC = {
+    objects: [
+        { id: 'bowl', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
+        { id: 'rings', type: 'levels', of: 'bowl', levels: 5, on: 'both' },
+        { id: 'helix', type: 'curve', x: 'cos(t)', y: 'sin(t)', z: '1+t/6', t: [0, '2pi'] },
+        { id: 'ball', type: 'parametric', x: '0.3cos(u)sin(v)', y: '0.3sin(u)sin(v)', z: '3.5+0.3cos(v)', u: [0, '2pi'], v: [0, 'pi'] },
+        { id: 'up', type: 'vector', at: [1, 1, 2], v: [0, 0, 1] },
+        { id: 'A', type: 'point', at: [-1, -1, 4], name: 'A' },
+        { id: 'G', type: 'point', at: { on: 'bowl', uv: [0.5, -0.5] }, name: 'G' }
+    ],
+    controls: ['resolution', 'zclip', 'opacity', 'projection']
+};
+
+test('a mixed scene renders with keyboard navigation and releases board and GL resources', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    const i = await inspect(p);
+    assert.equal(i.mode, 'webgl2');
+    assert.deepEqual(
+        Object.fromEntries(Object.entries(i.objects).map(([id, o]) => [id, o.type])),
+        { bowl: 'graph', rings: 'levels', helix: 'curve', ball: 'parametric', up: 'vector', A: 'point', G: 'point' }
+    );
+    const dom = await p.evaluate(() => {
+        const root = document.querySelector('#scene'),
+            tag = (k) => root.querySelector(`[data-sx="${k}"]`);
+        return {
+            classes: root.className,
+            children: [...root.children].map((c) => c.className + (c.getAttribute('role') ? '[' + c.getAttribute('role') + ']' : '')),
+            tags: ['helix', 'up', 'A', 'G', 'rings-surface-0', 'rings-floor-0'].map((k) => !!tag(k)),
+            helix: (tag('helix')?.getAttribute('d') || '').length,
+            labels: [...root.querySelectorAll('.sx-view svg text')].map((n) => n.textContent).filter((s) => s === 'A' || s === 'G'),
+            controls: [...root.querySelectorAll('.sx-controls [name]')].map((n) => n.getAttribute('name')),
+            gl: root.querySelector('.sx-view').dataset.gl,
+            role: root.querySelector('.sx-view').getAttribute('role'),
+            boards: Object.keys(JXG.boards).length,
+            error: root.querySelector('.sx-error').textContent
+        };
+    });
+    assert.ok(dom.classes.includes('sx') && dom.classes.includes('sx-scene'));
+    // the glider G is a tab stop, so the view is a group (it also holds the announcer).
+    assert.deepEqual(dom.children, ['sx-view[group]', 'sx-controls', 'sx-error[alert]']);
+    assert.deepEqual(dom.tags, [true, true, true, true, true, true]);
+    assert.ok(dom.helix > 100, 'helix drawn');
+    assert.deepEqual(dom.labels.sort(), ['A', 'G']);
+    assert.deepEqual(dom.controls, ['resolution', 'zclip', 'opacity', 'projection']);
+    assert.equal(dom.gl, 'webgl2');
+    assert.equal(dom.role, 'group');
+    assert.equal(dom.boards, 1);
+    assert.equal(dom.error, '');
+    // The glider lies on the bowl at its (u, v); the free point where the spec put it.
+    assert.deepEqual(i.objects.A.xyz, [-1, -1, 4]);
+    assert.equal(i.objects.G.glider, true);
+    const [gx, gy, gz] = i.objects.G.xyz;
+    assert.ok(Math.abs(gx - 0.5) < 1e-6 && Math.abs(gy + 0.5) < 1e-6 && Math.abs(gz - 0.5) < 1e-6, String(i.objects.G.xyz));
+    // Keys rotate (orbitKeys); destroy frees the board.
+    await p.focus('#scene .sx-view');
+    await p.keyboard.press('ArrowLeft');
+    const az = (await inspect(p)).camera.azimuth;
+    assert.ok(Math.abs(az - (i.camera.azimuth - 0.12)) < 1e-9, az);
+    const after = await p.evaluate(() => {
+        scene.destroy();
+        return { boards: Object.keys(JXG.boards).length, live: JXG.GL3D.GLBudget.live(), html: document.querySelector('#scene').innerHTML };
+    });
+    assert.deepEqual(after, { boards: 0, live: 0, html: '' });
+    noErrors(p);
+});
+
+test('the resolution control changes the vertex count', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    const before = (await inspect(p)).objects.bowl.vertices;
+    await p.selectOption('#scene [name=resolution]', '32');
+    await settle(p);
+    const i = await inspect(p);
+    assert.equal(i.resolution, 32);
+    assert.equal(i.objects.bowl.vertices, 33 * 33);
+    assert.notEqual(before, 33 * 33);
+    await p.selectOption('#scene [name=resolution]', '128');
+    await settle(p);
+    assert.equal((await inspect(p)).objects.bowl.vertices, 129 * 129);
+    noErrors(p);
+});
+
+test('z clip: a pick above the clip returns null; the control sets the clip', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    // The bowl's corner (1.5, 1.5, 4.5) is the highest point; nothing else is drawn there.
+    const pick = () =>
+        p.evaluate(() => {
+            const s = scene.inspect();
+            return s.pick(s.project([1.5, 1.5, 4.5]).map((v, k) => v + (k ? 3 : -3)));
+        });
+    const hit = await pick();
+    assert.equal(hit && hit.id, 'bowl', JSON.stringify(hit));
+    await p.evaluate(() => scene.setZClip([-1, 2]));
+    await settle(p);
+    assert.equal(await pick(), null);
+    const i = await inspect(p);
+    assert.deepEqual(i.zClip, [-1, 2]);
+    assert.deepEqual(i.objects.bowl.zClip, [-1, 2]);
+    // A pick below the clip still hits.
+    const low = await p.evaluate(() => {
+        const s = scene.inspect();
+        return s.pick(s.project([0, 0.3, 0.09]));
+    });
+    assert.equal(low && low.id, 'bowl');
+    // The slider: full range means no clip, half way clips.
+    await p.evaluate(() => {
+        const el = document.querySelector('#scene [name=zclip]');
+        el.value = '100';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert.equal((await inspect(p)).zClip, false);
+    await p.evaluate(() => {
+        const el = document.querySelector('#scene [name=zclip]');
+        el.value = '50';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle(p);
+    const half = await inspect(p);
+    assert.ok(Array.isArray(half.zClip), JSON.stringify(half.zClip));
+    assert.equal(await pick(), null);
+    noErrors(p);
+});
+
+test('the opacity control makes surfaces translucent (no longer occluders); setVisible', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    const hidden = async () => (await inspect(p)).objects.helix.stats.hidden;
+    assert.ok((await hidden()) > 0, 'the bowl hides part of the helix');
+    await p.evaluate(() => {
+        const el = document.querySelector('#scene [name=opacity]');
+        el.value = '0.5';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await settle(p);
+    const i = await inspect(p);
+    assert.equal(i.objects.bowl.opacity, 0.5);
+    assert.equal(i.objects.ball.opacity, 0.5);
+    assert.equal(await hidden(), 0, 'a translucent surface hides nothing');
+    await p.evaluate(() => scene.setVisible('up', false));
+    await settle(p);
+    assert.equal((await inspect(p)).objects.up.visible, false);
+    noErrors(p);
+});
+
+test('floor levels fade under the surface; surface levels stay on it', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    const rings = (await inspect(p)).objects.rings;
+    assert.ok(rings.levels.length >= 3, String(rings.levels));
+    assert.ok(rings.floor.hidden > 0, 'floor levels fade ' + JSON.stringify(rings.floor));
+    assert.ok(rings.surface.visible > rings.surface.hidden, JSON.stringify(rings.surface));
+    noErrors(p);
+});
+
+test('answer, restore and onChange; projection control and setCamera', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    const r = await p.evaluate(async () => {
+        const out = {},
+            calls = [];
+        scene.onChange((a) => calls.push(a));
+        out.answer = scene.answer();
+        out.restored = scene.restore({ points: { G: [-0.5, 0.75, 0.8125], A: [0, 0, 0] } });
+        await new Promise((r) => requestAnimationFrame(r));
+        out.after = scene.answer();
+        out.bad = scene.restore({ nothing: 1 });
+        out.calls = calls.length;
+        document.querySelector('#scene [name=projection]').value = 'central';
+        document.querySelector('#scene [name=projection]').dispatchEvent(new Event('change'));
+        out.projection = scene.inspect().camera.projection;
+        scene.setCamera({ azimuth: 1, elevation: 0.3, projection: 'parallel' });
+        out.camera = scene.inspect().camera;
+        return out;
+    });
+    assert.deepEqual(Object.keys(r.answer.points).sort(), ['A', 'G']);
+    assert.equal(r.restored, true);
+    assert.deepEqual(r.after.points.A, [-1, -1, 4], 'a fixed point is not moved');
+    r.after.points.G.forEach((v, k) => assert.ok(Math.abs(v - [-0.5, 0.75, 0.8125][k]) < 1e-6, String(r.after.points.G)));
+    assert.equal(r.bad, false);
+    assert.equal(r.calls, 0, 'restore does not notify');
+    assert.equal(r.projection, 'central');
+    assert.ok(Math.abs(r.camera.azimuth - 1) < 1e-9 && Math.abs(r.camera.elevation - 0.3) < 1e-9, JSON.stringify(r.camera));
+    assert.equal(r.camera.projection, 'parallel');
+    noErrors(p);
+});
+
+test('a bad spec shows its errors in role=alert and creates no board', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ id: 'S', type: 'cone' }, { type: 'levels', of: 'Q' }] });
+    const r = await p.evaluate(() => ({
+        alert: document.querySelector('#scene [role=alert]')?.textContent,
+        boards: Object.keys(JXG.boards).length,
+        view: scene.view,
+        errors: scene.inspect().errors.map((e) => e.path)
+    }));
+    assert.match(r.alert, /objects\[0\]\.type: Unknown object type “cone”/);
+    assert.match(r.alert, /objects\[1\]\.of: No object with id “Q”/);
+    assert.equal(r.boards, 0);
+    assert.equal(r.view, null);
+    assert.deepEqual(r.errors, ['objects[0].type', 'objects[1].of']);
+    noErrors(p);
+});
+
+test('phone width: tick labels stay inside the view and do not overlap (label pad, label stride)', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    // A tall box and a flat box with five z ticks, each in a 325 px wide figure.
+    const specs = [
+        {
+            box: [[-1, 3], [-2, 2], [-2.5, 2.5]],
+            boxAspect: 'equal',
+            objects: [{ id: 'C', type: 'curve', x: '1+cos(t)', y: 'sin(t)', z: '2sin(t/2)', t: [0, '4pi'] }]
+        },
+        {
+            boxAspect: 'equal',
+            camera: { azimuth: -0.9, elevation: 0.62 },
+            objects: [{ id: 'M', type: 'parametric', x: '(2+v*cos(u/2))*cos(u)', y: '(2+v*cos(u/2))*sin(u)', z: 'v*sin(u/2)', u: [0, '2pi'], v: [-0.8, 0.8] }]
+        }
+    ];
+    for (const spec of specs) {
+        const p = await open(t, spec);
+        await p.evaluate(() => {
+            document.querySelector('#scene').style.width = '325px';
+            window.dispatchEvent(new Event('resize'));
+        });
+        await p.waitForTimeout(400);
+        await settle(p);
+        const r = await p.evaluate(() => {
+            const v = document.querySelector('#scene .sx-view'),
+                R = v.getBoundingClientRect(),
+                shown = [...v.querySelectorAll('.JXGtext')]
+                    .filter((n) => getComputedStyle(n).visibility !== 'hidden' && n.style.display !== 'none' && n.textContent.trim())
+                    .map((n) => [n.textContent, n.getBoundingClientRect()])
+                    .filter(([, b]) => b.width > 0);
+            const outside = shown.filter(([, b]) => b.left < R.left - 0.5 || b.right > R.right + 0.5 || b.top < R.top - 0.5 || b.bottom > R.bottom + 0.5).map(([s]) => s);
+            const overlaps = [];
+            for (let i = 0; i < shown.length; i++)
+                for (let j = i + 1; j < shown.length; j++) {
+                    const a = shown[i][1],
+                        b = shown[j][1];
+                    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5)
+                        overlaps.push([shown[i][0], shown[j][0]]);
+                }
+            return { width: Math.round(R.width), labels: shown.length, outside, overlaps, z: scene.inspect().ticks[2].length };
+        });
+        assert.ok(r.width <= 330 && r.labels >= 6, JSON.stringify(r));
+        assert.deepEqual(r.outside, [], JSON.stringify(r));
+        assert.deepEqual(r.overlaps, [], JSON.stringify(r));
+        noErrors(p);
+    }
+});
+
+test('nice ticks: inspect().ticks, the axis labels (nb decimal comma) and the auto box', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const auto = await open(t, { objects: [{ id: 'S', type: 'graph', z: 'sin(x)*cos(y)+1', x: [-3, 3], y: [-3, 3] }] });
+    const a = await inspect(auto);
+    assert.deepEqual(a.box, [
+        [-3, 3],
+        [-3, 3],
+        [0, 2]
+    ]);
+    assert.deepEqual(a.ticks, [
+        [-2, 0, 2],
+        [-2, 0, 2],
+        [0, 0.5, 1, 1.5, 2]
+    ]);
+    const nb = await open(t, {
+        locale: 'nb',
+        box: [
+            [-1, 1],
+            [-1, 1],
+            [-0.3, 0.05]
+        ],
+        objects: [{ id: 'S', type: 'graph', z: '0.05-0.3(x^2+y^2)/2', x: [-1, 1], y: [-1, 1] }]
+    });
+    const i = await inspect(nb);
+    assert.deepEqual(i.ticks, [
+        [-1, -0.5, 0, 0.5, 1],
+        [-1, -0.5, 0, 0.5, 1],
+        [-0.3, -0.2, -0.1, 0]
+    ]);
+    const labels = await nb.evaluate(() => [...document.querySelectorAll('#scene .sx-view svg text')].map((n) => n.textContent));
+    for (const text of ['−0,5', '0,5', '−0,3', '−0,2', '−0,1']) assert.ok(labels.includes(text), text + ' in ' + labels.join(' '));
+    assert.ok(!labels.some((s) => /\d\.\d/.test(s)), 'no decimal points in nb');
+    noErrors(nb);
+});
+
+test('drags lower the GL render and pick scales; a glider dragged at low scales ends on the surface', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
+    const box = await p.locator('#scene .sx-view').boundingBox();
+    // Sample in the move handler. A round trip to the test runner can exceed IDLE.
+    await p.evaluate(() => {
+        window.moveScales = [];
+        document.querySelector('#scene .sx-view').addEventListener('pointermove', (e) => {
+            if (e.buttons) window.moveScales.push(scene.inspect().gl);
+        });
+    });
+    // A rotation: low scales while the pointer is down, full scales after pointerup.
+    await p.mouse.move(box.x + 60, box.y + 60);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 90, box.y + 70, { steps: 3 });
+    const during = await p.evaluate(() => window.moveScales.at(-1));
+    await p.mouse.up();
+    await settle(p);
+    const after = (await inspect(p)).gl;
+    assert.deepEqual(during, { renderScale: 0.5, pickScale: 0.25 });
+    assert.deepEqual(after, { renderScale: 1, pickScale: 1 });
+    // 150 ms without moves restores them too, with the pointer still down.
+    await p.mouse.move(box.x + 60, box.y + 60);
+    await p.mouse.down();
+    await p.mouse.move(box.x + 70, box.y + 64);
+    await p.waitForFunction(() => scene.inspect().gl.pickScale === 1);
+    assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 });
+    await p.mouse.up();
+    // A glider drag at the low scales.
+    const g = await p.evaluate(() => {
+        const i = scene.inspect();
+        return i.project(i.objects.G.xyz);
+    });
+    await p.evaluate(() => (window.moveScales = []));
+    await p.mouse.move(box.x + g[0], box.y + g[1]);
+    await p.mouse.down();
+    for (let k = 1; k <= 6; k++) {
+        await p.mouse.move(box.x + g[0] - 6 * k, box.y + g[1] + 3 * k);
+    }
+    await p.mouse.up();
+    await settle(p);
+    const end = await inspect(p);
+    const seen = await p.evaluate(() => window.moveScales.map((gl) => gl.pickScale));
+    assert.ok(seen.length && seen.every((s) => s === 0.25), JSON.stringify(seen));
+    assert.deepEqual(end.gl, { renderScale: 1, pickScale: 1 });
+    const [x, y, z] = end.objects.G.xyz;
+    assert.ok(Math.hypot(x - 0.5, y + 0.5) > 0.1, 'the glider moved: ' + end.objects.G.xyz);
+    assert.ok(Math.abs(z - (x * x + y * y)) < 1e-9, 'on the bowl: ' + end.objects.G.xyz);
+    noErrors(p);
+});
+
+test('scene axes preserve fractional steps at large offsets', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        box: [[-1, 1], [-1, 1], [100, 101]],
+        objects: [{ type: 'graph', z: '100.5+x*y/4', x: [-1, 1], y: [-1, 1] }]
+    });
+    const labels = await p.locator('#scene .sx-view svg text').allTextContents();
+    for (const z of ['100', '100.25', '100.5', '100.75', '101']) assert.ok(labels.includes(z), labels.join(' '));
+});
+
+test('scene sliders expose clip height, off state and opacity percentage', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { box: [[-1, 1], [-1, 1], [0, 2]], controls: ['zclip', 'opacity'],
+        objects: [{ type: 'graph', z: 'x*y', opacity: 0.75 }] });
+    const clip = p.locator('[name=zclip]'), opacity = p.locator('[name=opacity]');
+    assert.equal(await clip.getAttribute('aria-valuetext'), 'off');
+    assert.equal(await opacity.getAttribute('aria-valuetext'), '75%');
+    await clip.fill('25');
+    await opacity.fill('0.5');
+    assert.equal(await clip.getAttribute('aria-valuetext'), 'z ≤ 0.5');
+    assert.equal(await opacity.getAttribute('aria-valuetext'), '50%');
+});
+
+test('CPU motion bounds wireframe samples and restores the full path', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ id: 'S', type: 'graph', z: 'x*y' }] }, {
+        init: () => {
+            const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+                return /webgl/i.test(type) ? null : get.call(this, type, ...args);
+            };
+        }
+    });
+    assert.equal((await inspect(p)).mode, 'cpu');
+    const { before, after, samples, reduced, rotated, repeated } = await p.evaluate(() => {
+        const h = scene, s = h.object('S'), l = s.layer, evaluate = s.F.bind(s);
+        const path = () => s.element2D.dataX.slice();
+        h.setResolution(128);
+        const before = path();
+        let samples = 0;
+        s.F = (...args) => {
+            samples++;
+            return evaluate(...args);
+        };
+        l.setMotion(true);
+        h.board.update();
+        const reduced = path();
+        const camera = h.camera(), first = samples;
+        h.setCamera({ azimuth: camera.azimuth + 0.2 });
+        const rotated = path(), repeated = samples - first;
+        s.F = evaluate;
+        h.setCamera(camera);
+        l.setMotion(false);
+        h.board.update();
+        return { before, after: path(), samples: first, reduced, rotated, repeated };
+    });
+    assert.ok(samples <= 26 * 33, 'at most 32 steps along each preview wire, got ' + samples);
+    assert.ok(reduced.length > 0 && reduced.length < before.length);
+    assert.notDeepEqual(rotated, reduced);
+    assert.equal(repeated, 0, 'an orbit only reprojects the current wire samples');
+    assert.deepEqual(after, before);
+    assert.deepEqual(p.errors, []);
+});

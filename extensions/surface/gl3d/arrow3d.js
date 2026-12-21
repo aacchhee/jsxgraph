@@ -1,0 +1,263 @@
+// arrow3d (C8): a polyline3d shaft and a filled 2D head at the screen position of the tip.
+// Owner WP3.
+//
+//   view.create('arrow3d', [from, to], {mode: 'points'|'vector', headSize: 9, strokeColor,
+//                                      strokeWidth: 2, occlusion, halo, tag, name})
+//   from / to: [x,y,z] | () => [x,y,z] | point3d; mode 'vector': the tip is from + to.
+//
+// The head is the legacy arrow polygon (tip, (−14,−6), notch (−11,0), (−14,6) px at headSize 9),
+// scaled by headSize/9 and turned along the projected shaft; the shaft ends at the notch. With
+// `occlusion` the shaft splits into visible and hidden runs and the head fades (fill and stroke
+// opacity × occlusion.opacity) when the tip is hidden. A non-empty `name` is drawn as a 2D
+// text (`el.label`, `data-sx = tag + '-label'`) just beyond the tip; it fades with the head.
+import { normalizeOcclusion, attrValue, withoutKeys, guardAttributes } from './occlusion.js';
+import { viewContext, classify, screenOf, userOf, xyzOf, isGLSurface, setTag, ensureOptions, defineElement, construct3D, child2D } from './view-ext.js';
+
+export const ARROW_DEFAULTS = {
+    mode: 'points',
+    headSize: 9,
+    strokeColor: '#14385c',
+    strokeWidth: 2,
+    strokeOpacity: 1,
+    occlusion: false,
+    halo: null,
+    tag: null,
+    visible: true,
+    highlight: false,
+    fixed: true,
+    needsRegularUpdate: true
+};
+
+// The legacy head relative to the tip, x along the shaft (px at headSize 9).
+const HEAD = [
+    [0, 0],
+    [-14, -6],
+    [-11, 0],
+    [-14, 6],
+    [0, 0]
+];
+const NOTCH = 11;
+
+const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
+
+function pointOf(src) {
+    if (!src) return null;
+    if (src.is3D && src.coords) return xyzOf(src.coords);
+    if (typeof src === 'function') {
+        try {
+            return xyzOf(src());
+        } catch (e) {
+            return null;
+        }
+    }
+    return xyzOf(src);
+}
+
+/** Registers arrow3d (idempotent). */
+export function registerArrow(JXG) {
+    if (JXG.elements.arrow3d?.__gl3dCreator) return;
+
+    const Arrow3D = function (view, from, to, attr) {
+        construct3D(JXG, this, view, attr, JXG.OBJECT_TYPE_CURVE3D ?? 0, 'arrow3d');
+        this.from = from;
+        this.to = to;
+        this.shaft = null;
+        this.head = null;
+        this._geo = null;
+        this._occ = null;
+    };
+
+    defineElement(JXG, Arrow3D, {
+        /** [x,y,z] of the start. */
+        start() {
+            return pointOf(this.from);
+        },
+
+        /** [x,y,z] of the tip. */
+        tip() {
+            const a = this.start(),
+                b = pointOf(this.to);
+            if (!finite3(a) || !finite3(b)) return null;
+            return this.evalVisProp('mode') === 'vector' ? [a[0] + b[0], a[1] + b[1], a[2] + b[2]] : b;
+        },
+
+        _scale() {
+            const h = Number(this.evalVisProp('headsize'));
+            return (Number.isFinite(h) && h > 0 ? h : 9) / 9;
+        },
+
+        /** Screen geometry for the current camera: {a, b, sa, sb, len, dir, shaftEnd} or null. */
+        geometry() {
+            const ctx = viewContext(this.view),
+                a = this.start(),
+                b = this.tip(),
+                key = a && b ? a.join(',') + '|' + b.join(',') + '|' + this._scale() : '';
+            if (this._geo && this._geo.ctx === ctx && this._geo.key === key) return this._geo.value;
+            let value = null;
+            if (a && b) {
+                const sa = screenOf(ctx, a),
+                    sb = screenOf(ctx, b),
+                    dx = sb[0] - sa[0],
+                    dy = sb[1] - sa[1],
+                    len = Math.hypot(dx, dy);
+                if (Number.isFinite(len)) {
+                    const notch = NOTCH * this._scale(),
+                        // World point of the notch (linear along the shaft; exact in parallel projection).
+                        t = len > 0 ? Math.max(0, 1 - notch / len) : 1,
+                        shaftEnd = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])];
+                    value = { ctx, a, b, sa, sb, len, dir: len > 0 ? [dx / len, dy / len] : [1, 0], shaftEnd };
+                }
+            }
+            this._geo = { ctx, key, value };
+            return value;
+        },
+
+        /** Is the tip hidden (only with occlusion)? */
+        tipOccluded() {
+            const o = this.occlusion;
+            if (!o) return false;
+            const g = this.geometry();
+            if (!g) return false;
+            if (this._occ && this._occ.ctx === g.ctx && this._occ.b === g.b) return this._occ.value;
+            const on = o.on && isGLSurface(o.on) ? o.on : null,
+                value = classify(g.ctx, g.b, { on, uv: null, bias: o.bias }).occluded;
+            this._occ = { ctx: g.ctx, b: g.b, value };
+            return value;
+        },
+
+        update() {
+            return this;
+        },
+
+        updateRenderer() {
+            this.needsUpdate = false;
+            return this;
+        },
+
+        remove() {
+            return this;
+        }
+    });
+
+    function create(board, parents, attributes) {
+        ensureOptions(JXG, board, 'arrow3d');
+        const view = parents[0],
+            from = parents[1],
+            to = parents[2],
+            raw = attributes || {},
+            attr = JXG.copyAttributes(raw, board.options, 'arrow3d'),
+            el = new Arrow3D(view, from, to, attr);
+        const occl = normalizeOcclusion(attrValue(raw, 'occlusion') ?? attr.occlusion),
+            tag = attrValue(raw, 'tag') ?? attr.tag ?? null,
+            halo = attrValue(raw, 'halo') ?? attr.halo ?? null;
+        el.occlusion = occl;
+        for (const p of [from, to]) if (p && p.is3D && typeof p.addChild === 'function') {
+            p.addChild(el);
+            el.addParents(p);
+        }
+        const style = withoutKeys(raw, ['occlusion', 'tag', 'halo', 'mode', 'headsize', 'id', 'name']);
+        el.shaft = view.create(
+            'polyline3d',
+            [
+                () => {
+                    const g = el.geometry();
+                    return g && g.len > 0 ? [g.a, g.shaftEnd] : [];
+                }
+            ],
+            {
+                ...style,
+                strokeColor: () => el.evalVisProp('strokecolor'),
+                strokeWidth: () => el.evalVisProp('strokewidth'),
+                strokeOpacity: () => el.evalVisProp('strokeopacity'),
+                visible: () => el.evalVisProp('visible') !== false,
+                lineCap: 'butt',
+                occlusion: occl ? { ...occl, tag: null } : false,
+                halo,
+                tag
+            }
+        );
+        el.addChild(el.shaft);
+        el.shaft.setParents(el);
+        const fade = (key) => () => {
+            const v = Number(el.evalVisProp(key));
+            const a = Number.isFinite(v) ? v : 1;
+            return el.tipOccluded() ? a * occl.opacity : a;
+        };
+        el.head = child2D(view, el, 'curve', [[], []], {
+            strokeColor: () => el.evalVisProp('strokecolor'),
+            fillColor: () => el.evalVisProp('strokecolor'),
+            strokeWidth: 1,
+            strokeOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+            fillOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+            highlight: false,
+            fixed: true,
+            withLabel: false,
+            visible: () => el.evalVisProp('visible') !== false,
+            ...(attr.layer !== undefined ? { layer: attr.layer } : {})
+        });
+        el.head.updateDataArray = function () {
+            const g = el.geometry();
+            if (!g || !(g.len > 0.5)) {
+                this.dataX = [];
+                this.dataY = [];
+                return;
+            }
+            const s = el._scale(),
+                [dx, dy] = g.dir,
+                X = [],
+                Y = [];
+            for (const [hx, hy] of HEAD) {
+                // x along the shaft, y across it (screen px, y down).
+                const px = g.sb[0] + s * (hx * dx - hy * dy),
+                    py = g.sb[1] + s * (hx * dy + hy * dx),
+                    u = userOf(g.ctx, px, py);
+                X.push(u[0]);
+                Y.push(u[1]);
+            }
+            this.dataX = X;
+            this.dataY = Y;
+        };
+        el.element2D = el.head;
+        // The head's style follows the arrow's own visProps (set by GeometryElement3D.setAttribute
+        // before it forwards to element2D), so forwarded copies must not replace those functions.
+        const derived = () => {};
+        guardAttributes(el.head, {
+            strokecolor: derived,
+            fillcolor: derived,
+            strokeopacity: derived,
+            fillopacity: derived,
+            highlightstrokeopacity: derived,
+            highlightfillopacity: derived,
+            strokewidth: derived,
+            visible: derived
+        });
+        if (tag !== null && tag !== undefined && tag !== '') setTag(el.head, tag + '-head');
+        const name = attrValue(raw, 'name');
+        el.label = null;
+        if (typeof name === 'string' && name !== '') {
+            // 9 px beyond the tip along the shaft, centred on that point.
+            const at = (k) => () => {
+                const g = el.geometry();
+                if (!g) return NaN;
+                const off = 9 * el._scale() + 4;
+                return userOf(g.ctx, g.sb[0] + off * g.dir[0], g.sb[1] + off * g.dir[1])[k];
+            };
+            el.label = child2D(view, el, 'text', [at(0), at(1), name], {
+                display: 'internal',
+                anchorX: 'middle',
+                anchorY: 'middle',
+                fontSize: 14,
+                strokeColor: () => el.evalVisProp('strokecolor'),
+                strokeOpacity: occl ? fade('strokeopacity') : () => el.evalVisProp('strokeopacity'),
+                highlight: false,
+                fixed: true,
+                visible: () => el.evalVisProp('visible') !== false && !!el.geometry(),
+                ...(attr.layer !== undefined ? { layer: attr.layer } : {})
+            });
+            if (tag !== null && tag !== undefined && tag !== '') setTag(el.label, tag + '-label');
+        }
+        return el;
+    }
+    create.__gl3dCreator = true;
+    JXG.registerElement('arrow3d', create);
+}

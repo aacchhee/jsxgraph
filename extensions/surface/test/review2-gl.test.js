@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { boxMesh } from '../gl3d/glbox3d.js';
+import { createRenderer } from '../gl3d/renderer.js';
+import { bindNamespace, namespace } from '../gl3d/namespace.js';
+import { setOwnAttributes } from '../gl3d/view-ext.js';
+// A WebGL 1 context stub without OES_element_index_uint: every call succeeds, bufferData is
+// recorded, constants are numbers.
+function webgl1Stub() {
+    const uploads = [],
+        base = {
+            ELEMENT_ARRAY_BUFFER: 34963,
+            ARRAY_BUFFER: 34962,
+            UNSIGNED_SHORT: 5123,
+            UNSIGNED_INT: 5125,
+            bufferData(target, data) {
+                uploads.push({ target, data });
+            },
+            getExtension: () => null,
+            getShaderParameter: () => true,
+            getProgramParameter: (p, name) => (name === base.LINK_STATUS ? true : 0),
+            getParameter: () => [1, 1],
+            isContextLost: () => false,
+            createBuffer: () => ({}),
+            createShader: () => ({}),
+            createProgram: () => ({}),
+            LINK_STATUS: 35714
+        };
+    const gl = new Proxy(base, {
+        get(target, key) {
+            if (key in target) return target[key];
+            if (typeof key === 'string' && /^[A-Z0-9_]+$/.test(key)) return 1;
+            return () => undefined;
+        }
+    });
+    return { gl, uploads };
+}
+
+const view = {
+    bbox3D: [
+        [-2, 2],
+        [-1, 1],
+        [-3, 3]
+    ]
+};
+
+test('GLRT-6: glbox3d emits 16-bit line and wall indices when the vertices fit', () => {
+    const m = boxMesh(view, { x: -2, y: -1, floor: -3 }, 8);
+    assert.ok(m.indices instanceof Uint16Array, 'line indices: ' + m.indices.constructor.name);
+    assert.ok(m.triangles instanceof Uint16Array, 'wall indices: ' + m.triangles.constructor.name);
+    assert.ok(m.indices.length > 0 && m.triangles.length === 18);
+});
+
+test('GLRT-6: WebGL 1 without OES_element_index_uint uploads a small Uint32Array as Uint16', () => {
+    const { gl, uploads } = webgl1Stub(),
+        r = createRenderer(gl, { webgl2: false, derivatives: true });
+    const drawable = {
+        version: 1,
+        kind: 'lines',
+        mesh: () => ({
+            positions: new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0]),
+            indices: Uint32Array.of(0, 1, 1, 2),
+            triangles: Uint32Array.of(0, 1, 2)
+        })
+    };
+    const rec = r.upload(drawable);
+    const index = uploads.filter((u) => u.target === gl.ELEMENT_ARRAY_BUFFER).map((u) => u.data);
+    assert.equal(index.length, 2);
+    for (const data of index) assert.ok(data instanceof Uint16Array, data.constructor.name);
+    assert.deepEqual([...index[0]], [0, 1, 1, 2]);
+    assert.equal(rec.indexType, gl.UNSIGNED_SHORT);
+    assert.equal(rec.fillType, gl.UNSIGNED_SHORT);
+    // Indices that do not fit 16 bits still need the extension.
+    const big = { ...drawable, version: 2, mesh: () => ({ positions: new Float32Array(3), indices: Uint32Array.of(0, 70000) }) };
+    assert.throws(() => r.upload(big), /32-bit indices need WebGL2 or OES_element_index_uint/);
+});
+
+test('GLRT-4: namespace() keeps the bound JSXGraph after another core replaced globalThis.JXG', () => {
+    const saved = globalThis.JXG;
+    try {
+        const first = { GL3D: {} };
+        globalThis.JXG = first;
+        bindNamespace(first);
+        // A second jsxgraphcore.js: a fresh namespace without GL3D.
+        globalThis.JXG = { boards: {} };
+        assert.equal(namespace(), first);
+        bindNamespace(null);
+        assert.equal(namespace(), first, 'binding nothing keeps the namespace');
+    } finally {
+        globalThis.JXG = saved;
+    }
+});
+
+// A 3D element stub with a hook curve that only knows `visible` and `layer`, as JSXGraph's
+// element.js setAttribute: unknown keys warn, every call ends with a board update.
+function elementStub() {
+    const log = { warnings: [], updates: 0, forwarded: [] },
+        board = {
+            update: () => {
+                log.updates++;
+            }
+        },
+        curve = {
+            visProp: { visible: true, layer: 1 },
+            setAttribute(attrs) {
+                log.forwarded.push(Object.keys(attrs));
+                for (const k of Object.keys(attrs)) {
+                    const key = k.toLowerCase();
+                    if (key in this.visProp) this.visProp[key] = attrs[k];
+                    else log.warnings.push(key);
+                }
+                board.update();
+            }
+        },
+        el = {
+            board,
+            visProp: {},
+            element2D: curve,
+            _set(key, value) {
+                this.visProp[key.toLowerCase()] = value;
+            }
+        };
+    // GeometryElement3D.setAttribute as in src/3d/element3d.js (default branch).
+    const JXG = {
+        GeometryElement3D: {
+            prototype: {
+                setAttribute(attrs) {
+                    for (const k of Object.keys(attrs)) {
+                        this._set(k.toLowerCase(), attrs[k]);
+                        this.element2D.setAttribute(attrs);
+                    }
+                }
+            }
+        }
+    };
+    return { JXG, el, log };
+}
+
+test('V3D-4: own keys stay on the 3D element, one board update, no warnings', () => {
+    const { JXG, el, log } = elementStub(),
+        own = new Set(['colormap', 'colorrange', 'backcolor', 'seam']);
+    setOwnAttributes(JXG, el, [{ colorMap: 'ramp', colorRange: 'auto', backColor: null, seam: 'none' }], own);
+    assert.deepEqual(log.warnings, []);
+    assert.equal(log.updates, 1);
+    assert.deepEqual(log.forwarded, []);
+    assert.deepEqual(el.visProp, { colormap: 'ramp', colorrange: 'auto', backcolor: null, seam: 'none' });
+    // Curve keys still reach the hook curve; strings and pairs are accepted as in core.
+    setOwnAttributes(JXG, el, [{ visible: false, resolution: 32 }, 'seam: auto', ['layer', 3]], new Set(['resolution', 'seam']));
+    assert.deepEqual(log.warnings, []);
+    assert.equal(el.visProp.resolution, 32);
+    assert.equal(el.visProp.seam, 'auto');
+    assert.equal(el.element2D.visProp.visible, false);
+    assert.equal(el.element2D.visProp.layer, 3);
+    assert.ok(log.forwarded.every((keys) => !keys.includes('resolution') && !keys.includes('seam')));
+});

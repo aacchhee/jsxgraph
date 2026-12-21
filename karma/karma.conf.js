@@ -21,6 +21,10 @@ module.exports = function (config) {
     // list of files / patterns to load in the browser
     files: [
       'distrib/jsxgraphsrc.js',
+      // Imported in testGL3D's own iframe so other specs keep the unextended core.
+      { pattern: 'extensions/surface/gl3d/**/*.js', included: false },
+      { pattern: 'extensions/surface/*.js', included: false },
+      { pattern: 'extensions/surface/scene-objects/*.js', included: false },
       { pattern: 'test/test*.js', watched: true }
     ],
 
