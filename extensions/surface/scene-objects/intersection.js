@@ -193,7 +193,11 @@ export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, c
         G = b;
     if (!(b.def.implicit && (b.spec.type === 'plane' || a.spec.type !== 'plane'))) [F, G] = [b, a];
     if (!G.def.implicit) return { path: [], F, G };
-    const imp = G.def.implicit(G.spec, ctx),
+    // An edge crossing a box face may have one endpoint beyond the drawn
+    // plane. Bracket with the whole plane, then check the finite patch when
+    // accepting each root. A plane without a box or size limit is unbounded.
+    const imp = G.def.implicit(G.spec, ctx ?? { box: () => box }),
+        equation = G.spec.type === 'plane' ? G.def.implicit({ ...G.spec, size: 'box' }) : imp,
         el = F.el;
     let [ur, vr] = el.paramRange();
     if (F.spec.type === 'graph' && G.spec.type === 'graph' && F.spec.axis === G.spec.axis) {
@@ -204,7 +208,7 @@ export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, c
     }
     const g = (u, v) => {
         const p = el.F(u, v);
-        return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) ? imp(p[0], p[1], p[2]) : NaN;
+        return p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) ? equation(p[0], p[1], p[2]) : NaN;
     };
     const check = F.def.implicit?.(F.spec, ctx);
     const point = (u, v) => {

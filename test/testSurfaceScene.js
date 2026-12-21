@@ -492,6 +492,20 @@ describe("SurfaceScene", function () {
         }
     });
 
+    it("keeps a graph cut by a plane on the top face of the box", function () {
+        const config = spec();
+        config.objects = [
+            { id: "A", type: "graph", z: "1.123*x+y", x: [-1, 1], y: [-1, 1] },
+            { id: "B", type: "plane", normal: [0, 0, 1], point: [0, 0, 1] },
+            { id: "I", type: "intersection", of: ["B", "A"], resolution: 16 }
+        ];
+        scene = mount(root, config);
+        const line = scene.inspect().objects.I;
+        expect(line.pieces).toBe(1);
+        expect(line.stats.visible + line.stats.hidden).toBeGreaterThan(0);
+        expect(line.points.every(([x, y, z]) => Math.abs(z - 1) + Math.abs(z - 1.123 * x - y) < 1e-6)).toBe(true);
+    });
+
     it("draws no line between coincident planes with proportional normals", function () {
         const config = spec();
         config.objects = [
