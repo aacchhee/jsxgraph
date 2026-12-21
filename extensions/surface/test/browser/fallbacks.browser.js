@@ -501,6 +501,12 @@ test('GLRT-8: export and print redraw a released surface and return their contex
         let draws = 0;
         const render = layer.render.bind(layer);
         layer.render = () => { draws++; return render(); };
+        // This handler runs after the layer's own update listener. Both images
+        // must include edits made during acquisition, even without another update.
+        let opacity = 0.45;
+        board.on('update', () => {
+            if (layer.live) s.drawable.opacity = opacity;
+        });
         const svg = atob(board.renderer.dumpToDataURI().split(',')[1]);
         const exportDraws = draws;
         draws = 0;
@@ -511,6 +517,7 @@ test('GLRT-8: export and print redraw a released surface and return their contex
         const previous = layer.img.src;
         view.setView(1.2, 0.8);
         board.update();
+        opacity = 0.85;
         draws = 0;
         window.dispatchEvent(new Event('beforeprint'));
         const printDraws = draws;
