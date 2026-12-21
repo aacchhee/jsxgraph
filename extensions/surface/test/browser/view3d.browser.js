@@ -238,7 +238,8 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
         const layer = view.glLayer(), c = T.scr(view, [0.5, 0.5, T.hills(0.5, 0.5)]);
         out.mode = layer.mode;
         out.pixel = T.pixel(layer, c[0], c[1]);
-        out.canvasBeforeSvg = layer.canvas.nextElementSibling === board.renderer.svgRoot;
+        out.canvasInSvg = layer.canvas.parentNode.localName === 'foreignObject' &&
+            layer.canvas.parentNode.parentNode === board.renderer.layer[0];
         out.elType = S.elType;
         const pl = view.create('polyline3d', [[[0, 0, 0], [1, 1, 1]]], {}), bx = view.create('glbox3d', []),
             ct = view.create('contour3d', [S], { levels: 4 }), ar = view.create('arrow3d', [[0, 0, 0], [1, 0, 0]], {});
@@ -267,7 +268,7 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     assert.equal(r.surfaceGlobal, 'undefined', 'no surface bundle on this page');
     assert.equal(r.mode, 'webgl2');
     assert.ok(r.pixel[3] > 200, 'surface pixel drawn: ' + r.pixel);
-    assert.ok(r.canvasBeforeSvg);
+    assert.ok(r.canvasInSvg);
     assert.equal(r.elType, 'glsurface3d');
     assert.ok(r.lateOptions, 'creators copy JXG.Options into an older board');
     assert.deepEqual(r.plainScale, [1, 1, 1], 'boxAspect undefined counts as null (A3.4)');
