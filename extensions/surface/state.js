@@ -107,29 +107,35 @@ export function resolveOptions(options = {}) {
 // EM §2.2: tiny non-zero values print in scientific notation, −0 prints as 0,
 // no digit grouping, the locale decides the decimal separator.
 export function formatter({ locale = 'en', precision = 3 } = {}) {
+    // Axis labels run on every camera update. Reuse the formatting rules,
+    // never the text, since the values themselves may change every frame.
+    const decimal = new Map(), padded = new Map();
+    let scientific;
+    const number = (formats, digits) => {
+        if (!formats.has(digits)) {
+            formats.set(digits, new Intl.NumberFormat(locale, {
+                minimumFractionDigits: formats === padded ? digits : 0,
+                maximumFractionDigits: digits,
+                useGrouping: false
+            }));
+        }
+        return formats.get(digits);
+    };
     const fmt = (n, k = precision) => {
         if (!Number.isFinite(n)) return '—';
         const digits = Math.min(k, 12);
         const rounded = +n.toFixed(digits);
         // A small signed slope must not read “0 · Downhill”.
-        if (rounded === 0 && Math.abs(n) > 1e-12)
-            return n.toLocaleString(locale, { notation: 'scientific', maximumFractionDigits: 2 });
-        return (rounded || 0).toLocaleString(locale, {
-            maximumFractionDigits: digits,
-            useGrouping: false
-        });
+        if (rounded === 0 && Math.abs(n) > 1e-12) {
+            scientific ??= new Intl.NumberFormat(locale, { notation: 'scientific', maximumFractionDigits: 2 });
+            return scientific.format(n);
+        }
+        return number(decimal, digits).format(rounded || 0);
     };
     const separator = fmt(0.5, 1).includes(',') ? '; ' : ', ';
     const pair = (v) => '(' + v.map((n) => fmt(n)).join(separator) + ')';
     // Exactly k decimals (the λ readout: 0.500).
-    const fixed = (n, k = precision) =>
-        Number.isFinite(n)
-            ? (+n.toFixed(k) || 0).toLocaleString(locale, {
-                  minimumFractionDigits: k,
-                  maximumFractionDigits: k,
-                  useGrouping: false
-              })
-            : '—';
+    const fixed = (n, k = precision) => Number.isFinite(n) ? number(padded, k).format(+n.toFixed(k) || 0) : '—';
     return { fmt, pair, fixed };
 }
 
