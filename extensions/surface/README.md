@@ -1,5 +1,9 @@
 # Linked surfaces
 
+The [SVG performance results and PR drafts](UPSTREAM-SVG-PERFORMANCE-2026-12-22.md)
+cover nine core optimizations and two rendering fixes. The comparison includes
+native View3D, 2D boards and playback in three physics labs.
+
 The [nine core follow-ups](UPSTREAM-FOLLOWUPS-2026-12-22.md) include the 3D intersection
 and dependency fixes, prefilled PR links and measurements on the demo.
 
