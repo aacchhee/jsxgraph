@@ -361,18 +361,24 @@ export function mount(root, spec = {}, JXG = namespace()) {
         // setAttribute updates the board, with every occlusion test: a control over every surface or a
         // shared state over every object would cost one full update per element (SEC-2).
         let batching = 0,
-            wasSuspended = false;
-        function batch(fn) {
+            wasSuspended = false,
+            fullUpdate = false;
+        function batch(fn, full = false) {
             if (batching++ === 0) {
+                fullUpdate = false;
                 wasSuspended = board.isSuspendedUpdate;
                 board.suspendUpdate();
             }
             try {
+                if (full) fullUpdate = true;
                 return fn();
             } finally {
                 if (--batching === 0 && !wasSuspended) {
-                    board.isSuspendedUpdate = false;
-                    refresh();
+                    if (fullUpdate) quietly(() => board.unsuspendUpdate());
+                    else {
+                        board.isSuspendedUpdate = false;
+                        refresh();
+                    }
                 }
             }
         }
@@ -632,27 +638,33 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         function setCamera(next = {}) {
             if (destroyed) return;
-            const now = camera();
-            if (Number.isFinite(next.zoom) && clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) !== zoom) {
-                zoom = clamp(next.zoom, ZOOM_MIN, ZOOM_MAX);
-                handle.refit();
-            }
-            if ((next.projection === 'central' || next.projection === 'parallel') && next.projection !== now.projection) {
-                view.setAttribute({ projection: next.projection });
-                view.needsUpdate = true;
-                if (projection) projection.value = next.projection;
-            }
-            if (typeof next.trackball === 'boolean' && next.trackball !== now.trackball)
-                view.setAttribute({ trackball: { enabled: next.trackball } });
-            const azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
+            const now = camera(),
+                nextZoom = Number.isFinite(next.zoom) ? clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) : zoom,
+                project = (next.projection === 'central' || next.projection === 'parallel') && next.projection !== now.projection,
+                toggle = typeof next.trackball === 'boolean' && next.trackball !== now.trackball,
+                azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
                 elevation = Number.isFinite(next.elevation) ? clamp(next.elevation, -Math.PI / 2, Math.PI / 2) : now.elevation,
                 bank = Number.isFinite(next.bank) ? wrapPi(next.bank) : now.bank,
                 a = G.toViewAngles({ azimuth, elevation });
-            quietly(() => {
-                // setView keeps the bank slider: set it first, View3D rebuilds the rotation from all three.
+            batch(() => {
+                if (nextZoom !== zoom) {
+                    zoom = nextZoom;
+                    handle.refit();
+                }
+                if (project) {
+                    view.setAttribute({ projection: next.projection });
+                    view.needsUpdate = true;
+                    if (projection) projection.value = next.projection;
+                }
+                if (toggle) {
+                    view.setAttribute({ trackball: { enabled: next.trackball } });
+                    // View3D restores the old slider values when their bounds change.
+                    // Do this before setting the new pose, not during the final redraw.
+                    view.updateAngleSliderBounds();
+                }
                 view.bank_slide?.setValue(bank);
                 view.setView(a.az, a.el);
-            });
+            }, nextZoom !== zoom || project || toggle);
             shareChanged();
         }
         orbitKeys(viewEl, view, {

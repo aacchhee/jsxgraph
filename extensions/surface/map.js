@@ -384,7 +384,7 @@ export function createContourMap(
     function positionControls() {
         derive();
         if (model.p) P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
-        if (place.handle && pointer?.control !== 'handle')
+        if (place.handle && (pointer?.control !== 'handle' || pointer.releasing))
             handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
     }
 
@@ -496,15 +496,17 @@ export function createContourMap(
     function release(e) {
         if (!pointer || e.pointerId !== pointer.id) return;
         if (e.type === 'pointerup' && !pointer.ignore) follow(e);
+        // Let the final selection paint the resting handle, labels and full-precision
+        // 3D overlay together. A stationary or cancelled drag may skip that paint.
+        pointer.releasing = true;
+        const finish = pointer.drag && dragging?.(false);
         selectLater.flush();
         turnLater.flush();
-        const { control, drag } = pointer;
+        const { control, drag, rendered } = pointer;
         pointer = null;
-        render(control === 'handle');
-        if (drag) {
-            dragBackground(false);
-            dragging?.(false);
-        }
+        if (!rendered) render(control === 'handle');
+        if (drag) dragBackground(false);
+        if (typeof finish === 'function') finish();
         pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
@@ -558,12 +560,13 @@ export function createContourMap(
         labelDigitsNow = digits;
     }
     function render(moved = true, grid = null, preview = false) {
+        if (pointer?.releasing) pointer.rendered = true;
         if (moved) positionControls();
         const marks = marksOf(model);
         // During a drag the labels stay put. A changed grid invalidates them even if P
         // ends the drag in the original spot. release() paints the new placements.
         if (grid) labelKey = null;
-        const avoid = !pointer && (grid || levelLines.length || labels.length)
+        const avoid = (!pointer || pointer.releasing) && (grid || levelLines.length || labels.length)
             ? { points: [model.p, place.handle], curves: [model.road, model.rim] }
             : null;
         const key = avoid && JSON.stringify(avoid);

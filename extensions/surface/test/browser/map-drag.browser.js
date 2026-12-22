@@ -30,7 +30,7 @@ test('map drag batches the map and 3D overlays together and tracks the last move
                 });
             }, pointerType === 'mouse' ? 0.5 : false);
             await nextFrame(p);
-            const { burst, moved, sameCell, after } = await p.evaluate(async (pointerType) => {
+            const { burst, moved, sameCell, after, stationary } = await p.evaluate(async (pointerType) => {
                 const fig = document.querySelector('#figure').explorer;
                 const map = document.querySelector('.sx-map');
                 const r = map.querySelector('[data-sx=field]').getBoundingClientRect();
@@ -53,15 +53,39 @@ test('map drag batches the map and 3D overlays together and tracks the last move
                     await new Promise(requestAnimationFrame);
                 }
                 const sameCell = counts();
+                const scales = [], layer = fig.view3d.glLayer(), draw = layer.renderer.drawColor;
+                let draws = 0;
+                layer.renderer.drawColor = function (...args) {
+                    draws++;
+                    return draw.apply(this, args);
+                };
+                fig.board3d.on('update', () => scales.push(layer.pickScale));
                 send('pointerup', 1.5);
-                return { burst, moved, sameCell, after: fig.answer().point };
+                const after = { counts: counts(), answer: fig.answer().point, xyz: fig.inspect().point.xyz, draws };
+                await new Promise(requestAnimationFrame);
+                after.settled = counts();
+                after.scales = scales.slice();
+
+                // A stationary release has no new selection to paint the final overlay.
+                send('pointerdown', -1.2);
+                send('pointermove', 0.5);
+                await new Promise(requestAnimationFrame);
+                scales.length = 0;
+                send(pointerType === 'mouse' ? 'pointerup' : 'pointercancel', 0.5);
+                return { burst, moved, sameCell, after, stationary: scales };
             }, pointerType);
             assert.ok(Math.abs(moved.answer[0] - 0.5) < 0.02, 'last move before release: ' + moved.answer);
             assert.deepEqual(moved.xyz.slice(0, 2), moved.answer);
             assert.deepEqual(burst, [0, 0], 'no intermediate redraws');
             assert.deepEqual(moved.counts, [1, 1], 'one map and one 3D redraw for the burst');
             assert.deepEqual(sameCell, [1, 1], 'unchanged snapped point needs no redraw');
-            assert.ok(Math.abs(after[0] - 1.5) < 0.02, 'release flushes the final position');
+            assert.ok(Math.abs(after.answer[0] - 1.5) < 0.02, 'release flushes the final position');
+            assert.deepEqual(after.xyz.slice(0, 2), after.answer);
+            assert.deepEqual(after.counts, [2, 2], 'release redraws each board just once');
+            assert.deepEqual(after.scales, [1], 'the final selection uses full precision');
+            assert.equal(after.draws, 0, 'the stationary surface colour pass is reused');
+            assert.deepEqual(after.settled, after.counts, 'no queued redraw remains');
+            assert.deepEqual(stationary, [1], 'a stationary release still restores full precision');
         });
     }
     assert.deepEqual(p.errors, []);

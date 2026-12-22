@@ -82,6 +82,27 @@ describe("SurfaceScene", function () {
         expect(measurements).toBe(0);
     });
 
+    it("applies a whole camera in one full update and respects an outer suspension", function () {
+        scene = mount(root, { ...spec(), camera: { trackball: false } });
+        const board = scene.view.board, updates = [];
+        board.on("update", () => updates.push(board.needsFullUpdate));
+        const next = { zoom: 1.3, projection: "central", trackball: true, azimuth: 0.8, elevation: -0.2, bank: 0.3 };
+        scene.setCamera(next);
+        expect(scene.camera().azimuth).toBeCloseTo(next.azimuth, 8);
+        expect(scene.camera().elevation).toBeCloseTo(next.elevation, 8);
+        expect(scene.camera().bank).toBeCloseTo(next.bank, 8);
+        expect(updates).toEqual([true]);
+        board.suspendUpdate();
+        scene.setCamera({ trackball: false, azimuth: 0.4, zoom: 1.5, elevation: 0.6, bank: -0.2 });
+        expect(board.isSuspendedUpdate).toBeTrue();
+        expect(updates).toEqual([true]);
+        board.unsuspendUpdate();
+        expect(scene.camera().azimuth).toBeCloseTo(0.4, 8);
+        expect(scene.camera().elevation).toBeCloseTo(0.6, 8);
+        expect(scene.camera().bank).toBeCloseTo(-0.2, 8);
+        expect(updates).toEqual([true, true]);
+    });
+
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
         scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
         expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);
