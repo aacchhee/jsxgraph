@@ -39,6 +39,7 @@ import Type from '../utils/type.js';
 import Mat from '../math/math.js';
 import Geometry from '../math/geometry.js';
 import Tiling from '../math/tiling.js';
+import { createFaceColorMap } from './element3d.js';
 
 // -----------------------
 //  Lines
@@ -1699,9 +1700,6 @@ JXG.createPlane3D = function (board, parents, attributes) {
         el, mesh3d,
         surface,
         su, sv, type, tiling, finite,
-        m, ma, mi, ma_a, mi_a, s, v,
-        e,
-        staticColorMap = true,
         // bb, size,
         base = null,
         transform = null;
@@ -1867,59 +1865,8 @@ JXG.createPlane3D = function (board, parents, attributes) {
 
             if (type === 'colormap') {
                 attr.polyhedron.shader.enabled = false;
-
-                // Static
-                m = el.evalVisProp('colormap.max');
-                ma = m[0];
-                ma_a = m[1];
-                m = el.evalVisProp('colormap.min');
-                mi = m[0];
-                mi_a = m[1];
-                s = el.evalVisProp('colormap.s');
-                v = el.evalVisProp('colormap.v');
-                for (e in el.visProp.colormap) {
-                    if (el.visProp.colormap.hasOwnProperty(e)) {
-                        if (Type.isFunction(el.visProp.colormap[e])) {
-                            staticColorMap = false;
-                            break;
-                        }
-                    }
-                }
-
                 attr.polyhedron.fillcolorarray = [];
-                attr.polyhedron.fillcolor = (self) => {
-                    var j, hsl,
-                        z = 0,
-                        p = self.polyhedron,
-                        face = p.faces[self.faceNumber],
-                        le = face.length;
-
-                    // Dynamic version
-                    if (!staticColorMap) {
-                        m = el.evalVisProp('colormap.max');
-                        ma = m[0];
-                        ma_a = m[1];
-                        m = el.evalVisProp('colormap.min');
-                        mi = m[0];
-                        mi_a = m[1];
-                    }
-
-                    if (le !== 0) {
-                        for (j = 0; j < le; j++) {
-                            z += p.coords[face[j]][3];
-                        }
-                        z /= le;
-                    }
-                    z = mi_a + (z - mi) * (ma_a - mi_a) / (ma - mi);
-
-                    if (staticColorMap) {
-                        hsl = JXG.hsv2hsl(z, s, v);
-                    } else {
-                        // Dynamic version - slower
-                        hsl = JXG.hsv2hsl(z, el.evalVisProp('colormap.s'), el.evalVisProp('colormap.v'));
-                    }
-                    return `hsl(${z} ${hsl[1] * 100}% ${hsl[2] * 100}%)`;
-                };
+                attr.polyhedron.fillcolor = createFaceColorMap(el);
             } else if (type === 'shader') {
                 attr.polyhedron.shader.enabled = true;
             } else {
