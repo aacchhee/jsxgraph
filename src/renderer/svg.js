@@ -1013,8 +1013,9 @@ JXG.extend(
                     this.remove(node2);
                     el.rendNodeTriangleStart = null;
                 }
-                // el.rendNode.setAttributeNS(null, "marker-start", null);
-                el.rendNode.removeAttributeNS(null, 'marker-start');
+                if (el.rendNode.hasAttributeNS(null, "marker-start")) {
+                    el.rendNode.removeAttributeNS(null, "marker-start");
+                }
             }
 
             node2 = el.rendNodeTriangleEnd;
@@ -1038,8 +1039,9 @@ JXG.extend(
                     this.remove(node2);
                     el.rendNodeTriangleEnd = null;
                 }
-                // el.rendNode.setAttributeNS(null, "marker-end", null);
-                el.rendNode.removeAttributeNS(null, "marker-end");
+                if (el.rendNode.hasAttributeNS(null, "marker-end")) {
+                    el.rendNode.removeAttributeNS(null, "marker-end");
+                }
             }
         },
 
