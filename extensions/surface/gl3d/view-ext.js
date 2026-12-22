@@ -715,8 +715,11 @@ export function createSurfaceView(board, opts = {}) {
         // planes, bounding their invisible grid work for large coordinate ranges.
         span = Math.max(...box.map(([lo, hi]) => Math.ceil(hi) - Math.floor(lo)), 1),
         plane = { visible: false, type: 'wireframe', mesh3d: { visible: false, stepWidthU: span, stepWidthV: span } },
+        // Private cameras can opt out of slider labels. Otherwise moving
+        // an invisible slider measures its HTML text on every frame.
+        slider = () => !sliders && opts.sliderLabels === false ? { visible: false, withLabel: false } : { visible: sliders },
         nav = (enabled) => ({
-            slider: { visible: sliders },
+            slider: slider(),
             pointer: { enabled, key: 'none' },
             keyboard: { enabled: false }
         });
@@ -745,7 +748,7 @@ export function createSurfaceView(board, opts = {}) {
         zPlaneFrontYAxis: hidden,
         az: nav(!own),
         el: nav(!own),
-        bank: { slider: { visible: sliders }, pointer: { enabled: false }, keyboard: { enabled: false } },
+        bank: { slider: slider(), pointer: { enabled: false }, keyboard: { enabled: false } },
         trackball: { enabled: !own && !!opts.trackball },
         // r = 1: parallel projection then maps the box without View3D's 'auto' stretch of 1.01,
         // so the explorer's legacy projection is reproduced exactly (B9); central projection puts

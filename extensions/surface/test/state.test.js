@@ -213,6 +213,19 @@ test('fmt: −0, no grouping, scientific tiny values, nb decimal comma', () => {
         assert.equal(tr(name), name);
 });
 
+test('rotating the view reuses the number formats for axis ticks and readouts', (t) => {
+    const localized = t.mock.method(Number.prototype, 'toLocaleString');
+    const format = t.mock.method(Intl, 'NumberFormat');
+    const calls = () => localized.mock.callCount() + format.mock.callCount();
+    const en = formatter({ locale: 'en' });
+    const nb = formatter({ locale: 'nb' });
+    const labels = (n) => [en.fmt(n), en.fmt(n, 1), en.fixed(n), en.fmt(1e-6 * n), nb.fmt(n)];
+    assert.deepEqual(labels(1.25), ['1.25', '1.3', '1.250', '1.25E-6', '1,25']);
+    const warm = calls();
+    assert.deepEqual(labels(2.75), ['2.75', '2.8', '2.750', '2.75E-6', '2,75']);
+    assert.equal(calls(), warm, 'new tick values need no format setup after warm-up');
+});
+
 test('initial state and the default explorer', () => {
     const e = explorer();
     assert.deepEqual(e.answer(), { point: [0.5, 0.25] });

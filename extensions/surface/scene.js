@@ -267,11 +267,12 @@ export function mount(root, spec = {}, JXG = namespace()) {
             boxAspect: aspect,
             projection: s.camera.projection,
             navigation: 'view3d',
+            sliderLabels: false,
             trackball: s.camera.trackball,
             // The scene and its saved cameras use signed elevation in either orbit mode.
             attributes: {
                 el: {
-                    slider: { visible: false, min: -Math.PI / 2, max: Math.PI / 2 },
+                    slider: { visible: false, withLabel: false, min: -Math.PI / 2, max: Math.PI / 2 },
                     pointer: { enabled: true, key: 'none' },
                     keyboard: { enabled: false },
                     continuous: false
