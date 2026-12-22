@@ -302,7 +302,7 @@ JXG.extend(
          * @ignore
          */
         updateDataArray2D: function () {
-            var i, j, len_u, len_v,
+            var i, j, k, len_u, len_v,
                 dataX = [],
                 dataY = [],
                 c2d,
@@ -328,9 +328,16 @@ JXG.extend(
                 for (j = 0; j < len_v; j++) {
                     if (steps_v > 0) { // If steps_v == 0: create 1 dimensional wireframe
                         for (i = 0; i < len_u; i++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
-                            dataX.push(c2d[1]);
-                            dataY.push(c2d[2]);
+                            if (steps_u > 0) {
+                                // Reuse the projected rows. Each ends with a NaN separator.
+                                k = i * (len_v + 1) + j;
+                                dataX.push(dataX[k]);
+                                dataY.push(dataY[k]);
+                            } else {
+                                c2d = this.view.project3DTo2D(this.points[i][j]);
+                                dataX.push(c2d[1]);
+                                dataY.push(c2d[2]);
+                            }
                         }
                     }
                     dataX.push(NaN);
