@@ -86,6 +86,7 @@ export function createSurfacePanel(
         boxAspect: BOX_ASPECT.slice(),
         projection: initial.projection,
         navigation: camera.trackball ? 'view3d' : 'own',
+        sliderLabels: false,
         trackball: !!camera.trackball,
         camera: initial
     });

@@ -63,6 +63,25 @@ describe("SurfaceScene", function () {
         slider.dispatchEvent(new win.Event("input", { bubbles: true }));
     }
 
+    it("moves the camera without measuring its hidden slider labels", function () {
+        scene = mount(root, { ...spec(), camera: { trackball: false } });
+        const view = scene.view;
+        let measurements = 0;
+        for (const slider of [view.az_slide, view.el_slide, view.bank_slide]) {
+            if (!slider.label) continue;
+            const measure = slider.label.updateSize;
+            slider.label.updateSize = function () {
+                measurements++;
+                return measure.apply(this, arguments);
+            };
+        }
+        scene.setCamera({ azimuth: 0.21, elevation: 0.25 });
+        scene.setCamera({ azimuth: 0.65, elevation: 0.5 });
+        expect(scene.camera().azimuth).toBeCloseTo(0.65, 8);
+        expect(scene.camera().elevation).toBeCloseTo(0.5, 8);
+        expect(measurements).toBe(0);
+    });
+
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
         scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
         expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);

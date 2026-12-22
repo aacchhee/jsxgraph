@@ -19,6 +19,11 @@ The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on ev
 trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
 curves, text and axes stay ordinary SVG elements with View3D depth ordering.
 
+For a view that will always keep its camera sliders hidden, pass `sliderLabels: false`
+to `createSurfaceView`. This avoids creating and measuring their HTML value labels on
+every turn. By default, hidden sliders keep their labels so they can be shown later.
+Visible sliders and explicit per-axis slider attributes retain their usual behaviour.
+
 ## Elements
 
 ### glsurface3d

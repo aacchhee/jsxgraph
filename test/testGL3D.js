@@ -76,6 +76,18 @@ describe("GL3D in View3D", function () {
         board = null;
     });
 
+    it("retains hidden slider labels unless the camera opts out of them", function () {
+        const hidden = gl3d.createSurfaceView(board, { sliders: false }),
+            shown = gl3d.createSurfaceView(board, { sliders: true }),
+            privateView = gl3d.createSurfaceView(board, { sliderLabels: false });
+
+        for (const key of ["az_slide", "el_slide", "bank_slide"]) {
+            expect(hidden[key].label).toBeTruthy();
+            expect(shown[key].label).toBeTruthy();
+            expect(privateView[key].label).toBeFalsy();
+        }
+    });
+
     function surface(z, resolution) {
         view ??= gl3d.createSurfaceView(board);
         return view.create("glsurface3d", [z, [-1, 1], [-1, 1]], { resolution: resolution });
