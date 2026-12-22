@@ -376,6 +376,30 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
     }
 };
 
+// Elements share the same attribute names. Cache only their spelling and path,
+// never the values, callbacks or elements. Bound storage for user-supplied keys.
+var propertyPaths = Object.create(null),
+    propertyPathCount = 0;
+
+function propertyPath(key) {
+    var path = typeof key === "string" && propertyPaths[key],
+        name;
+
+    if (!path) {
+        name = key.toLowerCase();
+        path = { name: name, parts: name.indexOf(".") === -1 ? null : name.split(".") };
+        if (typeof key === "string" && key.length <= 64) {
+            if (propertyPathCount === 256) {
+                propertyPaths = Object.create(null);
+                propertyPathCount = 0;
+            }
+            propertyPaths[key] = path;
+            propertyPathCount++;
+        }
+    }
+    return path;
+}
+
 JXG.extend(
     JXG.GeometryElement.prototype,
     /** @lends JXG.GeometryElement.prototype */ {
@@ -1638,27 +1662,21 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var val, dot, start, i, le,
+            var path = propertyPath(key),
+                val, i, le,
                 e, o, found,
                 lists, entry, list;
 
-            key = key.toLowerCase();
-            dot = key.indexOf('.');
-            if (dot === -1) {
+            key = path.name;
+            if (path.parts === null) {
                 // e.g. 'visible'
                 val = this.visProp[key];
             } else {
-                // Walk dotted keys such as shader.light.dir without building
-                // an array for each lookup. Keep null distinct from undefined.
+                // e.g. shader.light.dir
                 val = this.visProp;
-                start = 0;
-                while (dot !== -1 && Type.exists(val)) {
-                    val = val[key.slice(start, dot)];
-                    start = dot + 1;
-                    dot = key.indexOf('.', start);
-                }
-                if (Type.exists(val)) {
-                    val = val[key.slice(start)];
+                le = path.parts.length;
+                for (i = 0; i < le && Type.exists(val); i++) {
+                    val = val[path.parts[i]];
                 }
             }
 

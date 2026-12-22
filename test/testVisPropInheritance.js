@@ -36,6 +36,26 @@ describe("GeometryElement visual property lookup", function () {
         return el;
     }
 
+    it("normalizes a shared key once but reads fresh values from each element", function () {
+        var a = element("a", { visproplookupspec: { shade: 1 } }),
+            b = element("b", { visproplookupspec: { shade: 2 } }),
+            lower = String.prototype.toLowerCase,
+            key = "VisPropLookupSpec.Shade",
+            reads = 0, values;
+
+        spyOn(String.prototype, "toLowerCase").and.callFake(function () {
+            if (String(this) === key) {
+                reads++;
+            }
+            return lower.call(this);
+        });
+        values = [a.evalVisProp(key), b.evalVisProp(key)];
+        a.visProp.visproplookupspec = { shade: 3 };
+        values.push(a.evalVisProp(key));
+        expect(values).toEqual([1, 2, 3]);
+        expect(reads).toBe(1);
+    });
+
     it("leaves the hierarchy alone for ordinary properties and reserved inherit values", function () {
         var reads = 0,
             el = element("curve", {
