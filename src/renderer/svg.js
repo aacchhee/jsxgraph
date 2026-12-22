@@ -1108,11 +1108,11 @@ JXG.extend(
             ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
 
             if (!isNaN(x + y)) {
-                node.setAttributeNS(null, "cx", x);
-                node.setAttributeNS(null, "cy", y);
+                setAttributeIfChanged(node, "cx", x);
+                setAttributeIfChanged(node, "cy", y);
             }
-            node.setAttributeNS(null, "rx", Math.abs(rx));
-            node.setAttributeNS(null, "ry", Math.abs(ry));
+            setAttributeIfChanged(node, "rx", Math.abs(rx));
+            setAttributeIfChanged(node, "ry", Math.abs(ry));
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1438,10 +1438,10 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         updateRectPrim: function (node, x, y, w, h) {
-            node.setAttributeNS(null, "x", x);
-            node.setAttributeNS(null, "y", y);
-            node.setAttributeNS(null, "width", w);
-            node.setAttributeNS(null, "height", h);
+            setAttributeIfChanged(node, "x", x);
+            setAttributeIfChanged(node, "y", y);
+            setAttributeIfChanged(node, "width", w);
+            setAttributeIfChanged(node, "height", h);
         },
 
         /* ********* Set attributes *********** */
