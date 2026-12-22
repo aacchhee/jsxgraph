@@ -1638,25 +1638,27 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var val, arr, i, le,
+            var val, dot, start, i, le,
                 e, o, found,
-                // Handle 'inherit':
-                lists = [this.descendants, this.ancestors],
-                entry, list;
+                lists, entry, list;
 
             key = key.toLowerCase();
-            if (key.indexOf('.') === -1) {
+            dot = key.indexOf('.');
+            if (dot === -1) {
                 // e.g. 'visible'
                 val = this.visProp[key];
             } else {
-                // e.g. label.visible
-                arr = key.split('.');
-                le = arr.length;
+                // Walk dotted keys such as shader.light.dir without building
+                // an array for each lookup. Keep null distinct from undefined.
                 val = this.visProp;
-                for (i = 0; i < le; i++) {
-                    if (Type.exists(val)) {
-                        val = val[arr[i]];
-                    }
+                start = 0;
+                while (dot !== -1 && Type.exists(val)) {
+                    val = val[key.slice(start, dot)];
+                    start = dot + 1;
+                    dot = key.indexOf('.', start);
+                }
+                if (Type.exists(val)) {
+                    val = val[key.slice(start)];
                 }
             }
 
@@ -1684,6 +1686,7 @@ JXG.extend(
                 (key !== 'visible' &&   // 'visible' is treated separately (for historic reasons)
                  key !== 'showinfobox') // 'inherits' from board (not any ancestor or descendant)
             ) {
+                lists = [this.descendants, this.ancestors];
                 for (entry in lists) if (lists.hasOwnProperty(entry)) {
                     list = lists[entry];
                     found = false;
