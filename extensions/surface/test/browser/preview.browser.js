@@ -148,6 +148,21 @@ test('a second primary pointer cannot take over an orbit or strand its preview',
     assert.deepEqual(result.after, FULL);
 });
 
+test('one parameter edit displays its grid and tangent plane in the same update', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { overlays: ['plane'] });
+    const result = await p.evaluate(() => {
+        let updates = 0;
+        explorer.board3d.on('update', () => updates++);
+        explorer.params().set('a', 0.8);
+        tick();
+        return { updates, xyz: explorer.inspect().point.xyz, gl: explorer.inspect().gl };
+    });
+    assert.deepEqual(result.xyz, [0.5, 0.5, 0.2]);
+    assert.deepEqual(result.gl, FULL);
+    assert.equal(result.updates, 1);
+});
+
 test('playback with a visible tangent plane updates the 3D board once per grid', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { overlays: ['plane'] });

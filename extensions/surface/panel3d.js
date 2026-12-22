@@ -398,21 +398,28 @@ export function createSurfacePanel(
     }
     function apply(next) {
         if (destroyed) return;
-        const now = current();
-        if (Number.isFinite(next.zoom) && clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) !== zoom) {
-            zoom = clamp(next.zoom, ZOOM_MIN, ZOOM_MAX);
-            board._change3DView = false;
-            handle.refit();
-        }
-        if (next.projection && next.projection !== now.projection) {
-            view.setAttribute({ projection: next.projection === 'central' ? 'central' : 'parallel' });
-            view.needsUpdate = true;
-        }
-        const azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
+        const now = current(),
+            nextZoom = Number.isFinite(next.zoom) ? clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) : zoom,
+            project = next.projection && next.projection !== now.projection,
+            azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
             elevation = Number.isFinite(next.elevation) ? clamp(next.elevation, EL_MIN, EL_MAX) : now.elevation,
-            v = G.toViewAngles({ azimuth, elevation });
+            v = G.toViewAngles({ azimuth, elevation }),
+            batch = (nextZoom !== zoom || project) && !board.isSuspendedUpdate;
         board._change3DView = false;
-        view.setView(v.az, v.el);
+        if (batch) board.suspendUpdate();
+        try {
+            if (nextZoom !== zoom) {
+                zoom = nextZoom;
+                handle.refit();
+            }
+            if (project) {
+                view.setAttribute({ projection: next.projection === 'central' ? 'central' : 'parallel' });
+                view.needsUpdate = true;
+            }
+            view.setView(v.az, v.el);
+        } finally {
+            if (batch) board.unsuspendUpdate();
+        }
         onCamera?.(current());
     }
     orbitKeys(el, view, {
@@ -464,11 +471,11 @@ export function createSurfacePanel(
     function end() {
         const dragged = start?.drag;
         start = null;
-        rotate.flush();
-        if (dragged && layer && !layer.destroyed && (layer.pickScale !== 1 || layer.renderScale !== 1)) {
-            layer.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
-            refresh();
-        }
+        const restore = dragged && layer && !layer.destroyed && (layer.pickScale !== 1 || layer.renderScale !== 1);
+        if (restore) layer.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
+        // The last queued turn already updates the board. Draw it at the final quality.
+        if (rotate.pending()) rotate.flush();
+        else if (restore) refresh();
     }
     listen('pointercancel', (e) => {
         if (!ownsPointer(e)) return;
@@ -483,8 +490,8 @@ export function createSurfacePanel(
             e.isPrimary &&
             Math.hypot(start.x - e.clientX, start.y - e.clientY) <= TAP;
         // The end of a rotation (own orbit or View3D's trackball) is a camera change.
-        if (start && !tap) onCamera?.(current());
         end();
+        if (!tap) onCamera?.(current());
         // Before View3D's document listener clears the flag: a full update for the selection (A3.2).
         board._change3DView = false;
         if (!tap || !movable || !grid || !surface) return;
@@ -504,9 +511,9 @@ export function createSurfacePanel(
     let animating = false;
     function load(next, preview = false) {
         if (destroyed) return;
-        // Include the first full grid after playback. An intermediate colour
-        // draw would consume the busy-queue check before overlay asks for depth.
-        const batch = preview || animating;
+        // Creation needs a full update. Every replacement grid is followed
+        // immediately by overlay(), including manual edits and formula changes.
+        const batch = !!surface;
         animating = preview;
         if (!own || !start?.drag) layer?.setMotion(animating || mapDrag, { overlayOnly: mapDrag && !animating });
         // Old curves belong to the previous height scale (EM invariant 9): clear them first.
@@ -521,12 +528,9 @@ export function createSurfacePanel(
             P.visProp.occlusion.on = surface;
             for (const line of onSurfaceLines) line.occlusion.on = surface;
         } else surface.setData([grid]);
-        // A batched load has no intermediate redraw. Leave the plane in place
-        // until overlay supplies its new corners and visibility together.
-        if (plane.el && !batch) plane.el.setAttribute({ visible: false });
+        // Keep any plane until overlay supplies its new corners and visibility.
+        // An intermediate draw would show stale geometry and consume the busy-queue check.
         board._change3DView = false;
-        // During playback and on pause overlay() follows immediately. Its single regular
-        // update projects the new height range and the matching overlays together.
         if (batch) board.isSuspendedUpdate = false;
         else board.unsuspendUpdate();
     }
@@ -593,7 +597,14 @@ export function createSurfacePanel(
         mapDrag = !!on;
         if (!layer || layer.destroyed || (own && start?.drag) || animating) return;
         layer.setMotion(mapDrag, { overlayOnly: true });
-        if (!mapDrag) refresh();
+        if (!mapDrag) {
+            // A final map selection calls overlay() at full precision. Only
+            // refresh separately if the flush leaves the old overlay in place.
+            const version = dataVersion;
+            return () => {
+                if (version === dataVersion) refresh();
+            };
+        }
     }
 
     function inspect() {

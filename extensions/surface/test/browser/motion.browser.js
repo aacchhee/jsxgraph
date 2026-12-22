@@ -433,3 +433,99 @@ test('CPU motion bounds analytic wireframe samples and restores the full path', 
     assert.deepEqual(after, before);
     assert.deepEqual(p.errors, []);
 });
+
+for (const example of ['index', 'scene']) {
+    test(example + ': zoom, camera changes and resize each paint only the final view', async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await page(browser, server.url + '/extensions/surface/' + example + '.html');
+        t.after(() => p.context().close());
+        await p.waitForFunction((exp) => (exp ? figure : current.handle).inspect().mode === 'webgl2', example === 'index');
+        const result = await p.evaluate(async (explorer) => {
+            const h = explorer ? figure : current.handle,
+                view = h.view3d || h.view, layer = view.glLayer(), board = view.board, el = board.containerObj,
+                frame = () => new Promise(requestAnimationFrame);
+            await frame();
+            await frame();
+            let updates = 0, resizes = 0, draws = 0, boxes = 0;
+            board.on('update', () => updates++);
+            board.on('boundingbox', () => boxes++);
+            const resize = board.renderer.resize, draw = layer.renderer.drawColor;
+            board.renderer.resize = function (...args) {
+                resizes++;
+                return resize.apply(this, args);
+            };
+            layer.renderer.drawColor = function (...args) {
+                draws++;
+                return draw.apply(this, args);
+            };
+            const snapshot = () => {
+                const counts = [updates, resizes, draws, boxes];
+                updates = resizes = draws = boxes = 0;
+                return counts;
+            };
+            const unit = board.unitX, start = h.camera();
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
+            const zoom = snapshot(), scale = board.unitX / unit, after = h.camera();
+            const next = { zoom: 1.3, azimuth: 1.8, projection: 'central' };
+            if (explorer) h.camera(next);
+            else h.setCamera(next);
+            const combined = snapshot(), camera = h.camera(), w = el.clientWidth;
+            el.style.setProperty('width', (w - 40) + 'px', 'important');
+            await frame();
+            await frame();
+            return {
+                start, zoom, scale, after, combined, camera, resize: snapshot(), diff: w - board.canvasWidth,
+                svg: Number(board.renderer.svgRoot.getAttribute('width')) === board.canvasWidth
+            };
+        }, example === 'index');
+        assert.ok(Math.abs(result.scale - 1.1) < 1e-8);
+        assert.ok(Math.abs(result.start.azimuth - result.after.azimuth) < 1e-8);
+        assert.ok(Math.abs(result.camera.azimuth - 1.8) < 1e-8);
+        assert.equal(result.camera.projection, 'central');
+        assert.equal(result.camera.zoom, 1.3);
+        assert.equal(result.diff, 40);
+        assert.equal(result.svg, true);
+        assert.deepEqual([result.zoom, result.combined, result.resize], [[1, 0, 1, 1], [1, 0, 1, 1], [1, 1, 1, 1]]);
+        assert.deepEqual(p.errors, []);
+    });
+}
+
+test('release before the next orbit frame draws the final pose at full quality once', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await page(browser, server.url + '/extensions/surface/index.html');
+    t.after(() => p.context().close());
+    await p.waitForFunction(() => figure.inspect().mode === 'webgl2');
+    const results = await p.evaluate(async () => {
+        const layer = figure.view3d.glLayer(), el = layer.board.containerObj, rect = el.getBoundingClientRect(),
+            draw = layer.renderer.drawColor, frames = [], results = [], tick = () => new Promise(requestAnimationFrame);
+        el.setPointerCapture = () => {};
+        const send = (type, x) => el.dispatchEvent(new PointerEvent(type, {
+            isPrimary: true, pointerId: 1, pointerType: 'mouse', bubbles: true,
+            clientX: rect.left + x, clientY: rect.top + 40, buttons: type === 'pointerup' ? 0 : 1
+        }));
+        await tick();
+        await tick();
+        layer.renderer.drawColor = function (...args) {
+            frames.push([layer.renderScale, layer.pickScale]);
+            return draw.apply(this, args);
+        };
+        for (const wait of [false, true]) {
+            const start = figure.camera().azimuth;
+            send('pointerdown', 40);
+            send('pointermove', 52);
+            send('pointermove', 70);
+            if (wait) await tick();
+            frames.length = 0;
+            send('pointerup', 70);
+            await tick();
+            await tick();
+            results.push({ frames: frames.slice(), delta: figure.camera().azimuth - start });
+        }
+        return results;
+    });
+    for (const result of results) {
+        assert.ok(Math.abs(result.delta + 0.36) < 1e-8);
+        assert.deepEqual(result.frames, [[1, 1]]);
+    }
+    assert.deepEqual(p.errors, []);
+});
