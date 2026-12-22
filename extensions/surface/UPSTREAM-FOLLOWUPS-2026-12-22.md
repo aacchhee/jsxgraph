@@ -23,7 +23,7 @@ The two #839 changes share the existing 3D constructors. The cleanup fixes repea
 - All nine branches passed `git diff --check`, `npm run eslint` and `npm run test` with Chromium 154. Each changed an upstream `test/test*.js` file or added one picked up by [Karma](https://github.com/jsxgraph/jsxgraph/blob/41f0d9001435dcb7e5c5d51db8ff417d8aa8c49c/karma/karma.conf.js).
 - On unmodified main the combined tests produced 27 failures and 521 passes. The other three new cases protect tick parsing and dynamic font sizing. Independent review reproduced sizing regressions in intermediate versions of the optimization before those cases passed.
 - All 36 branch pairs merged cleanly. All 548 Karma specs passed with the nine changes together. GitHub confirmed that every PR branch was up to date with the tested upstream base.
-- In a separate local build with the [demo extensions](https://github.com/aacchhee/jsxgraph/tree/1bf29b66454119efefa952cc07e98f1262f76a0d/extensions/surface) all 626 Karma specs and 317 Node tests passed. Extension lint passed. Two `make surface` runs produced byte-identical WebGL, scene and time bundles.
+- In a separate local build with the [demo extensions](https://github.com/aacchhee/jsxgraph/tree/1bf29b66454119efefa952cc07e98f1262f76a0d/extensions/surface) all 626 Karma specs and 317 Node tests passed. Extension lint passed. Two `make surface` runs produced byte-identical WebGL, scene and time bundles. All 207 serial browser tests passed in Chromium with ANGLE and SwiftShader. On the moving saddle, 40 generic intersections followed the slider and were removed without growth in board objects, DOM nodes or GL drawables. A subsequent 20 × 10 px drag stayed on the surface with the camera fixed.
 
 ## Performance
 
@@ -52,9 +52,11 @@ Using the same locally served [demo revision](https://github.com/aacchhee/ctm-de
 
 The drag measurements passed the original 50 ms p95 budget. Neither a sustained drag speedup nor a hardware GPU prediction follows from this short software-rendered comparison. The lab reuses its surfaces and polylines. Instrumented drags and pendulum scrubs did not remove any 3D elements or evaluate plane intersections.
 
+Separate instrumented runs over 40 animation ticks found 8.3 ms of median synchronous work on main and 8.2 ms with all nine branches. No tick label text was rewritten on either build. The Explorer also had no tick label writes. The timings include JavaScript and drawing commands but exclude asynchronous painting and display. These runs used software WebGL and cannot predict a hardware frame rate.
+
 ## Scope and review notes
 
-The incidence patch addresses bounded lines and rays. A general intersection predicate would require a separate API. The ARIA tests inspect attributes. Actual speech with assistive technology still needs a device check. Script export covers numeric transforms on a base point. The handling of callback-driven transforms and JSON is unchanged.
+After changing an external stylesheet, use `board.fullUpdate()` to refresh cached tick label sizes. The incidence patch addresses bounded lines and rays. A general intersection predicate would require a separate API. The ARIA tests inspect attributes. Actual speech with assistive technology still needs a device check. Script export covers numeric transforms on a base point. The handling of callback-driven transforms and JSON is unchanged.
 
 Review also reproduced pre-existing issues outside the fixes. The 2D affine and 3D generic transform constructors read incorrect parameter counts, and 3D rotation can mutate a caller’s pivot array. A stacked glider can reuse the previous slide parameter after a pop, and a detached point’s symbolic polynomial function can still reference its former slide. These deserve separate reproductions and patches.
 
