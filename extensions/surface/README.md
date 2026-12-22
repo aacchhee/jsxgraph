@@ -1,5 +1,8 @@
 # Linked surfaces
 
+The [nine core follow-ups](UPSTREAM-FOLLOWUPS-2026-12-22.md) include the 3D intersection
+and dependency fixes, prefilled PR links and measurements on the demo.
+
 The [upstream issue review](UPSTREAM-ISSUES-2026-12-21.md) covers all 62 open
 reports at the time of the review. It includes the new PR drafts, test results
 and remaining limitations.
