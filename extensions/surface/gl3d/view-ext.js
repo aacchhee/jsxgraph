@@ -215,6 +215,9 @@ export function viewContext(view, screenOnly = false) {
         unitY: board.unitY,
         layer,
         stamp: stamp ?? dataStamp(layer),
+        // The stamp tracks membership, including changes to auto opacity.
+        // A scene with just a box or translucent slices has no hidden points.
+        hasOccluders: !!layer?.drawables.some(isOccluder),
         state,
         m64,
         clipW: state.projection === 'central'
@@ -276,7 +279,7 @@ export function normalizedUV(on, uv, range = on.paramRange()) {
  * @returns {{occluded: boolean, test: 'uv'|'depth'}}
  */
 export function classify(ctx, p, { on = null, uv = null, bias, params } = {}) {
-    const buf = ctx.buf;
+    const buf = ctx.hasOccluders && ctx.buf;
     if (!buf || !p || !(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])))
         return { occluded: false, test: 'depth' };
     if (on && isGLSurface(on) && on.drawable.id && buf.u && isOccluder(on.drawable)) {
