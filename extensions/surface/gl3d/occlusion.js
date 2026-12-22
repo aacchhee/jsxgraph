@@ -105,16 +105,21 @@ function hiddenFor(ctx, occl) {
     };
 }
 
-function piecesOf(samples, project) {
+function piecesOf(samples, project, skipDegenerate = false) {
     // Without occlusion every unbroken piece is one visible run.
     const runs = [];
     let run = null,
+        length = 0, total = 0;
+    const finish = () => {
+        if (run && run.points.length > 1 && (!skipDegenerate || length > 0)) runs.push(run);
+        run = null;
+        total += length;
         length = 0;
+    };
     for (const s of samples) {
         const scr = s && s.p ? project(s.p) : null;
         if (!scr || !Number.isFinite(scr[0]) || !Number.isFinite(scr[1])) {
-            if (run && run.points.length > 1) runs.push(run);
-            run = null;
+            finish();
             continue;
         }
         if (!run) run = { hidden: false, points: [scr], start: 0 };
@@ -124,8 +129,8 @@ function piecesOf(samples, project) {
             run.points.push(scr);
         }
     }
-    if (run && run.points.length > 1) runs.push(run);
-    return { runs, anyHidden: false, lengths: { visible: length, hidden: 0 } };
+    finish();
+    return { runs, anyHidden: false, lengths: { visible: total, hidden: 0 } };
 }
 
 const isPattern = (d) => Array.isArray(d) && d.length >= 2 && Number(d[0]) > 0 && Number(d[1]) > 0;
@@ -159,7 +164,10 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
         motion = !!ctx.layer?.motion,
         project = (p) => screenOf(ctx, p);
     let res;
-    if (occlusion && ctx.layer)
+    // Keep sampling custom tests and UV callbacks even with an empty depth
+    // pass. Ordinary trails only need projection, breaks and dash placement.
+    const split = occlusion && ctx.layer;
+    if (split && (ctx.hasOccluders || typeof occlusion.test === 'function' || typeof occlusion.uv === 'function'))
         res = splitRuns(samples, {
             project,
             clipW: ctx.clipW,
@@ -171,7 +179,7 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
             W: ctx.W,
             H: ctx.H
         });
-    else res = piecesOf(samples, project);
+    else res = piecesOf(samples, project, !!split);
     let visible = res.runs.filter((r) => !r.hidden),
         hidden = res.runs.filter((r) => r.hidden);
     const hd = hiddenDash ?? (occlusion && isPattern(occlusion.dash) ? occlusion.dash : null) ?? dash;

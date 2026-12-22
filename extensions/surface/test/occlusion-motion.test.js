@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachRuns, computeRuns } from '../gl3d/occlusion.js';
 import { createBoxAxes } from '../gl3d/axes3d.js';
-import { viewContext } from '../gl3d/view-ext.js';
+import { classify, viewContext } from '../gl3d/view-ext.js';
 
 // One world unit projects to one CSS pixel. Keep both scales low throughout to
 // distinguish a drag from an application choosing a smaller backing store.
@@ -100,6 +100,48 @@ test('motion simplifies the interior of a dash while preserving corners, breaks 
     assert.deepEqual(get(), full);
 });
 
+test('translucent slices need no depth probes until they can hide a trail or point', () => {
+    const view = fixture(), layer = view._glLayer;
+    const slice = { kind: 'surface', occluder: 'auto', opacity: 0.24, id: 1, style: () => ({}) };
+    layer.drawables.push({ kind: 'lines', occluder: true }, slice);
+    let reads = 0;
+    layer.depth = () => {
+        reads++;
+        return { width: 64, height: 64, depth: new Float32Array(4096) };
+    };
+    const point = (x) => ({ p: [x, 32, 0] });
+    const path = [point(8), point(24), null, point(40), point(40), null, point(48), point(52)];
+    const trail = () => computeRuns(view, path, { occlusion: {}, dash: [6, 4] });
+    const plain = trail();
+    assert.equal(reads, 0);
+    assert.deepEqual(plain.visible.map((r) => r.points), [
+        [[8, 32], [14, 32]], [[18, 32], [24, 32]], [[48, 32], [52, 32]]
+    ]);
+    assert.equal(classify(plain.ctx, point(8).p).occluded, false);
+    assert.equal(reads, 0);
+    const solid = computeRuns(view, path, { occlusion: {} });
+    assert.equal(solid.visible.length, 2, 'the zero-length piece must not produce a dot');
+    let calls = 0;
+    const on = { drawable: slice, paramRange: () => [[0, 256], [0, 256]] };
+    const uv = (s) => { calls++; return s.p.slice(0, 2); };
+    computeRuns(view, path, { occlusion: { on, uv } });
+    assert.equal(calls, 20, 'custom UV callbacks still run once per probe');
+    assert.equal(reads, 0);
+    slice.opacity = 0.75;
+    assert.equal(trail().stats.anyHidden, true);
+    assert.equal(reads, 1);
+    slice.visible = false;
+    assert.deepEqual(trail().visible, plain.visible);
+    slice.visible = true;
+    slice.opacity = 0.24;
+    slice.occluder = true;
+    assert.equal(trail().stats.anyHidden, true);
+    assert.equal(reads, 2);
+    slice.occluder = false;
+    assert.deepEqual(trail().visible, plain.visible);
+    assert.equal(reads, 2);
+});
+
 test('motion reads surface parameters once per path and refreshes them on the next pass', () => {
     const view = fixture();
     view._glLayer.motion = true;
@@ -110,7 +152,7 @@ test('motion reads surface parameters once per path and refreshes them on the ne
     });
     let ranges = 0, wraps = 0, hi = 2, seam = 'periodic';
     const on = {
-        drawable: { kind: 'surface', occluder: true, id: 1 },
+        drawable: { kind: 'surface', occluder: true, id: 1, style: () => ({}) },
         kind: 'parametric',
         paramRange() {
             ranges++;
@@ -121,6 +163,7 @@ test('motion reads surface parameters once per path and refreshes them on the ne
             return { u: seam, v: 'none' };
         }
     };
+    view._glLayer.drawables.push(on.drawable);
     const path = [10, 200].map((x) => ({ p: [x, 50, 0], uv: [2, 0] }));
     const hidden = () => computeRuns(view, path, { occlusion: { on } }).stats.anyHidden;
     assert.equal(hidden(), false);
