@@ -379,6 +379,30 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
     }
 };
 
+// Elements share the same attribute names. Cache only their spelling and path,
+// never the values, callbacks or elements. Bound storage for user-supplied keys.
+var propertyPaths = Object.create(null),
+    propertyPathCount = 0;
+
+function propertyPath(key) {
+    var path = typeof key === "string" && propertyPaths[key],
+        name;
+
+    if (!path) {
+        name = key.toLowerCase();
+        path = { name: name, parts: name.indexOf(".") === -1 ? null : name.split(".") };
+        if (typeof key === "string" && key.length <= 64) {
+            if (propertyPathCount === 256) {
+                propertyPaths = Object.create(null);
+                propertyPathCount = 0;
+            }
+            propertyPaths[key] = path;
+            propertyPathCount++;
+        }
+    }
+    return path;
+}
+
 JXG.extend(
     JXG.GeometryElement.prototype,
     /** @lends JXG.GeometryElement.prototype */ {
@@ -1644,25 +1668,21 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var val, arr, i, le,
+            var path = propertyPath(key),
+                val, i, le,
                 e, o, found,
-                // Handle 'inherit':
-                lists = [this.descendants, this.ancestors],
-                entry, list;
+                lists, entry, list;
 
-            key = key.toLowerCase();
-            if (key.indexOf('.') === -1) {
+            key = path.name;
+            if (path.parts === null) {
                 // e.g. 'visible'
                 val = this.visProp[key];
             } else {
-                // e.g. label.visible
-                arr = key.split('.');
-                le = arr.length;
+                // e.g. shader.light.dir
                 val = this.visProp;
-                for (i = 0; i < le; i++) {
-                    if (Type.exists(val)) {
-                        val = val[arr[i]];
-                    }
+                le = path.parts.length;
+                for (i = 0; i < le && Type.exists(val); i++) {
+                    val = val[path.parts[i]];
                 }
             }
 
@@ -1690,6 +1710,7 @@ JXG.extend(
                 (key !== 'visible' &&   // 'visible' is treated separately (for historic reasons)
                  key !== 'showinfobox') // 'inherits' from board (not any ancestor or descendant)
             ) {
+                lists = [this.descendants, this.ancestors];
                 for (entry in lists) if (lists.hasOwnProperty(entry)) {
                     list = lists[entry];
                     found = false;
