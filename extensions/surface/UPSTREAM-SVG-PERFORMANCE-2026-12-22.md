@@ -73,7 +73,9 @@ The lab comparison used the rendered pages from [ctm-demo at `078c93b`](https://
 | Springs | 22.45 / 40.7 | 22.05 / 42.5 |
 | Waves | 51.00 / 76.1 | 55.30 / 94.2 |
 
-Playback did not consistently improve. Waves was slower in both blocks on this machine and warrants another profile before the site is repinned. In a separate 28-step slider sweep the pendulum view went from 50 redundant gradient writes per update to zero. In Waves, only six gradient writes remained across the sweep, down from 840. The explorer's 34 board updates during a drag made 795 text positioning writes, down from 1,980. These results describe browser work and animation scheduling on a software renderer. They do not predict hardware frame rates.
+Playback did not consistently improve. Waves was slower during automatic playback in both blocks on this machine. In a separate 28-step slider sweep the pendulum view went from 50 redundant gradient writes per update to zero. In Waves, only six gradient writes remained across the sweep, down from 840. The explorer's 34 board updates during a drag made 795 text positioning writes, down from 1,980. These results describe browser work and animation scheduling on a software renderer. They do not predict hardware frame rates.
+
+To check Waves at identical model times, we also replayed 36 slider positions in increments of 0.02 s after eight warm-up steps, four runs per build. The median frame interval was 51.35 ms on main and 51.60 ms with the patches. Within the board, the renderer stage fell from 1.70 to 1.40 ms while the element update stage rose from 4.00 to 4.70 ms. The median complete board update rose from 7.00 to 7.55 ms. Chromium main-thread task time per step, measured separately from frame intervals, fell from 16.01 to 14.94 ms. This control did not reproduce the automatic playback gap. A speedup in Waves has not been established.
 
 The explorer drag check used the existing 50 ms p95 budget. With the nine patches, map drag p95 was 34.1 and 49.4 ms, and view drag p95 was 46.0 and 45.3 ms. The unmodified core missed the view budget in the initial run (51.9 ms on its last retry) and in the first comparison (51.0 ms). Its later view batch passed at 43.0 ms. All results include the shared runner's scheduling variability.
 
@@ -86,6 +88,8 @@ The two rendering fixes added another 11 failing cases on main. All 558 tests pa
 The extension passed all 318 Node tests and ESLint. Two consecutive `make surface` runs produced identical SHA-256 hashes for all three bundles. All nine lab browser tests passed using the combined core in a local copy of the demo. The demo pins and public site were left unchanged.
 
 The unchanged `tests/linked.py` also passed against local copies of the six Quarto 1.8.27 fixtures with the combined core. The map and view drag p95 values were 46.7 and 49.3 ms. One standalone timer comparison initially produced different pixels. A diagnostic rerun matched immediately and again 700 ms later. The comparison script now waits for two animation frames and outstanding CSS transitions after timing and before comparing the two images. Both stationary and rotating point clouds matched on the repeat. The original mismatch could not be reproduced.
+
+The full extension browser suite passed 207 of 207 tests with all 20 branches combined. The tests used Chromium 154 with ANGLE SwiftShader and no skips. Across seven camera settings, parallel and central projection and device pixel ratios 1 and 2, the maximum difference between a GL test marker and the corresponding SVG point was 0.205 CSS pixels. The [alignment and picking tests](test/browser/gl.browser.js) check both the projected position and the surface parameters read back at the SVG point. The combined performance build also matched the original final pixels on the four repeated workloads after the transition wait was added.
 
 ## Copyable PR descriptions
 
