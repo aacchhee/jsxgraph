@@ -292,4 +292,68 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
 
 });
 
+/**
+ * Fill function for the faces of a tiled plane or surface.
+ * @private
+ */
+export function createFaceColorMap(el) {
+    var maxZ, maxHue, minZ, minHue, s, v, dynamic, hsl, suffix,
+        hues = [],
+        colors = [];
+
+    function readRange() {
+        var endpoint = el.evalVisProp('colormap.max');
+        maxZ = endpoint[0];
+        maxHue = endpoint[1];
+        endpoint = el.evalVisProp('colormap.min');
+        minZ = endpoint[0];
+        minHue = endpoint[1];
+    }
+
+    readRange();
+    s = el.evalVisProp('colormap.s');
+    v = el.evalVisProp('colormap.v');
+    dynamic = Object.keys(el.visProp.colormap).some(function (key) {
+        return Type.isFunction(el.visProp.colormap[key]);
+    });
+
+    // HSV to HSL preserves the hue. The other two components depend only on S and V.
+    if (!dynamic) {
+        hsl = JXG.hsv2hsl(0, s, v);
+        suffix = `${hsl[1] * 100}% ${hsl[2] * 100}%`;
+    }
+
+    return function (self) {
+        var i = self.faceNumber,
+            p = self.polyhedron,
+            face = p.faces[i],
+            n = face.length,
+            z = 0,
+            j, hue;
+
+        if (dynamic) {
+            readRange();
+        }
+        // A fixed palette can still have moving vertices.
+        for (j = 0; j < n; j++) {
+            z += p.coords[face[j]][3];
+        }
+        if (n !== 0) {
+            z /= n;
+        }
+        hue = minHue + (z - minZ) * (maxHue - minHue) / (maxZ - minZ);
+
+        if (dynamic) {
+            hsl = JXG.hsv2hsl(hue, el.evalVisProp('colormap.s'), el.evalVisProp('colormap.v'));
+            return `hsl(${hue} ${hsl[1] * 100}% ${hsl[2] * 100}%)`;
+        }
+        // Keep only the last color per face, even on an animated surface.
+        if (hues[i] !== hue) {
+            hues[i] = hue;
+            colors[i] = `hsl(${hue} ${suffix})`;
+        }
+        return colors[i];
+    };
+}
+
 export default JXG.GeometryElement3D;
