@@ -2865,9 +2865,12 @@ JXG.extend(
                 evt.target.releasePointerCapture(evt.pointerId);
             }
 
-            if (!object && evt.isPrimary) {
-                // First finger down. To be on the safe side this._board_touches is cleared.
-                // this._pointerClearTouches();
+            // A new primary press starts a new gesture. A previous drag
+            // may have ended outside this document without a pointerup.
+            if (!object && evt.isPrimary && this.mode === this.BOARD_MODE_DRAG &&
+                    this.touches.length > 0) {
+                this._pointerClearTouches();
+                this._pendingMoves = null;
             }
 
             // A missing click (e.g. after a touch drag) must not leave a
@@ -3364,16 +3367,16 @@ JXG.extend(
             this.displayInfobox(false);
 
             if (evt) {
-                for (i = 0; i < this.touches.length; i++) {
+                // A redirected press can register the same pointer twice.
+                for (i = this.touches.length - 1; i >= 0; i--) {
                     touchTargets = this.touches[i].targets;
-                    for (j = 0; j < touchTargets.length; j++) {
+                    for (j = touchTargets.length - 1; j >= 0; j--) {
                         if (touchTargets[j].num === evt.pointerId) {
                             touchTargets.splice(j, 1);
-                            if (touchTargets.length === 0) {
-                                this.touches.splice(i, 1);
-                            }
-                            break;
                         }
+                    }
+                    if (touchTargets.length === 0) {
+                        this.touches.splice(i, 1);
                     }
                 }
             }
