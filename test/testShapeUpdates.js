@@ -118,4 +118,15 @@ describe("ShapeUpdates", function () {
         expect(box[0]).toBeLessThan(20);
         expect(box[1]).toBeGreaterThan(23);
     });
+
+    it("ignores a label but counts a real point at the origin", function () {
+        var c, p;
+        init({boundingbox: [15, 25, 25, 15]});
+        c = board.create("circle", [[5, 5], 1], {withLabel: true});
+        board.zoomElements([c, c.label]);
+        expect(board.getBoundingBox()[0]).toBeCloseTo(3.5, 6);
+        p = board.create("point", [0, 0]);
+        board.zoomElements([c, p]);
+        expect(board.getBoundingBox()[0]).toBeLessThan(0);
+    });
 });

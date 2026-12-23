@@ -5627,7 +5627,8 @@ JXG.extend(
                 e = this.select(elements[i]);
 
                 if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds) ||
-                        e.bounds === JXG.GeometryElement.prototype.bounds) {
+                        e.bounds === JXG.GeometryElement.prototype.bounds ||
+                        (e.type === Const.OBJECT_TYPE_TEXT && e.evalVisProp('islabel'))) {
                     continue;
                 }
                 box = e.bounds();
