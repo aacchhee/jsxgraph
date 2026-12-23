@@ -1921,10 +1921,6 @@ Mat.Numerics = {
             delta = [],
             F = [];
 
-        if (n === 2) {
-            return [0, 0];
-        }
-
         for (i = 0; i < n; i++) {
             pair = { X: x[i], Y: y[i] };
             data.push(pair);
@@ -1935,15 +1931,19 @@ Mat.Numerics = {
 
         // Ignore points which appear more than once
         for (i = n - 1; i > 0; i--) {
-            if (data[i].X === data[i - 1].X && data[i].X === data[i - 1].Y) {
+            if (data[i].X === data[i - 1].X && data[i].Y === data[i - 1].Y) {
                 data.splice(i, 1);
                 n--;
             }
         }
 
+        x.length = y.length = n;
         for (i = 0; i < n; i++) {
             x[i] = data[i].X;
             y[i] = data[i].Y;
+        }
+        if (n < 3) {
+            return [0, 0];
         }
 
         for (i = 0; i < n - 1; i++) {
