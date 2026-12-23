@@ -4,7 +4,7 @@ import { namespace } from './namespace.js';
 import { link, SHADERS } from './programs.js';
 
 const PASSES = 8,
-    SCALE = 2,
+    MAX_SAMPLES = 8 * 1024 * 1024,
     unsupported = new WeakSet(),
     full = new WeakSet();
 
@@ -27,7 +27,16 @@ void main() {
 const COPY_FS = `
 varying vec2 vAt;
 uniform sampler2D uTex;
-void main() { gl_FragColor = texture2D(uTex, vAt); }
+uniform vec2 uDelta;
+void main() {
+    if (uDelta.x == 0.0) {
+        gl_FragColor = texture2D(uTex, vAt);
+    } else {
+        vec2 other = vec2(uDelta.x, -uDelta.y);
+        gl_FragColor = 0.25 * (texture2D(uTex, vAt - uDelta) + texture2D(uTex, vAt + uDelta) +
+                              texture2D(uTex, vAt - other) + texture2D(uTex, vAt + other));
+    }
+}
 `;
 
 /**
@@ -79,7 +88,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.depth, 0);
         } else {
-            // One bilinear fetch at each output pixel averages its four samples.
+            // Each bilinear fetch averages a 2 by 2 block in the final reduction.
             gl.bindTexture(gl.TEXTURE_2D, t.color);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -91,7 +100,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
     function prepare(w, h) {
         if (!quad) {
             if (!opts.webgl2 && !gl.getExtension('WEBGL_depth_texture')) throw Error('no depth texture');
-            const define = '#define JXG_FINE ' + SCALE + '.0\n';
+            const define = '#define JXG_PEEL 1\n';
             for (const name of ['surface', 'lines']) {
                 const { vs, fs } = SHADERS[name];
                 programs[name] = link(gl, vs, define + fs, opts);
@@ -110,13 +119,14 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         target(false);
     }
 
-    function copy(texture, destination) {
+    function copy(texture, destination, four = false) {
         const p = programs.copy;
         gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
         gl.disable(gl.DEPTH_TEST);
         gl.useProgram(p.program);
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.uniform1i(p.u.uTex, 0);
+        gl.uniform2f(p.u.uDelta, four ? 1 / width : 0, four ? 1 / height : 0);
         attributes(p, [['aPosition', quad, 3]]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.enable(gl.DEPTH_TEST);
@@ -124,9 +134,13 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
 
     function draw(layer, list, matrix, display, dpr, w, h) {
         gl.activeTexture(gl.TEXTURE0);
+        // Bound the storage of the three targets together, including on
+        // high-DPI displays. Use four bilinear fetches for the 4 by 4 mean.
+        let scale = 4;
+        while (scale > 1 && w * h * scale * scale > MAX_SAMPLES) scale /= 2;
         if (!reason) {
             try {
-                prepare(w * SCALE, h * SCALE);
+                prepare(w * scale, h * scale);
             } catch (e) {
                 destroy();
                 reason = e.message;
@@ -152,15 +166,16 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
                 gl.uniform1i(p.u.uPrev, 0);
                 gl.uniform1i(p.u.uFirst, i === 0 ? 1 : 0);
                 gl.uniform2f(p.u.uSize, width, height);
+                if (p.u.uFine) gl.uniform1f(p.u.uFine, scale);
                 if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, height / 2);
             }
-            for (const d of list) drawOne(d, matrix, display, dpr * SCALE, false, programs.surface, programs.lines);
+            for (const d of list) drawOne(d, matrix, display, dpr * scale, false, programs.surface, programs.lines);
             // Detect a full ray even if all layers are folds of a single surface.
             // Never wait on an occlusion query or read back a motion preview.
             if (i === PASSES - 1 && !layer.motion && layer.board && !full.has(layer.board)) {
                 last ??= new Uint8Array(4 * width * height);
                 gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, last);
-                if (last.some(Boolean)) warnOnce(full, layer.board, 'GL3D: reached 8 layers. Deeper fragments are omitted.');
+                if (new Uint32Array(last.buffer).some(Boolean)) warnOnce(full, layer.board, 'GL3D: reached 8 layers. Deeper fragments are omitted.');
             }
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
@@ -168,7 +183,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             gl.disable(gl.BLEND);
         }
         gl.viewport(0, 0, w, h);
-        copy(acc.color, null);
+        copy(acc.color, null, scale === 4);
         gl.bindTexture(gl.TEXTURE_2D, null);
         info.passes = PASSES;
         return true;

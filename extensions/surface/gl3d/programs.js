@@ -116,10 +116,11 @@ void main() {
 // Compare in window depth directly. A small margin covers storage rounding
 // when a previous layer was written to a normalised depth texture.
 const PEEL = `
-#ifdef JXG_FINE
+#ifdef JXG_PEEL
 uniform highp sampler2D uPrev;
 uniform vec2 uSize;
 uniform bool uFirst;
+uniform float uFine;
 bool alreadyDrawn(float depth) {
     return !uFirst && depth <= texture2D(uPrev, gl_FragCoord.xy / uSize).r + 3.0e-7;
 }
@@ -154,7 +155,7 @@ vec3 jxgRamp(float t) {
 void main() {
     float depth = jxgDepth();
     if (jxgClipped()) discard;
-#ifdef JXG_FINE
+#ifdef JXG_PEEL
     if (alreadyDrawn(depth)) discard;
 #endif
     if (uMode != 0) {
@@ -184,8 +185,8 @@ void main() {
     if (uWire.z > 0.5) {
         vec2 uv = vParam * uWire.x;
         vec2 width = fwidth(uv);
-#ifdef JXG_FINE
-        width *= JXG_FINE;
+#ifdef JXG_PEEL
+        width *= uFine;
 #endif
         vec2 d = abs(fract(uv - 0.5) - 0.5) / max(width, vec2(0.0001));
         c *= 1.0 - uWire.y * (1.0 - smoothstep(0.1, 0.88, min(d.x, d.y)));
@@ -208,7 +209,7 @@ ${PEEL}
 uniform vec4 uColor;
 uniform float uOpacity;
 void main() {
-#ifdef JXG_FINE
+#ifdef JXG_PEEL
     if (alreadyDrawn(gl_FragCoord.z)) discard;
 #endif
     gl_FragColor = vec4(uColor.rgb * uOpacity, uOpacity);
