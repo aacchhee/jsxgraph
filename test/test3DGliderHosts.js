@@ -62,4 +62,34 @@ describe("Test initial 3D glider placement", function () {
             board.update();
         });
     });
+
+    it("starts on the requested part of a cone, including near the seam", function () {
+        var cone = view.create('parametricsurface3d', [
+            function (u, v) { return [v * Math.cos(u), v * Math.sin(u), 1 - 2 * v]; },
+            [0, 2 * Math.PI], [0, 1]
+        ]);
+        [0, 0.01, 1.7, 5.5].forEach(function (u) {
+            var g = view.create('point3d', [0.5 * Math.cos(u), 0.5 * Math.sin(u), 0, cone]);
+            board.update();
+            expect(g.X()).toBeCloseTo(0.5 * Math.cos(u), 3);
+            expect(g.Y()).toBeCloseTo(0.5 * Math.sin(u), 3);
+            expect(g.Z()).toBeCloseTo(0, 3);
+        });
+    });
+
+    it("selects the right turn inside the parameter interval of a helix", function () {
+        var f = function (t) { return [Math.cos(t), Math.sin(t), t / 4]; },
+            c = view.create('curve3d', [f, [0, 4 * Math.PI]]),
+            g = view.create('point3d', [f(1), c]);
+        expect(g.Z()).toBeCloseTo(0.25, 3);
+    });
+
+    it("locates a point close to the tip even when the cone is narrow", function () {
+        var cone = view.create('parametricsurface3d', [
+            function (u, v) { return [v * Math.cos(u), v * Math.sin(u), 1 - 2 * v]; },
+            [0, 2 * Math.PI], [0, 1]
+        ]), p = cone.F(5 * Math.PI / 4, 0.125),
+            q = cone.projectCoords(p, []);
+        expect(Math.hypot(q[1] - p[1], q[2] - p[2], q[3] - p[3])).toBeLessThan(0.01);
+    });
 });

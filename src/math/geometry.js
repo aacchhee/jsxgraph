@@ -4298,24 +4298,40 @@ JXG.extend(
         // A folded surface can have several local minima. Sample its parameter
         // domain to find an independent starting point for a local search.
         _projectionSeed: function (distance, u, v) {
-            var i, j, p, d, seed, best = Infinity,
-                nx = v ? 12 : 32, ny = v ? 12 : 0;
+            var i, j, level, p, d, seed, best = Infinity,
+                nx = v ? 8 : 32, ny = v ? 8 : 1,
+                du = (u[1] - u[0]) / nx, dv = v ? (v[1] - v[0]) / ny : 0,
+                x = u[0] + du * 0.5, y = v ? v[0] + dv * 0.5 : 0;
 
-            if (!Number.isFinite(u[1] - u[0]) || (v && !Number.isFinite(v[1] - v[0]))) {
+            if (!Number.isFinite(du) || !Number.isFinite(dv)) {
                 return;
             }
-            for (i = 0; i <= nx; i++) {
-                for (j = 0; j <= ny; j++) {
-                    p = [u[0] + (u[1] - u[0]) * (i / nx)];
-                    if (v) {
-                        p.push(v[0] + (v[1] - v[0]) * (j / ny));
-                    }
-                    d = distance(p.length, 0, p, []);
-                    if (d < best) {
-                        best = d;
-                        seed = p;
+            // Refine the most promising cell before the local minimization.
+            // This helps near a cone tip where the two parameter directions
+            // can have very different scales.
+            for (level = 0; level <= 6; level++) {
+                for (i = 0; i < nx; i++) {
+                    for (j = 0; j < ny; j++) {
+                        p = [Mat.clamp(x + i * du, u[0], u[1])];
+                        if (v) {
+                            p.push(Mat.clamp(y + j * dv, v[0], v[1]));
+                        }
+                        d = distance(p.length, 0, p, []);
+                        if (d < best) {
+                            best = d;
+                            seed = p;
+                        }
                     }
                 }
+                if (!v || !seed || best === 0) {
+                    break;
+                }
+                du *= 0.5;
+                dv *= 0.5;
+                x = seed[0] - du;
+                y = seed[1] - dv;
+                nx = 3;
+                ny = 3;
             }
             return seed;
         },
@@ -4340,7 +4356,7 @@ JXG.extend(
                 iprint = 0,            // no console output (Cobyla)
                 maxfun = 200,          // call objective function at most 200 times (Cobyla)
                 _minFunc,              // Objective function for Cobyla
-                f = Math.random() * 0.01 + 0.5,
+                seed,
                 r_u, r_v,
                 m = 2 * n;
 
@@ -4383,15 +4399,13 @@ JXG.extend(
                 return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
             };
 
-            // First optimization without range constraints to give a smooth drag experience on
-            // cyclic structures.
-
-            // Set the start values
+            // Search the domain only on creation. Subsequent updates start
+            // at the previous parameters to preserve continuity.
             if (params.length === 0) {
-                // If length > 0: take the previous position as start values for the optimization
-                params[0] = f * (r_u[0] + r_u[1]);
+                seed = this._projectionSeed(_minFunc, r_u, r_v);
+                params[0] = seed ? seed[0] : (r_u[0] + r_u[1]) * 0.5;
                 if (n === 2) {
-                    params[1] = f * (r_v[0] + r_v[1]);
+                    params[1] = seed ? seed[1] : (r_v[0] + r_v[1]) * 0.5;
                 }
             } else {
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
@@ -4416,11 +4430,6 @@ JXG.extend(
             // Second optimization to obey the range constraints
 
             if (this._paramsOutOfRange(params, r_u, r_v)) {
-                // Set the start values again
-                // params[0] = f * (r_u[0] + r_u[1]);
-                // if (n === 2) {
-                //     params[1] = f * (r_v[0] + r_v[1]);
-                // }
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
                 params[0] = (params[0] >= r_u[1]) ? r_u[1] - Mat.eps : params[0];
                 if (n === 2) {
