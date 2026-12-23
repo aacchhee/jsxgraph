@@ -18,6 +18,7 @@ import * as depth from './depth.js';
 import * as runs from './runs.js';
 import { installViewExtensions, createSurfaceView, toViewAngles, fromViewAngles } from './view-ext.js';
 import { occlude, wrapOcclusionCreators } from './occlusion.js';
+import { registerFills } from './fills.js';
 import { registerGLSurface, GLSURFACE_DEFAULTS } from './glsurface3d.js';
 import { registerGLBox, GLBOX_DEFAULTS } from './glbox3d.js';
 import { registerPolyline, POLYLINE_DEFAULTS } from './polyline3d.js';
@@ -59,6 +60,7 @@ export function install(JXG) {
     }
     installDefaults(JXG);
     registerGLSurface(JXG);
+    registerFills(JXG);
     registerGLBox(JXG);
     registerPolyline(JXG);
     registerContour(JXG);

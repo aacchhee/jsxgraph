@@ -764,12 +764,12 @@ export function registerGLSurface(JXG) {
         };
     }
 
-    function create(board, parents, attributes, parametric = false) {
+    function create(board, parents, attributes, parametric = false, type = 'glsurface3d') {
         ensureOptions(JXG, board, 'glsurface3d');
         const view = parents[0],
             spec = checkedSpec(board, parents.slice(1), parametric),
             attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d');
-        return constructDrawable(JXG, new GLSurface3D(), view, attr, 'glsurface3d', (el) => {
+        return constructDrawable(JXG, new GLSurface3D(), view, attr, type, (el) => {
             el._setSpec(spec);
             setup(el, attr, parametric);
         });
