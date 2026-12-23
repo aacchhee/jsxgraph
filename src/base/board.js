@@ -5817,7 +5817,9 @@ JXG.extend(
                     }
                 }
                 delete this.objects[object.id];
-                delete this.elementsByName[object.name];
+                if (this.elementsByName[object.name] === object) {
+                    delete this.elementsByName[object.name];
+                }
 
                 if (object.visProp && object.evalVisProp('trace')) {
                     object.clearTrace();

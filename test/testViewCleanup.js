@@ -79,4 +79,14 @@ describe("ViewCleanup", function () {
         expect(board.objects[projection.id] === projection).toBe(true);
         expect(v.objects[p.id] === p).toBe(true);
     });
+
+    it("retains names owned by the second view", function () {
+        var a, b;
+        init();
+        a = createView();
+        b = createView();
+        board.removeObject(a);
+        expect(board.select('az') === b.az_slide).toBe(true);
+        expect(board.select('el') === b.el_slide).toBe(true);
+    });
 });
