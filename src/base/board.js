@@ -4679,8 +4679,11 @@ JXG.extend(
                 p = this._pendingBoundingBox;
                 this._pendingBoundingBox = null;
                 this.setBoundingBox(p.bbox, p.keepaspectratio, 'keep');
+                this._resizeBox = p.bbox;
             } else if (uninitialized || changed) {
-                if (useUnits) {
+                if (!uninitialized && this._resizeBox) {
+                    this.recomputeUnits(w, h, this._resizeBox);
+                } else if (useUnits) {
                     // Use the same defaults as initBoard for omitted attributes.
                     this.unitX = Type.def(this.attr.unitx, 50) * this.zoomX;
                     this.unitY = Type.def(this.attr.unity, 50) * this.zoomY;
@@ -5261,7 +5264,7 @@ JXG.extend(
          * @param {Boolean} [diff=false]
          * @returns {JXG.Board} Reference to this board.
          */
-        moveOrigin: function (x, y, diff) {
+        moveOrigin: function (x, y, diff, requestedBox) {
             var ox, oy, ul, lr;
             if (Type.exists(x) && Type.exists(y)) {
                 ox = this.origin.scrCoords[1];
@@ -5289,6 +5292,11 @@ JXG.extend(
                 ) {
                     this.origin.scrCoords[1] = ox;
                     this.origin.scrCoords[2] = oy;
+                } else if (isFinite(ul[1]) && (requestedBox !== undefined ||
+                        ox !== this.origin.scrCoords[1] || oy !== this.origin.scrCoords[2])) {
+                    // A pan requests the visible box. A fit must remember the box
+                    // before aspect-ratio padding, or repeated resizes drift.
+                    this._resizeBox = requestedBox === undefined ? this.getBoundingBox() : requestedBox;
                 }
             }
 
@@ -6816,7 +6824,10 @@ JXG.extend(
             }
 
             // moveOrigin redraws elements that depend on the zoom factors.
-            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
+            this.moveOrigin(
+                -this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY), false,
+                setZoom === 'keep' ? this._resizeBox || null : bbox.slice()
+            );
 
             return this;
         },
