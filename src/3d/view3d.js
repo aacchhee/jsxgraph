@@ -2956,6 +2956,14 @@ JXG.createView3D = function (board, parents, attributes) {
     attr_bank = Type.copyAttributes(attr, board.options, 'view3d', 'bank', 'slider');
     attr_bank.name = 'bank';
 
+    // An omitted view visibility starts with hidden controls. Showing the
+    // view later should restore that choice, not turn the controls on.
+    [attr_az, attr_el, attr_bank].forEach(function (slider) {
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
+            slider.visible = false;
+        }
+    });
+
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {
         // 'auto'
