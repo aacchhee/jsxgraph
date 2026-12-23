@@ -295,14 +295,19 @@ JXG.extend(
 
         // documented in JXG.AbstractRenderer
         updateGradient: function (el) {
-            var col,
-                // op,
+            var col = el.evalVisProp('fillcolor'),
                 ev_g = el.evalVisProp('gradient'),
                 gradient;
 
-            // op = el.evalVisProp('fillopacity');
-            // op = op > 0 ? op : 0;
-            col = el.evalVisProp('fillcolor');
+            function stopColor(color, opacity) {
+                var parts;
+
+                if (opacity === 1) {
+                    return color;
+                }
+                parts = Color.rgba2rgbo(color);
+                return Color.rgbo2rgba(parts[0], parts[1] * Math.min(1, Math.max(0, opacity)));
+            }
 
             if (ev_g === 'linear') {
                 gradient = this.updateGradientAngle(
@@ -322,10 +327,13 @@ JXG.extend(
             }
 
             if (col !== "none" && col !== "" && col !== false) {
-                gradient.addColorStop(el.evalVisProp('gradientstartoffset'), col);
+                gradient.addColorStop(
+                    el.evalVisProp('gradientstartoffset'),
+                    stopColor(col, el.evalVisProp('fillopacity'))
+                );
                 gradient.addColorStop(
                     el.evalVisProp('gradientendoffset'),
-                    el.evalVisProp('gradientsecondcolor')
+                    stopColor(el.evalVisProp('gradientsecondcolor'), el.evalVisProp('gradientsecondopacity'))
                 );
             }
             return gradient;
@@ -381,7 +389,8 @@ JXG.extend(
                 // For the time being, gradients are only supported for fills
                 grad = el.evalVisProp('gradient');
                 if (grad === "linear" || grad === 'radial') {
-                    this.context.globalAlpha = oo;
+                    // Each stop already carries its own opacity.
+                    this.context.globalAlpha = 1;
                     this.context[targetType + "Style"] = this.updateGradient(el);
                     return hasColor;
                 }
@@ -503,25 +512,10 @@ JXG.extend(
                         break;
                     }
 
-                    context.save();
-                    if (this._setColor(el, "stroke", 'fill')) {
-                        context.fillRect(
-                            scr[1] - size - stroke05,
-                            scr[2] - size - stroke05,
-                            size * 2 + 3 * stroke05,
-                            size * 2 + 3 * stroke05
-                        );
-                    }
-                    context.restore();
-                    context.save();
-                    this._setColor(el, 'fill');
-                    context.fillRect(
-                        scr[1] - size + stroke05,
-                        scr[2] - size + stroke05,
-                        size * 2 - stroke05,
-                        size * 2 - stroke05
-                    );
-                    context.restore();
+                    context.beginPath();
+                    context.rect(scr[1] - size, scr[2] - size, 2 * size + stroke05, 2 * size + stroke05);
+                    this._fill(el);
+                    this._stroke(el);
                     break;
                 case "plus": // +
                 case "+":
