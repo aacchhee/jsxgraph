@@ -1733,6 +1733,10 @@ JXG.extend(
                 copy = {};
 
             copy.id = el.id + "T" + el.numTraces;
+            // A user ID such as aT0 must not share a trace node or its markers.
+            while (el.board.objects[copy.id]) {
+                copy.id += "_";
+            }
             el.numTraces += 1;
 
             copy.coords = el.coords;
