@@ -3348,7 +3348,7 @@ JXG.extend(
          */
         pointerUpListener: function (evt) {
             var i, j, found, eh,
-                touchTargets,
+                touchTargets, dragging = this.mode === this.BOARD_MODE_DRAG,
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
 
@@ -3436,7 +3436,7 @@ JXG.extend(
             }
 
             // Another pointer may lift before the one rotating the view.
-            if (this.touches.length > 0) {
+            if (dragging && this.touches.length > 0) {
                 // Keep the document listeners and remaining drag targets active.
                 this._pointerRemoveTouches(evt);
                 this.mode = this.BOARD_MODE_DRAG;

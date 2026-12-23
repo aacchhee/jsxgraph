@@ -82,4 +82,17 @@ describe("PointerRecovery", function () {
         expect(board.touches.length).toBe(0);
         expect(board.mode).toBe(board.BOARD_MODE_NONE);
     });
+
+    it("does not start a drag after a pinch with dragging disabled", function () {
+        var q;
+        init({drag: {enabled: false}});
+        board.create("point", [-3, 0]);
+        q = board.create("point", [3, 0]);
+        fire("pointerdown", 80, 11);
+        fire("pointerdown", 320, 12, false);
+        fire("pointerup", 80, 11);
+        fire("pointermove", 270, 12, false);
+        fire("pointerup", 270, 12, false);
+        expect(q.X()).toBeCloseTo(3, 6);
+    });
 });
