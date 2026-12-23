@@ -211,8 +211,17 @@ export function mount(root, options = {}) {
         angleInput = $('[name=angle]');
     angleInput.ariaLabel = tr('Angle in degrees');
     const answer = () => S.answer(state);
+    function notifyEach(observers, invoke) {
+        for (const fn of [...observers]) {
+            try {
+                invoke(fn);
+            } catch (error) {
+                console.error('SurfaceExplorer listener failed', error);
+            }
+        }
+    }
     function notify() {
-        for (const fn of listeners) fn(answer());
+        notifyEach(listeners, (fn) => fn(answer()));
     }
     // Keep the offending token in messages with a translated template.
     function errorText(message) {
@@ -629,7 +638,7 @@ export function mount(root, options = {}) {
             clearTimeout(shareTimer);
             shareTimer = 0;
             shareLast = performance.now();
-            for (const fn of [...shareListeners]) fn();
+            notifyEach(shareListeners, (fn) => fn());
         });
     }
     function shareState() {

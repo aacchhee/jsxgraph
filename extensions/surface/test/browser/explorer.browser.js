@@ -805,6 +805,30 @@ test('different parameter spans cannot collapse the map to a strip', async (t) =
     }
 });
 
+test('a throwing explorer listener cannot block later answers or shared links', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const errors = [];
+    p.on('console', (msg) => {
+        if (msg.type() === 'error' && msg.text().includes('observer failed')) errors.push(msg.text());
+    });
+    await p.evaluate(() => {
+        window.received = [];
+        fig.onChange(() => { throw Error('answer observer failed'); });
+        fig.onChange(({ point }) => window.received.push(['answer', point]));
+        fig.onShareChange(() => { throw Error('share observer failed'); });
+        fig.onShareChange(() => window.received.push(['share', fig.shareState().p]));
+        fig.restore({ point: [0.25, 1] });
+    });
+    await settle(p);
+    assert.deepEqual(await p.evaluate(() => window.received), [
+        ['answer', [0.25, 1]],
+        ['share', [0.25, 1]]
+    ]);
+    assert.equal(errors.length, 2);
+    noErrors(p);
+});
+
 test('pressing the empty map preserves the initial formula error', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
