@@ -1117,9 +1117,9 @@ JXG.extend(
         // sides of a padded viewport. Outside pieces follow the boundary so
         // that the fill is preserved without stroking a chord across the board.
         _ellipsePath: function (el, x, y, rx, ry) {
-            var pad = 8 + parseFloat(el.evalVisProp('strokewidth')),
-                left = -pad, top = -pad,
-                right = el.board.canvasWidth + pad, bottom = el.board.canvasHeight + pad,
+            var pad = 8 + Math.max(parseFloat(el.evalVisProp('strokewidth')),
+                    parseFloat(el.evalVisProp('highlightstrokewidth'))),
+                shadow = el.evalVisProp('shadow'), offset, left, top, right, bottom,
                 pi = Math.PI, angles = [0, pi / 2, pi, 1.5 * pi, 2 * pi],
                 path = [], i, a, b, t, u, v, k, px, py, lastX, lastY;
 
@@ -1131,6 +1131,15 @@ JXG.extend(
                 }
             }
 
+            // Keep the shadow of the closing segments outside the board too.
+            if (shadow === true || (shadow && Type.evaluate(shadow.enabled))) {
+                offset = Type.evaluate(shadow.offset) || [5, 5];
+                pad += Math.max(Math.abs(offset[0]), Math.abs(offset[1])) +
+                    3 * (Type.evaluate(shadow.blur) || 3);
+            }
+            left = top = -pad;
+            right = el.board.canvasWidth + pad;
+            bottom = el.board.canvasHeight + pad;
             split((left - x) / rx, 0);
             split((right - x) / rx, 0);
             split((top - y) / ry, pi / 2);

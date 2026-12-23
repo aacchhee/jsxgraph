@@ -92,4 +92,14 @@ describe("LargeCircleUpdates", function () {
             expect(c.gradNode.hasAttribute("gradientTransform")).toBe(false);
         });
     });
+
+    it("leaves room for the shadow and highlight outside the viewport", function () {
+        var c;
+        init();
+        c = board.create("circle", [[0, 0], 1], {
+            shadow: {enabled: true, offset: [20, 20], blur: 5}, highlightStrokeWidth: 40
+        });
+        zoom();
+        expect(c.rendNode.getBBox().x).toBeLessThan(-55);
+    });
 });
