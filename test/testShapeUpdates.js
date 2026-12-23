@@ -129,4 +129,11 @@ describe("ShapeUpdates", function () {
         board.zoomElements([c, p]);
         expect(board.getBoundingBox()[0]).toBeLessThan(0);
     });
+
+    it("centres nearly identical points without increasing the scale", function () {
+        init();
+        board.zoomElements([board.create("point", [0.3, 0]), board.create("point", [0.1 + 0.2, 0])]);
+        expect(board.unitX).toBeCloseTo(40, 6);
+        expect(board.getBoundingBox()[0]).toBeCloseTo(-4.7, 6);
+    });
 });

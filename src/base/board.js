@@ -5654,7 +5654,7 @@ JXG.extend(
                 dx = 1.5 * (newBBox[2] - newBBox[0]) * 0.5;
                 dy = 1.5 * (newBBox[1] - newBBox[3]) * 0.5;
                 d = Math.max(dx, dy);
-                if (d === 0) {
+                if (d <= 1e-12 * Math.max(Math.abs(cx), Math.abs(cy))) {
                     return this.moveOrigin(this.canvasWidth * 0.5 - cx * this.unitX,
                         this.canvasHeight * 0.5 + cy * this.unitY);
                 }
