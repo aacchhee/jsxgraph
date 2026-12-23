@@ -95,4 +95,15 @@ describe("PointerRecovery", function () {
         fire("pointerup", 270, 12, false);
         expect(q.X()).toBeCloseTo(3, 6);
     });
+
+    it("keeps the earlier point draggable if two points have the same id", function () {
+        var p;
+        init();
+        p = board.create("point", [-3, 0], {id: "duplicate"});
+        board.create("point", [3, 0], {id: "duplicate"});
+        fire("pointerdown", 80);
+        fire("pointermove", 120);
+        fire("pointerup", 120);
+        expect(p.X()).toBeCloseTo(-2, 6);
+    });
 });

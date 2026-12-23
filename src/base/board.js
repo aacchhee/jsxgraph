@@ -1399,14 +1399,14 @@ JXG.extend(
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
                 pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
+                if (this.objectsList[pEl._pos] !== pEl) {
                     continue;
                 }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
-                    if (this.objects[pEl.id] !== pEl) {
+                    if (this.objectsList[pEl._pos] !== pEl) {
                         continue;
                     }
                     this.downObjects.push(pEl);
@@ -1845,7 +1845,7 @@ JXG.extend(
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
                 pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
+                if (this.objectsList[pEl._pos] !== pEl) {
                     continue;
                 }
                 pId = pEl.id;
@@ -1876,7 +1876,7 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
+                if (this.objectsList[pEl._pos] !== pEl) {
                     continue;
                 }
                 pId = pEl.id;
@@ -3494,7 +3494,7 @@ JXG.extend(
                 this._leftDuringDrag = true;
             } else {
                 this.objectsList.slice().forEach(function (el) {
-                    if (el.mouseover && board.objects[el.id] === el) {
+                    if (el.mouseover && board.objectsList[el._pos] === el) {
                         el.mouseover = false;
                         el.triggerEventHandlers(['mouseout', 'out'], [evt]);
                     }
