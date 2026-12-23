@@ -4,7 +4,7 @@ The snapshot is [f633cbd58](https://github.com/aacchhee/jsxgraph/commit/f633cbd5
 
 The Linux environment has Git 2.52.0, Node 24.19.0, npm 11.9.0 and 28 GiB of free space at setup. The source materials were accessible. The dry run advertised a new branch and created none. The push guard is active.
 
-Playwright 1.63.0 installed. The browser download hosts returned HTTP 403. System Chromium 154.0.8037.57 provided WebGL 1 and 2 through SwiftShader. The two other engines are being exercised separately in the picture experiment.
+Playwright 1.63.0 installed. The browser download hosts returned HTTP 403. System Chromium 154.0.8037.57 provided WebGL 1 and 2 through SwiftShader. For the full scene comparisons, the same headless Chromium 158 binary ran both builds in a pair. The picture experiment used Chromium 154, Firefox ESR 153.5.1 and WebKitGTK 2.52.6. The last two ran with software graphics through their native browser drivers.
 
 The core and extension lint checks were clean. All 950 Karma cases, 5 core Node tests and 212 extension unit tests passed. All 161 required browser tests across 22 files passed with zero skips.
 
