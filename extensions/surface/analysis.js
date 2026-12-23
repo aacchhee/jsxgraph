@@ -140,7 +140,19 @@ function byPosition(tol) {
  * roots, prioritizing isolated non-degenerate points when the list reaches 32.
  * @returns {{points: {x, y, z, type, D}[], complete: boolean}}
  */
-export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
+export function criticalPoints(f, domain, options) {
+    // The steps and tolerances suit lengths near 1 and an origin near the domain.
+    const L = domain.map(([a, b]) => (b - a) / 4),
+        m = domain.map(([a, b]) => (a + b) / 2);
+    const r = search((u, v) => f(m[0] + u * L[0], m[1] + v * L[1]), [[-2, 2], [-2, 2]], options);
+    for (const p of r.points) {
+        p.x = m[0] + p.x * L[0];
+        p.y = m[1] + p.y * L[1];
+        p.D /= (L[0] * L[1]) ** 2;
+    }
+    return r;
+}
+function search(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
     const B = box(domain),
         roots = [],
         expired = timeLimit(budget);
@@ -327,8 +339,8 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
  * ∇f, ∇g and the least-squares multiplier λ = ∇f·∇g / |∇g|² at p. residual = |∇f − λ∇g| /
  * (|∇f| + 1e-12); parallel iff residual ≤ 1e-3. With |∇g| < 1e-12 (or no derivative) λ is null.
  */
-export function lagrangeAt(f, g, p) {
-    const gradF = gradient(f, p),
+export function lagrangeAt(f, g, p, known = null) {
+    const gradF = known ?? gradient(f, p),
         gradG = gradient(g, p);
     if (!gradF || !gradG || hyp(gradG) < 1e-12)
         return { gradF, gradG, lambda: null, residual: null, parallel: false };

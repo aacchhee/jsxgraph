@@ -521,7 +521,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
     const view = { lines },
         map = { p };
     let profileData = null;
-    const value = p ? M.at(f, p) : {};
+    const value = p ? M.at(f, p, domain) : {};
     const { z, gradient: g } = value;
     const finite = Number.isFinite(z);
     const valid = !!(p && finite && grid.valid(z));
@@ -676,7 +676,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
         lines.push({ key: 'level', path: map.levelf, color: LEVEL_COLOR });
     }
     if (has('gradients') && state.g && valid) {
-        const L = lagrangeAt(f, state.g, p);
+        const L = lagrangeAt(f, state.g, p, g);
         if (L.gradF && L.gradG) {
             // One scale for both arrows: the longer one is 0.19 of the shorter domain side.
             const big = Math.max(Math.hypot(...L.gradF), Math.hypot(...L.gradG)),
