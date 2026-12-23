@@ -366,3 +366,17 @@ test('wave: fixed level heights, and the description says the floor curves move'
     assert.doesNotMatch(nb, /ligger fast/);
     assert.match(nb, /flytter seg/);
 });
+
+test('gallery scenes illustrating perpendicular vectors use the same scale on all axes', () => {
+    const normalScenes = specNames.filter((name) => {
+        const { objects } = lessonOptions(name).options;
+        const planes = objects.filter((o) => o.type === 'plane' && o.normal);
+        return objects.some((o) => o.type === 'normal' || (o.type === 'line' &&
+            planes.some((plane) => plane.normal.every((v, i) => v === o.direction?.[i]))));
+    });
+    assert.ok(normalScenes.includes('vectors') && normalScenes.includes('planes'));
+    for (const name of normalScenes) assert.equal(lessonOptions(name).options.boxAspect, 'equal', name);
+    const corner = lessonOptions('vectors').options.objects.filter((o) => o.type === 'vector');
+    assert.equal(corner.length, 3);
+    for (const arrow of corner) assert.deepEqual(arrow.at, [-1.5, -1.5, 1]);
+});

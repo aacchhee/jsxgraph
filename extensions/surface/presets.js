@@ -228,7 +228,7 @@ const intersect = {
 // W3: gradient and normal at a glider, and a small vector set.
 const vectors = {
     box: 'auto',
-    boxAspect: 'box',
+    boxAspect: 'equal',
     zClip: false,
     resolution: 'auto',
     camera,
@@ -238,9 +238,9 @@ const vectors = {
         { id: 'P', type: 'point', at: { on: 'S', uv: [0.6, -0.4] }, name: 'P' },
         { id: 'g', type: 'gradient', of: 'S', at: 'P', position: 'floor', scale: 0.8, name: '∇f' },
         { id: 'n', type: 'normal', of: 'S', at: 'P', length: 0.8, name: 'n' },
-        { id: 'a', type: 'vector', at: [-1.5, -1.5, 0.55], v: [1, 0.5, 0], color: '#4aa36c', name: 'a' },
-        { id: 'b', type: 'vector', at: [-1.5, -1.5, 0.55], v: [0.2, 1, 0.4], color: '#9467bd', name: 'b' },
-        { id: 'axb', type: 'vector', at: [-1.5, -1.5, 0.55], v: [0.2, -0.4, 0.9], color: '#8c8c3a', name: 'a×b' }
+        { id: 'a', type: 'vector', at: [-1.5, -1.5, 1], v: [1, 0.5, 0], color: '#4aa36c', name: 'a' },
+        { id: 'b', type: 'vector', at: [-1.5, -1.5, 1], v: [0.2, 1, 0.4], color: '#9467bd', name: 'b' },
+        { id: 'axb', type: 'vector', at: [-1.5, -1.5, 1], v: [0.2, -0.4, 0.9], color: '#8c8c3a', name: 'a×b' }
     ]
 };
 // U1: a parameter slider with Play.
@@ -296,7 +296,7 @@ const planes = {
         [-2, 2],
         [-1, 4]
     ],
-    boxAspect: 'box',
+    boxAspect: 'equal',
     zClip: [-1, 4],
     resolution: 'auto',
     camera,
