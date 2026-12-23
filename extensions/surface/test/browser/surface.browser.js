@@ -1,0 +1,445 @@
+/* global JXG */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, launch, page, skipUnlessPlaywright } from './helpers.js';
+
+let server, browser;
+before(async () => {
+    server = await serve();
+});
+after(async () => {
+    await browser?.close();
+    await server.close();
+});
+
+async function open(t, init) {
+    browser ??= await launch();
+    const p = await page(browser, null, { init });
+    t.after(() => p.context().close());
+    await p.route('**/surface.html', (r) => r.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><div id="box" style="position:relative;width:400px;height:400px"></div>' +
+            '<script src="/distrib/jsxgraphcore.js"></script>'
+    }));
+    await p.goto(server.url + '/surface.html');
+    await p.evaluate(async () => {
+        const { install } = await import('/extensions/surface/gl3d/index.js');
+        install(JXG);
+        window.mount = (options = {}, attr = {}) => {
+            const board = JXG.JSXGraph.initBoard('box', {
+                boundingbox: [-4, 4, 4, -4], showCopyright: false, showNavigation: false, ...options
+            });
+            const view = board.create('view3d', [[-3, -3], [6, 6], [[-2, 2], [-2, 2], [-2, 2]]], attr);
+            return { board, view };
+        };
+    });
+    return p;
+}
+
+test('turning a view brings each near wall back in front of the surface', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const states = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        return [1, 1 + Math.PI, 2.6, 1].map((az) => {
+            view.setView(az, 0.45);
+            board.update();
+            return ['x', 'y', 'z'].map((dir) => {
+                const face = view.defaultAxes[dir + 'PlaneRear'].polyhedron.faces[0].element2D;
+                return !!(face.rendNode.compareDocumentPosition(layer.canvas) & Node.DOCUMENT_POSITION_FOLLOWING);
+            });
+        });
+    });
+    assert.deepEqual(states, [[true, true, true], [false, false, true], [true, false, true], [true, true, true]]);
+    assert.deepEqual(p.errors, []);
+});
+
+test('non-SVG boards use native surfaces and warn only once per board', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const renderer of ['canvas', 'no']) {
+        const p = await open(t);
+        const result = await p.evaluate((renderer) => {
+            const { view } = window.mount({ renderer });
+            const warnings = [];
+            JXG.warn = (msg) => warnings.push(msg);
+            const R = [-1, 1], opts = { renderer: 'webgl', stepsU: 5, stepsV: 5 };
+            const graph = view.create('functiongraph3d', [(x, y) => x + y, R, R], opts);
+            const param = view.create('parametricsurface3d', [(u, v) => [u, v, u], R, R], opts);
+            return { native: graph.elType === 'functiongraph3d' && param.elType === 'surface3d' && !view.glLayer(false), warnings };
+        }, renderer);
+        assert.equal(result.native, true);
+        assert.equal(result.warnings.length, 1);
+        assert.match(result.warnings[0], /SVG/);
+    }
+});
+
+test('a transformed copy of a GL surface is rejected before registration', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        const s = view.create('functiongraph3d', [(x) => x, [-1, 1], [-1, 1]], { renderer: 'webgl' });
+        const up = view.create('transform3d', [0, 0, 1], { type: 'translate' });
+        const before = board.objectsList.length;
+        try {
+            view.create('parametricsurface3d', [s, up]);
+        } catch (err) {
+            return [err.message, board.objectsList.length - before];
+        }
+    });
+    assert.match(result[0], /transform.*glsurface3d/i);
+    assert.equal(result[1], 0);
+});
+
+test('redraw survives removed or throwing public update handlers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const remove of [true, false]) {
+        const p = await open(t);
+        const drawn = await p.evaluate(async (remove) => {
+            const { board, view } = window.mount();
+            let fail = false, calls = 0;
+            board.on('update', () => { if (fail) throw new Error('user handler'); });
+            view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+            const layer = view.glLayer();
+            while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+            const gl = layer.gl, draw = gl.drawElements.bind(gl);
+            gl.drawElements = (...args) => { calls++; draw(...args); };
+            if (remove) board.off('update');
+            fail = true;
+            try {
+                view.setView(1.9, 0.7);
+            } catch (err) {
+                if (remove || err.message !== 'user handler') throw err;
+            }
+            return calls;
+        }, remove);
+        assert.ok(drawn > 0);
+    }
+});
+
+test('translucent spheres blend the near side last for both windings', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const pixels = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        const { sin, cos, PI } = Math;
+        const sphere = (sign) => [(u, v) => cos(u) * sin(v), (u, v) => sin(u) * sin(v),
+            (u, v) => sign * cos(v), [0, 2 * PI], [0, PI]];
+        const s = view.create('glsurface3d', sphere(1), {
+            fillOpacity: 0.5, lighting: false, wire: { visible: false },
+            colorMap: (x, y) => x * sin(0.7) + y * cos(0.7) > 0 ? [255, 0, 0] : [0, 0, 255]
+        });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(0.7, 0.05);
+        return [1, -1].map((sign) => {
+            s.setData(sphere(sign));
+            board.update();
+            layer.render();
+            const gl = layer.gl, pixel = new Uint8Array(4);
+            gl.readPixels(layer.canvas.width / 2, layer.canvas.height / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            return [...pixel];
+        });
+    });
+    for (const [r, , b] of pixels) assert.ok(Math.abs(r - 128) < 4 && Math.abs(b - 64) < 4, pixels);
+});
+
+test('mesh and camera stay aligned with SVG in distant boxes', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const worst = await p.evaluate(() => {
+        const board = JXG.JSXGraph.initBoard('box', { boundingbox: [-1, 1, 1, -1] });
+        const start = 1760000000, day = 2460000, end = start + 3600;
+        const view = JXG.GL3D.createSurfaceView(board, {
+            box3D: [[start, end], [0, 1], [day, day + 10]], boxAspect: [1, 1, 1]
+        });
+        const s = view.create('glsurface3d', [(x, y) => day + 10 * y, [start, end], [0, 1]], { resolution: 32 });
+        view.setView(0.8, 0.7);
+        board.update();
+        const m = view.glLayer().matrix(), pos = s.mesh().positions;
+        let error = 0;
+        for (let i = 0; i <= 32; i++) {
+            const k = 3 * i * 34, f = i / 32, q = view.project3DTo2D(start + 3600 * f, f, day + 10 * f);
+            const row = (r) => Math.fround(m[r] * pos[k]) + Math.fround(m[4 + r] * pos[k + 1]) +
+                Math.fround(m[8 + r] * pos[k + 2]) + m[12 + r];
+            error = Math.max(error, Math.hypot(
+                (1 + row(0) / row(3)) * 200 - board.origin.scrCoords[1] - q[1] * board.unitX,
+                (1 - row(1) / row(3)) * 200 - board.origin.scrCoords[2] + q[2] * board.unitY
+            ));
+        }
+        return error;
+    });
+    assert.ok(worst < 0.5, worst + ' px');
+});
+
+test('descending pairs preserve graph winding, clipping, colours and display scale', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { board } = window.mount();
+        const range = [2, -2], clip = [1, -1];
+        const view = board.create('view3d', [[-3, -3], [6, 6], [[-2, 2], [-2, 2], clip]], { boxAspect: [1, 1, 1] });
+        const s = view.create('glsurface3d', [() => 0, () => range, [-1, 1]], {
+            zClip: clip, colorRange: range, colorMap: '#00ff00', backColor: '#ff0000',
+            wire: { visible: false }, lighting: false
+        });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(0.4, 1.3);
+        board.update();
+        layer.render();
+        const pixel = new Uint8Array(4), gl = layer.gl;
+        gl.readPixels(200, 200, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return [[...pixel], s.mesh().uRange, s.style().clip, s.style().colorRange,
+            view.getDisplayScale(), range, clip];
+    });
+    assert.deepEqual(result, [[0, 255, 0, 255], [2, -2], [-1, 1], [-2, 2], [1, 1, 2], [2, -2], [1, -1]]);
+});
+
+test('new graph gliders start at the same nearest point in both renderers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const pairs = await p.evaluate(() => {
+        const { view } = window.mount();
+        return [(x) => x, (x) => x * x / 2].map((f) => [{}, { renderer: 'webgl' }].map((attrs) => {
+            const s = view.create('functiongraph3d', [f, [-3, 3], [-3, 3]], attrs);
+            return view.create('point3d', [1.5, 0, 0, s]).coords.slice(-3);
+        }));
+    });
+    for (const [native, gl] of pairs) assert.ok(Math.hypot(...gl.map((x, i) => x - native[i])) < 0.001);
+});
+
+test('browser CSS colours extend the core parser without accepting invalid values', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const colors = await p.evaluate(async () => {
+        const { rgb01 } = await import('/extensions/surface/gl3d/glsurface3d.js');
+        return ['rebeccapurple', 'hsl(210, 60%, 40%)', 'rgb(10 200 30)', 'rgb(10%, 50%, 90%)', 'bogus']
+            .map((color) => rgb01(JXG, color)?.map((x) => Math.round(x * 255)) ?? null);
+    });
+    assert.deepEqual(colors, [[102, 51, 153], [41, 102, 163], [10, 200, 30], [26, 128, 230], null]);
+});
+
+test('occluded arrows have one head on the run containing the tip', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.setView(Math.PI + 0.6, 0.7);
+        const heads = [];
+        for (const type of ['line3d', 'curve3d']) {
+            const from = [0, 0, 1.2], to = [-0.4, 1.9, -1.2];
+            const path = (t) => from.map((x, i) => x + t * (to[i] - x));
+            const el = view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]],
+                { firstArrow: true, lastArrow: true, strokeWidth: 3, occlusion: true });
+            board.update();
+            for (const c of [el.runCurve || el.element2D, el.hiddenCurve]) {
+                const node = c.rendNode, tip = node.getPointAtLength(node.getTotalLength()),
+                    q = view.project3DTo2D(...to),
+                    x = board.origin.scrCoords[1] + q[1] * board.unitX,
+                    y = board.origin.scrCoords[2] - q[2] * board.unitY;
+                if (c === el.hiddenCurve && (Math.hypot(tip.x - x, tip.y - y) > 0.5 || c.evalVisProp('strokeopacity') <= 0)) {
+                    throw Error(type + ' hidden arrow must end at its projected tip');
+                }
+                heads.push(['start', 'end'].map((k) => !!node.getAttribute('marker-' + k)));
+            }
+        }
+        return heads;
+    });
+    assert.deepEqual(result, [[true, false], [false, true], [true, false], [false, true]]);
+});
+
+test('board occlusion defaults apply to all four native creators and allow opt-out', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.setView(1, 1.3);
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const parents = {
+            point3d: [0, 0, -1], text3d: [0, 0, -1, 'T'], line3d: [[-1, 0, -1], [1, 0, -1]],
+            curve3d: [(t) => t, () => 0, () => -1, [-1, 1]]
+        };
+        return Object.entries(parents).map(([type, args]) => {
+            board.options[type].occlusion = true;
+            const a = view.create(type, [...args]), b = view.create(type, [...args], { occlusion: false });
+            board.update();
+            const faded = (e) => e.occluded === true || e.occlusionStats?.hidden > 0;
+            return [faded(a), faded(b)];
+        });
+    });
+    assert.deepEqual(result, Array(4).fill([true, false]));
+});
+
+test('hidden-line work stops when no drawable can hide a curve', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const reads = await p.evaluate(() => {
+        const { view } = window.mount();
+        const s = view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], { fillOpacity: 0.4 });
+        const layer = view.glLayer(), depth = layer.depth.bind(layer);
+        let count = 0;
+        layer.depth = () => { count++; return depth(); };
+        view.create('curve3d', [(t) => [t, 0, -1], [-1, 1]], { occlusion: true });
+        view.setView(1.7, 1.3);
+        const empty = count;
+        s.setAttribute({ fillOpacity: 1 });
+        return [empty, count];
+    });
+    assert.equal(reads[0], 0);
+    assert.ok(reads[1] > 0);
+});
+
+test('an unrelated point leaves hidden-line work cached until the camera moves', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { view, board } = window.mount();
+        const q = board.create('point', [3, 3]);
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const line = view.create('line3d', [[-1, 0, 1], [1, 0, -1]], { occlusion: true });
+        board.update();
+        const before = line.runs();
+        q.setPosition(JXG.COORDS_BY_USER, [3, 2]);
+        board.update(q);
+        const after = line.runs();
+        view.setView(2.3, 1);
+        return [after === before, line.runs() !== after];
+    });
+    assert.deepEqual(result, [true, true]);
+});
+
+test('CSS enlargement increases the colour buffer without changing board coordinates', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { view, board } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        board.containerObj.style.transform = 'scale(3)';
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return [layer.canvas.width, layer.canvas.height, board.canvasWidth, layer.depth().width];
+    });
+    assert.deepEqual(result, [1200, 1200, 400, 400]);
+});
+
+test('CPU wireframes follow webglLayer unless given a layer of their own', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, () => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type.includes('webgl') ? null : get.call(this, type, ...args);
+        };
+    });
+    const result = await p.evaluate(async () => {
+        const { board, view } = window.mount({}, { webglLayer: 4 });
+        const surfaces = [{}, { layer: 2 }].map((a) => view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]], a));
+        while (view.glLayer().mode === 'pending') await new Promise(requestAnimationFrame);
+        const layers = () => surfaces.map((s) => board.renderer.layer.indexOf(s.element2D.rendNode.parentNode));
+        const before = layers();
+        view.setAttribute({ webglLayer: 5 });
+        board.update();
+        return [view.glLayer().mode, before, layers()];
+    });
+    assert.deepEqual(result, ['cpu', [4, 2], [5, 2]]);
+});
+
+test('an oversized box warns once on WebGL 1 and leaves board updates working', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, () => {
+        const get = HTMLCanvasElement.prototype.getContext, ext = WebGLRenderingContext.prototype.getExtension;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type === 'webgl2' ? null : get.call(this, type, ...args);
+        };
+        WebGLRenderingContext.prototype.getExtension = function (name) {
+            return name === 'OES_element_index_uint' ? null : ext.call(this, name);
+        };
+    });
+    const result = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const lines = Array.from({ length: 12000 }, (_, i) => -2 + i / 3000);
+        const warnings = [];
+        JXG.warn = (msg) => warnings.push(msg);
+        view.create('glbox3d', [], { gridLines: [lines, lines, lines] });
+        let updates = 0;
+        board.on('update', () => updates++);
+        for (const a of [1, 2, 3]) view.setView(a, 0.4);
+        return { mode: layer.mode, warnings, updates };
+    });
+    assert.equal(result.mode, 'webgl1');
+    assert.ok(result.updates >= 3);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /glbox3d.*OES_element_index_uint/);
+});
+
+test('SVG names for arrows, axes and points are literal text', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const labels = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        const names = ['r_u', 'x^2', '<value>'];
+        const arrows = names.map((name) => view.create('arrow3d', [[0, 0, 0], [1, 0, 1]], { name }));
+        const axes = JXG.GL3D.createBoxAxes(view, { names });
+        const point = view.create('point3d', [1, 0, 0], { name: 'P_0', withLabel: true, label: { display: 'internal' } });
+        board.update();
+        const text = (el) => el.rendNode.textContent;
+        return [...arrows.map((a) => text(a.label)), ...axes.names.map(text), text(point.element2D.label)];
+    });
+    assert.deepEqual(labels, ['r_u', 'x^2', '<value>', 'r_u', 'x^2', '<value>', 'P_0']);
+});
+
+test('motion restores the page scales even after repeated start and stop calls', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const values = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        layer.renderScale = 0.8;
+        layer.pickScale = 0.5;
+        layer.setMotion(true);
+        layer.setMotion(true);
+        view.setView(1.2, 0.6);
+        layer.setMotion(false);
+        layer.setMotion(false);
+        board.update();
+        return [layer.renderScale, layer.pickScale, layer.canvas.width, layer.depth().width];
+    });
+    assert.deepEqual(values, [0.8, 0.5, 320, 200]);
+});
+
+test('missing sampled grid fields are named before a surface is registered', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { view, board } = window.mount();
+        const grid = {
+            n: 1, domain: [[0, 1], [0, 1]], lo: 0, hi: 1,
+            vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]],
+            triangles: [[0, 1, 2], [1, 3, 2]]
+        };
+        const before = board.objectsList.length;
+        const missing = Object.keys(grid).filter((key) => {
+            const bad = { ...grid };
+            delete bad[key];
+            try {
+                view.create('glsurface3d', [bad]);
+            } catch (err) {
+                return !err.message.includes('grid.' + key);
+            }
+            return true;
+        });
+        const added = board.objectsList.length - before;
+        return [missing, added, view.create('glsurface3d', [grid]).mesh().zRange];
+    });
+    assert.deepEqual(result, [[], 0, [0, 1]]);
+});

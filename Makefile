@@ -1,4 +1,4 @@
-.PHONY: test docs core core-min prettier release lint eslint readers
+.PHONY: gl3d test docs core core-min prettier release lint eslint readers
 
 # Build tools
 WEBPACK=./node_modules/.bin/webpack
@@ -201,6 +201,9 @@ tmpreaders/%.min.js: src/reader/%.js
 compressor: core
 	$(WEBPACK) --config config/webpack.config.compressor.js
 	$(CP) $(OUTPUT)/jsxgraph.css    JSXCompressor/jsxgraph.css
+
+gl3d:
+	$(WEBPACK) --config config/webpack.config.gl3d.js
 
 plot:
 	$(MKDIR) $(MKDIRFLAGS) $(BUILDBIN)
