@@ -95,4 +95,15 @@ describe("Board pointer event sequences", function () {
         expect(q.X()).toBeCloseTo(2, 6);
         expect(board.downObjects.length).toBe(0);
     });
+
+    [false, true].forEach(function (shift) {
+        it("allows empty-space panning with takeFirst and needShift " + shift, function () {
+            board.attr.takefirst = true;
+            board.attr.pan.needshift = shift;
+            fire("pointerdown", 150, 0, true, shift);
+            fire("pointermove", 180, 0, true, shift);
+            fire("pointerup", 180, 0, false, shift);
+            expect(board.getBoundingBox()[0]).toBeCloseTo(-6, 6);
+        });
+    });
 });

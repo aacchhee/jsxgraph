@@ -1462,7 +1462,7 @@ JXG.extend(
 
             // A one-element array is returned.
             if (this.attr.takefirst) {
-                collect.length = 1;
+                collect = collect.slice(0, 1);
                 this._drag_offset = offset[0];
             } else {
                 collect = collect.slice(-1);
