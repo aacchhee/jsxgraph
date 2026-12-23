@@ -79,8 +79,14 @@ const OWN_KEYS = [
 
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
-const isGrid = (g) =>
-    !!g && typeof g === 'object' && !g.is3D && Array.isArray(g.vertices) && Array.isArray(g.triangles) && Array.isArray(g.domain);
+function checkGrid(grid) {
+    for (const key of ['n', 'domain', 'vertices', 'triangles', 'lo', 'hi']) {
+        if (grid[key] == null) throw TypeError('glsurface3d: missing grid.' + key);
+    }
+    for (const key of ['domain', 'vertices', 'triangles']) {
+        if (!Array.isArray(grid[key])) throw TypeError('glsurface3d: expected an array for grid.' + key);
+    }
+}
 
 function gridMesh(grid) {
     if (typeof grid.mesh !== 'function') return fromGrid(grid);
@@ -162,8 +168,10 @@ function parseParents(JXG, board, parents, parametric) {
         throw Error('glsurface3d: expected a function, got ' + typeof f);
     };
     const p = parents;
-    if (p.length >= 1 && isGrid(p[0]))
+    if (p.length <= 2 && p[0] && typeof p[0] === 'object' && !p[0].is3D) {
+        checkGrid(p[0]);
         return { kind: 'grid', grid: p[0], f: typeof p[1] === 'function' ? p[1] : typeof p[0].f === 'function' ? p[0].f : null };
+    }
     if (p.length === 3 && parametric && typeof p[0] === 'function')
         return { kind: 'parametric', vector: safe(p[0]), ranges: [p[1], p[2]] };
     if (p.length === 3) return { kind: 'graph', f: fn(p[0], 'x, y'), ranges: [p[1], p[2]] };

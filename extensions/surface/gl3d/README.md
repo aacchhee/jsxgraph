@@ -57,6 +57,20 @@ a pair or functions for the endpoints. A pre-sampled square grid with `n` steps 
 `(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces
 and boxes. If `setData` throws, the previous surface and mesh remain available.
 
+Supply `domain` as the x and y ranges, `vertices` as rows of xyz triples (x varies
+fastest), and `triangles` as triples of zero-based vertex indices. The step count
+`n` applies to both axes. `lo` and `hi` give the height range for the colour ramp
+and automatic clipping. This grid describes one cell.
+
+```js
+const grid = {
+    n: 1, domain: [[0, 1], [0, 1]], lo: 0, hi: 1,
+    vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]],
+    triangles: [[0, 1, 2], [1, 3, 2]]
+};
+view.create('glsurface3d', [grid]);
+```
+
 | attribute | default | meaning |
 |---|---|---|
 | `dataKey` | `null` | A callback returning a stable primitive, e.g. `() => slider.Value()`. A changed result resamples the surface on the next board update, including its contours, picking and depth. With no key, call `setData(parents)` and `board.update()` when a closed-over value changes. Camera moves reuse the mesh. |
@@ -160,7 +174,10 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
 (hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
-explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is set after every update.
+explicit form. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
+`el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
+are in pixels. For arrows read the shaft's statistics and for contours read each
+component curve's statistics. Points and text expose the boolean `el.occluded`.
 For the four native types the option is resolved at creation, including board
 defaults. An explicit `occlusion: false` overrides a default.
 For `line3d` and `curve3d`, each arrowhead follows the run containing its endpoint.

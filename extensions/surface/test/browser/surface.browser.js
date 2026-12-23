@@ -416,3 +416,30 @@ test('motion restores the page scales even after repeated start and stop calls',
     });
     assert.deepEqual(values, [0.8, 0.5, 320, 200]);
 });
+
+test('missing sampled grid fields are named before a surface is registered', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { view, board } = window.mount();
+        const grid = {
+            n: 1, domain: [[0, 1], [0, 1]], lo: 0, hi: 1,
+            vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]],
+            triangles: [[0, 1, 2], [1, 3, 2]]
+        };
+        const before = board.objectsList.length;
+        const missing = Object.keys(grid).filter((key) => {
+            const bad = { ...grid };
+            delete bad[key];
+            try {
+                view.create('glsurface3d', [bad]);
+            } catch (err) {
+                return !err.message.includes('grid.' + key);
+            }
+            return true;
+        });
+        const added = board.objectsList.length - before;
+        return [missing, added, view.create('glsurface3d', [grid]).mesh().zRange];
+    });
+    assert.deepEqual(result, [[], 0, [0, 1]]);
+});
