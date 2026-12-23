@@ -3246,6 +3246,10 @@ JXG.extend(
             eps = this.options.precision.hasPoint * 0.3333;
 
             pos = this.getMousePosition(evt);
+            if (this._leftDuringDrag && pos[0] >= 0 && pos[0] <= this.canvasWidth &&
+                    pos[1] >= 0 && pos[1] <= this.canvasHeight) {
+                this._leftDuringDrag = false;
+            }
             // Ignore pointer move event if too close at the border
             // and setPointerCapture is off
             if (Type.evaluate(this.attr.movetarget) === null &&
@@ -3439,6 +3443,10 @@ JXG.extend(
 
             // After one finger leaves the screen the gesture is stopped.
             this._pointerClearTouches(evt.pointerId);
+            if (this._leftDuringDrag) {
+                this._leftDuringDrag = false;
+                this.pointerLeaveListener(evt);
+            }
             if (this._getPointerInputDevice(evt) !== 'touch') {
                 this.dehighlightAll();
             }
@@ -3461,8 +3469,20 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerLeaveListener: function (evt) {
+            var board = this;
+
             this.displayInfobox(false);
             this.dehighlightAll();
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                this._leftDuringDrag = true;
+            } else {
+                this.objectsList.slice().forEach(function (el) {
+                    if (el.mouseover && board.objects[el.id] === el) {
+                        el.mouseover = false;
+                        el.triggerEventHandlers(['mouseout', 'out'], [evt]);
+                    }
+                });
+            }
 
             return true;
         },

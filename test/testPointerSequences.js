@@ -106,4 +106,26 @@ describe("Board pointer event sequences", function () {
             expect(board.getBoundingBox()[0]).toBeCloseTo(-6, 6);
         });
     });
+
+    it("fires out once and over again on re-entry", function () {
+        p.on("over", function () { log.push("over"); });
+        p.on("mouseout", function () { log.push("out"); });
+        fire("pointermove", 60);
+        fire("pointerleave", -5);
+        fire("pointermove", 60);
+        expect(log).toEqual(["over", "out", "over"]);
+    });
+
+    it("delays out until the drag outside ends", function () {
+        p.on("over", function () { log.push("over"); });
+        p.on("up", function () { log.push("up"); });
+        p.on("out", function () { log.push("out"); });
+        fire("pointermove", 60);
+        fire("pointerdown", 60);
+        fire("pointermove", 30, 0, true);
+        fire("pointerleave", -5, 0, true);
+        expect(log).toEqual(["over"]);
+        fire("pointerup", -5);
+        expect(log).toEqual(["over", "up", "out"]);
+    });
 });
