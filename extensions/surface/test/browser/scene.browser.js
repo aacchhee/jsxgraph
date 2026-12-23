@@ -470,3 +470,19 @@ test('mount accepts a selector and releases the previous scene', async (t) => {
     }), true);
     noErrors(p);
 });
+
+test('a wireframe fallback explains why the shading is missing', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const spec = { objects: [{ type: 'graph', z: 'x+y' }] };
+    const p = await open(t, spec);
+    assert.doesNotMatch(await p.locator('#scene').innerText(), /wireframe/i);
+    await p.evaluate((s) => {
+        const context = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type.includes('webgl') ? null : context.call(this, type, ...args);
+        };
+        window.scene = (window.SurfaceScene ?? JXG.SurfaceScene).mount(document.querySelector('#scene'), s);
+    }, spec);
+    await p.waitForFunction(() => scene.inspect().mode === 'cpu', null, { timeout: 5000 });
+    assert.match(await p.locator('#scene').innerText(), /WebGL.*wireframe/);
+});
