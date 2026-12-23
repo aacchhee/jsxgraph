@@ -556,3 +556,111 @@ test('forced colours use the system foreground for axis numbers', async (t) => {
     });
     assert.ok(fills.length && fills.every(Boolean));
 });
+
+test('a delayed animation frame advances by at most one tenth of a second', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        params: [{ name: 'a', min: 0, max: 10, value: 0, animate: { mode: 'once', period: 10 } }],
+        objects: [{ type: 'graph', z: 'a*x' }]
+    });
+    const [before, after] = await p.evaluate(() => {
+        const request = window.requestAnimationFrame, cancel = window.cancelAnimationFrame;
+        const queue = new Map();
+        let id = 0;
+        window.requestAnimationFrame = (fn) => { queue.set(++id, fn); return id; };
+        window.cancelAnimationFrame = (key) => queue.delete(key);
+        function tick(now) {
+            const callbacks = [...queue.values()];
+            queue.clear();
+            callbacks.forEach((fn) => fn(now));
+            return scene.params().get('a');
+        }
+        try {
+            scene.play();
+            tick(1000);
+            return [tick(1050), tick(6050)];
+        } finally {
+            scene.pause();
+            window.requestAnimationFrame = request;
+            window.cancelAnimationFrame = cancel;
+        }
+    });
+    assert.ok(Math.abs(before - 0.05) < 1e-9);
+    assert.ok(after > before && after - before <= 0.100000001);
+});
+
+test('destroying a scene disconnects its resize observers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const spec = { objects: [{ type: 'graph', z: 'x*y' }] };
+    const p = await open(t, spec);
+    const [before, after] = await p.evaluate((s) => {
+        scene.destroy();
+        const active = new Set();
+        window.ResizeObserver = class extends ResizeObserver {
+            observe(node, options) {
+                active.add(this);
+                super.observe(node, options);
+            }
+            disconnect() {
+                active.delete(this);
+                super.disconnect();
+            }
+        };
+        const handle = (window.SurfaceScene ?? JXG.SurfaceScene).mount(document.querySelector('#scene'), s);
+        const count = active.size;
+        handle.destroy();
+        return [count, active.size];
+    }, spec);
+    assert.ok(before > 0);
+    assert.equal(after, 0);
+});
+
+test('releasing the pointer after applying shared coordinates sends no answer', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [
+        { id: 'f', type: 'graph', z: 'x*y' },
+        { id: 'P', type: 'point', at: { on: 'f', uv: [0, 0] } }
+    ] });
+    await p.evaluate(() => {
+        window.answers = [];
+        scene.onChange((answer) => window.answers.push(answer.points.P));
+        scene.applyShareState({ v: 1, k: 'scene', pts: { P: [0.5, 0.25] } });
+        scene.view.board.triggerEventHandlers(['up'], [{}]);
+    });
+    await settle(p);
+    assert.deepEqual(await p.evaluate(() => scene.answer().points.P), [0.5, 0.25, 0.125]);
+    assert.deepEqual(await p.evaluate(() => window.answers), []);
+});
+
+test('graph normals point towards the positive dependent axis', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [
+        { id: 'g', type: 'graph', axis: 'y', y: 'x/2+z/4', x: [-1, 1], z: [-1, 1] },
+        { id: 'n', type: 'normal', of: 'g', at: [0, 0] }
+    ] });
+    const normal = (await inspect(p)).objects.n.normal;
+    const expected = [-0.5, 1, -0.25];
+    expected.forEach((value, i) => assert.ok(Math.abs(normal[i] - value / Math.hypot(...expected)) < 1e-6));
+});
+
+test('clipping surfaces also shortens the displayed intersection', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { box: [[-1, 1], [-1, 1], [-1, 1]], objects: [
+        { id: 'A', type: 'graph', z: 'x', x: [-1, 1], y: [-1, 1] },
+        { id: 'B', type: 'plane', normal: [0, 1, 0], point: [0, 0, 0] },
+        { id: 'I', type: 'intersection', of: ['A', 'B'] }
+    ] });
+    const length = () => p.evaluate(() => {
+        const curve = scene.object('I');
+        const { dataX, dataY } = curve.element2D ?? curve;
+        const span = (values) => {
+            const finite = values.filter(Number.isFinite);
+            return Math.max(...finite) - Math.min(...finite);
+        };
+        return Math.hypot(span(dataX), span(dataY));
+    });
+    const full = await length();
+    await p.evaluate(() => scene.setZClip([-0.25, 0.25]));
+    await settle(p);
+    assert.ok(Math.abs(await length() / full - 0.25) < 0.02);
+});

@@ -1160,3 +1160,19 @@ test('pickAt: no interpolation across a fold or another surface', () => {
         assert.ok(Math.abs(pickAt(buf, 30.3, 20.3).u - quantizeUnit16(0.8)) < 1e-12);
     }
 });
+
+for (const u of ['periodic', 'flip']) {
+    test('onSurfaceAt matches a pixel just across a ' + u + ' seam', () => {
+        // The visible samples end at u = 0.999. The nearest sample for u = 0.001
+        // is one pixel across the seam, with v reversed on a twisted strip.
+        const buf = {
+            width: 5, height: 5,
+            id: new Uint8Array(25).fill(2),
+            u: Float32Array.from({ length: 25 }, (_, i) => 0.991 + 0.002 * (i % 5)),
+            v: new Float32Array(25).fill(0.25)
+        };
+        const visible = (v) => onSurfaceAt(buf, screenMatrix(5, 5), [3.5, 2.5, 0], { id: 2, uv: [0.001, v], wrap: { u } });
+        assert.equal(visible(0.25), u === 'periodic');
+        assert.equal(visible(0.75), u === 'flip');
+    });
+}
