@@ -4524,9 +4524,9 @@ JXG.extend(
             if (cyclic) {
                 // Cyclic
                 Mat.Nlp.FindMinimum(_minFunc, dim, 0 /*2 * dim*/, params, rhobeg, rhoend, iprint, maxfun);
-                params[0] = (params[0] + 20 * r_u[1]) % (r_u[1] - r_u[0]);
+                params[0] = Mat.wrap(params[0], r_u[0], r_u[1]);
                 if (dim === 2) {
-                    params[1] = (params[1] + 20 * r_v[1]) % (r_v[1] - r_v[0]);
+                    params[1] = Mat.wrap(params[1], r_v[0], r_v[1]);
                 }
             } else {
                 Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, params, rhobeg, rhoend, iprint, maxfun);
