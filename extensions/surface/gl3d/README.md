@@ -104,6 +104,9 @@ issue one warning and draw just the walls and edges. The floor is a back face to
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
 `createBoxAxes` puts the x and y labels on the edges of that face.
 
+SVG names on box axes, arrows and internal point labels display literally,
+including underscores, carets and angle brackets.
+
 ### Box axes and ticks
 
 `JXG.GL3D.createBoxAxes(view, {ticks, fmt, fmtZ, …})` labels the box edges. `ticks: 4` (default) puts labels at

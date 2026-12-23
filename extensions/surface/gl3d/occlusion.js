@@ -633,6 +633,14 @@ export function wrapOcclusionCreators(JXG) {
         const orig = JXG.elements[name];
         if (typeof orig !== 'function' || orig.__gl3d) continue;
         const wrapper = function (board, parents, attributes) {
+            if (name === 'point3d') {
+                const label = attrValue(attributes, 'label'),
+                    display = attrValue(label, 'display') ?? board.options.point3d.label?.display ??
+                        board.options.point.label?.display ?? board.options.label?.display;
+                if (display === 'internal' && attrValue(label, 'parse') === undefined) {
+                    attributes = { ...withoutKeys(attributes, ['label']), label: { ...label, parse: false } };
+                }
+            }
             const el = orig(board, parents, attributes);
             const option = el?.visProp?.occlusion;
             return option ? occlude(el, option) : el;

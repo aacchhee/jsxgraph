@@ -275,6 +275,7 @@ export function registerArrow(JXG) {
             };
             el.label = child2D(view, el, 'text', [at(0), at(1), name], {
                 display: 'internal',
+                parse: false,
                 anchorX: 'middle',
                 anchorY: 'middle',
                 fontSize: 14,

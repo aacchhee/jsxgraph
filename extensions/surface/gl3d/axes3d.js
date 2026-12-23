@@ -152,6 +152,7 @@ export function createBoxAxes(view, opts = {}) {
         };
         const t = view.create('text', [() => pos()[0], () => pos()[1], txt], {
             display: 'internal',
+            parse: false,
             anchorX: 'middle',
             anchorY: 'middle',
             fixed: true,

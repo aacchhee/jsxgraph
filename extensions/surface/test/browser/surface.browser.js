@@ -379,3 +379,19 @@ test('an oversized box warns once on WebGL 1 and leaves board updates working', 
     assert.equal(result.warnings.length, 1);
     assert.match(result.warnings[0], /glbox3d.*OES_element_index_uint/);
 });
+
+test('SVG names for arrows, axes and points are literal text', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const labels = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        const names = ['r_u', 'x^2', '<value>'];
+        const arrows = names.map((name) => view.create('arrow3d', [[0, 0, 0], [1, 0, 1]], { name }));
+        const axes = JXG.GL3D.createBoxAxes(view, { names });
+        const point = view.create('point3d', [1, 0, 0], { name: 'P_0', withLabel: true, label: { display: 'internal' } });
+        board.update();
+        const text = (el) => el.rendNode.textContent;
+        return [...arrows.map((a) => text(a.label)), ...axes.names.map(text), text(point.element2D.label)];
+    });
+    assert.deepEqual(labels, ['r_u', 'x^2', '<value>', 'r_u', 'x^2', '<value>', 'P_0']);
+});
