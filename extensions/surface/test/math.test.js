@@ -376,3 +376,12 @@ test('the bottom of a valley gets the same level line as a ridge', () => {
         for (const [x, y, z] of path) assert.ok(f(x, y) === 0 && z === 0);
     }
 });
+
+test('a step of one third of the height range still breaks the mesh', () => {
+    const grid = sample((x) => x + (x < 0 ? -1 : 1), domain, 40);
+    assert.ok(grid.triangles.length > 0);
+    for (const tri of grid.triangles) {
+        const sides = tri.map((i) => grid.vertices[i][0] < 0);
+        assert.ok(sides.every((side) => side === sides[0]));
+    }
+});
