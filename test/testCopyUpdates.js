@@ -94,4 +94,16 @@ describe("CopyUpdates", function () {
         expect(copy.points.length).toBe(2);
         expect(copy.points[0]).toEqual([1, 1, 0, 0]);
     });
+
+    it("supports a glider on the copy before and after removing its transform", function () {
+        var curve = view.create('curve3d', [function (u) { return [u, 1, u]; }, [0, 2]]),
+            copy = view.create('curve3d', [curve, t]),
+            p = view.create('point3d', [1.5, 1, 1.5, copy]);
+        board.update();
+        expect(p.Z()).toBeCloseTo(p.X() + 1, 5);
+        copy.clearTransforms();
+        p = view.create('point3d', [1.5, 1, 1.5, copy]);
+        board.update();
+        expect(p.Z()).toBeCloseTo(p.X(), 5);
+    });
 });
