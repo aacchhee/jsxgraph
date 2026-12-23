@@ -18,6 +18,12 @@ The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on ev
 trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
 curves, text and axes stay ordinary SVG elements with View3D depth ordering.
 
+`createSurfaceView` sorts each pair in `box3D` into ascending order. Use the native
+`view3d` creator to keep a descending interval.
+
+Set values before calling `board.update()`. By the time an `update` handler runs,
+the renderer has drawn the frame. A change there appears on the next update.
+
 ## Elements
 
 ### glsurface3d
@@ -114,7 +120,8 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 draws the floor and the two back walls (those whose outward normal points away from the camera)
 depth-tested behind everything. It never occludes. On WebGL implementations with a line
 width range of [1, 1], including Chromium and Firefox, the grid and outlines are
-one device pixel wide. Wider lines depend on browser and GPU support.
+one device pixel wide. The `strokeWidth` option controls the SVG fallback. WebGL
+clamps the requested width to the range supported by the browser and GPU.
 On WebGL 1 without `OES_element_index_uint`, boxes larger than 65536 vertices
 issue one warning and draw just the walls and edges. The floor is a back face too: z = z0 seen from above and
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
@@ -169,7 +176,7 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 ```
 
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
-(hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
+(hollow). Internal point labels display literal text even when occlusion is off. `JXG.GL3D.occlude(el, opts)` is the
 explicit form. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
@@ -257,8 +264,9 @@ creator and emits one warning per board. Native surfaces lack `setData` and
 Use an SVG board for those operations.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
-the canvas. Each rear plane and its grid move there only when the plane lies
-behind the box centre. This also works at `webglLayer: 0`. Ordinary lines and curves
+the canvas. A rear plane and its grid move behind the canvas when the camera
+looks at the inside of that wall. Central projection uses the eye position,
+and the order of each axis range determines the wall's inside. This also works at `webglLayer: 0`. Ordinary lines and curves
 keep their SVG layers. Explicit layers on axes, planes, meshes and plane polyhedra
 take precedence. For example, use `xPlaneRear: {polyhedron: {layer: 5}}` to set the
 layer of a shaded wall's faces. Removing the last surface restores the native order.

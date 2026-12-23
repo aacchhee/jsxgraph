@@ -34,7 +34,7 @@ export const GLBOX_DEFAULTS = {
     fillColor: '#f6f9fb',
     fillOpacity: 1,
     strokeColor: '#d7e1ea',
-    strokeWidth: 0.85,
+    strokeWidth: 0.85, // SVG width. WebGL clamps it to the supported device range.
     visible: true,
     layer: null,
     highlight: false,

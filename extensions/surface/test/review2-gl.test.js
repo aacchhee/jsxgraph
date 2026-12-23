@@ -160,3 +160,17 @@ test('a translucent travelling wave keeps its winding through all frames', () =>
         assert.equal(renderer.upload(wave).inward, false, 'frame ' + wave.version);
     }
 });
+
+test('box line width respects the portable one device pixel limit', () => {
+    const { gl } = webgl1Stub();
+    const widths = [];
+    gl.lineWidth = (width) => widths.push(width);
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const box = {
+        kind: 'lines', version: 1,
+        mesh: () => boxMesh(view, { x: -2, y: -1, floor: -3 }, 8),
+        style: () => ({ lineWidth: 3 })
+    };
+    renderer.drawColor({ drawables: [box], dpr: 2 }, new Float32Array(16), 640, 480);
+    assert.deepEqual(widths, [1]);
+});

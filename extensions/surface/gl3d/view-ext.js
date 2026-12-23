@@ -181,7 +181,7 @@ function dataStamp(layer) {
 /**
  * The camera and depth data for queries in the current update: projection matrices (float64
  * for exact SVG positions, float32 as the GPU uses), the board transform and, lazily, the
- * layer's DepthBuffer. Cached per camera (View3D builds new matrix arrays on each update) and
+ * layer's DepthBuffer. Cached by camera matrix values and
  * per drawable data, so per-sample queries cost no more than the depth tests themselves.
  */
 export function viewContext(view, screenOnly = false) {
@@ -694,7 +694,7 @@ function configurePageKeys(view, attributes) {
 }
 
 /**
- * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
+ * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
  * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'. `boxAspect` defaults

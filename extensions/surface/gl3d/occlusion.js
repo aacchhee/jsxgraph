@@ -9,8 +9,8 @@
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
-// The creators of point3d, curve3d, line3d and text3d are wrapped once; without `occlusion`
-// the wrapper returns exactly what the original creator returns.
+// Each native creator is wrapped once. Internal point labels display literal
+// text even if the point has no occlusion settings.
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 

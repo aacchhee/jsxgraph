@@ -336,7 +336,7 @@ export class GLLayer {
         return this.drawables.filter(isOccluder);
     }
 
-    /** Marks the colour frame stale; it is redrawn on the next board 'update'. */
+    /** Marks the colour frame stale; the next updateRenderer pass redraws it. */
     invalidate() {
         this._dirty = true;
     }
@@ -894,8 +894,8 @@ export class GLLayer {
         this._firstFrame();
     }
 
-    // Let overlays read depth before queuing colour work. The board's update
-    // event draws colour last. A suspended board still needs its first frame.
+    // Let overlays read depth before queuing colour work. The board draws colour at
+    // the end of updateRenderer, before public update handlers. A suspended board still needs its first frame.
     _firstFrame() {
         this._refresh();
         if (this.live && this._dirty && !this._deferOutputDraw) this.render();
