@@ -2,7 +2,8 @@
 
 Run `npm ci` and `make core gl3d` at the repository root. Serve that directory over HTTP
 and open [the moving saddle](gl3d.html). The example combines a JSXGraph slider with a
-surface and a polyline. Drag the view to see how the solid and dashed segments change.
+surface and a polyline. Tab to the slider or point and use arrow keys to move it.
+Drag the view or use Ctrl and the arrow keys to rotate it.
 
 Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
 `JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
