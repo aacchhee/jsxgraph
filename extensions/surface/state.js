@@ -69,6 +69,10 @@ const CAMERA = { azimuth: -0.55, elevation: 0.52, zoom: 1, projection: 'parallel
 // EM §1.1 defaults. Function-valued options (path, level, levelPoint,
 // describe, formulaLabel) are kept as given.
 export function resolveOptions(options = {}) {
+    const domain = options.domain ?? [[-2, 2], [-2, 2]];
+    if (!Array.isArray(domain) || domain.length !== 2 || !domain.every((r) =>
+        Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] < r[1]
+    )) throw Error('Use two finite increasing ranges for the domain.');
     const constraint = normalizeConstraint(options.constraint);
     const valid = (k, i, list) =>
         (OVERLAY_KEYS.includes(k) || ANALYSIS_KEYS.includes(k)) &&
@@ -76,10 +80,7 @@ export function resolveOptions(options = {}) {
         list.indexOf(k) === i;
     return {
         ...options,
-        domain: options.domain ?? [
-            [-2, 2],
-            [-2, 2]
-        ],
+        domain,
         editable: options.editable ?? true,
         movable: options.movable ?? true,
         linked: options.linked ?? 'contour',
@@ -126,7 +127,7 @@ export function formatter({ locale = 'en', precision = 3 } = {}) {
         const digits = Math.min(k, 12);
         const rounded = +n.toFixed(digits);
         // A small signed slope must not read “0 · Downhill”.
-        if (rounded === 0 && Math.abs(n) > 1e-12) {
+        if (Math.abs(n) < 10 ** -digits && Math.abs(n) > 1e-12) {
             scientific ??= new Intl.NumberFormat(locale, { notation: 'scientific', maximumFractionDigits: 2 });
             return scientific.format(n);
         }
@@ -135,7 +136,9 @@ export function formatter({ locale = 'en', precision = 3 } = {}) {
     const separator = fmt(0.5, 1).includes(',') ? '; ' : ', ';
     const pair = (v) => '(' + v.map((n) => fmt(n)).join(separator) + ')';
     // Exactly k decimals (the λ readout: 0.500).
-    const fixed = (n, k = precision) => Number.isFinite(n) ? number(padded, k).format(+n.toFixed(k) || 0) : '—';
+    const fixed = (n, k = precision) =>
+        Math.abs(n) > 1e-12 && Math.abs(n) < 10 ** -k ? fmt(n, k) :
+            Number.isFinite(n) ? number(padded, k).format(+n.toFixed(k) || 0) : '—';
     return { fmt, pair, fixed };
 }
 
@@ -535,7 +538,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
         directional,
         angleFieldVisible: directional && controls.includes('direction'),
         angleValue: +angle.toFixed(2),
-        fieldValues: editing ? null : [0, 1].map((i) => (p ? String(+p[i].toFixed(5)) : '')),
+        fieldValues: editing ? null : [0, 1].map((i) => (p ? String(+p[i].toFixed(5) || p[i]) : '')),
         tipKey: profile
             ? 'Solid curve · Dashed tangent'
             : directional && valid

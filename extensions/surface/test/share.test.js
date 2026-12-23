@@ -318,3 +318,10 @@ test('only a matching parent can supply a frame URL or restore frame state, unti
     assert.equal(s.link(), before);
     assert.equal(h.applied.length, 1);
 });
+
+test('the authored scene keeps its exact numbers when shared', () => {
+    const spec = { box: [[1000000, 1000001], [-Math.PI, Math.PI], [-1, 1]] };
+    const saved = decodeState(encodeState({ v: 1, k: 'scene', spec, par: { a: Math.PI } }));
+    assert.deepEqual(saved.spec, spec);
+    assert.equal(saved.par.a, 3.14159);
+});

@@ -215,3 +215,15 @@ test('time.html loads only core and jsxgraph-time.js', async (t) => {
     assert.deepEqual(p.errors, []);
     await p.context().close();
 });
+
+test('a circuit slider step displays the time used for V and I', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await modulePage();
+    t.after(() => p.context().close());
+    const delta = await p.locator('[data-test=circuit] input').evaluate((input) => {
+        input.value = input.step;
+        input.dispatchEvent(new Event('input'));
+        return Math.abs(Number(input.nextElementSibling.value) - input.valueAsNumber);
+    });
+    assert.ok(delta < 1e-6);
+});

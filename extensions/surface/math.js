@@ -51,7 +51,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         .filter((name) => letters.includes(name[0]))
         .sort((a, b) => b.length - a.length);
     const token = new RegExp(
-        String.raw`\s+|\d+(?:\.\d*)?|\.\d+|` +
+        String.raw`\s+|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
             (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
             (letters.length ? '[' + letters.join('') + ']|' : '') +
@@ -325,12 +325,19 @@ function sample(f, domain, resolution) {
     }
     // Chained polylines {points:[[x,y,z,u,v]…], closed}; every z is the level.
     function contourLines(level) {
-        return chainContours(contourSource(), level, { z: level });
+        const mesh = contourSource();
+        const lines = chainContours(mesh, level, { z: level });
+        if (lines.length || level !== lo || lo === hi) return lines;
+        // The contour algorithm takes the high side of equal edges. At a
+        // sampled minimum, trace the corresponding ridge on the same mesh.
+        const positions = mesh.positions.slice();
+        for (let i = 2; i < positions.length; i += 3) positions[i] = -positions[i];
+        return chainContours({ ...mesh, positions, zRange: [-hi, -lo] }, -level, { z: level });
     }
     // Legacy format: points with one null after each polyline; closed loops
     // repeat their first point.
     function contour(level) {
-        return toNaNSeparated(chainContours(contourSource(), level, { z: level }), { dims: 3 });
+        return toNaNSeparated(contourLines(level), { dims: 3 });
     }
     // The map needs every level. Traverse the Float64 triangles only once,
     // preserving the ordering and null separators of the individual cuts.

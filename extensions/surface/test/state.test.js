@@ -919,3 +919,16 @@ test('a missing derivative rules out a Lagrange multiplier', () => {
     assert.equal(current.lambda, null);
     assert.doesNotMatch(current.readout, /λ/);
 });
+
+test('the explorer rejects invalid ranges before creating a board', () => {
+    for (const range of [[2, -2], [1, 1], [0, Infinity]]) {
+        assert.throws(() => resolveOptions({ domain: [range, [0, 1]] }), /domain/);
+    }
+});
+
+test('small multipliers and selected coordinates remain distinguishable from zero', () => {
+    const plottedPoint = plotted({ ...LAGRANGE, expression: '0.0001xy', point: [Math.SQRT1_2, Math.SQRT1_2] });
+    assert.match(plottedPoint.scene(plottedPoint.state).readout, /5E-5/);
+    const tiny = plotted({ expression: 'xy', point: [1e-7, -2e-7] });
+    assert.deepEqual(tiny.scene(tiny.state).fieldValues.map(Number), [1e-7, -2e-7]);
+});

@@ -141,7 +141,10 @@ export function mountTimeLesson(root, name, attrs = {}) {
     const live = document.createElement('output');
     root.lastChild.append(live);
     function draw() {
-        for (const el of Object.values(inputs)) el.nextSibling.value = fixed(+el.value);
+        for (const el of Object.values(inputs)) {
+            el.nextSibling.value = clock ? fixed(+el.value) :
+                (+el.value).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+        }
         for (const g of plots) g.b.update();
         const values = plots.map((_, i) => (clock ? signal(i) : xy(i, value('t'))[1]));
         live.value =

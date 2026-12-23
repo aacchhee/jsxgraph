@@ -362,3 +362,17 @@ test('parse accepts up to 256 characters, nested or not, and rejects 257', () =>
         assert.throws(() => parse(source, { variables: [] }), { message: 'Use up to 256 characters.' });
     }
 });
+
+test('scientific notation stays a single number in formulas and constants', () => {
+    assert.equal(parse('1e-3', { variables: [] }).f(), 0.001);
+    assert.equal(fn('2.5E+2x')(2), 500);
+    assert.equal(fn('2e^x')(1), 2 * Math.E);
+});
+
+test('the bottom of a valley gets the same level line as a ridge', () => {
+    for (const f of [(x) => x * x, (x, y) => (x - y) ** 2]) {
+        const path = sample(f, domain, 40).contour(0).filter(Boolean);
+        assert.ok(path.length >= 40);
+        for (const [x, y, z] of path) assert.ok(f(x, y) === 0 && z === 0);
+    }
+});

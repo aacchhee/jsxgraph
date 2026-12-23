@@ -35,16 +35,22 @@ function fromBase64url(text) {
 }
 
 /**
- * The payload of a state: JSON with numbers rounded to 6 significant digits (non-finite numbers
+ * The payload of a state: JSON with interaction values rounded to 6 significant digits (non-finite numbers
  * dropped), UTF-8, base64url without padding. The payload of a {v: SHARE_VERSION, …} state always
  * decodes (decodeState).
  * @throws {Error} 'share: state too large' past MAX_PAYLOAD characters or decodeState's limits
  *   (nesting, keys, string lengths)
  */
 export function encodeState(state) {
-    const json = JSON.stringify(state, (key, value) => {
+    // A rounded domain can collapse at large offsets. Only compact the
+    // interaction state, keeping all numbers inside the authored spec.
+    const exact = new WeakSet();
+    const json = JSON.stringify(state, function (key, value) {
+        const authored = (this === state && key === 'spec') || exact.has(this);
+        if (authored && value && typeof value === 'object') exact.add(value);
         if (typeof value !== 'number') return value;
-        return Number.isFinite(value) ? +value.toPrecision(6) || 0 : undefined;
+        if (!Number.isFinite(value)) return undefined;
+        return authored ? value : +value.toPrecision(6) || 0;
     });
     if (typeof json !== 'string') throw Error('share: state is not JSON');
     const payload = toBase64url(new TextEncoder().encode(json));
