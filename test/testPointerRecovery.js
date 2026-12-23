@@ -106,4 +106,16 @@ describe("PointerRecovery", function () {
         fire("pointerup", 120);
         expect(p.X()).toBeCloseTo(-2, 6);
     });
+
+    it("keeps the first finger's offset when the second one leaves", function () {
+        var p;
+        init();
+        p = board.create("point", [-3, 0], {size: 24});
+        fire("pointerdown", 70, 11);
+        fire("pointerdown", 90, 12, false);
+        fire("pointerup", 90, 12, false);
+        fire("pointermove", 72, 11);
+        fire("pointerup", 72, 11);
+        expect(p.X()).toBeCloseTo(-2.95, 6);
+    });
 });

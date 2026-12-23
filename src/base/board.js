@@ -2950,6 +2950,7 @@ JXG.extend(
 
             target_obj = {
                 num: evt.pointerId,
+                offset: this._drag_offset,
                 X: pos[0],
                 Y: pos[1],
                 Xprev: pos[0],
@@ -3300,6 +3301,7 @@ JXG.extend(
 
                                 if (touchTargets.length === 1) {
                                     // Touch by one finger: this is possible for all elements that can be dragged
+                                    this._drag_offset = touchTargets[j].offset;
                                     this.moveObject(pos[0], pos[1], this.touches[i], evt, type);
                                 } else if (touchTargets.length === 2) {
                                     // Touch by two fingers: e.g. moving lines
