@@ -4295,6 +4295,23 @@ JXG.extend(
                 (params.length > 1 && (params[1] < r_v[0] || params[1] > r_v[1]));
         },
 
+        _projectionRange: function (range) {
+            var r = Type.evaluate(range);
+
+            return [Type.evaluate(r[0]), Type.evaluate(r[1])];
+        },
+
+        // Infinite plane bounds are not constraints. Keep the initial
+        // simplex and constraint values finite for the minimizer.
+        _projectionConstraints: function (w, con, u, v) {
+            con[0] = Number.isFinite(u[0]) ? w[0] - u[0] : 1;
+            con[1] = Number.isFinite(u[1]) ? u[1] - w[0] : 1;
+            if (v) {
+                con[2] = Number.isFinite(v[0]) ? w[1] - v[0] : 1;
+                con[3] = Number.isFinite(v[1]) ? v[1] - w[1] : 1;
+            }
+        },
+
         // A folded surface can have several local minima. Sample its parameter
         // domain to find an independent starting point for a local search.
         _projectionSeed: function (distance, u, v) {
@@ -4362,16 +4379,19 @@ JXG.extend(
 
             // adapt simplex size to parameter range
             if (n === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
 
             } else if (n === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
                     r_v[1] - r_v[0]
                 );
+            }
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
             }
             rhoend = rhobeg / 5e6;
 
@@ -4387,13 +4407,8 @@ JXG.extend(
                     yDiff = p[2] - p_new[2],
                     zDiff = p[3] - p_new[3];
 
-                if (m >= 2) {
-                    con[0] =  w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                }
-                if (m >= 4) {
-                    con[2] =  w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
@@ -4403,9 +4418,9 @@ JXG.extend(
             // at the previous parameters to preserve continuity.
             if (params.length === 0) {
                 seed = this._projectionSeed(_minFunc, r_u, r_v);
-                params[0] = seed ? seed[0] : (r_u[0] + r_u[1]) * 0.5;
+                params[0] = seed ? seed[0] : Mat.clamp(0, r_u[0], r_u[1]);
                 if (n === 2) {
-                    params[1] = seed ? seed[1] : (r_v[0] + r_v[1]) * 0.5;
+                    params[1] = seed ? seed[1] : Mat.clamp(0, r_v[0], r_v[1]);
                 }
             } else {
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
@@ -4470,11 +4485,11 @@ JXG.extend(
 
             // Adapt simplex size to parameter range
             if (dim === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
             } else if (dim === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
 
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
@@ -4482,6 +4497,9 @@ JXG.extend(
                 );
             }
 
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
+            }
             rhoend = rhobeg / 5e6;
 
             // Minimize screen distance to cursor
@@ -4496,14 +4514,8 @@ JXG.extend(
                 xDiff = pScr[0] - c2d[1],
                 yDiff = pScr[1] - c2d[2];
 
-                if (n === 1) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                } else if (n === 2) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                    con[2] = w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff;
