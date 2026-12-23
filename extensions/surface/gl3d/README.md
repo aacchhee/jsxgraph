@@ -31,6 +31,9 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
 The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
+Transformed copies of a WebGL surface are unsupported. Apply the transform inside
+the parameter functions or use a native surface as the source.
+
 The sampler bisects suspect edges to distinguish curvature from a persistent jump.
 It checks both halves when the midpoint deviates from the endpoint average by at least
 10% of a coordinate's range or a graph edge spans over 80% of the height range.

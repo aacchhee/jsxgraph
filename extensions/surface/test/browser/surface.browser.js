@@ -75,3 +75,21 @@ test('non-SVG boards use native surfaces and warn only once per board', async (t
         assert.match(result.warnings[0], /SVG/);
     }
 });
+
+test('a transformed copy of a GL surface is rejected before registration', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        const s = view.create('functiongraph3d', [(x) => x, [-1, 1], [-1, 1]], { renderer: 'webgl' });
+        const up = view.create('transform3d', [0, 0, 1], { type: 'translate' });
+        const before = board.objectsList.length;
+        try {
+            view.create('parametricsurface3d', [s, up]);
+        } catch (err) {
+            return [err.message, board.objectsList.length - before];
+        }
+    });
+    assert.match(result[0], /transform.*glsurface3d/i);
+    assert.equal(result[1], 0);
+});

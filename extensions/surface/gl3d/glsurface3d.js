@@ -798,7 +798,10 @@ export function registerGLSurface(JXG) {
     );
     wrap('parametricsurface3d', (orig) =>
         function (board, parents, attributes) {
-            // [view, base, transform] stays with core.
+            // Core's transformed surface requires the native parameter functions.
+            if (parents.length === 3 && parents[1]?.elType === 'glsurface3d') {
+                throw new Error('Cannot transform a glsurface3d. Apply the transform to the parameter functions instead.');
+            }
             if (!useWebGL(board, attributes) || parents.length === 3) return orig(board, parents, attributes);
             // [view, F(u,v) → [x,y,z], range_u, range_v] or the three-function form.
             return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), true);
