@@ -42,6 +42,8 @@ function attachRedraw(layer) {
             own = Object.hasOwn(board, 'updateRenderer');
         views = new Set();
         function redraw(...args) {
+            // Return near walls before the core sorts this frame by depth.
+            for (const item of views) if (item._host?.parentNode) item._syncBackdrop();
             const result = original.apply(this, args);
             for (const item of views) item._update();
             return result;

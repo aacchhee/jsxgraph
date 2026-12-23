@@ -511,3 +511,22 @@ test('a descending box range puts the rear plane on the opposite side', async (t
     });
     assert.deepEqual(sides, [false, true]);
 });
+
+test('the first redraw after a turn sorts returning walls with the other faces and lines', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const stable = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.create('line3d', [[-2, -2, 1], [2, -2, 1]], { strokeColor: 'magenta', layer: 12 });
+        while (view.glLayer().mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(1, 0.45);
+        view.setView(4.2, 0.45);
+        const order = () => Array.from(board.renderer.layer[12].children);
+        const first = order();
+        board.update();
+        const next = order();
+        return first.length > 1 && first.length === next.length && first.every((node, i) => node === next[i]);
+    });
+    assert.equal(stable, true);
+});
