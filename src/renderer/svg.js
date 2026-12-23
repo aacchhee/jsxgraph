@@ -228,7 +228,7 @@ JXG.SVGRenderer = function (container, dim) {
     };
 
     /**
-     * Combine arguments to an URL string of the form url(#...)
+     * Combine arguments to an URL string of the form url("#..."))
      * Masks the container id. Calls {@link JXG.SVGRenderer#toStr}.
      *
      * @param {String} str variable number of strings
@@ -238,12 +238,10 @@ JXG.SVGRenderer = function (container, dim) {
      * @example
      * this.toURL('aaa', '_', 'bbb', 'TriangleEnd')
      * // Output:
-     * // url(#xxx_bbbTriangleEnd)
+     * // url("#xxx_bbbTriangleEnd")
      */
     this.toURL = function () {
-        return 'url(#' +
-            this.toStr.apply(this, arguments) + // Pass the arguments to toStr
-            ')';
+        return 'url("#' + this.toStr.apply(this, arguments) + '")';
     };
 
     /* Default shadow filter */
@@ -1064,7 +1062,7 @@ JXG.extend(
             //
             node2 = el.rendNodeTriangleStart;
             if (ev_fa) {
-                str = this.toStr(this.container.id, '_', el.id, 'TriangleStart', a.typeFirst);
+                str = this.uniqName(el.id + 'TriangleStart' + a.typeFirst);
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
@@ -1089,7 +1087,7 @@ JXG.extend(
 
             node2 = el.rendNodeTriangleEnd;
             if (ev_la) {
-                str = this.toStr(this.container.id, '_', el.id, 'TriangleEnd', a.typeLast);
+                str = this.uniqName(el.id + 'TriangleEnd' + a.typeLast);
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
