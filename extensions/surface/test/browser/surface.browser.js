@@ -119,3 +119,30 @@ test('redraw survives removed or throwing public update handlers', async (t) => 
         assert.ok(drawn > 0);
     }
 });
+
+test('translucent spheres blend the near side last for both windings', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const pixels = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        const { sin, cos, PI } = Math;
+        const sphere = (sign) => [(u, v) => cos(u) * sin(v), (u, v) => sin(u) * sin(v),
+            (u, v) => sign * cos(v), [0, 2 * PI], [0, PI]];
+        const s = view.create('glsurface3d', sphere(1), {
+            fillOpacity: 0.5, lighting: false, wire: { visible: false },
+            colorMap: (x, y) => x * sin(0.7) + y * cos(0.7) > 0 ? [255, 0, 0] : [0, 0, 255]
+        });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(0.7, 0.05);
+        return [1, -1].map((sign) => {
+            s.setData(sphere(sign));
+            board.update();
+            layer.render();
+            const gl = layer.gl, pixel = new Uint8Array(4);
+            gl.readPixels(layer.canvas.width / 2, layer.canvas.height / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            return [...pixel];
+        });
+    });
+    for (const [r, , b] of pixels) assert.ok(Math.abs(r - 128) < 4 && Math.abs(b - 64) < 4, pixels);
+});

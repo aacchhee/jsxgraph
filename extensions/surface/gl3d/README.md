@@ -34,6 +34,11 @@ The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and 
 Transformed copies of a WebGL surface are unsupported. Apply the transform inside
 the parameter functions or use a native surface as the source.
 
+For a translucent closed surface, the sign of its enclosed volume determines
+which faces to draw first, so reversing the winding preserves the blend.
+Two passes and sorting by centre depth are approximate for a torus seen
+from the side, nested balls and other surfaces with overlapping layers.
+
 The sampler bisects suspect edges to distinguish curvature from a persistent jump.
 It checks both halves when the midpoint deviates from the endpoint average by at least
 10% of a coordinate's range or a graph edge spans over 80% of the height range.
