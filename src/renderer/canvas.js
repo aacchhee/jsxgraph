@@ -388,7 +388,9 @@ JXG.extend(
             if (type !== 'stroke') {
                 // For the time being, gradients are only supported for fills
                 grad = el.evalVisProp('gradient');
-                if (grad === "linear" || grad === 'radial') {
+                // Trace snapshots lack geometry methods. Keep the solid
+                // fill above if the gradient has no bounding box.
+                if ((grad === "linear" || grad === 'radial') && Type.isFunction(el.getBoundingBox)) {
                     // Each stop already carries its own opacity.
                     this.context.globalAlpha = 1;
                     this.context[targetType + "Style"] = this.updateGradient(el);
