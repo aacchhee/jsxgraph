@@ -84,4 +84,17 @@ describe("Canvas renderer: fill", function () {
         expect(Math.abs(alpha(-3.8, 0) - 64)).toBeLessThan(10);
         expect(Math.abs(alpha(3.8, 0) - 48)).toBeLessThan(10);
     });
+
+    it("reads gradientSecondOpacity as a number and ignores what is none", function () {
+        [["0.5", 128], [null, 255]].forEach(function (pair) {
+            var circle = board.create("circle", [[0, 0], 4], {
+                strokeWidth: 0, fillColor: "#ff0000", fillOpacity: 1, gradient: "linear",
+                gradientSecondColor: "#0000ff", gradientSecondOpacity: pair[0], center: {visible: false}
+            });
+            board.update();
+            expect(Math.abs(alpha(3.8, 0) - pair[1])).toBeLessThan(12);
+            board.removeObject(circle);
+            board.update();
+        });
+    });
 });

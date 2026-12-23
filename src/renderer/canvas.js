@@ -302,7 +302,8 @@ JXG.extend(
             function stopColor(color, opacity) {
                 var parts;
 
-                if (opacity === 1) {
+                opacity = parseFloat(opacity);
+                if (opacity === 1 || isNaN(opacity)) {
                     return color;
                 }
                 parts = Color.rgba2rgbo(color);
