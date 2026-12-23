@@ -4248,6 +4248,7 @@ JXG.extend(
                 dx = Type.evaluate(this.attr.keyboard.dx) / this.unitX,
                 dy = Type.evaluate(this.attr.keyboard.dy) / this.unitY,
                 // u = 100,
+                values, value, range, step, sign, distance, i,
                 doZoom = false,
                 done = true,
                 dir,
@@ -4372,6 +4373,32 @@ JXG.extend(
                     !el.evalVisProp('fixed')
                 ) {
                     this.mode = this.BOARD_MODE_DRAG;
+                    if (el.elType === 'slider' && el._smax !== el._smin) {
+                        // Take exactly one step along the slider, even for a
+                        // step smaller than the keyboard's pixel increment.
+                        sX = el.point2.X() - el.point1.X();
+                        sY = el.point2.Y() - el.point1.Y();
+                        range = el._smax - el._smin;
+                        sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        step = el.evalVisProp('snapwidth');
+                        values = el.evalVisProp('snapvalues');
+                        if (Type.isArray(values) && values.length) {
+                            value = el.Value();
+                            step = Infinity;
+                            for (i = 0; i < values.length; i++) {
+                                distance = sign * (values[i] - value);
+                                if (distance > Mat.eps && distance < step) {
+                                    step = distance;
+                                }
+                            }
+                            if (step === Infinity) {
+                                step = 0;
+                            }
+                        }
+                        if (step >= 0) {
+                            dir = [sX * sign * step / range, sY * sign * step / range];
+                        }
+                    }
                     if (Type.exists(el.coords)) {
                         dir[0] += actPos[0];
                         dir[1] += actPos[1];
