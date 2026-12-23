@@ -5993,7 +5993,7 @@ JXG.extend(
             this.renderer.resize(this.canvasWidth, this.canvasHeight);
 
             if (!dontSetBoundingBox) {
-                this.setBoundingBox(box, this.keepaspectratio, 'keep');
+                this.setBoundingBox(box, this.keepaspectratio, 'keep', this._resizeBox || null);
             } else {
                 oX = (this.canvasWidth - oldWidth) * 0.5;
                 oY = (this.canvasHeight - oldHeight) * 0.5;
@@ -6753,7 +6753,7 @@ JXG.extend(
             // moveOrigin redraws elements that depend on the zoom factors.
             this.moveOrigin(
                 -this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY), false,
-                requestedBox === undefined ? (setZoom === 'keep' ? this._resizeBox || null : bbox.slice()) : requestedBox
+                requestedBox === undefined ? bbox.slice() : requestedBox
             );
 
             return this;

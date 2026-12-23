@@ -87,4 +87,13 @@ describe("ResizeRequests", function () {
             expect(board.unitY).toBeCloseTo(y, 7);
         });
     });
+
+    it("remembers an explicit box even when keeping the zoom factors", function () {
+        init();
+        board.zoomIn();
+        board.setBoundingBox([0, 10, 20, 0], false, "keep");
+        div.style.cssText = "width:600px;height:300px;";
+        board.updateContainerDims(600, 300);
+        expect(board.getBoundingBox()).toEqual([0, 10, 20, 0]);
+    });
 });
