@@ -67,4 +67,14 @@ describe("Test 3D helper elements after removal", function () {
         view.removeObject(view.create('plane3d', [p, [1, 0, 0], [0, 1, 0]]));
         expect(view.select(p.id)).toBe(p);
     });
+
+    it("removes the SVG of the entire view on every cycle (#959)", function () {
+        var count = box.querySelectorAll('svg > g *').length, v, i;
+        for (i = 0; i < 2; i++) {
+            v = board.create('view3d', [[-2, -2], [4, 4], [[-2, 2], [-2, 2], [-1, 1]]]);
+            v.create('point3d', [0, 0, 0]);
+            board.removeObject(v);
+            expect(box.querySelectorAll('svg > g *').length).toBe(count);
+        }
+    });
 });

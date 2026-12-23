@@ -5739,7 +5739,11 @@ JXG.extend(
                 // Remove all children in elements like turtle
                 for (el in object.objects) {
                     if (object.objects.hasOwnProperty(el)) {
-                        object.objects[el].board._removeObj(object.objects[el]);
+                        if (object.type === Const.OBJECT_TYPE_VIEW3D && object.objects[el].is3D) {
+                            object.removeObject(object.objects[el]);
+                        } else {
+                            object.objects[el].board._removeObj(object.objects[el]);
+                        }
                     }
                 }
 
