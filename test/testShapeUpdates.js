@@ -136,4 +136,12 @@ describe("ShapeUpdates", function () {
         expect(board.unitX).toBeCloseTo(40, 6);
         expect(board.getBoundingBox()[0]).toBeCloseTo(-4.7, 6);
     });
+
+    it("creates arcs and sectors far from the coordinate origin", function () {
+        var x = 1000000, p = [[x, x], [x + 1, x], [x, x + 1]];
+        init({boundingbox: [x - 2, x + 2, x + 2, x - 2]});
+        ["arc", "sector"].forEach(function (type) {
+            expect(board.create(type, p).rendNode.getBBox().width).toBeGreaterThan(90);
+        });
+    });
 });
