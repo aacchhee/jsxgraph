@@ -237,7 +237,9 @@ run time. Lowering it releases excess contexts synchronously. Zero selects CPU r
 
 SVG export (`dumpToDataURI`), canvas export, screenshots and print keep the selected order.
 The exporter temporarily replaces each canvas host with a fresh PNG in the same group.
-Printing shows a snapshot while the live drawing is hidden. When embedding an exported
+Printing shows a snapshot while the live drawing is hidden. If the print layout changes the
+board's dimensions, GL3D redraws the snapshot at the new size to keep it aligned with SVG.
+When embedding an exported
 SVG in HTML, set `img.src`, await `img.decode()`, then append the image. WebKit can
 otherwise omit nested PNGs until the next repaint. Standalone SVG files open directly.
 

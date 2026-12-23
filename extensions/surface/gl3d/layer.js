@@ -215,9 +215,7 @@ export class GLLayer {
         // print blank.
         this._beforePrint = () => {
             this._printing = true;
-            const url = this._outputSnapshot();
-            if (url) this._showSnapshot(url);
-            else this._hideSnapshot();
+            this._printFrame();
         };
         this._afterPrint = () => {
             this._printing = false;
@@ -585,7 +583,12 @@ export class GLLayer {
         if (!this.live || this._deferOutputDraw) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
-        if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
+        const key = cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h;
+        if (this._printing) {
+            // Core can resize the board for paper after beforeprint. Refresh the
+            // visible PNG even if the hidden canvas has already been redrawn.
+            if (this._dirty || this._printKey !== key) this._printFrame();
+        } else if (this._dirty || this._rendered !== key) this.render();
     }
 
     _intersect(entry) {
@@ -902,6 +905,13 @@ export class GLLayer {
         this._firstFrame();
         if (!this.live) resumeWaiting();
         if (this.live && !this._visible) this._scheduleRelease();
+    }
+
+    _printFrame() {
+        const url = this._outputSnapshot();
+        this._printKey = url ? this._rendered : null;
+        if (url) this._showSnapshot(url);
+        else this._hideSnapshot();
     }
 
     _showSnapshot(url) {
