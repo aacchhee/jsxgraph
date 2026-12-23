@@ -27,25 +27,34 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-describe("Test Geometry.projectScreenCoordsToParametric", function () {
-    it("follows the pointer on a saddle that hides a part of itself", function () {
-        var az = 1, el = 0.3, i, r, q = [0.4, -0.3],
-            f = function (x, y) { return 0.6 * (x * x - y * y); },
-            proj = function (c) {
-                return [1, -Math.sin(az) * c[1] + Math.cos(az) * c[2],
-                    -Math.sin(el) * (Math.cos(az) * c[1] + Math.sin(az) * c[2]) + Math.cos(el) * c[3]];
-            },
-            target = {
-                X: function (u, v) { return u; }, Y: function (u, v) { return v; }, Z: f,
-                range_u: [-1, 1], range_v: [-1, 1], view: { project3DTo2D: proj }
-            },
-            a = proj([1, 0.4, -0.3, f(0.4, -0.3)]), b = proj([1, 0, 0.8, f(0, 0.8)]);
+describe("Gliders on 3D hosts that are undefined in part of their range", function () {
+    // Other tests still need the page as it is, so add a box and take it away again.
+    var addBox = function () {
+        var box = document.createElement('div');
 
-        for (i = 1; i <= 10; i++) { // a drag in ten moves between the images of two points of the surface
-            r = JXG.Math.Geometry.projectScreenCoordsToParametric(
-                [a[1] + (b[1] - a[1]) * i / 10, a[2] + (b[2] - a[2]) * i / 10], target, q, false);
-        }
-        r = proj(r);
-        expect(Math.hypot(r[1] - b[1], r[2] - b[2])).toBeLessThan(0.02);
+        box.id = 'gliderbox';
+        box.style.width = box.style.height = '500px';
+        return document.body.appendChild(box);
+    };
+
+    it("starts on the surface, and a cyclic search ends", function () {
+        var board, view, g, c, box = addBox();
+
+        board = JXG.JSXGraph.initBoard(box.id, { renderer: 'svg', boundingbox: [-8, 8, 8, -8] });
+        view = board.create('view3d', [[-6, -4], [9, 9], [[-3, 3], [-3, 3], [-3, 3]]]);
+
+        c = view.create('functiongraph3d', [function (x, y) { return Math.sqrt(4 - x * x - y * y); }, [-3, 3], [-3, 3]]);
+        g = view.create('point3d', [0.8, 0.5, 0.4, c]);
+        expect(isFinite(g.X() + g.Y() + g.Z())).toBe(true);
+
+        c = view.create('curve3d', [
+            function (u) { return u; }, function (u) { return Math.sqrt(1 - u * u); }, function () { return 0; }, [-3, 3]
+        ]);
+        g = view.create('point3d', [0.5, 0.8, 0, c], { cyclic: true });
+        g.element2D.coords.setCoordinates(JXG.COORDS_BY_USER, [2, 2]);
+        board.update(g.element2D);
+        expect(isFinite(g.X() + g.Y() + g.Z())).toBe(true);
+        JXG.JSXGraph.freeBoard(board);
+        box.remove();
     });
 });

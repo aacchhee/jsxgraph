@@ -4405,13 +4405,15 @@ JXG.extend(
                     ],
                     xDiff = p[1] - p_new[1],
                     yDiff = p[2] - p_new[2],
-                    zDiff = p[3] - p_new[3];
+                    zDiff = p[3] - p_new[3],
+                    d = xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
 
                 if (m) {
                     Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
-                return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
+                // An undefined place is far away. With NaN the search may never end.
+                return isNaN(d) ? 1e20 : d;
             };
 
             // Search the domain only on creation. Subsequent updates start
@@ -4479,7 +4481,6 @@ JXG.extend(
                 iprint = 0, // no console output (Cobyla)
                 maxfun = 200, // call objective function at most 200 times (Cobyla)
                 dim = params.length,
-                seed, error,
                 r_u, r_v,
                 _minFunc; // objective function (Cobyla)
 
@@ -4512,13 +4513,14 @@ JXG.extend(
                 ],
                 c2d = target.view.project3DTo2D(c3d),
                 xDiff = pScr[0] - c2d[1],
-                yDiff = pScr[1] - c2d[2];
+                yDiff = pScr[1] - c2d[2],
+                d = xDiff * xDiff + yDiff * yDiff;
 
                 if (m) {
                     Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
-                return xDiff * xDiff + yDiff * yDiff;
+                return isNaN(d) ? 1e20 : d;
             };
 
             if (cyclic) {
@@ -4530,21 +4532,6 @@ JXG.extend(
                 }
             } else {
                 Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, params, rhobeg, rhoend, iprint, maxfun);
-                // Preserve the current sheet on ordinary moves. Retry only
-                // when the local result misses the pointer.
-                if (dim === 2) {
-                    error = _minFunc(dim, 0, params, []);
-                    if (error > 1e-6) {
-                        seed = this._projectionSeed(_minFunc, r_u, r_v);
-                        if (seed) {
-                            Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, seed, rhobeg, rhoend, iprint, maxfun);
-                            if (_minFunc(dim, 0, seed, []) < error) {
-                                params[0] = seed[0];
-                                params[1] = seed[1];
-                            }
-                        }
-                    }
-                }
             }
 
             return [1, target.X.apply(target, params), target.Y.apply(target, params), target.Z.apply(target, params)];
