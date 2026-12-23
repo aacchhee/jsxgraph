@@ -48,7 +48,9 @@ describe("freeBoard() of a dependent board", function () {
         boards[0].addChild(boards[1]);
         point.moveTo([2, 0]);
         expect(copy.X()).toBeCloseTo(2, 6);
-        JXG.JSXGraph.freeBoard(boards[1]);
+        JXG.boards.noBoard = null;
+        expect(function () { JXG.JSXGraph.freeBoard(boards[1]); }).not.toThrow();
+        delete JXG.boards.noBoard;
         JXG.JSXGraph.freeBoard(boards[0]);
         divs.forEach(function (div) { div.remove(); });
     });
