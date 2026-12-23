@@ -517,9 +517,18 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
             det = -gx * (gx * Lyy - Lxy * gy) + gy * (gx * Lxy - Lxx * gy),
             scale = (1 + gx * gx + gy * gy) * (1 + Math.max(Math.abs(Lxx), Math.abs(Lxy), Math.abs(Lyy)));
         const type = Math.abs(det) <= 1e-6 * scale ? 'degenerate' : det > 0 ? 'max' : 'min';
+        // A nearly singular Newton root can have a small but nonzero determinant.
+        // Discard inflections only when the two sides clearly straddle the value.
+        const z = f(r.x, r.y), step = 1e-3 * B.diag / hyp(r.e.gg);
+        const sides = [-step, step].map((t) => {
+            const p = projectToConstraint(g, c, [r.x - t * gy, r.y + t * gx]);
+            return p ? f(...p) - z : NaN;
+        });
+        const noise = 32 * Number.EPSILON * (1 + Math.abs(z));
+        if (Math.min(...sides) < -noise && Math.max(...sides) > noise) continue;
         // λ is 0 where ∇f vanishes (|λ∇g| at the acceptance level); round-off would print 8E-11.
         const lambda = Math.abs(r.lambda) * hyp(r.e.gg) <= 1e-8 * (1 + hyp(r.e.gg)) ? 0 : r.lambda;
-        found.push({ x: r.x, y: r.y, z: f(r.x, r.y), lambda, type });
+        found.push({ x: r.x, y: r.y, z, lambda, type });
         if (found.length > MAX_POINTS) {
             complete = false;
             break;
