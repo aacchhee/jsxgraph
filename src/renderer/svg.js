@@ -2219,29 +2219,6 @@ JXG.extend(
 
         /* ********* Dump related stuff *********** */
 
-        /**
-         * Walk recursively through the DOM subtree of a node and collect all
-         * value attributes together with the id of that node.
-         * <b>Attention:</b> Only values of nodes having a valid id are taken.
-         * @param  {Node} node   root node of DOM subtree that will be searched recursively.
-         * @return {Array}      Array with entries of the form [id, value]
-         * @private
-         */
-        _getValuesOfDOMElements: function (node) {
-            var values = [];
-            if (node.nodeType === 1) {
-                node = node.firstChild;
-                while (node) {
-                    if (node.id !== undefined && node.value !== undefined) {
-                        values.push([node.id, node.value]);
-                    }
-                    Type.concat(values, this._getValuesOfDOMElements(node));
-                    node = node.nextSibling;
-                }
-            }
-            return values;
-        },
-
         // _getDataUri: function (url, callback) {
         //     var image = new Image();
         //     image.onload = function () {
@@ -2345,22 +2322,24 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, i, len, str,
-                values = [];
+                svg, str, node, fields, input, i;
 
-            // Move all HTML tags (beside the SVG root) of the container
-            // to the foreignObject element inside of the svgRoot node
-            // Problem:
-            // input values are not copied. This can be verified by looking at an innerHTML output
-            // of an input element. Therefore, we do it "by hand".
-            if (this.container.hasChildNodes() && Type.exists(this.foreignObjLayer)) {
-                if (!ignoreTexts) {
-                    this.foreignObjLayer.setAttribute("display", 'inline');
+            // Serialize copies so that setting the current values as attributes
+            // does not change the live controls or their reset defaults.
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                this.foreignObjLayer.setAttribute("display", 'inline');
+                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
+                    this.foreignObjLayer.appendChild(node.cloneNode(true));
                 }
-                while (svgRoot.nextSibling) {
-                    // Copy all value attributes
-                    Type.concat(values, this._getValuesOfDOMElements(svgRoot.nextSibling));
-                    this.foreignObjLayer.appendChild(svgRoot.nextSibling);
+                fields = this.foreignObjLayer.getElementsByTagName("input");
+                for (i = 0; i < fields.length; i++) {
+                    input = fields[i];
+                    input.setAttribute("value", input.value);
+                    if (input.checked) {
+                        input.setAttribute("checked", "checked");
+                    } else {
+                        input.removeAttribute("checked");
+                    }
                 }
             }
 
@@ -2370,18 +2349,6 @@ JXG.extend(
             // Convert the SVG graphic into a string containing SVG code
             svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
             svg = new XMLSerializer().serializeToString(svgRoot);
-
-            if (ignoreTexts !== true) {
-                // Handle SVG texts
-                // Insert all value attributes back into the svg string
-                len = values.length;
-                for (i = 0; i < len; i++) {
-                    svg = svg.replace(
-                        'id="' + values[i][0] + '"',
-                        'id="' + values[i][0] + '" value="' + values[i][1] + '"'
-                    );
-                }
-            }
 
             // if (false) {
             //     // Debug: use example svg image
@@ -2404,13 +2371,8 @@ JXG.extend(
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
 
-            // Move all HTML tags back from
-            // the foreignObject element to the container
-            if (Type.exists(this.foreignObjLayer) && this.foreignObjLayer.hasChildNodes()) {
-                // Restore all HTML elements
-                while (this.foreignObjLayer.firstChild) {
-                    this.container.appendChild(this.foreignObjLayer.firstChild);
-                }
+            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
+                this.foreignObjLayer.textContent = "";
                 this.foreignObjLayer.setAttribute("display", 'none');
             }
 
