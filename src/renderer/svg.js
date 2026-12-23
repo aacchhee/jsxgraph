@@ -613,34 +613,29 @@ JXG.extend(
                     }
                 }
 
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
-                    el.rendNode.parentNode.insertBefore(el.rendNode, el.rendNode);
-                // }
+                this._refreshMarker(node);
+            }
+        },
+
+        // Refresh Safari's marker without detaching the keyboard-focused shape.
+        _refreshMarker: function (node) {
+            if (node.parentNode && (this.isIE || JXG.isWebkitApple())) {
+                node.parentNode.insertBefore(node, node);
             }
         },
 
         // Already documented in JXG.AbstractRenderer
         _setArrowWidth: function (node, width, parentNode, size) {
-            var s, d;
+            var d = width * size,
+                box = "0 0 " + width * 10 + " " + width * 10;
 
-            if (node) {
-                // if (width === 0) {
-                //     // display:none does not work well in webkit
-                //     node.setAttributeNS(null, 'display', 'none');
-                // } else {
-                s = width;
-                d = s * size;
-                node.setAttributeNS(null, "viewBox", 0 + " " + 0 + " " + s * 10 + " " + s * 10);
+            if (node && (node.getAttribute("markerWidth") !== String(d) ||
+                node.getAttribute("viewBox") !== box)) {
+                node.setAttributeNS(null, "viewBox", box);
                 node.setAttributeNS(null, "markerHeight", d);
                 node.setAttributeNS(null, "markerWidth", d);
                 node.setAttributeNS(null, "display", 'inherit');
-                // }
-
-                // if (this.isIE) {
-                    // Necessary, since Safari is the new IE (11.2024)
-                    parentNode.parentNode.insertBefore(parentNode, parentNode);
-                // }
+                this._refreshMarker(node);
             }
         },
 
