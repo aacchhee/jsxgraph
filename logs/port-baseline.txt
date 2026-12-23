@@ -1,0 +1,49 @@
+Commit f633cbd58b2008cc616f2eb617b1810d3d2feea6
+Tree e1238f61d93129b0e1c4fc1fa12c10ebe4a85383
+install exit 0
+build exit 0
+1017588 base/distrib/jsxgraphcore.js
+ 129468 base/distrib/jsxgraph-gl3d.js
+  80849 base/distrib/jsxgraph-scene.js
+1227905 total
+corelint exit 0
+lint exit 0
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+unit exit 0
+ℹ tests 212
+ℹ pass 212
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+karma1 exit 0
+TOTAL: 950 SUCCESS
+
+Chromium 154.0.8037.57, SwiftShader. Two fresh page loads. Identical camera commands, one mouse drag.
+gl3d load same camera true changed pixels 0 max 0 aadbb75b1e59 aadbb75b1e59
+gl3d [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 e3faa367a49f e3faa367a49f
+gl3d [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 20c133767660 20c133767660
+gl3d [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 70caf1e372c8 70caf1e372c8
+gl3d drag same camera true changed pixels 0 max 0 ea507d60874f ea507d60874f
+scene load same camera true changed pixels 0 max 0 e7648c23d8dd e7648c23d8dd
+scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 46312d19705f 46312d19705f
+scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 633dc08208d2 633dc08208d2
+scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3e7ffa98afdc 3e7ffa98afdc
+scene drag same camera true changed pixels 0 max 0 c7d1e3c23507 c7d1e3c23507
+Negative control. Set the opacity of the second board to 0.85 after the drag.
+gl3d load same camera true changed pixels 0 max 0 aadbb75b1e59 aadbb75b1e59
+gl3d [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 e3faa367a49f e3faa367a49f
+gl3d [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 20c133767660 20c133767660
+gl3d [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 70caf1e372c8 70caf1e372c8
+gl3d drag same camera true changed pixels 160253 max 38 ea507d60874f 589df5b5855a
+scene load same camera true changed pixels 0 max 0 f2aa3f253f0e f2aa3f253f0e
+scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 46312d19705f 46312d19705f
+scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 633dc08208d2 633dc08208d2
+scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3e7ffa98afdc 3e7ffa98afdc
+scene drag same camera true changed pixels 133419 max 36 c7d1e3c23507 9579a24be53e

@@ -22,3 +22,9 @@ node --test 'extensions/surface/test/*.test.js'
 flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
 JXG_REQUIRE_BROWSER=1 flock -o /tmp/proto-browser-1.lock timeout -k 30 60m node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
 ```
+
+## Port checkout
+
+A second Linux checkout on a temporary volume with 6.7 GiB available used Node 24.19.0, npm 11.9.0 and Playwright 1.63.0. The push check and read access succeeded. System Chromium 154 provided software WebGL. Downloads of the packaged browsers returned HTTP 403, so Firefox and WebKit are blocked here.
+
+[Independent checks and pixel controls](logs/port-baseline.txt) cover the initial view, three camera settings and a mouse drag for both examples. The ten pairs were identical. A deliberate opacity change after the drag affected 160,253 pixels on the saddle and 133,419 on the scene. Both were detected.
