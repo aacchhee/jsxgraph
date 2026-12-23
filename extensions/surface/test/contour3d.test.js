@@ -46,29 +46,23 @@ function fixture() {
     return { surface, create: (attr) => JXG.elements.contour3d(board, [view, surface], attr) };
 }
 
-test('clipping a saddle preserves the spacing of automatic levels and explicit floor paths', () => {
+test('automatic contours span the clip range even with extreme heights', () => {
+    const { surface, create } = fixture();
+    let clip = [-6, 5];
+    surface.style = () => ({ clip });
+    surface.current = sampleGraph((x, y) => Math.exp(x + y), [-3, 3], [-3, 3]);
+    const contour = create({ levels: 12 });
+    assert.deepEqual(contour.levels.filter((z) => z > 0), [1, 2, 3, 4]);
+    clip = [-6, 3];
+    contour.compute();
+    assert.deepEqual(contour.levels.filter((z) => z > 0), [1, 2]);
+});
+
+test('clipping preserves explicit level indices and floor paths', () => {
     const { surface, create } = fixture(), domain = [-1.5, 1.5];
     surface.current = sampleGraph((x, y) => (x * x - y * y) / 2, domain, domain);
-    let clip = null;
+    const clip = [-4.5, 0];
     surface.style = () => ({ clip });
-    const contour = create({ levels: 7, position: 'both' });
-    assert.deepEqual(contour.levels, [-1, -0.5, 0, 0.5, 1]);
-    for (const [range, expected] of [
-        [[-4.5, 0.75], [-1, -0.5, 0, 0.5]],
-        [[-4.5, 0], [-1, -0.5, 0]],
-        [[-0.5, 0.5], [-0.5, 0, 0.5]],
-        [[2, 4], []]
-    ]) {
-        clip = range;
-        contour.compute();
-        assert.deepEqual(contour.levels, expected);
-        for (const i of expected.keys()) {
-            assert.ok(contour.path('surface', i).length);
-            assert.ok(contour.path('floor', i).length);
-        }
-    }
-
-    clip = [-4.5, 0];
     const explicit = [0.5, -0.5];
     for (const levels of [explicit, (lo, hi) => {
         assert.deepEqual([lo, hi], clip);

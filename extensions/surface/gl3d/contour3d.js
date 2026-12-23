@@ -4,8 +4,8 @@
 //   view.create('contour3d', [surface], {levels: 12, position: 'surface'|'floor'|'both',
 //       colorMap: 'ramp'|null, strokeColor: '#14385c', strokeWidth: 1.2, occlusion: true, halo, tag})
 //
-// levels: a count over the full mesh zRange, filtered by the clip, an explicit array,
-// or (lo, hi) => array. The surface and floor paths follow the displayed triangles.
+// levels: a count (contour.levelsFor over the surface's clip range, else its mesh zRange), an
+// array, or (lo, hi) => array. The surface and floor paths follow the displayed triangles.
 // The full surface sets the level heights and colour range, even while orbiting.
 // Occlusion: surface curves use the uv test against their own surface (entries are
 // [x,y,z,u,v]); floor copies (z = bbox3D[2][0]) use the depth test.
@@ -43,12 +43,6 @@ const hex = (c, k = 1) =>
         )
         .join('');
 
-// Match the inclusive Float32 limits used by the surface shader and CPU depth.
-function inClip(level, clip) {
-    const z = Math.fround(level);
-    return !clip || (z >= Math.fround(clip[0]) && z <= Math.fround(clip[1]));
-}
-
 /** Registers contour3d (idempotent). */
 export function registerContour(JXG) {
     if (JXG.elements.contour3d?.__gl3dCreator) return;
@@ -76,8 +70,8 @@ export function registerContour(JXG) {
             const s = this.surface,
                 m = s.mesh(),
                 st = s.style(),
-                zr = m.zRange || [NaN, NaN],
-                cr = st.colorRange || st.clip || zr;
+                zr = st.clip || m.zRange || [NaN, NaN],
+                cr = st.colorRange || zr;
             return { z: zr, color: cr, clip: st.clip };
         },
 
@@ -89,16 +83,11 @@ export function registerContour(JXG) {
                 floor = this.view.bbox3D[2][0],
                 // A count of one and an explicit level at one describe different paths.
                 specKey = Array.isArray(spec) ? '[' + spec.join(',') + ']' : spec,
-                key = [s.version, r.clip?.join(','), r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
+                key = [s.version, !!r.clip, r.z.join(','), r.color.join(','), floor, String(this.visProp.colormap)].join('|');
             if (this._key !== key || this._spec !== specKey) {
                 this._key = key;
                 this._spec = specKey;
-                // Only a count uses the full range. Keep callbacks' existing
-                // bounds and preserve explicit indices for floor projections.
-                const explicit = typeof spec === 'function' || Array.isArray(spec) || ArrayBuffer.isView(spec),
-                    [lo, hi] = explicit && r.clip ? r.clip : r.z;
-                this.levels = Number.isFinite(lo) && Number.isFinite(hi) ? levelsFor(lo, hi, spec ?? 12) : [];
-                if (!explicit && r.clip) this.levels = this.levels.filter((z) => inClip(z, r.clip));
+                this.levels = Number.isFinite(r.z[0]) && Number.isFinite(r.z[1]) ? levelsFor(r.z[0], r.z[1], spec ?? 12) : [];
                 this._colors = this.levels.map((level) => {
                     const t = (level - r.color[0]) / (r.color[1] - r.color[0]);
                     return rampColor(Number.isFinite(t) ? t : 0);
@@ -124,7 +113,8 @@ export function registerContour(JXG) {
                     }
                     // Keep explicit levels addressable. A floor contour is a
                     // separate projection, even if the surface was cut away.
-                    paths.surface.push(inClip(this.levels[paths.surface.length], r.clip) ? sp : []);
+                    const z = Math.fround(this.levels[paths.surface.length]);
+                    paths.surface.push(r.clip && (z < Math.fround(r.clip[0]) || z > Math.fround(r.clip[1])) ? [] : sp);
                     paths.floor.push(fp);
                 }
                 this._byMesh.set(mesh, paths);

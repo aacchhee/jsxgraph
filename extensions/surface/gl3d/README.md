@@ -120,9 +120,7 @@ updates the shaft, head and label together.
 
 `view.create('contour3d', [surface], {levels: 12, position: 'surface' | 'floor' | 'both', colorMap: 'ramp' | null, strokeColor, strokeWidth, occlusion})`.
 Marching triangles on the surface mesh, chained into polylines. Levels are recomputed when the surface data changes.
-For a numeric count, the full surface height range determines the spacing. Both surface
-and floor keep the levels within the inclusive `zClip`, so moving the cut preserves the
-spacing. A levels callback still receives the clip bounds when set. Explicit levels keep their array
+A surface contour follows the surface's inclusive `zClip`. Explicit levels keep their array
 indices when clipped, with an empty surface path. An explicit floor projection shows the
 level on the underlying mesh even when the surface at that height has been cut away.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
