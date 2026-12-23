@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232334-24594
 
-Updated: 2026-12-23 23:34:51 UTC
+Updated: 2026-12-23 23:35:19 UTC
 
-Branch and revision: proto/gates
+Branch and revision: proto/gates, awaiting base
 
-Next action: Verify the base, then compare the documentation scenes.
+Next action: Build the snapshot and run the baseline suites.
 
 ## Gates
 
