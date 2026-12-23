@@ -60,4 +60,13 @@ describe("ArrowTraceOwnership", function () {
         board.fullUpdate();
         expect(document.getElementById(marker.id) === marker).toBe(true);
     });
+
+    it("keeps Unicode characters in SVG marker and gradient fragments", function () {
+        var arrow, circle;
+        init();
+        arrow = board.create("arrow", [[0, 1], [1, 0]], {id: "ü中😀"});
+        circle = board.create("circle", [[0, 0], 1], {id: "grün", gradient: "linear"});
+        expect(arrow.rendNode.getAttribute("marker-end")).toContain("ü中😀");
+        expect(circle.rendNode.style.fill).toContain("grün");
+    });
 });
