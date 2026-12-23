@@ -713,7 +713,8 @@ export class GLLayer {
             r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
         const behind = ['x', 'y', 'z'].filter((_, i) => {
             const half = (box[i][1] - box[i][0]) / 2;
-            return depth[i + 1] > (central ? -half * displayScale[i] ** 2 / r : 0);
+            const side = Math.sign(half) || 1;
+            return side * depth[i + 1] > (central ? -Math.abs(half) * displayScale[i] ** 2 / r : 0);
         }).join('');
         if (this._backdrop?.behind === behind) return;
         this._restoreBackdrop();

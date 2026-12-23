@@ -25,11 +25,11 @@ async function open(t, init) {
     await p.evaluate(async () => {
         const { install } = await import('/extensions/surface/gl3d/index.js');
         install(JXG);
-        window.mount = (options = {}, attr = {}) => {
+        window.mount = (options = {}, attr = {}, bounds = [[-2, 2], [-2, 2], [-2, 2]]) => {
             const board = JXG.JSXGraph.initBoard('box', {
                 boundingbox: [-4, 4, 4, -4], showCopyright: false, showNavigation: false, ...options
             });
-            const view = board.create('view3d', [[-3, -3], [6, 6], [[-2, 2], [-2, 2], [-2, 2]]], attr);
+            const view = board.create('view3d', [[-3, -3], [6, 6], bounds], attr);
             return { board, view };
         };
     });
@@ -493,4 +493,21 @@ test('the central eye sees the surface in front of a nearly edge-on rear wall', 
         });
     });
     assert.deepEqual(sides, [true, true, true, false]);
+});
+
+test('a descending box range puts the rear plane on the opposite side', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const sides = await p.evaluate(async () => {
+        const { view } = window.mount({}, {}, [[2, -2], [-2, 2], [-2, 2]]);
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        return [1, 1 + Math.PI].map((az) => {
+            view.setView(az, 0.45);
+            const wall = view.defaultAxes.xPlaneRear.polyhedron.faces[0].element2D.rendNode;
+            return !!(wall.compareDocumentPosition(layer.canvas) & Node.DOCUMENT_POSITION_FOLLOWING);
+        });
+    });
+    assert.deepEqual(sides, [false, true]);
 });
