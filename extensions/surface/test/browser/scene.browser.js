@@ -712,15 +712,25 @@ test('readouts announce the final slider value once after a pause', async (t) =>
             { type: 'frame', of: 'C', at: 's', length: 0.7 }
         ]
     });
+    // Finish the initial announcement before timing a burst of real key events.
+    await p.waitForFunction(() => document.querySelector('.sx-controls [aria-live=polite]').textContent);
+    await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await p.evaluate(() => {
         window.spoken = [];
         for (const el of document.querySelectorAll('.sx-controls [aria-live=polite]')) {
             new MutationObserver(() => window.spoken.push(el.textContent)).observe(el, { subtree: true, childList: true });
         }
     });
-    for (let i = 0; i < 4; i++) await p.locator('.sx-params input').press('ArrowRight');
-    await p.waitForTimeout(600);
+    // Host load can otherwise leave a genuine 350 ms pause between presses.
+    for (let i = 0; i < 4; i++) {
+        await p.locator('.sx-params input').press('ArrowRight');
+        await p.clock.runFor(100);
+    }
+    assert.deepEqual(await p.evaluate(() => window.spoken), []);
+    await p.clock.runFor(500);
     assert.deepEqual(await p.evaluate(() => window.spoken), [await p.locator('.sx-readout').textContent()]);
+    await p.clock.resume();
     await p.evaluate(() => scene.play());
     await p.waitForTimeout(700);
     assert.equal(await p.evaluate(() => window.spoken.length), 1);
