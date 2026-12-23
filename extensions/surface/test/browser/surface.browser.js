@@ -578,3 +578,24 @@ test('a zoomed SVG gives its canvas an explicit board height, including after re
     });
     assert.deepEqual(sizes, [['400px', 800, 800, 800], ['280px', 560, 560, 560]]);
 });
+
+test('unchanged sampled paths reuse hidden lines across unrelated point moves', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { view, board } = window.mount();
+        const q = board.create('point', [3, 3]);
+        const s = view.create('glsurface3d', [(x, y) => x * y, [-1, 1], [-1, 1]]);
+        const contour = view.create('contour3d', [s], { levels: 12 });
+        const line = view.create('polyline3d', [() => [[0, 0, 1], [0, 0, -1]]], { occlusion: true });
+        const arrow = view.create('arrow3d', [[0, 1, 1], [1, 0, -1]], { occlusion: true });
+        board.update();
+        const curves = [line, arrow.shaft, ...contour.curves.surface];
+        const before = curves.map((c) => c.runs());
+        q.setPosition(JXG.COORDS_BY_USER, [3, 2]);
+        board.update(q);
+        return [curves.length, curves.filter((c, i) => c.runs() !== before[i]).length];
+    });
+    assert.ok(result[0] > 2);
+    assert.equal(result[1], 0);
+});

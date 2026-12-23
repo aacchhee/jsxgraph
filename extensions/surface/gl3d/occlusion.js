@@ -263,10 +263,13 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
         try {
             const list = samples(), pattern = typeof dash === 'function' ? dash() : dash,
                 cacheable = typeof occl?.test !== 'function' && typeof occl?.uv !== 'function',
-                signature = [pattern, occl?.dash, occl?.step, occl?.refine, occl?.bias, occl?.on?.drawable?.id].join('|');
+                wrap = occl?.on?.uvWrap?.(),
+                signature = [pattern, occl?.dash, occl?.step, occl?.refine, occl?.bias,
+                    occl?.on?.drawable?.id, wrap?.u, wrap?.v].join('|');
             if (cacheable && state.value?.ctx === ctx && !state.value.error &&
-                state.key[2] === version && state.signature === signature && sameSamples(state.samples, list)) {
+                state.signature === signature && sameSamples(state.samples, list)) {
                 state.key[0] = tick;
+                state.key[2] = version;
                 return state.value;
             }
             state.samples = cacheable ? list : null;
