@@ -567,3 +567,12 @@
     font-family: Georgia, serif;
     font-style: italic;
 }
+
+@media (forced-colors: active) {
+    .sx svg text {
+        fill: CanvasText !important;
+    }
+    .sx-scale i {
+        forced-color-adjust: none;
+    }
+}
