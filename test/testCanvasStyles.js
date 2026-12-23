@@ -75,4 +75,15 @@ describe("CanvasStyles", function () {
             }
         });
     });
+
+    it("centres a square point's outline on all four sides", function () {
+        init({renderer: "canvas"});
+        board.create("point", [0, 0], {face: "[]", size: 20, strokeWidth: 8,
+            withLabel: false, fillColor: "none"});
+        expect(alpha(175, 200)).toBe(0);
+        expect(alpha(224, 200)).toBe(0);
+        expect(alpha(200, 175)).toBe(0);
+        expect(alpha(200, 224)).toBe(0);
+        expect(alpha(223, 200)).toBe(255);
+    });
 });

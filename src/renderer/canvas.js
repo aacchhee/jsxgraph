@@ -521,7 +521,7 @@ JXG.extend(
                     }
 
                     context.beginPath();
-                    context.rect(scr[1] - size, scr[2] - size, 2 * size + stroke05, 2 * size + stroke05);
+                    context.rect(scr[1] - size, scr[2] - size, 2 * size, 2 * size);
                     this._fill(el);
                     this._stroke(el);
                     break;
