@@ -599,3 +599,23 @@ test('unchanged sampled paths reuse hidden lines across unrelated point moves', 
     assert.ok(result[0] > 2);
     assert.equal(result[1], 0);
 });
+
+test('changing arrow attributes keeps a single head on each end of an occluded curve', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const heads = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.setView(Math.PI + 0.6, 0.7);
+        const curve = view.create('curve3d', [(t) => [-0.4 * t, 1.9 * t, 1.2 - 2.4 * t], [0, 1]],
+            { occlusion: true });
+        const markers = (value) => {
+            curve.setAttribute({ firstArrow: value, lastArrow: value });
+            board.update();
+            return [curve.element2D, curve.hiddenCurve].map((c) =>
+                ['start', 'end'].map((k) => !!c.rendNode.getAttribute('marker-' + k)));
+        };
+        return [markers(true), markers(false)];
+    });
+    assert.deepEqual(heads, [[[true, false], [false, true]], [[false, false], [false, false]]]);
+});

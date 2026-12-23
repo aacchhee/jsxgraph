@@ -552,6 +552,7 @@ function occludeCurve(el, opts) {
         visibleCurve: el.element2D
     });
     routeArrows(el, painter);
+    guardAttributes(el.element2D, { firstarrow: () => {}, lastarrow: () => {} });
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;
