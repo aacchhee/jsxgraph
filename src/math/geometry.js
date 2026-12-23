@@ -3475,13 +3475,16 @@ JXG.extend(
                 matrix;
 
             r = this.distance(B, A);
-            if (r < Mat.eps) {
-                return [[], []];
-            }
 
             // x,y, z is intersection point. Normalize it.
             x /= z;
             y /= z;
+
+            // A tiny arc can fill the viewport. Test against the precision
+            // at its centre instead of a fixed distance in user units.
+            if (!Number.isFinite(r) || r <= 1e-13 * Math.max(Math.abs(x), Math.abs(y))) {
+                return [[], []];
+            }
 
             phi = this.rad(A.slice(1), B.slice(1), C.slice(1));
             if (sgn === -1) {

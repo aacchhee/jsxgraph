@@ -68,4 +68,17 @@ describe("ShapeUpdates", function () {
         expect(b.id).not.toBe(a.id);
         expect(board.objects[a.id]).toBe(a);
     });
+
+    ["arc", "sector", "semicircle"].forEach(function (kind) {
+        it("draws a " + kind + " on a nanometre scale", function () {
+            var p, arc;
+            init({boundingbox: [-5e-8, 5e-8, 5e-8, -5e-8]});
+            p = [[0, 0], [2.5e-8, 0]];
+            if (kind !== "semicircle") {
+                p.push([0, 2.5e-8]);
+            }
+            arc = board.create(kind, p);
+            expect(arc.rendNode.getBBox().width).toBeGreaterThan(90);
+        });
+    });
 });
