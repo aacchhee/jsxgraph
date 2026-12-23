@@ -227,3 +227,39 @@ test('a circuit slider step displays the time used for V and I', async (t) => {
     });
     assert.ok(delta < 1e-6);
 });
+
+test('remounting and destroying a stale time lesson leave only the new boards', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await modulePage();
+    t.after(() => p.context().close());
+    const counts = await p.evaluate(async () => {
+        const { mountTimeLesson } = await import('/extensions/surface/time.js');
+        const root = document.querySelector('[data-test=clock]');
+        const next = mountTimeLesson(root, 'clock');
+        window.lessons.clock.destroy();
+        const count = () => Object.keys(window.JXG.boards).length;
+        const before = [count(), root.querySelectorAll('.sx-board').length];
+        next.destroy();
+        return [...before, count()];
+    });
+    assert.deepEqual(counts, [4, 2, 2]);
+});
+
+test('time axes put names by the arrowheads and leave room for tick labels', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await modulePage();
+    t.after(() => p.context().close());
+    await p.setViewportSize({ width: 255, height: 900 });
+    await nextFrame(p);
+    await nextFrame(p);
+    const plots = await p.locator('.sx-board').evaluateAll((nodes) => nodes.map((node, i) => {
+        const box = node.getBoundingClientRect();
+        const labels = [...node.querySelectorAll('text')].filter((e) => e.getBoundingClientRect().width);
+        const rect = (s) => labels.find((e) => e.textContent === s).getBoundingClientRect();
+        const x = rect(i === 3 ? 'V' : 't'), y = rect(i < 2 ? 'z' : i === 2 ? 'V' : 'I');
+        const ticks = labels.filter((e) => /\d/.test(e.textContent)).map((e) => e.getBoundingClientRect());
+        return [x.left > box.left + box.width * 0.75, y.top < box.top + box.height * 0.25,
+            ticks.every((a) => ticks.every((b) => a === b || Math.abs(a.top - b.top) > 1 || a.right + 4 <= b.left || b.right + 4 <= a.left))];
+    }));
+    assert.deepEqual(plots, Array(4).fill([true, true, true]));
+});

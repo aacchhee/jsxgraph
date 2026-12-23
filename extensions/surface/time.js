@@ -36,8 +36,8 @@ function axis(b, to, name) {
         ...FIXED,
         name,
         withLabel: true,
-        label: TEXT,
-        ticks: { label: TEXT }
+        label: { ...TEXT, position: 'last', offset: to[0] ? [-18, 13] : [12, -16] },
+        ticks: { label: TEXT, minTicksDistance: 10 }
     });
     for (const node of [
         a.label?.rendNode,
@@ -70,6 +70,7 @@ export function mountTimeLesson(root, name, attrs = {}) {
             useGrouping: false
         });
     const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles.map(tr);
+    root.explorer?.destroy?.();
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
     const inputs = {};
@@ -97,7 +98,8 @@ export function mountTimeLesson(root, name, attrs = {}) {
         el.oninput = draw;
     }
     const plots = titles.map((title, i) => {
-        const section = document.createElement('section');
+        const section = document.createElement('div');
+        section.className = 'sx-panel';
         section.innerHTML = '<h3></h3><div class="sx-map"><div class="sx-board"></div></div>';
         section.firstChild.textContent = title;
         root.firstChild.append(section);
@@ -151,10 +153,14 @@ export function mountTimeLesson(root, name, attrs = {}) {
             (clock ? tr('Signals') : '(V, I)') + ' = (' + values.map(fixed).join(lang === 'nb' ? '; ' : ', ') + ')';
     }
     draw();
-    return {
+    const handle = {
         destroy() {
+            if (root.explorer !== handle) return;
+            delete root.explorer;
             plots.forEach((g) => g.destroy());
             root.replaceChildren();
         }
     };
+    root.explorer = handle;
+    return handle;
 }

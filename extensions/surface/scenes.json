@@ -84,6 +84,7 @@
       "Uphill · height increases": "Oppover · høyden øker",
       "Downhill · height decreases": "Nedover · høyden minker",
       "Choose a point in the domain with a finite height.": "Velg et punkt i definisjonsmengden med endelig høyde.",
+      "Cannot project this point onto the constraint. Try another point.": "Kan ikke projisere punktet på føringen. Prøv et annet punkt.",
       "Type a number such as 0.5 or 0,5.": "Skriv et tall, for eksempel 0,5 eller 0.5.",
       "x tangent": "x-tangent",
       "y tangent": "y-tangent",

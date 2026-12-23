@@ -804,3 +804,23 @@ test('different parameter spans cannot collapse the map to a strip', async (t) =
         assert.ok(Math.max(width, height) <= 3 * Math.min(width, height) + 1);
     }
 });
+
+test('pressing the empty map preserves the initial formula error', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', { expression: 'x*(' });
+    });
+    await p.locator('.sx-map').first().click();
+    assert.match(await p.locator('.sx-error').textContent(), /Expected/);
+    assert.deepEqual(p.errors, []);
+});
+
+test('typing the circle centre explains that the point cannot be projected', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'lagrange' });
+    for (const name of ['x', 'y']) await p.locator('[name=' + name + ']').fill('0');
+    await p.locator('[name=y]').press('Enter');
+    assert.match(await p.locator('.sx-error').textContent(), /constraint/);
+});

@@ -378,7 +378,12 @@ export function mount(root, options = {}) {
         // A constraint that snaps moves P onto g = c; when that fails, P stays (FEATURES §6.3).
         if (p && !draft && !snapped) {
             const q = S.snapToConstraint(state, opts, p);
-            if (!q) return false;
+            if (!q) {
+                if (state.grid) commit({ ...state, error: {
+                    kind: state.error.kind, text: 'Cannot project this point onto the constraint. Try another point.'
+                } });
+                return false;
+            }
             p = q;
         }
         const result = S.selectPoint(state, opts, p, { draft });
@@ -456,6 +461,7 @@ export function mount(root, options = {}) {
     function announceLater() {
         clearTimeout(announceTimer);
         announceTimer = 0;
+        if (!scene) return;
         const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
         if (announced === null) announced = text;
         if (previewing || mapPressed || text === announced) return;
