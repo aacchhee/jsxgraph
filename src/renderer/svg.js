@@ -42,16 +42,6 @@ import Color from "../utils/color.js";
 import Base64 from "../utils/base64.js";
 import Numerics from "../math/numerics.js";
 
-// Even writing the same value can invalidate SVG geometry or paint.
-// Compare with the live attribute so outside edits are still repaired.
-function setAttributeIfChanged(node, name, value) {
-    var str = String(value);
-
-    if (node.getAttributeNS(null, name) !== str) {
-        node.setAttributeNS(null, name, str);
-    }
-}
-
 /**
  * @class Uses SVG to implement the rendering methods defined in {@link JXG.AbstractRenderer}.
  *
@@ -369,6 +359,21 @@ JXG.extend(
          *  methods except for some cases like
          *  internal texts or images.
          * ******************************** */
+
+        /**
+         * Even writing the same value can invalidate SVG geometry or paint.
+         * Compare with the live attribute so outside edits are still repaired.
+         * @param {Node} node 
+         * @param {String} name 
+         * @param {*} value 
+         * @private
+         */
+        setAttributeIfChanged: function (node, name, value) {
+            var str = String(value);
+            if (node.getAttributeNS(null, name) !== str) {
+                node.setAttributeNS(null, name, str);
+            }
+        },
 
         /* ********* Arrow head related stuff *********** */
 
@@ -756,20 +761,29 @@ JXG.extend(
             return node;
         },
 
+        /**
+         * A coordinate change need not change the anchor, or vice versa.
+         * Check potentially unchanged values against the live node.
+         *
+         * @param {JXG.Text} el
+         * @param {String} name
+         * @param {String} value
+         * @param {Boolean} changed
+         * @private
+         */
+        setTextPosition: function (el, name, value, changed) {
+            if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
+                el.rendNode.setAttributeNS(null, name, value);
+            }
+        },
+
         // Already documented in JXG.AbstractRenderer
         updateInternalText: function (el) {
             var content = el.plaintext,
                 old = el.visPropOld,
                 v, css,
                 ev_ax = el.getAnchorX(),
-                ev_ay = el.getAnchorY(),
-                // A coordinate change need not change the anchor, or vice versa.
-                // Check potentially unchanged values against the live node.
-                setPosition = function (name, value, changed) {
-                    if (changed || el.rendNode.getAttributeNS(null, name) !== value) {
-                        el.rendNode.setAttributeNS(null, name, value);
-                    }
-                };
+                ev_ay = el.getAnchorY();
 
             css = el.evalVisProp('cssclass');
             if (el.rendNode.getAttributeNS(null, 'class') !== css) {
@@ -781,14 +795,14 @@ JXG.extend(
                 // Horizontal
                 v = el.coords.scrCoords[1];
                 if (old.left !== v || old.anchorx !== ev_ax) {
-                    setPosition("x", v + 'px', old.left !== v);
+                    this.setTextPosition(el, "x", v + 'px', old.left !== v);
 
                     if (ev_ax === 'left') {
-                        setPosition("text-anchor", 'start');
+                        this.setTextPosition(el, "text-anchor", 'start');
                     } else if (ev_ax === 'right') {
-                        setPosition("text-anchor", 'end');
+                        this.setTextPosition(el, "text-anchor", 'end');
                     } else if (ev_ax === 'middle') {
-                        setPosition("text-anchor", 'middle');
+                        this.setTextPosition(el, "text-anchor", 'middle');
                     }
                     old.left = v;
                     old.anchorx = ev_ax;
@@ -797,7 +811,7 @@ JXG.extend(
                 // Vertical
                 v = el.coords.scrCoords[2];
                 if (old.top !== v || old.anchory !== ev_ay) {
-                    setPosition("y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
+                    this.setTextPosition(el, "y", v + this.vOffsetText * 0.5 + 'px', old.top !== v);
 
                     // Not supported by IE, edge
                     // el.rendNode.setAttributeNS(null, "dy", '0');
@@ -810,14 +824,14 @@ JXG.extend(
                     // }
 
                     if (ev_ay === 'bottom') {
-                        setPosition("dy", '0');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'top') {
-                        setPosition("dy", '1.6ex');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '1.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     } else if (ev_ay === 'middle') {
-                        setPosition("dy", '0.6ex');
-                        setPosition('dominant-baseline', 'auto');
+                        this.setTextPosition(el, "dy", '0.6ex');
+                        this.setTextPosition(el, 'dominant-baseline', 'auto');
                     }
                     old.top = v;
                     old.anchory = ev_ay;
@@ -1104,11 +1118,11 @@ JXG.extend(
             ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
 
             if (!isNaN(x + y)) {
-                setAttributeIfChanged(node, "cx", x);
-                setAttributeIfChanged(node, "cy", y);
+                this.setAttributeIfChanged(node, "cx", x);
+                this.setAttributeIfChanged(node, "cy", y);
             }
-            setAttributeIfChanged(node, "rx", Math.abs(rx));
-            setAttributeIfChanged(node, "ry", Math.abs(ry));
+            this.setAttributeIfChanged(node, "rx", Math.abs(rx));
+            this.setAttributeIfChanged(node, "ry", Math.abs(ry));
         },
 
         // Already documented in JXG.AbstractRenderer
@@ -1470,10 +1484,10 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         updateRectPrim: function (node, x, y, w, h) {
-            setAttributeIfChanged(node, "x", x);
-            setAttributeIfChanged(node, "y", y);
-            setAttributeIfChanged(node, "width", w);
-            setAttributeIfChanged(node, "height", h);
+            this.setAttributeIfChanged(node, "x", x);
+            this.setAttributeIfChanged(node, "y", y);
+            this.setAttributeIfChanged(node, "width", w);
+            this.setAttributeIfChanged(node, "height", h);
         },
 
         /* ********* Set attributes *********** */
@@ -1988,8 +2002,8 @@ JXG.extend(
             op = op > 0 ? op : 0;
             col = el.evalVisProp('fillcolor');
 
-            setAttributeIfChanged(node2, "style", "stop-color:" + col + ";stop-opacity:" + op);
-            setAttributeIfChanged(
+            this.setAttributeIfChanged(node2, "style", "stop-color:" + col + ";stop-opacity:" + op);
+            this.setAttributeIfChanged(
                 node3,
                 "style",
                 "stop-color:" +
@@ -1997,12 +2011,12 @@ JXG.extend(
                 ";stop-opacity:" +
                 el.evalVisProp('gradientsecondopacity')
             );
-            setAttributeIfChanged(
+            this.setAttributeIfChanged(
                 node2,
                 "offset",
                 el.evalVisProp('gradientstartoffset') * 100 + "%"
             );
-            setAttributeIfChanged(
+            this.setAttributeIfChanged(
                 node3,
                 "offset",
                 el.evalVisProp('gradientendoffset') * 100 + "%"
@@ -2046,18 +2060,18 @@ JXG.extend(
             }
 
             if (co >= 0) {
-                setAttributeIfChanged(node, "x1", 0);
-                setAttributeIfChanged(node, "x2", co * f);
+                this.setAttributeIfChanged(node, "x1", 0);
+                this.setAttributeIfChanged(node, "x2", co * f);
             } else {
-                setAttributeIfChanged(node, "x1", -co * f);
-                setAttributeIfChanged(node, "x2", 0);
+                this.setAttributeIfChanged(node, "x1", -co * f);
+                this.setAttributeIfChanged(node, "x2", 0);
             }
             if (si >= 0) {
-                setAttributeIfChanged(node, "y1", 0);
-                setAttributeIfChanged(node, "y2", si * f);
+                this.setAttributeIfChanged(node, "y1", 0);
+                this.setAttributeIfChanged(node, "y2", si * f);
             } else {
-                setAttributeIfChanged(node, "y1", -si * f);
-                setAttributeIfChanged(node, "y2", 0);
+                this.setAttributeIfChanged(node, "y1", -si * f);
+                this.setAttributeIfChanged(node, "y2", 0);
             }
         },
 
@@ -2074,12 +2088,12 @@ JXG.extend(
          * @param {Number} fr  SVG value fr (value between 0 and 1)
          */
         updateGradientCircle: function (node, cx, cy, r, fx, fy, fr) {
-            setAttributeIfChanged(node, "cx", cx * 100 + "%"); // Center first color
-            setAttributeIfChanged(node, "cy", cy * 100 + "%");
-            setAttributeIfChanged(node, "r", r * 100 + "%");
-            setAttributeIfChanged(node, "fx", fx * 100 + "%"); // Center second color / focal point
-            setAttributeIfChanged(node, "fy", fy * 100 + "%");
-            setAttributeIfChanged(node, "fr", fr * 100 + "%");
+            this.setAttributeIfChanged(node, "cx", cx * 100 + "%"); // Center first color
+            this.setAttributeIfChanged(node, "cy", cy * 100 + "%");
+            this.setAttributeIfChanged(node, "r", r * 100 + "%");
+            this.setAttributeIfChanged(node, "fx", fx * 100 + "%"); // Center second color / focal point
+            this.setAttributeIfChanged(node, "fy", fy * 100 + "%");
+            this.setAttributeIfChanged(node, "fr", fr * 100 + "%");
         },
 
         /* ********* Renderer control *********** */
