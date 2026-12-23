@@ -547,3 +547,12 @@ test('the README parameter example compiles and style values remain numeric', as
         assert.equal(norm({ ...spec, objects: [{ ...spec.objects[0], ...invalid }] }).ok, false);
     }
 });
+
+test('a non-real component identifies the offending parameter value', () => {
+    const r = norm({
+        params: [{ name: 'b', min: 0, max: 2, value: 1.5 }],
+        objects: [{ type: 'vector', at: [0, 0, 0], v: [0, 0, 'sqrt(1-b)'] }]
+    });
+    assert.deepEqual(paths(r), ['objects[0].v[2]']);
+    assert.match(r.errors[0].message, /real.*b = 1\.5/);
+});
