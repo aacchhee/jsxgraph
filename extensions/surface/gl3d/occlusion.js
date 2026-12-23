@@ -614,10 +614,9 @@ export function wrapOcclusionCreators(JXG) {
         const orig = JXG.elements[name];
         if (typeof orig !== 'function' || orig.__gl3d) continue;
         const wrapper = function (board, parents, attributes) {
-            const o = attrValue(attributes, 'occlusion');
-            if (!o) return orig(board, parents, attributes);
-            const el = orig(board, parents, withoutKeys(attributes, ['occlusion']));
-            return el ? occlude(el, o) : el;
+            const el = orig(board, parents, attributes);
+            const option = el?.visProp?.occlusion;
+            return option ? occlude(el, option) : el;
         };
         wrapper.__gl3d = orig;
         JXG.registerElement(name, wrapper);

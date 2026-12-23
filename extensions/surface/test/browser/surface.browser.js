@@ -252,3 +252,25 @@ test('occluded arrows have one head on the run containing the tip', async (t) =>
     });
     assert.deepEqual(result, [[true, false], [false, true], [true, false], [false, true]]);
 });
+
+test('board occlusion defaults apply to all four native creators and allow opt-out', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.setView(1, 1.3);
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const parents = {
+            point3d: [0, 0, -1], text3d: [0, 0, -1, 'T'], line3d: [[-1, 0, -1], [1, 0, -1]],
+            curve3d: [(t) => t, () => 0, () => -1, [-1, 1]]
+        };
+        return Object.entries(parents).map(([type, args]) => {
+            board.options[type].occlusion = true;
+            const a = view.create(type, [...args]), b = view.create(type, [...args], { occlusion: false });
+            board.update();
+            const faded = (e) => e.occluded === true || e.occlusionStats?.hidden > 0;
+            return [faded(a), faded(b)];
+        });
+    });
+    assert.deepEqual(result, Array(4).fill([true, false]));
+});

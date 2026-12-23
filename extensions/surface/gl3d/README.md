@@ -154,6 +154,8 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
 (hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
 explicit form. `el.occlusionStats = {visible, hidden, anyHidden}` (pixels) is set after every update.
+For the four native types the option is resolved at creation, including board
+defaults. An explicit `occlusion: false` overrides a default.
 For `line3d` and `curve3d`, each arrowhead follows the run containing its endpoint.
 A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
 the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
