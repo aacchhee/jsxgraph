@@ -3331,8 +3331,12 @@ JXG.extend(
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
 
-            this._pressedMouse = null;
-            this._pendingMoves = null;
+            if (this._pressedMouse && this._pressedMouse.pointerId === evt.pointerId) {
+                this._pressedMouse = null;
+            }
+            if (pending) {
+                delete this._pendingMoves[evt.pointerId];
+            }
             // Apply the final throttled move before up handlers see the object.
             if (pending && evt.type !== 'pointercancel') {
                 this._handlePointerMove(pending);
@@ -3411,6 +3415,17 @@ JXG.extend(
             }
 
             // Another pointer may lift before the one rotating the view.
+            if (this.touches.length > 0) {
+                // Keep the document listeners and remaining drag targets active.
+                this._pointerRemoveTouches(evt);
+                this.mode = this.BOARD_MODE_DRAG;
+                if (updateNeeded) {
+                    this.update();
+                }
+                return true;
+            }
+
+            this._pendingMoves = null;
             if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
