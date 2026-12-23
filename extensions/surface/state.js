@@ -330,8 +330,12 @@ export function selectPoint(state, opts, p, { draft = false } = {}) {
         notify: false
     });
     if (!state.grid) return fail('no-grid');
-    if (p !== null && opts.path && opts.path(state.parameter).some((v, i) => v !== p?.[i]))
-        return fail('off-path');
+    if (p !== null && opts.path) {
+        const q = opts.path(state.parameter);
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) ||
+            q.some((v, i) => !(Math.abs(v - p[i]) <= 1e-5 * Math.abs(v) + 1e-12))) return fail('off-path');
+        p = q;
+    }
     // The error kind is kept: a formula error stays sticky under a point error.
     if (p !== null && !validPoint(state, opts, p))
         return fail('invalid', { ...state, error: { kind: state.error.kind, text: POINT_ERROR } });
