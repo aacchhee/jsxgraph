@@ -89,4 +89,30 @@ describe("ViewCleanup", function () {
         expect(board.select('az') === b.az_slide).toBe(true);
         expect(board.select('el') === b.el_slide).toBe(true);
     });
+
+    it("hides dynamic and subsequently enabled controls with their view", function () {
+        var v;
+        init();
+        v = createView({az: {slider: {visible: function () { return true; }}}});
+        v.el_slide.setAttribute({visible: true});
+        v.setAttribute({visible: false});
+        board.update();
+        expect(v.az_slide.visPropCalc.visible).toBe(false);
+        expect(v.el_slide.visPropCalc.visible).toBe(false);
+        v.setAttribute({visible: true});
+        board.update();
+        expect(v.az_slide.visPropCalc.visible).toBe(true);
+        expect(v.el_slide.visPropCalc.visible).toBe(true);
+    });
+
+    it("keeps default sliders hidden when showing an initially hidden view", function () {
+        var v;
+        init();
+        v = createView({visible: false});
+        v.setAttribute({visible: true});
+        board.update();
+        expect(v.az_slide.visPropCalc.visible).toBe(false);
+        expect(v.el_slide.visPropCalc.visible).toBe(false);
+        expect(v.bank_slide.visPropCalc.visible).toBe(false);
+    });
 });
