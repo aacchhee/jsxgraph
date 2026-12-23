@@ -12,7 +12,7 @@
 // below the box sees the ceiling as the back face). walls: false draws no wall; ['x', 'y'] (or
 // ['x']) restricts the auto walls to those axes.
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
-// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
+// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on the layer of the view, behind the wireframe.
 import { meshOrigin } from './projection.js';
 import { GLLayer } from './layer.js';
 import {
@@ -36,7 +36,7 @@ export const GLBOX_DEFAULTS = {
     strokeColor: '#d7e1ea',
     strokeWidth: 0.85,
     visible: true,
-    layer: 0,
+    layer: null,
     highlight: false,
     fixed: true,
     needsRegularUpdate: true
@@ -322,7 +322,7 @@ export function registerGLBox(JXG) {
         el.layer.add(el.drawable);
         // Hook (element3d): keeps the walls in step while the view rotates; SVG in cpu/lost mode.
         el.element2D = child2D(view, el, 'curve', [[], []], {
-            layer: 0,
+            layer: el.visProp.layer ?? 0,
             highlight: false,
             fixed: true,
             withLabel: false,
@@ -340,6 +340,16 @@ export function registerGLBox(JXG) {
                 this.dataX = [];
                 this.dataY = [];
                 return;
+            }
+            if (el.visProp.layer == null && this.board.renderer.svgRoot) {
+                const level = layer.layerIndex(),
+                    node = this.rendNode;
+                if (this.visProp.layer !== level) {
+                    this.visProp.layer = level;
+                    this.board.renderer.setLayer(this, level);
+                }
+                // The surface wireframe shares this SVG group. Keep the filled walls behind it.
+                if (node.previousSibling) node.parentNode.insertBefore(node, node.parentNode.firstChild);
             }
             const ctx = viewContext(view),
                 m = el.mesh(),

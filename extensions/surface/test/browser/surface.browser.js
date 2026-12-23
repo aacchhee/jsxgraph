@@ -443,3 +443,37 @@ test('missing sampled grid fields are named before a surface is registered', asy
     });
     assert.deepEqual(result, [[], 0, [0, 1]]);
 });
+
+test('a filled box stays below the CPU wireframe in either creation order', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, () => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type.includes('webgl') ? null : get.call(this, type, ...args);
+        };
+    });
+    const checks = await p.evaluate(async () => {
+        const results = [];
+        for (const first of [false, true]) {
+            const { board, view } = window.mount();
+            const box = () => view.create('glbox3d', [], { fillOpacity: 1 });
+            const early = first && box();
+            const wire = view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]).element2D;
+            const walls = (early || box()).element2D;
+            const fixed = view.create('glbox3d', [], { layer: 2 }).element2D;
+            while (view.glLayer().mode === 'pending') await new Promise(requestAnimationFrame);
+            for (const level of [0, 4, 1]) {
+                view.setAttribute({ webglLayer: level });
+                board.update();
+                results.push(view.glLayer().mode === 'cpu' && wire.dataX.length > 0 &&
+                    walls.rendNode.parentNode === board.renderer.layer[level] &&
+                    fixed.rendNode.parentNode === board.renderer.layer[2] &&
+                    !!(walls.rendNode.compareDocumentPosition(wire.rendNode) & Node.DOCUMENT_POSITION_FOLLOWING));
+            }
+            JXG.JSXGraph.freeBoard(board);
+        }
+        return results;
+    });
+    assert.deepEqual(checks, Array(6).fill(true));
+    assert.deepEqual(p.errors, []);
+});
