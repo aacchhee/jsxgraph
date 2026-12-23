@@ -3475,6 +3475,9 @@ JXG.extend(
                 matrix;
 
             r = this.distance(B, A);
+            if (r < Mat.eps) {
+                return [[], []];
+            }
 
             // x,y, z is intersection point. Normalize it.
             x /= z;
