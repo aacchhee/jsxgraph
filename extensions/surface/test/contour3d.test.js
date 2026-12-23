@@ -46,6 +46,42 @@ function fixture() {
     return { surface, create: (attr) => JXG.elements.contour3d(board, [view, surface], attr) };
 }
 
+test('clipping a saddle preserves the spacing of automatic levels and explicit floor paths', () => {
+    const { surface, create } = fixture(), domain = [-1.5, 1.5];
+    surface.current = sampleGraph((x, y) => (x * x - y * y) / 2, domain, domain);
+    let clip = null;
+    surface.style = () => ({ clip });
+    const contour = create({ levels: 7, position: 'both' });
+    assert.deepEqual(contour.levels, [-1, -0.5, 0, 0.5, 1]);
+    for (const [range, expected] of [
+        [[-4.5, 0.75], [-1, -0.5, 0, 0.5]],
+        [[-4.5, 0], [-1, -0.5, 0]],
+        [[-0.5, 0.5], [-0.5, 0, 0.5]],
+        [[2, 4], []]
+    ]) {
+        clip = range;
+        contour.compute();
+        assert.deepEqual(contour.levels, expected);
+        for (const i of expected.keys()) {
+            assert.ok(contour.path('surface', i).length);
+            assert.ok(contour.path('floor', i).length);
+        }
+    }
+
+    clip = [-4.5, 0];
+    const explicit = [0.5, -0.5];
+    for (const levels of [explicit, (lo, hi) => {
+        assert.deepEqual([lo, hi], clip);
+        return explicit;
+    }]) {
+        const c = create({ levels, position: 'both' });
+        assert.deepEqual(c.levels, explicit);
+        assert.deepEqual(c.path('surface', 0), []);
+        assert.ok(c.path('floor', 0).length);
+        assert.ok(c.path('surface', 1).length);
+    }
+});
+
 test('wave playback reads the triangle indices once per mesh for all seven levels', () => {
     const { surface, create } = fixture(), levels = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
     let contour;
