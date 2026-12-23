@@ -421,7 +421,7 @@ function constraintSeeds(g, c, domain, count) {
             if (len > 0) pieces.push({ p, q, from: total, len });
             total += len;
         }
-    if (!pieces.length) return { seeds: [], singular };
+    if (!pieces.length) return { seeds: [], singular, lines };
     const seeds = [];
     let k = 0;
     for (let s = 0; s < count; s++) {
@@ -431,7 +431,7 @@ function constraintSeeds(g, c, domain, count) {
             t = Math.min(1, Math.max(0, (at - from) / len));
         seeds.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
     }
-    return { seeds, singular };
+    return { seeds, singular, lines };
 }
 
 /**
@@ -489,7 +489,7 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         return e && accepted(e) ? { x, y, lambda, e } : null;
     }
-    const { seeds: starts, singular } = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
+    const { seeds: starts, singular, lines } = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
     if (singular.length) complete = false;
     // f constant on g = c (a radial f on a circle): every point satisfies ∇f = λ∇g, the Newton
     // system is singular and the seeds fail at random. Report it instead of a partial list.
@@ -544,6 +544,29 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         if (found.length > MAX_POINTS) {
             complete = false;
             break;
+        }
+    }
+    // Newton's equations can miss a turn at a cusp or a corner. Check the
+    // sampled constraint independently, ignoring the ends of open curves.
+    if (complete && maxIter > 0) {
+        const cell = Math.max(B.b - B.a, B.d - B.c) / 64;
+        for (const line of lines) {
+            const samples = [];
+            for (const point of line.points) {
+                const p = projectToConstraint(g, c, point) ?? point;
+                const z = f(p[0], p[1]);
+                if (B.inside(p) && Number.isFinite(z)) samples.push({ p, z });
+            }
+            const heights = samples.map((q) => q.z);
+            const eps = 1e-9 * (Math.max(...heights) - Math.min(...heights));
+            const turns = samples.filter((q, i) => !i || Math.abs(q.z - samples[i - 1].z) > eps);
+            if (line.closed && turns.length > 1 && Math.abs(turns[0].z - turns.at(-1).z) <= eps) turns.pop();
+            const n = turns.length;
+            for (let i = line.closed ? 0 : 1; i < (line.closed ? n : n - 1); i++) {
+                const { p, z } = turns[i];
+                if ((z - turns[(i + n - 1) % n].z) * (z - turns[(i + 1) % n].z) <= 0) continue;
+                if (!found.some((q) => Math.hypot(q.x - p[0], q.y - p[1]) <= 3 * cell)) complete = false;
+            }
         }
     }
     const snap = snapper(B);
