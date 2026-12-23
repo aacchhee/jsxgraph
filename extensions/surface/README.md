@@ -7,7 +7,11 @@ surface and a polyline. Drag the view to see how the solid and dashed segments c
 Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
 `JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
 default behavior. Opt in with `renderer: 'webgl'` on a function graph or parametric surface.
-The board should use the SVG renderer. If WebGL is unavailable the same construction uses an
+On an SVG board, the default rear walls, grids and coordinate axes sit behind the WebGL
+surface. Lines and curves keep their SVG layers. Use `webglLayer` on the view to position its
+canvas among other board elements.
+
+If WebGL is unavailable the same construction uses an
 SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
 the API, the limits of picking near folds, and context management.
 

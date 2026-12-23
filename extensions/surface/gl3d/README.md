@@ -207,6 +207,12 @@ Use a lower layer number to place an object behind the surface. The canvas passe
 pointer events through to the board. CPU wireframes keep their own SVG layer.
 Non-SVG boards have no SVG groups.
 
+While a view displays a WebGL surface, its default rear walls, grids and coordinate
+axes paint behind the canvas, including at `webglLayer: 0`. Ordinary lines and curves
+keep their SVG layers. Explicit layers on axes, planes, meshes and plane polyhedra
+take precedence. For example, use `xPlaneRear: {polyhedron: {layer: 5}}` to set the
+layer of a shaded wall's faces. Removing the last surface restores the native order.
+
 WebKit composites a hardware-accelerated canvas over later SVG siblings. On that
 engine, a second canvas in the same host displays a copy of the current frame.
 WebGL still renders the geometry and supplies depth for picking. This copy costs

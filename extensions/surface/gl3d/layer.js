@@ -469,6 +469,7 @@ export class GLLayer {
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
+        this._restoreBackdrop();
         this._host?.remove();
         layers.delete(this);
         syncDprTimer();
@@ -577,7 +578,10 @@ export class GLLayer {
     _update() {
         this._settling = false;
         if (this.destroyed) return;
-        if (this._host?.parentNode) this._placeHost();
+        if (this._host?.parentNode) {
+            this._placeHost();
+            this._syncBackdrop();
+        }
         if (!this.live || this._deferOutputDraw) return;
         const w = Math.round(this.board.canvasWidth * this._dpr()),
             h = Math.round(this.board.canvasHeight * this._dpr());
@@ -642,6 +646,58 @@ export class GLLayer {
         }
         this._host.appendChild(canvas);
         this._placeHost();
+    }
+
+    // Rear planes are made of individually depth-sorted SVG faces in the
+    // same layer as ordinary lines. Move only the view's own decorations,
+    // leaving the canvas and all author-selected layers in place.
+    _syncBackdrop() {
+        const axes = this.view.defaultAxes;
+        if (!this._host || !axes) return;
+        const active = (this.live || this.mode === 'released') &&
+            this.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
+        if (active === !!this._backdrop) return;
+        if (!active) return this._restoreBackdrop();
+
+        const group = this.document.createElementNS(SVGNS, 'g'),
+            moved = new Map(),
+            move = (object, layer) => {
+                const el = object?.element2D || object;
+                if (!el?.rendNode?.parentNode || el.visProp.layer !== layer) return;
+                // Keep View3D's sorter from appending the node to layer 12 again.
+                moved.set(el, layer);
+                el.visProp.layer = 0;
+                group.appendChild(el.rendNode);
+            };
+        for (const dir of ['x', 'y', 'z']) {
+            const name = dir + 'PlaneRear', plane = axes[name],
+                attr = this.view.visProp[name.toLowerCase()] || {};
+            if (!plane || attr.layer !== undefined) continue;
+            move(plane, 0);
+            if (attr.polyhedron?.layer === undefined) {
+                for (const face of plane.polyhedron?.faces || []) move(face, 12);
+            }
+            if (attr.mesh3d?.layer === undefined) move(plane.mesh3d, 1);
+        }
+        for (const [name, axis] of Object.entries(axes)) {
+            if (!name.endsWith('Axis') || name.includes('Front')) continue;
+            if (this.view.visProp[name.toLowerCase()]?.layer === undefined) move(axis, 12);
+        }
+        this.board.renderer.layer[0].before(group);
+        this._backdrop = { group, moved };
+    }
+
+    _restoreBackdrop() {
+        if (!this._backdrop) return;
+        const { group, moved } = this._backdrop;
+        for (const [el, layer] of moved) {
+            // setAttribute({layer}) or removal may already have moved it out.
+            if (el.rendNode?.parentNode !== group) continue;
+            el.visProp.layer = layer;
+            this.board.renderer.setLayer(el, layer);
+        }
+        group.remove();
+        this._backdrop = null;
     }
 
     _placeHost() {
