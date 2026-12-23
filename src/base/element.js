@@ -371,6 +371,7 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
             }
         }
 
+        this._draftOptions = this.visProp.draft;
         this.visProp.draft = attr.draft && attr.draft.draft;
         //this.visProp.gradientangle = '270';
         // this.visProp.gradientsecondopacity = this.evalVisProp('fillopacity');
@@ -1326,6 +1327,10 @@ JXG.extend(
                     // A null name is not a subelement and cannot replace the name lookup.
                     if (key === "name" && value === null) {
                         continue;
+                    }
+                    if (key === 'draft' && value && Type.isObject(value)) {
+                        Type.mergeAttr(this._draftOptions, value);
+                        value = this._draftOptions.draft;
                     }
                     // Only tabindex and gradient support null as a scalar setting.
                     if (key !== "tabindex" && !(key === "gradient" && value === null) &&

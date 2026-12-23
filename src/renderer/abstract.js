@@ -1987,20 +1987,19 @@ JXG.extend(
             if (!el.evalVisProp('draft')) {
                 return;
             }
-            var draftColor = el.board.options.elements.draft.color,
-                draftOpacity = el.board.options.elements.draft.opacity;
+            var draft = el._draftOptions;
 
-                this.setObjectTransition(el);
+            this.setObjectTransition(el);
             if (el.type === Const.OBJECT_TYPE_POLYGON) {
-                this.setObjectFillColor(el, draftColor, draftOpacity);
+                this.setObjectFillColor(el, el.eval(draft.fillcolor), el.eval(draft.fillopacity));
             } else {
                 if (el.elementClass === Const.OBJECT_CLASS_POINT) {
-                    this.setObjectFillColor(el, draftColor, draftOpacity);
+                    this.setObjectFillColor(el, el.eval(draft.fillcolor), el.eval(draft.fillopacity));
                 } else {
                     this.setObjectFillColor(el, "none", 0);
                 }
-                this.setObjectStrokeColor(el, draftColor, draftOpacity);
-                this.setObjectStrokeWidth(el, el.board.options.elements.draft.strokeWidth);
+                this.setObjectStrokeColor(el, el.eval(draft.strokecolor), el.eval(draft.strokeopacity));
+                this.setObjectStrokeWidth(el, el.eval(draft.strokewidth));
             }
         },
 
