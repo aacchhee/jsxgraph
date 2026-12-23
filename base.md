@@ -6,4 +6,19 @@ The Linux environment has Git 2.52.0, Node 24.19.0, npm 11.9.0 and 28 GiB of fre
 
 Playwright 1.63.0 installed. The browser download hosts returned HTTP 403. System Chromium 154.0.8037.57 provided WebGL 1 and 2 through SwiftShader. The two other engines are being exercised separately in the picture experiment.
 
-The core and extension lint checks were clean. All 950 Karma cases, 5 core Node tests and 212 extension unit tests passed. The required browser suite is running.
+The core and extension lint checks were clean. All 950 Karma cases, 5 core Node tests and 212 extension unit tests passed. All 161 required browser tests across 22 files passed with zero skips.
+
+[Build and check summary](logs/base-suite.txt) · [Build log](logs/base/build.txt) · [Core Node](logs/base/node.txt) · [Karma](logs/base/karma.txt) · [Units](logs/base/unit.txt) · [Required browser tests](logs/base/browser.txt)
+
+Each worktree had its own installation from the lockfile. The commands below use the local browser executable and Playwright in a separate directory on the module search path.
+
+```sh
+npm ci
+make core gl3d scene
+make eslint
+npx eslint extensions/surface --ignore-pattern '**/test/**'
+node --test test/*.cjs
+node --test 'extensions/surface/test/*.test.js'
+flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+JXG_REQUIRE_BROWSER=1 flock -o /tmp/proto-browser-1.lock timeout -k 30 60m node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+```

@@ -4,19 +4,21 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-23 23:44:03 UTC
+Updated: 2026-12-23 23:46:00 UTC
 
-Branch and revision: proto/gates at 6831002a4
+Branch and revision: proto/gates at e09a16b4f
 
-Next action: Finish both complete comparisons and verify the four fault controls.
+Next action: Compare the entire 3D and 2D corpus twice and check the method inventory.
 
 ## Gates
 
 | Gate | State | Evidence |
 |---|---|---|
 | G1 | Running | Two comparisons with the frozen base |
-| G2 | Running | Four controlled changes to an unminified copy |
+| G2 | Passed | [Colour](logs/g2/colour.jsonl), [call](logs/g2/call.jsonl), [lost node](logs/g2/node.jsonl), [renumbering](logs/g2/number.jsonl) |
 | G3 | Passed | [953 Karma cases](logs/gates-karma.txt), [three planted failures](logs/g3-fault.txt), [clean rerun](logs/g3-fixed.txt) |
+
+The colour edit changed the two sphere scenes and left both point controls alone. Extra redraw calls changed only the call records in all four scenes. Dropping a node changed the two point pictures and prevented both spheres from being created. Moving the initial object counter changed only identifiers in all four cases. The first three commands exited with code 1 and the counter control exited with 0.
 
 ## Decisions
 
