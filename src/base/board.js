@@ -5694,7 +5694,7 @@ JXG.extend(
          * @private
          */
         _removeObj: function (object, saveMethod) {
-            var el, i, pos;
+            var el, i, pos, suspended;
 
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
@@ -5724,7 +5724,23 @@ JXG.extend(
                 return this;
             }
 
-            if (object.is3D && Type.exists(object.view.objects[object.id])) {
+            if (object.type === Const.OBJECT_TYPE_VIEW3D) {
+                // Remove view-owned objects through their view before the generic
+                // recursion below. A redraw here would see a partly removed scene.
+                suspended = this.isSuspendedUpdate;
+                this.isSuspendedUpdate = true;
+                try {
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.removeObject(object.objects[el]);
+                        }
+                    }
+                    // The controls are ordinary board elements.
+                    this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
+                } finally {
+                    this.isSuspendedUpdate = suspended;
+                }
+            } else if (object.is3D && Type.exists(object.view.objects[object.id])) {
                 JXG.warn("board.removeObject() of 3D object " + object.id + ". Use view3d.removeObject() instead.");
             }
 
@@ -5739,11 +5755,7 @@ JXG.extend(
                 // Remove all children in elements like turtle
                 for (el in object.objects) {
                     if (object.objects.hasOwnProperty(el)) {
-                        if (object.type === Const.OBJECT_TYPE_VIEW3D && object.objects[el].is3D) {
-                            object.removeObject(object.objects[el]);
-                        } else {
-                            object.objects[el].board._removeObj(object.objects[el]);
-                        }
+                        object.objects[el].board._removeObj(object.objects[el]);
                     }
                 }
 
