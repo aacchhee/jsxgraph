@@ -797,7 +797,8 @@ JXG.extend(
     update: function () {
         var r, stretch,
             mat2D, objectToClip, size,
-            dx, dy, hidden;
+            dx, dy;
+            // objectsList;
 
         if (
             !Type.exists(this.el_slide) ||
@@ -808,12 +809,6 @@ JXG.extend(
             this.needsUpdate = false;
             return this;
         }
-
-        // Keep the controls' own visibility settings independent of the view.
-        hidden = this.evalVisProp('visible') === false;
-        this.az_slide.hiddenByParent = hidden;
-        this.el_slide.hiddenByParent = hidden;
-        this.bank_slide.hiddenByParent = hidden;
 
         mat2D = [
             [1, 0, 0],
@@ -2973,8 +2968,12 @@ JXG.createView3D = function (board, parents, attributes) {
     // An omitted view visibility starts with hidden controls. Showing the
     // view later should restore that choice, not turn the controls on.
     [attr_az, attr_el, attr_bank].forEach(function (slider) {
-        if ((!Type.exists(attr.visible) || attr.visible === false) && slider.visible === 'inherit') {
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
             slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
         }
     });
 
