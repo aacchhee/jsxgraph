@@ -100,4 +100,18 @@ describe("SVG export of form elements", function () {
         expect(exported().querySelector("parsererror")).toBeNull();
         expect(text.rendNode.parentNode).toBe(div);
     });
+
+    it("preserves a live radio group across repeated exports", function () {
+        var radios, fields, i;
+        board.create("text", [-4, 4, '<input type="radio" name="choice"><input type="radio" name="choice">'],
+            {display: "html", parse: false});
+        radios = div.querySelectorAll('input[type="radio"]');
+        radios[1].checked = true;
+        for (i = 0; i < 2; i++) {
+            fields = exported().querySelectorAll('input[type="radio"]');
+            expect(radios[1].checked).toBe(true);
+            expect(fields[0].hasAttribute("checked")).toBe(false);
+            expect(fields[1].hasAttribute("checked")).toBe(true);
+        }
+    });
 });

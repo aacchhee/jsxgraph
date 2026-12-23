@@ -2322,7 +2322,7 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, str, node, fields, input, i;
+                svg, str, node, copies, fields, input, i;
 
             // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
@@ -2331,9 +2331,16 @@ JXG.extend(
             // does not change the live controls or their reset defaults.
             if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
                 this.foreignObjLayer.setAttribute("display", 'inline');
+                copies = this.container.ownerDocument.createDocumentFragment();
                 for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
-                    this.foreignObjLayer.appendChild(node.cloneNode(true));
+                    copies.appendChild(node.cloneNode(true));
                 }
+                // A copied radio button in the document would untick the live one of its group.
+                fields = copies.querySelectorAll('input[type="radio"]');
+                for (i = 0; i < fields.length; i++) {
+                    fields[i].removeAttribute("name");
+                }
+                this.foreignObjLayer.appendChild(copies);
                 fields = this.foreignObjLayer.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
                     input = fields[i];
