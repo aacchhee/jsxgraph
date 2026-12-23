@@ -1160,3 +1160,12 @@ test('pickAt: no interpolation across a fold or another surface', () => {
         assert.ok(Math.abs(pickAt(buf, 30.3, 20.3).u - quantizeUnit16(0.8)) < 1e-12);
     }
 });
+
+test('pickAt avoids averaging across both periodic seams', () => {
+    const buf = {
+        width: 2, height: 2, scale: 1, id: Uint8Array.of(7, 7, 7, 7),
+        u: [0.99, 0.01, 0.99, 0.01], v: [0.99, 0.99, 0.01, 0.01], depth: [0.5, 0.5, 0.5, 0.5]
+    };
+    const hit = pickAt(buf, 1, 1, (id) => id === 7 ? { u: 'periodic', v: 'periodic' } : null);
+    assert.ok(Math.abs(hit.u - 0.5) > 0.48 && Math.abs(hit.v - 0.5) > 0.48);
+});

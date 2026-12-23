@@ -397,7 +397,7 @@ const methods = {
         const ctx = viewContext(this),
             buf = ctx.buf;
         if (!buf) return null;
-        const hit = pickAt(buf, sx, sy);
+        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.());
         if (!hit || !hit.id) return null;
         const d = layer.drawable(hit.id),
             element = d && d.element;

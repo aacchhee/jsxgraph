@@ -611,7 +611,7 @@ export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
  * the position (A4); otherwise they are those of the pixel itself or, if it is empty, of the
  * nearest non-empty pixel of its 3×3 neighbourhood. u, v are normalised (null without params).
  */
-export function pickAt(buf, sx, sy) {
+export function pickAt(buf, sx, sy, wrapOf = null) {
     const { width, height } = buf,
         fx = buf.W ? width / buf.W : buf.scale,
         fy = buf.H ? height / buf.H : buf.scale,
@@ -649,7 +649,11 @@ export function pickAt(buf, sx, sy) {
         if (i0 >= 0 && j0 >= 0 && i0 + 1 < width && j0 + 1 < height) {
             const ks = [j0 * width + i0, j0 * width + i0 + 1, (j0 + 1) * width + i0, (j0 + 1) * width + i0 + 1];
             if (ks.every((k) => buf.id[k] === id)) {
-                const [tu, tv] = tau(buf, ci, cj, id);
+                // A seam jump cannot estimate the local rate of change.
+                const wrap = wrapOf?.(id),
+                    [du, dv] = tau(buf, ci, cj, id, wrap),
+                    tu = wrapped(wrap?.u) ? Math.min(du, 0.5) : du,
+                    tv = wrapped(wrap?.v) ? Math.min(dv, 0.5) : dv;
                 let smooth = true;
                 for (let a = 0; a < 4 && smooth; a++)
                     for (let b = a + 1; b < 4; b++)
