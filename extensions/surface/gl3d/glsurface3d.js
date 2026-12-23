@@ -583,17 +583,20 @@ export function registerGLSurface(JXG) {
             return data;
         },
 
-        /** Exact for graphs (vertical projection); Cobyla in 3D for parametric surfaces, as core. */
+        // Native functiongraph3d uses nearest-point projection. Direct glsurface3d
+        // graphs and sampled grids have a vertical projection contract.
         projectCoords(p, params) {
             const q = xyzOf(p);
             if (this.kind !== 'parametric') {
                 const [[u0, u1], [v0, v1]] = this.paramRange(),
                     x = clampParameter(q[0], u0, u1),
                     y = clampParameter(q[1], v0, v1);
-                params[0] = x;
-                params[1] = y;
                 const c = this.F(x, y);
-                return [1, c[0], c[1], c[2]];
+                if (!this._nativeGraph || this.kind === 'grid' || (x === q[0] && y === q[1] && c[2] === q[2])) {
+                    params[0] = x;
+                    params[1] = y;
+                    return [1, ...c];
+                }
             }
             // Already on the surface at its params: no search (gliders update on every frame).
             if (params.length === 2 && Number.isFinite(params[0]) && Number.isFinite(params[1])) {
@@ -805,7 +808,9 @@ export function registerGLSurface(JXG) {
     wrap('functiongraph3d', (orig) =>
         function (board, parents, attributes) {
             if (!useWebGL(board, attributes)) return orig(board, parents, attributes);
-            return JXG.elements.glsurface3d(board, [parents[0], parents[1], parents[2], parents[3]], withoutKeys(attributes, ['renderer']));
+            const surface = JXG.elements.glsurface3d(board, parents.slice(0, 4), withoutKeys(attributes, ['renderer']));
+            surface._nativeGraph = true;
+            return surface;
         }
     );
     wrap('parametricsurface3d', (orig) =>

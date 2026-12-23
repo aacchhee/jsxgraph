@@ -180,6 +180,8 @@ accuracy. By default Newton steps refine the parameters against the projected su
 periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
 the pointer by more than 0.75 CSS px.
 
+A glider created on `functiongraph3d` uses core's nearest-point projection with either
+renderer. Graphs created directly with `glsurface3d` retain vertical projection.
 Dragging a visible glider uses the frontmost pick. For a glider on a hidden sheet,
 `projectScreenCoords` starts the core screen-distance search at the glider's current
 parameters. Small drags then follow that sheet whether or not `occlusion` is enabled.

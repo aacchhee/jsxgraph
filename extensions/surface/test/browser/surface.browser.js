@@ -198,3 +198,16 @@ test('descending pairs preserve graph winding, clipping, colours and display sca
     });
     assert.deepEqual(result, [[0, 255, 0, 255], [2, -2], [-1, 1], [-2, 2], [1, 1, 2], [2, -2], [1, -1]]);
 });
+
+test('new graph gliders start at the same nearest point in both renderers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const pairs = await p.evaluate(() => {
+        const { view } = window.mount();
+        return [(x) => x, (x) => x * x / 2].map((f) => [{}, { renderer: 'webgl' }].map((attrs) => {
+            const s = view.create('functiongraph3d', [f, [-3, 3], [-3, 3]], attrs);
+            return view.create('point3d', [1.5, 0, 0, s]).coords.slice(-3);
+        }));
+    });
+    for (const [native, gl] of pairs) assert.ok(Math.hypot(...gl.map((x, i) => x - native[i])) < 0.001);
+});
