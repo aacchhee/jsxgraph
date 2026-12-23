@@ -69,12 +69,20 @@ describe("Test 3D helper elements after removal", function () {
     });
 
     it("removes the SVG of the entire view on every cycle (#959)", function () {
-        var count = box.querySelectorAll('svg > g *').length, v, i;
+        var count = box.querySelectorAll('*').length, v, i;
         for (i = 0; i < 2; i++) {
             v = board.create('view3d', [[-2, -2], [4, 4], [[-2, 2], [-2, 2], [-1, 1]]]);
             v.create('point3d', [0, 0, 0]);
             board.removeObject(v);
-            expect(box.querySelectorAll('svg > g *').length).toBe(count);
+            expect(box.querySelectorAll('*').length).toBe(count);
         }
+    });
+
+    it("cleans up the arrowheads in the SVG definitions", function () {
+        var count = box.querySelectorAll('marker').length,
+            arrow = board.create('arrow', [[1, 1], [2, 2]]);
+        expect(box.querySelectorAll('marker').length).toBeGreaterThan(count);
+        board.removeObject(arrow);
+        expect(box.querySelectorAll('marker').length).toBe(count);
     });
 });

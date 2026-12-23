@@ -1017,6 +1017,15 @@ JXG.extend(
         remove: function (shape) {
             this._removeShadowFilter(shape);
             if (Type.exists(shape) && Type.exists(shape.parentNode)) {
+                // A trace retains only its SVG node. Its markers live in defs.
+                if (shape._markerStart) {
+                    this.remove(shape._markerStart);
+                    shape._markerStart = null;
+                }
+                if (shape._markerEnd) {
+                    this.remove(shape._markerEnd);
+                    shape._markerEnd = null;
+                }
                 shape.parentNode.removeChild(shape);
             }
         },
@@ -1068,6 +1077,9 @@ JXG.extend(
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
+                    if (node2) {
+                        this.remove(node2);
+                    }
                     node2 = this.container.ownerDocument.getElementById(str);
                     // Check if the marker already exists.
                     // If not, create a new marker
@@ -1075,13 +1087,13 @@ JXG.extend(
                         node2 = this._createArrowHead(el, "Start", a.typeFirst);
                         this.defs.appendChild(node2);
                     }
-                    el.rendNodeTriangleStart = node2;
+                    el.rendNodeTriangleStart = el.rendNode._markerStart = node2;
                     el.rendNode.setAttributeNS(null, 'marker-start', this.toURL(str));
                 }
             } else {
                 if (Type.exists(node2)) {
                     this.remove(node2);
-                    el.rendNodeTriangleStart = null;
+                    el.rendNodeTriangleStart = el.rendNode._markerStart = null;
                 }
                 // el.rendNode.setAttributeNS(null, "marker-start", null);
                 el.rendNode.removeAttributeNS(null, 'marker-start');
@@ -1093,6 +1105,9 @@ JXG.extend(
 
                 // If we try to set the same arrow head as is already set, we can bail out now
                 if (!Type.exists(node2) || node2.id !== str) {
+                    if (node2) {
+                        this.remove(node2);
+                    }
                     node2 = this.container.ownerDocument.getElementById(str);
                     // Check if the marker already exists.
                     // If not, create a new marker
@@ -1100,13 +1115,13 @@ JXG.extend(
                         node2 = this._createArrowHead(el, "End", a.typeLast);
                         this.defs.appendChild(node2);
                     }
-                    el.rendNodeTriangleEnd = node2;
+                    el.rendNodeTriangleEnd = el.rendNode._markerEnd = node2;
                     el.rendNode.setAttributeNS(null, "marker-end", this.toURL(str));
                 }
             } else {
                 if (Type.exists(node2)) {
                     this.remove(node2);
-                    el.rendNodeTriangleEnd = null;
+                    el.rendNodeTriangleEnd = el.rendNode._markerEnd = null;
                 }
                 // el.rendNode.setAttributeNS(null, "marker-end", null);
                 el.rendNode.removeAttributeNS(null, "marker-end");
