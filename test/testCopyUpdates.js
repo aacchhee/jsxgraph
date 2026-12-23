@@ -80,4 +80,18 @@ describe("CopyUpdates", function () {
         expect(p.range_u).toEqual([-1, 1]);
         expect(p.range_v).toEqual([0, 2]);
     });
+
+    it("uses the copy's own samples after clearTransforms", function () {
+        var curve = view.create('curve3d', [function (u) { return [u, u, 0]; }, [0, 2]]),
+            copy = view.create('curve3d', [curve, t]);
+        copy.clearTransforms();
+        copy.updateDataArray = function () {
+            this.dataX = [1, 2];
+            this.dataY = [0, 1];
+            this.dataZ = [0, 0];
+        };
+        board.update();
+        expect(copy.points.length).toBe(2);
+        expect(copy.points[0]).toEqual([1, 1, 0, 0]);
+    });
 });

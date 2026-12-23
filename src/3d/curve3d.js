@@ -141,7 +141,7 @@ JXG.extend(
 
             this.points = [];
 
-            if (this._sourceCurve && this.transformations.length === 0) {
+            if (this._sourceCurve && this.transformations.length === 0 && !(this.dataX && this.dataX.length)) {
                 this.points = this._sourceCurve.points.map(function (p) {
                     return p.slice();
                 });
