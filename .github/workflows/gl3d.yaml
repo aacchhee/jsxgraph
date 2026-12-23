@@ -7,6 +7,8 @@ on:
       - 'config/webpack.config.gl3d.js'
       - '.github/workflows/gl3d.yaml'
       - 'test/testGL3D.js'
+      - 'test/testSurfaceScene.js'
+      - 'config/webpack.config.scene.js'
       - 'karma/karma.conf.js'
       - 'Makefile'
 permissions:
@@ -31,9 +33,9 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
       - name: Build and compare both outputs
         run: |
-          make core gl3d
-          sha256sum distrib/jsxgraph-gl3d.js > "$RUNNER_TEMP/extensions.sha256"
-          make gl3d
+          make core scene
+          sha256sum distrib/jsxgraph-gl3d.js distrib/jsxgraph-scene.js > "$RUNNER_TEMP/extensions.sha256"
+          make scene
           sha256sum -c "$RUNNER_TEMP/extensions.sha256"
       - run: npx eslint extensions/surface
       - run: node --test 'extensions/surface/test/*.test.js'
