@@ -60,7 +60,9 @@ and boxes. If `setData` throws, the previous surface and mesh remain available.
 Supply `domain` as the x and y ranges, `vertices` as rows of xyz triples (x varies
 fastest), and `triangles` as triples of zero-based vertex indices. The step count
 `n` applies to both axes. `lo` and `hi` give the height range for the colour ramp
-and automatic clipping. This grid describes one cell.
+and automatic clipping. If either limit is missing or nonfinite, the renderer
+uses the finite heights of vertices referenced by the triangles. An empty range
+defaults to `[0, 1]`. This grid describes one cell.
 
 ```js
 const grid = {

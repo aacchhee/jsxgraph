@@ -428,7 +428,7 @@ test('missing sampled grid fields are named before a surface is registered', asy
             triangles: [[0, 1, 2], [1, 3, 2]]
         };
         const before = board.objectsList.length;
-        const missing = Object.keys(grid).filter((key) => {
+        const missing = Object.keys(grid).filter((key) => !['lo', 'hi'].includes(key)).filter((key) => {
             const bad = { ...grid };
             delete bad[key];
             try {
@@ -631,4 +631,21 @@ test('point labels honour inherited internal text display', async (t) => {
         return point.element2D.label.rendNode.textContent;
     });
     assert.equal(label, 'P_1');
+});
+
+test('sampled grid colour limits default to finite heights of used vertices', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const ranges = await p.evaluate(() => {
+        const { view } = window.mount();
+        const grid = {
+            n: 1, domain: [[0, 1], [0, 1]],
+            vertices: [[0, 0, -1], [1, 0, 0], [0, 1, 2], [1, 1, 99]],
+            triangles: [[0, 1, 2]]
+        };
+        return [{ lo: NaN, hi: 1 }, {}, { hi: 1 }, { lo: 0 }, { lo: 0, hi: Infinity },
+            { lo: -2, hi: 5 }, { triangles: [] }].map((attrs) =>
+            view.create('glsurface3d', [{ ...grid, ...attrs }]).mesh().zRange);
+    });
+    assert.deepEqual(ranges, [[-1, 2], [-1, 2], [-1, 2], [-1, 2], [-1, 2], [-2, 5], [0, 1]]);
 });

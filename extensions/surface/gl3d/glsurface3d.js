@@ -80,7 +80,7 @@ const OWN_KEYS = [
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
 function checkGrid(grid) {
-    for (const key of ['n', 'domain', 'vertices', 'triangles', 'lo', 'hi']) {
+    for (const key of ['n', 'domain', 'vertices', 'triangles']) {
         if (grid[key] == null) throw TypeError('glsurface3d: missing grid.' + key);
     }
     for (const key of ['domain', 'vertices', 'triangles']) {
