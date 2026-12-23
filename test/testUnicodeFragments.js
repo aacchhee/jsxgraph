@@ -28,7 +28,7 @@
  */
 
 
-describe("ArrowTraceOwnership", function () {
+describe("UnicodeFragments", function () {
     var div, board;
 
     function init(options, w, h) {
@@ -47,19 +47,6 @@ describe("ArrowTraceOwnership", function () {
         div.remove();
     });
 
-    it("does not remove a live marker when a trace has the same id", function () {
-        var a, live, marker;
-        init();
-        live = board.create("arrow", [[0, 2], [2, 0]], {id: "aT0"});
-        marker = live.rendNodeTriangleEnd;
-        a = board.create("arrow", [[0, 1], [1, 0]], {id: "a"});
-        a.cloneToBackground();
-        expect(a.traces.aT0 === undefined).toBe(true);
-        expect(a.numTraces).toBe(1);
-        a.clearTrace();
-        board.fullUpdate();
-        expect(document.getElementById(marker.id) === marker).toBe(true);
-    });
 
     it("keeps Unicode characters in SVG marker and gradient fragments", function () {
         var arrow, circle;

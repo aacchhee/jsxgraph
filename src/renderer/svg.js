@@ -241,10 +241,7 @@ JXG.SVGRenderer = function (container, dim) {
      * // url("#xxx_bbbTriangleEnd")
      */
     this.toURL = function () {
-        // Firefox matches Unicode fragments literally. Keep ASCII delimiters escaped.
-        var id = this.toStr.apply(this, arguments).replace(/(%[89A-F][0-9A-F])+/g, decodeURIComponent);
-
-        return 'url("#' + id + '")';
+        return 'url("#' + this.toStr.apply(this, arguments).replace(/(%[89A-F][0-9A-F])+/g, decodeURIComponent) + '")';
     };
 
     /* Default shadow filter */
