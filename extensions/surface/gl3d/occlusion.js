@@ -184,6 +184,8 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     return {
         visible,
         hidden,
+        source: res.runs,
+        pattern: hd,
         firstHidden: res.runs[0]?.hidden,
         lastHidden: res.runs[res.runs.length - 1]?.hidden,
         stats: { visible: res.lengths.visible, hidden: res.lengths.hidden, anyHidden: res.anyHidden },
@@ -526,6 +528,78 @@ function lineSamples(el) {
     return [];
 }
 
+// Cut the shaft in screen coordinates, before applying its dash pattern.
+// Keep the original tip for the SVG marker, even on a short or curved run.
+function shorten(points, distance) {
+    const tip = points[0];
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i],
+            segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length + segment < distance && i < points.length - 1) {
+            length += segment;
+            continue;
+        }
+        // Leave a nonempty segment for the marker on very short runs.
+        const t = segment ? Math.min(0.999, (distance - length) / segment) : 0;
+        const base = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        points.splice(0, i, base);
+        return { tip, base, length: length + segment * t };
+    }
+}
+
+function anchorHead(marker, cut, start) {
+    if (!marker || !cut) return;
+    const dx = cut.tip[0] - cut.base[0], dy = cut.tip[1] - cut.base[1],
+        size = Number(marker.getAttribute('markerWidth'));
+    if (!size) return;
+    // The core defines SVG heads in a ten-unit coordinate system.
+    const offset = 10 * Math.hypot(dx, dy) / size;
+    marker.setAttribute('refX', start ? offset : 10 - offset);
+    if (offset) marker.setAttribute('orient', Math.atan2(dy, dx) * 180 / Math.PI + (start ? 180 : 0));
+    else marker.setAttribute('orient', 'auto');
+}
+
+function arrowShaft(curve, painter, hidden) {
+    const write = curve.updateDataArray, render = curve.updateRenderer;
+    let first, last;
+    curve.updateDataArray = function () {
+        first = last = null;
+        if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
+        const data = painter.runs();
+        if (!data.source) return write.call(this);
+        const arrow = this.board.renderer.getArrowHeadData(this, this.evalVisProp('strokewidth'), '');
+        const paths = [];
+        for (const run of data.source) {
+            if (run.hidden !== hidden) continue;
+            const start = arrow.evFirst && run === data.source[0],
+                end = arrow.evLast && run === data.source.at(-1),
+                points = run.points.slice();
+            if (start) first = shorten(points, arrow.offFirst);
+            if (end) {
+                last = shorten(points.reverse(), arrow.offLast);
+                points.reverse();
+            }
+            const shaft = { hidden: false, points, start: run.start + (start ? first.length : 0) };
+            const parts = hidden && isPattern(data.pattern) ? dashify([shaft], data.pattern) : [shaft];
+            // If the marker falls in a dash gap, extend the adjacent dash up to its base.
+            if (!parts.length && (start || end)) parts.push(shaft);
+            if (start && parts[0] !== shaft) parts[0].points.unshift(points[0]);
+            if (end && parts[0] !== shaft) parts.at(-1).points.push(points.at(-1));
+            paths.push(...parts);
+        }
+        const { X, Y } = runsToUser(data.ctx, paths);
+        this.dataX = X;
+        this.dataY = Y;
+    };
+    curve.updateRenderer = function () {
+        const result = render.call(this);
+        anchorHead(this.rendNodeTriangleStart, first, true);
+        anchorHead(this.rendNodeTriangleEnd, last, false);
+        return result;
+    };
+}
+
 // SVG markers belong to the ends of the original path. Crossing a surface
 // splits that path into two curves, either of which may own each endpoint.
 function routeArrows(el, painter) {
@@ -540,6 +614,7 @@ function routeArrows(el, painter) {
         };
         curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
         curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
+        if (curve.board.renderer.svgRoot) arrowShaft(curve, painter, hidden);
     }
 }
 

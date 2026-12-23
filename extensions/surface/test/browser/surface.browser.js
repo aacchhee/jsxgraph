@@ -250,7 +250,12 @@ test('occluded arrows have one head on the run containing the tip', async (t) =>
                     q = view.project3DTo2D(...to),
                     x = board.origin.scrCoords[1] + q[1] * board.unitX,
                     y = board.origin.scrCoords[2] - q[2] * board.unitY;
-                if (c === el.hiddenCurve && (Math.hypot(tip.x - x, tip.y - y) > 0.5 || c.evalVisProp('strokeopacity') <= 0)) {
+                // The path ends at the marker base. Compare its painted tip with the projection.
+                const marker = c.rendNodeTriangleEnd;
+                const angle = Number(marker?.getAttribute('orient')) * Math.PI / 180;
+                const reach = (10 - Number(marker?.getAttribute('refX'))) * Number(marker?.getAttribute('markerWidth')) / 10;
+                const error = Math.hypot(tip.x + reach * Math.cos(angle) - x, tip.y + reach * Math.sin(angle) - y);
+                if (c === el.hiddenCurve && (!(error <= 0.5) || c.evalVisProp('strokeopacity') <= 0)) {
                     throw Error(type + ' hidden arrow must end at its projected tip');
                 }
                 heads.push(['start', 'end'].map((k) => !!node.getAttribute('marker-' + k)));
@@ -713,4 +718,38 @@ test('a shifted colour ramp reuses preview colours across camera frames', async 
         return [during, uploads > during, s.drawable.style().colorRange];
     });
     assert.deepEqual(result, [0, true, [-2, 2]]);
+});
+
+test('occluded arrow shafts stop at the head while dashed tips reach their targets', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const checks = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.setView(Math.PI + 0.6, 0.7);
+        const result = [];
+        for (const type of ['line3d', 'curve3d']) for (const x of [-0.4, -0.2]) {
+            const from = [0, 0, 1.2], to = [x, 1.9, -1.2];
+            const path = (t) => from.map((x, i) => x + t * (to[i] - x));
+            const el = view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]], {
+                firstArrow: true, lastArrow: true, strokeWidth: 6, strokeOpacity: 0.4, occlusion: { dash: [5, 4] }
+            });
+            board.update();
+            for (const start of [true, false]) {
+                const c = start ? el.runCurve || el.element2D : el.hiddenCurve;
+                const node = c.rendNode, marker = start ? c.rendNodeTriangleStart : c.rendNodeTriangleEnd;
+                const end = node.getPointAtLength(start ? 0 : node.getTotalLength());
+                const q = view.project3DTo2D(...(start ? from : to));
+                const gap = Math.hypot(board.origin.scrCoords[1] + q[1] * board.unitX - end.x,
+                    board.origin.scrCoords[2] - q[2] * board.unitY - end.y);
+                const size = Number(marker.getAttribute('markerWidth'));
+                const anchor = Number(marker.getAttribute('refX'));
+                result.push([Math.round(gap), Math.round(size), Math.round(size * (start ? anchor : 10 - anchor) / 10)]);
+            }
+        }
+        return result;
+    });
+    for (const [gap, size, reach] of checks) {
+        assert.ok(gap === size && gap === reach && gap > 0, JSON.stringify(checks));
+    }
 });
