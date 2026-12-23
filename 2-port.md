@@ -1,14 +1,14 @@
 # 2. Port
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232344-30364
 
-Updated: 2026-12-23 23:34:51 UTC
+Updated: 2026-12-23 23:44:39 UTC
 
 Branch and revision: proto/port
 
-Next action: Wait for the comparison tools.
+Next action: Run the frozen baseline here while the comparison tools are prepared. Start from the completed gates branch.
 
 ## Gates
 
