@@ -659,8 +659,13 @@ export class GLLayer {
         if (!this._host || !axes) return;
         const active = (this.live || this.mode === 'released') &&
             this.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
-        if (active === !!this._backdrop) return;
         if (!active) return this._restoreBackdrop();
+        // Each rear plane is fixed at its axis minimum. Its centre is farther
+        // than the box centre when depth increases along that axis.
+        const depth = this.view.matrix3DRotShift[3];
+        const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
+        if (this._backdrop?.behind === behind) return;
+        this._restoreBackdrop();
 
         const group = this.document.createElementNS(SVGNS, 'g'),
             moved = new Map(),
@@ -672,7 +677,7 @@ export class GLLayer {
                 el.visProp.layer = 0;
                 group.appendChild(el.rendNode);
             };
-        for (const dir of ['x', 'y', 'z']) {
+        for (const dir of behind) {
             const name = dir + 'PlaneRear', plane = axes[name],
                 attr = this.view.visProp[name.toLowerCase()] || {};
             if (!plane || attr.layer !== undefined) continue;
@@ -687,7 +692,7 @@ export class GLLayer {
             if (this.view.visProp[name.toLowerCase()]?.layer === undefined) move(axis, 12);
         }
         this.board.renderer.layer[0].before(group);
-        this._backdrop = { group, moved };
+        this._backdrop = { group, moved, behind };
     }
 
     _restoreBackdrop() {
