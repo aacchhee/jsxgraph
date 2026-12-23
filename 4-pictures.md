@@ -4,28 +4,75 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-23 23:53:35 UTC
+Updated: 2026-12-23 23:59:47 UTC
 
-Branch and revision: proto/pictures at daa53f96b
+Branch and revision: proto/pictures at 8d060e4e8
 
-Next action: Finish all picture measurements and the complete extension suites.
+Next action: Finish the complete extension browser suite and check the final tree.
 
 ## Gates
 
-- V1 measurements in progress. [Chromium colours](logs/p4/colors-chromium.txt), [Firefox colours](logs/p4/colors-firefox.txt), [WebKitGTK colours](logs/p4/colors-webkit.txt) and [screenshots](logs/p4/colors/).
-- V2 in progress. [First 2×2 trial](logs/p4/first-edges.txt).
-- V3 passed on [all three engines](logs/p4/support.txt). Both WebGL versions peeled in Chromium and Firefox. WebKitGTK peeled in WebGL 2. Its WebGL 1 lacks depth textures. Every missing-extension case, including the simulated refusal in each browser, gave a byte-identical fallback and one warning after repeated rendering.
-
-The face colour checks compared 57,516 interior pixels for each of 12 style and opacity combinations per engine. Passing the finished face colours reduced the largest difference to 1 in [Chromium](logs/p4/colors-chromium.txt) and 0 in [Firefox](logs/p4/colors-firefox.txt) and [WebKitGTK](logs/p4/colors-webkit.txt). Passing the same input attributes alone produced differences above 16 in over 97% of those pixels.
+- V1 passed. [All 78 comparisons and pictures](logs/p4/images/index.md) and the detailed numbers for [Chromium](logs/p4/chromium.txt), [Firefox](logs/p4/firefox.txt) and [WebKitGTK](logs/p4/webkit.txt). Each engine ran 26 cases. Where depth textures were available the eight passes brought the share of wrong overlapping interior pixels to 0% for the fixed translucent scenes and all four new fills. Both measures of edge error stayed at or below the baseline. [Face colour comparisons and pictures](logs/p4/colors/index.md) cover 12 style and opacity pairs per engine.
+- V2 in progress. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The [first 2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
+- V3 passed. [The three context cases](logs/p4/support.txt) show peeling in WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox. In WebKitGTK WebGL 1 and all three forced missing-extension cases, the old picture returned with 0 changed bytes and one warning per board across repeated draws.
 
 ## Decisions
 
-Tests use Chromium with SwiftShader and two Xvfb sessions with software GL. Firefox ESR used WebDriver BiDi and WebKitGTK used WebKitWebDriver. Their local drivers ran the same page scripts because Playwright's browsers could not be downloaded. The WebKit driver included overflow in element captures. We cropped the viewport at the verified board bounds for the SVG test. All depth measurements use raw WebGL reads.
+The work is confined to GL3D and tests. The build contains 1,017,588 bytes of core on both branches. The extension grew from 129,468 to 139,220 bytes. Seven extension files changed by +485/−10 lines and ten test files by +1,146/−0 lines. No additional core method was replaced.
+
+Chromium 154 used SwiftShader. Since the Playwright engine archives were unavailable, Firefox ESR 153.5.1 and WebKitGTK 2.52.6 ran the same page scripts via WebDriver BiDi and WebKitWebDriver in Xvfb with software GL. The WebKit driver's element capture included overflow, so the face test cropped its viewport to the verified board rectangle. Depth comparisons use the raw WebGL buffer in the render task in every browser.
+
+The CPU sorts hits from the actual mesh at each pixel centre. Interior counts require at least two hits with the same surface sequence throughout the surrounding 3×3 square. Covered centres that fail the neighbourhood check are compared with the mean of 16 exact samples. The logs report maximum channel error on white, its mean and the share above 16 inside or 48 at edges. The additional all-interior columns include single-surface pixels. The baseline uses the identical triangle grids for the four new types.
+
+| Parallel case | Counted | Wrong before, Chromium | Centroid sort | Peeling |
+|---|---:|---:|---:|---:|
+| Crossing planes | 7,756 | 50.00% | 0% | 0% |
+| Saddle and sheet | 20,379 | 49.18% | 0% | 0% |
+| Saddle and one-cell sheet | 20,379 | 49.18% | 19.12% | 0% |
+| Three planes | 18,258 | 56.23% | 0% | 0% |
+| Folded wave | 30,880 | 50.57% | 0% | 0% |
+
+The centroid column simulates a single sort of all triangles on the CPU. [Changing the azimuth](logs/p4/order.txt) moved 36,782 and then 36,814 of 36,864 triangles to different ranks. At the first camera, 18,882 consecutive pairs came from different surfaces. A separate ordering per surface cannot do that.
+
+The colour test uses the baseline. Its default native wireframe has no faces, so we chose colorarray, colormap, angle shaders with light types 1, 2 and 3, and zindex. Using identical type, tiling, stepsU/V, colormap, polyhedron and shader settings on the WebGL alias gave differences above 16 for over 97% of the 57,516 interior pixels per case. Replicating each face's corners and its finished SVG fill after drawing gave zero pixels above 2, at opacity 1 and 0.8. The maximum was 1 in Chromium and 0 elsewhere.
 
 ## Failures
 
-The initial 2×2 resolve made more mixed-plane edge pixels exceed 48 in Firefox and WebKitGTK. The central view went from 0 to 59. The 4×4 resolve brought this back to 0. [Reference and shared sides](logs/p4/broken-reference.txt) and [colour and peeling controls](logs/p4/broken-colours-peel.txt) illustrate deliberate failures.
+The 2×2 resolve took the central mixed scene from 0 to 59 edge pixels above 48 in Firefox and WebKitGTK. Four bilinear reads of a 4×4 sample grid brought that back to 0. Wire widths scale with the sample grid. Above 8,388,608 samples the prototype reduces the factor to 2 or 1. Those resolutions have no edge guarantee.
+
+[Counting shared edges twice](logs/p4/broken-reference.txt), [forcing every face red and disabling the depth passes](logs/p4/broken-colours-peel.txt), [keeping a stale camera](logs/p4/broken-order.txt) and [changing the sphere mesh, freezing parents and using one pass](logs/p4/broken-shapes.txt) all failed checks. The restored code passed.
 
 ## What works and how to try it
 
-After both builds, run `BASE=/path/to/base/distrib ENGINE=chromium OUT=out node extensions/surface/test/pictures/run.mjs` with Playwright on NODE_PATH. Run `colors.mjs` in the same directory to compare the native surface, the renderer alias and the flat face grid. DIST selects a different build.
+After building both trees with `make core gl3d scene`, put Playwright on NODE_PATH and run these commands from the branch root. Use firefox or webkit for the other engines.
+
+```sh
+export BASE=/path/to/base/distrib ENGINE=chromium OUT=out
+node extensions/surface/test/pictures/run.mjs
+DIST=$BASE node extensions/surface/test/pictures/colors.mjs
+node extensions/surface/test/pictures/order.mjs
+```
+
+A small example for a page next to distrib follows. The point moves the centre of the sphere. The other fill names are glplane3d, glcircle3d and glpolygon3d. The plane intersects the view box, the circle has 96 triangles, and a simple polygon can have a concavity. The polygon creator refuses self-intersections. If a drag creates one, the fill disappears with a warning until the ring is simple again.
+
+```html
+<script src="distrib/jsxgraphcore.js"></script>
+<script src="distrib/jsxgraph-gl3d.js"></script>
+<div id="box" style="width:500px;height:500px"></div>
+<script>
+const board = JXG.JSXGraph.initBoard('box', { boundingbox: [-5, 5, 5, -5] });
+const view = board.create('view3d', [[-4,-4], [8,8], [[-3,3],[-3,3],[-3,3]]], {
+    xPlaneRear: {visible:false}, yPlaneRear: {visible:false}, zPlaneRear: {visible:false}
+});
+const p = view.create('point3d', [0,0,0]);
+view.create('glsphere3d', [p,1.65], {fillColor:'#2050d0',fillOpacity:0.5});
+view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
+    resolution:96, colorMap:'#d02020', fillOpacity:0.5, lighting:false, wire:{visible:false}
+});
+</script>
+```
+
+## What remains open
+
+- The budget is eight layers, including opaque fragments. On an idle draw the renderer reads the eighth buffer and warns once if a sample reached the limit. A nine-sheet stack warned in all engines. This is a conservative warning on rasterised fragments. [Exact subsample counts](logs/p4/order.txt) found one 11-hit ray on the central saddle even though pixel centres had at most three hits. Firefox and WebKitGTK warned there. Chromium warned on the sphere where the CPU found six layers at most. The warning needs a decision about precision at nearly tangent triangles. A full-size readback and three colour plus two depth textures also need a memory budget.
+- The new types supply fills. They do not reproduce native constructions such as analytic glider hosts. Matching gradients needs interpolated paint coordinates and stops. Matching strokes needs edge geometry, width and paint order. SVG seams come from separate antialiasing of neighbouring paths, which would require separate coverage per face. Highlighting needs a face hit and a refreshed colour. Camera-dependent shaders need fresh colours whenever the camera changes.

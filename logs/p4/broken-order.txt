@@ -1,0 +1,11 @@
+Reuse the first camera matrix after an azimuth change
+azimuth triangles switches-between-surfaces changes-of-rank
+0.9 36864 18882 -
+1 36864 18882 0
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(switches > 1 && (!previous || changed > 0))

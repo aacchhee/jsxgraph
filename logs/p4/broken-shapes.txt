@@ -1,0 +1,79 @@
+Change the 96 segments to 98
+TAP version 13
+# Subtest: triangle grids keep a closed sphere, a disc rim, the box cuts and a concave notch
+not ok 1 - triangle grids keep a closed sphere, a disc rim, the box cuts and a concave notch
+  ---
+  type: 'test'
+  location: 'extensions/surface/test/fill-grid.test.js:8:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    9408 !== 9024
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 9024
+  actual: 9408
+Disable dataKey refresh and reduce the renderer to one pass
+TAP version 13
+# Subtest: each filled element follows a parent point, rejects crossings and leaves the view on removal
+not ok 1 - each filled element follows a parent point, rejects crossings and leaves the view on removal
+  ---
+  type: 'test'
+  location: 'extensions/surface/test/browser/gl-fills.browser.js:20:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   false,
+    +   false,
+    +   false,
+    +   false
+    -   true,
+    -   true,
+    -   true,
+    -   true
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: true
+    1: true
+    2: true
+    3: true
+  actual:
+    0: false
+    1: false
+    2: false
+    3: false
+  operator: 'deepStrictEqual'
+  ...
+# Subtest: peeled layers survive resize, export and context restoration, including a translucent wall
+not ok 2 - peeled layers survive resize, export and context restoration, including a translucent wall
+  ---
+  type: 'test'
+  location: 'extensions/surface/test/browser/gl-fills.browser.js:63:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    1 !== 8
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 8
+  actual: 1
+  operator: 'strictEqual'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0

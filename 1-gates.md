@@ -4,17 +4,17 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-23 23:49:01 UTC
+Updated: 2026-12-23 23:59:48 UTC
 
 Branch and revision: proto/gates at f9f0f87e4
 
-Next action: Complete both full comparisons. The command and the test worktree are available.
+Next action: Finish the 2D pass, repeat all comparisons and review the method traces.
 
 ## Gates
 
 | Gate | State | Evidence |
 |---|---|---|
-| G1 | Running | [First SVG run](logs/g1a/3svg.jsonl) matched all 59 runnable 3D scenes, 626 states and 36 drags. Two examples need external controls. Canvas, 2D and repeats are in progress. |
+| G1 | Running | [First SVG run](logs/g1a/3svg.jsonl) matched all 59 runnable 3D scenes, 626 states and 36 drags. Two examples need external controls. [Canvas](logs/g1a/3canvas.jsonl) also matched all 59 across 508 states and 36 drags. The 2D pass and repeat runs are in progress. |
 | G2 | Passed | [Colour](logs/g2/colour.jsonl), [call](logs/g2/call.jsonl), [lost node](logs/g2/node.jsonl), [renumbering](logs/g2/number.jsonl) |
 | G3 | Passed | [953 Karma cases](logs/gates-karma.txt), [three planted failures](logs/g3-fault.txt), [clean rerun](logs/g3-fixed.txt) |
 
