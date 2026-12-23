@@ -1460,9 +1460,9 @@ JXG.extend(
                             this._set(key, value);
                             break;
                         case "maxlength":
-                            // input. Is not available on initial call.
-                            if (Type.exists(this.rendNodeTag)) {
-                                this.rendNodeTag.maxlength = !!value;
+                            this._set(key, value);
+                            if (Type.exists(this.rendNodeInput)) {
+                                this.rendNodeInput.maxLength = this.eval(value);
                             }
                             break;
                         case "name":
