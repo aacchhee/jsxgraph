@@ -315,7 +315,7 @@ function queryOf(p, opts = {}) {
 // Newton steps in screen space: the analytic surface point under the pointer (A4 refinement).
 function refinePick(ctx, el, uv, target) {
     const [[u0, u1], [v0, v1]] = el.paramRange(),
-        wrap = el.uvWrap?.(),
+        wrap = el.uvWrap?.({ pick: true }),
         // A nearest pixel can be on the other side of a seam. A Newton step across that
         // edge continues on the glued sheet (with a reflection for a flip seam).
         constrain = (u, v) => {
@@ -404,7 +404,7 @@ const methods = {
         const ctx = viewContext(this),
             buf = ctx.buf;
         if (!buf) return null;
-        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.());
+        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.({ pick: true }));
         if (!hit || !hit.id) return null;
         const d = layer.drawable(hit.id),
             element = d && d.element;

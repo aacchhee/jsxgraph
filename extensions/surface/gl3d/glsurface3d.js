@@ -278,8 +278,11 @@ export function registerGLSurface(JXG) {
          * §5.3). From the `seam` attribute; 'auto' detects it from F (mesh.detectWrap) once per
          * data and range. Graphs and grids are never wrapped.
          */
-        uvWrap() {
-            const seam = this.evalVisProp('seam'),
+        uvWrap({ pick = false } = {}) {
+            // A pick must avoid averaging distant parameters at coincident edges,
+            // even when contours and hidden lines use the unglued domain.
+            const configured = this.evalVisProp('seam'),
+                seam = pick && configured === 'none' ? 'auto' : configured,
                 none = { u: 'none', v: 'none' };
             if (this.kind !== 'parametric' || !seam || seam === 'none') return none;
             const ok = (w) => (w === 'periodic' || w === 'flip' ? w : 'none');

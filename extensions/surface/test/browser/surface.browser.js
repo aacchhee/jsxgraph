@@ -657,3 +657,34 @@ test('sampled grid colour limits default to finite heights of used vertices', as
     });
     assert.deepEqual(ranges, [[-1, 2], [-1, 2], [-1, 2], [-1, 2], [-1, 2], [-2, 5], [0, 1]]);
 });
+
+test('a torus pick detects both seams without wrapping contours or hidden lines', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { board, view } = window.mount({}, { axesPosition: 'none' }, [[-3, 3], [-3, 3], [-3, 3]]);
+        const range = [0, 2 * Math.PI];
+        const s = view.create('glsurface3d', [
+            (u, v) => (1.5 + 0.6 * Math.cos(v)) * Math.cos(u),
+            (u, v) => (1.5 + 0.6 * Math.cos(v)) * Math.sin(u),
+            (u, v) => 0.6 * Math.sin(v), range, range
+        ], { resolution: 96 });
+        while (view.glLayer().mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(0.9, 0.5);
+        const screen = (point) => {
+            const q = view.project3DTo2D(...point);
+            return [board.origin.scrCoords[1] + q[1] * board.unitX, board.origin.scrCoords[2] - q[2] * board.unitY];
+        };
+        const [x, y] = screen(s.F(0, 0));
+        let misses = 0, far = 0;
+        for (let i = -20; i <= 20; i++) for (let j = -20; j <= 20; j++) {
+            const a = x + i / 10, b = y + j / 10;
+            const hit = view.pick([a, b]);
+            if (!hit) { misses++; continue; }
+            const [u, v] = screen(hit.xyz);
+            if (Math.hypot(u - a, v - b) > 2) far++;
+        }
+        return [misses, far, s.uvWrap()];
+    });
+    assert.deepEqual(result, [0, 0, { u: 'none', v: 'none' }]);
+});
