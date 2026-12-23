@@ -706,10 +706,15 @@ export class GLLayer {
         const active = (this.live || this.mode === 'released') &&
             this.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
         if (!active) return this._restoreBackdrop();
-        // Each rear plane is fixed at its axis minimum. Its centre is farther
-        // than the box centre when depth increases along that axis.
-        const depth = this.view.matrix3DRotShift[3];
-        const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
+        const { projection, matrix3D: [w], matrix3DRotShift: { 3: depth }, bbox3D: box, displayScale } = this.viewState();
+        // In central projection the eye is r * depth / scale² from the centre.
+        // A wall is behind the surface when the eye is inside its half-space.
+        const central = projection === 'central',
+            r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
+        const behind = ['x', 'y', 'z'].filter((_, i) => {
+            const half = (box[i][1] - box[i][0]) / 2;
+            return depth[i + 1] > (central ? -half * displayScale[i] ** 2 / r : 0);
+        }).join('');
         if (this._backdrop?.behind === behind) return;
         this._restoreBackdrop();
 

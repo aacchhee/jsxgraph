@@ -477,3 +477,20 @@ test('a filled box stays below the CPU wireframe in either creation order', asyn
     assert.deepEqual(checks, Array(6).fill(true));
     assert.deepEqual(p.errors, []);
 });
+
+test('the central eye sees the surface in front of a nearly edge-on rear wall', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const sides = await p.evaluate(async () => {
+        const { view } = window.mount({}, { projection: 'central' });
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const wall = view.defaultAxes.xPlaneRear.polyhedron.faces[0].element2D.rendNode;
+        return [0, 2 * Math.PI - 0.05, Math.PI + 0.05, 1.5 * Math.PI].map((az) => {
+            view.setView(az, 0.3);
+            return !!(wall.compareDocumentPosition(layer.canvas) & Node.DOCUMENT_POSITION_FOLLOWING);
+        });
+    });
+    assert.deepEqual(sides, [true, true, true, false]);
+});
