@@ -972,7 +972,7 @@ JXG.extend(
             if (
                 /*radius > 0.0 &&*/
                 Math.abs(el.center.coords.usrCoords[0]) > Mat.eps &&
-                !isNaN(radius + el.center.coords.scrCoords[1] + el.center.coords.scrCoords[2]) &&
+                isFinite(radius + el.center.coords.scrCoords[1] + el.center.coords.scrCoords[2]) &&
                 (this.type === "svg" || radius * el.board.unitX < 2000000)
             ) {
                 this.updateEllipsePrim(

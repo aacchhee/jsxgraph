@@ -102,4 +102,17 @@ describe("LargeCircleUpdates", function () {
         zoom();
         expect(c.rendNode.getBBox().x).toBeLessThan(-55);
     });
+
+    it("keeps finite path data with an empty width and an infinite radius", function () {
+        var c, radius = 1;
+        init();
+        c = board.create("circle", [[0, 0], function () { return radius; }], {
+            strokeWidth: function () { return null; }
+        });
+        zoom();
+        expect(c.rendNode.outerHTML).not.toMatch(/NaN|Infinity/);
+        radius = Infinity;
+        board.update();
+        expect(c.rendNode.outerHTML).not.toMatch(/NaN|Infinity/);
+    });
 });
