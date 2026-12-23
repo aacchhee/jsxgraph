@@ -7,7 +7,7 @@
 // is scoped to a new view in createSurfaceView. Every prototype change is either a
 // `??=` addition or a wrapper with a marker, so a second install changes nothing.
 import { GLLayer } from './layer.js';
-import { viewState, glMatrix, toScreen } from './projection.js';
+import { viewState, glMatrix, meshOrigin, toScreen } from './projection.js';
 import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
 import { isOccluder } from './renderer.js';
 
@@ -52,7 +52,7 @@ export function displayScale(view) {
     const a = aspectOf(view),
         b = view.bbox3D;
     if (!a || !b) return [1, 1, 1];
-    const d = b.map((r) => r[1] - r[0]);
+    const d = b.map((r) => Math.abs(r[1] - r[0]));
     if (!d.every((x) => Number.isFinite(x) && x > 0)) return [1, 1, 1];
     return [1, (a[1] / a[0]) * (d[0] / d[1]), (a[2] / a[0]) * (d[0] / d[2])];
 }
@@ -136,7 +136,7 @@ function installBoxAspect(JXG) {
             // The displayed diagonal (F4): call the original with the displayed box.
             const real = this.bbox3D,
                 c = real.map((r) => (r[0] + r[1]) / 2),
-                d = real.map((r) => r[1] - r[0]);
+                d = real.map((r) => Math.abs(r[1] - r[0]));
             this.bbox3D = real.map((r, k) => [c[k] - (S[k] * d[k]) / 2, c[k] + (S[k] * d[k]) / 2]);
             try {
                 return distance.apply(this, arguments);
@@ -157,9 +157,15 @@ export function layerOf(view) {
     return layer && !layer.destroyed ? layer : null;
 }
 
+// Core may allocate equal matrices again on an unrelated board update.
+function sameRows(a, b) {
+    return a === b || !!(a && b && a.length === b.length &&
+        a.every((row, i) => row.length === b[i].length && row.every((v, j) => v === b[i][j])));
+}
+
 function dataStamp(layer) {
     if (!layer) return '';
-    let s = layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
+    let s = layer._epoch + '|' + layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
     for (const d of layer.drawables) {
         if (!isOccluder(d)) continue;
         s += ';' + d.id + ':' + d.version;
@@ -175,7 +181,7 @@ function dataStamp(layer) {
 /**
  * The camera and depth data for queries in the current update: projection matrices (float64
  * for exact SVG positions, float32 as the GPU uses), the board transform and, lazily, the
- * layer's DepthBuffer. Cached per camera (View3D builds new matrix arrays on each update) and
+ * layer's DepthBuffer. Cached by camera matrix values and
  * per drawable data, so per-sample queries cost no more than the depth tests themselves.
  */
 export function viewContext(view, screenOnly = false) {
@@ -188,9 +194,9 @@ export function viewContext(view, screenOnly = false) {
     let c = view.__gl3dCtx;
     if (
         c &&
-        c.m3 === view.matrix3D &&
-        c.rs === view.matrix3DRotShift &&
-        c.vp === view.viewPortTransform &&
+        sameRows(c.m3, view.matrix3D) &&
+        sameRows(c.rs, view.matrix3DRotShift) &&
+        sameRows(c.vp, view.viewPortTransform) &&
         c.W === board.canvasWidth &&
         c.H === board.canvasHeight &&
         c.ox === o[1] &&
@@ -223,7 +229,8 @@ export function viewContext(view, screenOnly = false) {
         clipW: state.projection === 'central'
             ? (p) => m64[3] * p[0] + m64[7] * p[1] + m64[11] * p[2] + m64[15]
             : null,
-        m32: glMatrix(state),
+        // Overlay queries use world points. Avoid rounding away the translation.
+        m32: meshOrigin(state.bbox3D) ? m64 : glMatrix(state),
         _buf: undefined,
         get buf() {
             if (this._buf === undefined) this._buf = this.layer && !this.layer.destroyed ? this.layer.depth() : null;
@@ -310,7 +317,7 @@ function queryOf(p, opts = {}) {
 // Newton steps in screen space: the analytic surface point under the pointer (A4 refinement).
 function refinePick(ctx, el, uv, target) {
     const [[u0, u1], [v0, v1]] = el.paramRange(),
-        wrap = el.uvWrap?.(),
+        wrap = el.uvWrap?.({ pick: true }),
         // A nearest pixel can be on the other side of a seam. A Newton step across that
         // edge continues on the glued sheet (with a reflection for a flip seam).
         constrain = (u, v) => {
@@ -399,7 +406,7 @@ const methods = {
         const ctx = viewContext(this),
             buf = ctx.buf;
         if (!buf) return null;
-        const hit = pickAt(buf, sx, sy);
+        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.({ pick: true }));
         if (!hit || !hit.id) return null;
         const d = layer.drawable(hit.id),
             element = d && d.element;
@@ -689,14 +696,14 @@ function configurePageKeys(view, attributes) {
 }
 
 /**
- * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
+ * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
- * keyboard off (A3.1), pointer navigation only with navigation 'view3d'. `boxAspect` defaults
+ * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'. `boxAspect` defaults
  * to null (the box shown in its true proportions); the explorer passes state.BOX_ASPECT.
  */
 export function createSurfaceView(board, opts = {}) {
-    const box = opts.box3D || [
+    const box = opts.box3D?.map(([a, b]) => a > b ? [b, a] : [a, b]) || [
             [-1, 1],
             [-1, 1],
             [-1, 1]
@@ -721,7 +728,7 @@ export function createSurfaceView(board, opts = {}) {
         nav = (enabled) => ({
             slider: slider(),
             pointer: { enabled, key: 'none' },
-            keyboard: { enabled: false }
+            keyboard: { enabled }
         });
     const attrs = {
         projection: opts.projection || 'parallel',

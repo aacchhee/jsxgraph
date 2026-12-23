@@ -364,6 +364,47 @@ test('creator wrappers: without `occlusion` (and without renderer:"webgl") the r
 
 // --------------------------------------------------------------------------------- createSurfaceView
 
+test('view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const rotate = async (native) => {
+        await p.evaluate((native) => {
+            const div = document.createElement('div');
+            div.style.cssText = 'width:400px;height:400px';
+            document.body.appendChild(div);
+            const board = JXG.JSXGraph.initBoard(div, { showNavigation: false });
+            const view = native
+                ? board.create('view3d', [[-1, -1], [2, 2], [[-1, 1], [-1, 1], [-1, 1]]], {})
+                : T.G.createSurfaceView(board, { navigation: 'view3d' });
+            view.setView(1, 0.6);
+            const point = view.create('point3d', [0, 0, 0], { tabindex: 0 });
+            // The original 1.14.4 core reaches the handlers but cannot rotate
+            // even a plain view. Check dispatch as well as the resulting angles.
+            const keys = [];
+            for (const name of ['_azEventHandler', '_elEventHandler']) {
+                const handler = view[name];
+                view[name] = function (event) {
+                    keys.push(event.key);
+                    return handler.call(this, event);
+                };
+            }
+            point.element2D.rendNode.focus();
+            window.rotation = () => {
+                const angles = [view.angles.az, view.angles.el];
+                T.free(board);
+                return { keys, angles };
+            };
+        }, native);
+        await p.keyboard.press('Control+ArrowRight');
+        await p.keyboard.press('Control+ArrowUp');
+        return p.evaluate(() => window.rotation());
+    };
+    const plain = await rotate(true);
+    assert.deepEqual(plain.keys, ['ArrowRight', 'ArrowUp']);
+    assert.deepEqual(await rotate(false), plain);
+    noErrors(p);
+});
+
 test('createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
@@ -427,8 +468,8 @@ test('createSurfaceView: explorer layout reproduces the legacy projection (B9), 
     assert.deepEqual(r.sliders, [false, false, false]);
     assert.deepEqual(r.boxAspect, [1, 1, 0.74]);
     assert.deepEqual(r.size, [[2, 2], [-1, -1]]);
-    assert.deepEqual(r.nav, [true, 'none', true, false, false]);
-    assert.deepEqual(r.nav2, [true, false]);
+    assert.deepEqual(r.nav, [true, 'none', true, true, false]);
+    assert.deepEqual(r.nav2, [true, true]);
     assert.equal(r.sliders2, true);
     assert.ok(Math.abs(r.camera2.azimuth - 1) < 1e-12 && Math.abs(r.camera2.elevation - 0.3) < 1e-12);
     assert.deepEqual(r.sizes, [[2, 1], [2, 2], [2, 1]]);
@@ -862,6 +903,41 @@ test('occlusion dashes: the dash phase is continuous across visible/hidden trans
 });
 
 // --------------------------------------------------------------------------------- glider
+
+for (const occlusion of [false, true]) {
+    test('a 5 px drag stays on the back sheet with occlusion ' + occlusion, async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await open(t);
+        const start = await p.evaluate(async (occlusion) => {
+            const { board, view, div } = T.mount({
+                width: 600, height: 500, box: [[-2, 2], [-2, 2], [-2, 2]], boxAspect: null,
+                camera: { azimuth: Math.PI - 1, elevation: 0.4 }
+            });
+            const sphere = view.create('glsurface3d', T.sphere(1.5), { seam: 'auto' });
+            await T.live(view);
+            const uv = [3.04, 1.948];
+            const point = view.create('point3d', [...sphere.F(...uv), sphere], { size: 5, occlusion });
+            point.position = uv.slice();
+            board.update();
+            window.readGlider = () => {
+                const rect = div.getBoundingClientRect(), [, x, y] = point.element2D.coords.scrCoords;
+                return { x: rect.left + x, y: rect.top + y, xyz: point.coords.slice(1), hidden: view.isOccluded(point) };
+            };
+            return window.readGlider();
+        }, occlusion);
+        assert.equal(start.hidden, true);
+        await p.mouse.move(start.x, start.y);
+        await p.mouse.down();
+        await p.mouse.move(start.x + 4, start.y + 3, { steps: 4 });
+        await p.mouse.up();
+        const end = await p.evaluate(() => window.readGlider());
+        const distance = Math.hypot(...end.xyz.map((x, i) => x - start.xyz[i]));
+        assert.ok(distance > 0 && distance < 0.3, '3D distance ' + distance);
+        assert.ok(Math.hypot(end.x - start.x - 4, end.y - start.y - 3) < 2);
+        assert.equal(end.hidden, true);
+        noErrors(p);
+    });
+}
 
 test('glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet', async (t) => {
     if (skipUnlessPlaywright(t)) return;
@@ -1456,6 +1532,9 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
         out.edge = edge.occlusionStats;
         // Without the wrap the second turn is never on the surface: all of it reads hidden.
         M.setAttribute({ seam: 'none' });
+        board.update();
+        await T.settle();
+        out.seamChangeOnly = edge.occlusionStats;
         edge.setPath(path.slice());
         board.update();
         await T.settle();
@@ -1466,6 +1545,7 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
     assert.equal(r.mismatch, 0);
     assert.ok(r.edge.visible > 2 * r.edge.hidden, JSON.stringify(r.edge));
     assert.ok(r.edgeNoSeam.hidden > r.edge.hidden + 200, JSON.stringify(r.edgeNoSeam));
+    assert.deepEqual(r.seamChangeOnly, r.edgeNoSeam);
     noErrors(p);
 });
 

@@ -530,6 +530,30 @@ test('GLRT-8: export and print redraw a released surface and return their contex
     assert.deepEqual(p.errors, []);
 });
 
+test('print refreshes the snapshot when paper changes the board aspect ratio', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { div, board, layer, view } = T.scene({ style: 'width:100%;height:300px' });
+        await T.until(() => layer.live);
+        window.dispatchEvent(new Event('beforeprint'));
+        const img = layer.img;
+        div.style.width = '700px';
+        board.updateContainerDims();
+        await img.decode();
+        const ratio = img.naturalWidth / img.naturalHeight;
+        const resized = img.src;
+        view.setView(1.2, 0.5);
+        board.update();
+        const rotated = img.src !== resized;
+        window.dispatchEvent(new Event('afterprint'));
+        return { ratio, boardRatio: board.canvasWidth / board.canvasHeight, rotated, hidden: img.hidden };
+    });
+    assert.ok(Math.abs(result.ratio - result.boardRatio) < 0.02, JSON.stringify(result));
+    assert.ok(result.rotated && result.hidden);
+    assert.deepEqual(p.errors, []);
+});
+
 test('print: beforeprint shows a fresh snapshot, afterprint hides it', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);

@@ -9,7 +9,7 @@
 // the side of the canvas the edge is on. `grid` (8) is the number of grid intervals per axis
 // (glbox3d's grid) and `ticks` (4) the label step in grid intervals: labels at 0, ½ and 1 of
 // each range by default, as in the legacy explorer. `ticks` may instead be [xs, ys, zs], explicit
-// label values per axis (SurfaceScene's nice ticks, FEATURES §7a); null keeps the fractions. `fmt` formats the x and y labels, `fmtZ`
+// label values per axis. A null entry keeps the fractions. `fmt` formats the x and y labels, `fmtZ`
 // (default `fmt`) the z labels.
 import { viewContext, screenOf, userOf } from './view-ext.js';
 
@@ -152,6 +152,7 @@ export function createBoxAxes(view, opts = {}) {
         };
         const t = view.create('text', [() => pos()[0], () => pos()[1], txt], {
             display: 'internal',
+            parse: false,
             anchorX: 'middle',
             anchorY: 'middle',
             fixed: true,

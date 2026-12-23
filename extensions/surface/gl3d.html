@@ -7,11 +7,14 @@
 <style>
     body { font: 1rem/1.5 system-ui, sans-serif; margin: 1rem auto; width: min(90%, 36rem); color: #18304a }
     #board { width: 100%; aspect-ratio: 1; position: relative }
+    #board :focus-visible { outline: 3px solid #15579c; outline-offset: 4px }
 </style>
 <h1>A moving saddle</h1>
 <p>Drag the orange point along the saddle. Drag the background to rotate.
 Move the slider to lift the saddle through the horizontal line.
 Dashes mark the parts hidden behind the saddle.</p>
+<p>Press Tab to reach the height slider and point P. Use the arrow keys to move
+the focused control, or Ctrl and an arrow key to rotate the view.</p>
 <div id="board" class="jxgbox"></div>
 <script src="../../distrib/jsxgraphcore.js"></script>
 <script src="../../distrib/jsxgraph-gl3d.js"></script>
@@ -20,7 +23,7 @@ Dashes mark the parts hidden behind the saddle.</p>
         boundingbox: [-1.8, 1.8, 1.8, -1.8], axis: false,
         pan: { enabled: false }, zoom: { enabled: false }, showNavigation: false
     });
-    const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, -0.125, 0.35]], { name: 'h' });
+    const height = board.create('slider', [[-1.2, -1.55], [0.8, -1.55], [-0.35, -0.125, 0.35]], { name: 'h', tabindex: 0 });
     // The pale disk is an ordinary SVG element below WebGL. The point,
     // line and slider stay above it on this same board.
     board.create('circle', [[0, 0], 1.32], {
@@ -30,14 +33,27 @@ Dashes mark the parts hidden behind the saddle.</p>
     const view = JXG.GL3D.createSurfaceView(board, {
         webglLayer: 1, boxAspect: [1, 1, 0.8], navigation: 'view3d', trackball: true
     });
+    // Some core versions only enable the built-in orbit shortcuts during a drag.
+    board.containerObj.addEventListener('keydown', (event) => {
+        if (!event.ctrlKey) return;
+        const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+        const dy = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown');
+        if (!dx && !dy) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const step = Math.PI / 18;
+        view.setView(view.az_slide.Value() + dx * step, view.el_slide.Value() + dy * step);
+    }, { capture: true });
     view.create('glbox3d', [], {});
     const surface = view.create('functiongraph3d', [
         (x, y) => 0.6 * (x * x - y * y) + height.Value(), [-1, 1], [-1, 1]
     ], { renderer: 'webgl', resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
     const probe = view.create('point3d', [0.4, -0.3, surface.Z(0.4, -0.3), surface], {
-        name: 'P', size: 6, fillColor: '#d95015', strokeColor: '#fff', strokeWidth: 2,
+        name: 'P', tabindex: 0, size: 6, fillColor: '#d95015', strokeColor: '#fff', strokeWidth: 2,
         occlusion: { opacity: 0.35 }
     });
+    height.rendNode.setAttribute('aria-label', 'Saddle height');
+    probe.element2D.rendNode.setAttribute('aria-label', 'Point P');
     const line = view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {
         strokeWidth: 3, strokeColor: '#17375a', occlusion: { dash: [5, 4], opacity: 0.45 }
     });
@@ -48,13 +64,12 @@ Dashes mark the parts hidden behind the saddle.</p>
         if (!down.isPrimary) return;
         const layer = view.glLayer(), drag = new AbortController();
         const options = { capture: true, signal: drag.signal };
-        let timer, saved;
+        let timer, moving = false;
         function restore() {
             clearTimeout(timer);
-            if (!saved || layer.destroyed) return;
+            if (!moving || layer.destroyed) return;
             layer.setMotion(false);
-            Object.assign(layer, saved);
-            saved = null;
+            moving = false;
             board.update();
         }
         function finish(event) {
@@ -66,7 +81,7 @@ Dashes mark the parts hidden behind the saddle.</p>
             if (move.pointerId !== down.pointerId) return;
             if (!move.buttons) return finish(move);
             if (!layer.previewDepth) {
-                saved = { renderScale: layer.renderScale, pickScale: layer.pickScale };
+                moving = true;
                 layer.setMotion(true);
             }
             clearTimeout(timer);

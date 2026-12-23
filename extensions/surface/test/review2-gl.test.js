@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxMesh } from '../gl3d/glbox3d.js';
 import { createRenderer } from '../gl3d/renderer.js';
+import { sampleGraph } from '../gl3d/mesh.js';
 import { bindNamespace, namespace } from '../gl3d/namespace.js';
 import { setOwnAttributes } from '../gl3d/view-ext.js';
 import { missingFeatures, unsupportedMessage, refuse, BASELINE } from '../gl3d/support.js';
@@ -220,4 +221,31 @@ test('CRIT-7: refuse() turns every exported function into one that throws the me
     assert.equal(children[0].className, 'sx-error');
     assert.equal(children[0].attrs.role, 'alert');
     assert.equal(children[0].textContent, 'too old');
+});
+
+test('a translucent travelling wave keeps its winding through all frames', () => {
+    const { gl } = webgl1Stub();
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const wave = {
+        kind: 'surface',
+        opacity: 0.5,
+        mesh: () => sampleGraph((x) => 1.2 * Math.sin(2 * x + wave.version / 10), [-3, 3], [-3, 3], { nu: 96 })
+    };
+    for (wave.version = 0; wave.version < 60; wave.version++) {
+        assert.equal(renderer.upload(wave).inward, false, 'frame ' + wave.version);
+    }
+});
+
+test('box line width respects the portable one device pixel limit', () => {
+    const { gl } = webgl1Stub();
+    const widths = [];
+    gl.lineWidth = (width) => widths.push(width);
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const box = {
+        kind: 'lines', version: 1,
+        mesh: () => boxMesh(view, { x: -2, y: -1, floor: -3 }, 8),
+        style: () => ({ lineWidth: 3 })
+    };
+    renderer.drawColor({ drawables: [box], dpr: 2 }, new Float32Array(16), 640, 480);
+    assert.deepEqual(widths, [1]);
 });

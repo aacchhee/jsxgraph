@@ -4,7 +4,7 @@
 // parts) and makes ranges that straddle 0 almost symmetrically exactly symmetric; niceTicks lists
 // the multiples of the nice step inside a range. Values are rounded to 12 significant digits, so
 // labels never show binary noise (0.30000000000000004).
-import { niceStep } from './contour.js';
+import { niceStep } from './gl3d/contour.js';
 
 const r12 = (x) => +x.toPrecision(12) || 0;
 // At most this many ticks or grid positions. The loops also stop when k·step stops growing

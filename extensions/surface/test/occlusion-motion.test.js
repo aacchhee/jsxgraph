@@ -163,6 +163,7 @@ test('motion reads surface parameters once per path and refreshes them on the ne
             return { u: seam, v: 'none' };
         }
     };
+    // The layer's drawable list and synthetic depth buffer describe the same surface.
     view._glLayer.drawables.push(on.drawable);
     const path = [10, 200].map((x) => ({ p: [x, 50, 0], uv: [2, 0] }));
     const hidden = () => computeRuns(view, path, { occlusion: { on } }).stats.anyHidden;

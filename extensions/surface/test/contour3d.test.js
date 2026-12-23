@@ -46,6 +46,36 @@ function fixture() {
     return { surface, create: (attr) => JXG.elements.contour3d(board, [view, surface], attr) };
 }
 
+test('automatic contours span the clip range even with extreme heights', () => {
+    const { surface, create } = fixture();
+    let clip = [-6, 5];
+    surface.style = () => ({ clip });
+    surface.current = sampleGraph((x, y) => Math.exp(x + y), [-3, 3], [-3, 3]);
+    const contour = create({ levels: 12 });
+    assert.deepEqual(contour.levels.filter((z) => z > 0), [1, 2, 3, 4]);
+    clip = [-6, 3];
+    contour.compute();
+    assert.deepEqual(contour.levels.filter((z) => z > 0), [1, 2]);
+});
+
+test('clipping preserves explicit level indices and floor paths', () => {
+    const { surface, create } = fixture(), domain = [-1.5, 1.5];
+    surface.current = sampleGraph((x, y) => (x * x - y * y) / 2, domain, domain);
+    const clip = [-4.5, 0];
+    surface.style = () => ({ clip });
+    const explicit = [0.5, -0.5];
+    for (const levels of [explicit, (lo, hi) => {
+        assert.deepEqual([lo, hi], clip);
+        return explicit;
+    }]) {
+        const c = create({ levels, position: 'both' });
+        assert.deepEqual(c.levels, explicit);
+        assert.deepEqual(c.path('surface', 0), []);
+        assert.ok(c.path('floor', 0).length);
+        assert.ok(c.path('surface', 1).length);
+    }
+});
+
 test('wave playback reads the triangle indices once per mesh for all seven levels', () => {
     const { surface, create } = fixture(), levels = [-1.5, -1, -0.5, 0, 0.5, 1, 1.5];
     let contour;

@@ -9,8 +9,8 @@
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
-// The creators of point3d, curve3d, line3d and text3d are wrapped once; without `occlusion`
-// the wrapper returns exactly what the original creator returns.
+// Each native creator is wrapped once. Internal point labels display literal
+// text even if the point has no occlusion settings.
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 
@@ -192,6 +192,10 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     return {
         visible,
         hidden,
+        source: res.runs,
+        pattern: hd,
+        firstHidden: res.runs[0]?.hidden,
+        lastHidden: res.runs[res.runs.length - 1]?.hidden,
         stats: { visible: res.lengths.visible, hidden: res.lengths.hidden, anyHidden: res.anyHidden },
         ctx
     };
@@ -228,6 +232,15 @@ export function batchCurves(board, change) {
     }
 }
 
+// Built-in sample producers return fresh point arrays or immutable cached paths.
+function sameSamples(a, b) {
+    return a === b || (a && a.length === b.length && a.every((s, i) => {
+        const t = b[i];
+        return s === t || (s && t && s.t === t.t &&
+            s.p.every((v, j) => v === t.p[j]) && s.uv?.[0] === t.uv?.[0] && s.uv?.[1] === t.uv?.[1]);
+    }));
+}
+
 // --------------------------------------------------------------------------- run painter
 
 /**
@@ -258,7 +271,20 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
             return state.value;
         let r;
         try {
-            r = computeRuns(view, samples(), { occlusion: occl, dash: typeof dash === 'function' ? dash() : dash });
+            const list = samples(), pattern = typeof dash === 'function' ? dash() : dash,
+                cacheable = typeof occl?.test !== 'function' && typeof occl?.uv !== 'function',
+                wrap = occl?.on?.uvWrap?.(),
+                signature = [pattern, occl?.dash, occl?.step, occl?.refine, occl?.bias,
+                    occl?.on?.drawable?.id, wrap?.u, wrap?.v].join('|');
+            if (cacheable && state.value?.ctx === ctx && !state.value.error &&
+                state.signature === signature && sameSamples(state.samples, list)) {
+                state.key[0] = tick;
+                state.key[2] = version;
+                return state.value;
+            }
+            state.samples = cacheable ? list : null;
+            state.signature = signature;
+            r = computeRuns(view, list, { occlusion: occl, dash: pattern });
         } catch (e) {
             r = { visible: [], hidden: [], stats: { visible: 0, hidden: 0, anyHidden: false }, ctx, error: e };
         }
@@ -351,7 +377,7 @@ function memoOccluded(el, view, opts) {
     const on = () => (opts.on && isGLSurface(opts.on) ? opts.on : el.slide && isGLSurface(el.slide) ? el.slide : null);
     return () => {
         const ctx = viewContext(view);
-        if (!ctx.layer) return false;
+        if (!ctx.hasOccluders) return false;
         const xyz = xyzOf(el.coords),
             surface = on(),
             uv = typeof opts.uv === 'function' ? opts.uv(el) : surface && surface === el.slide ? el.position : null,
@@ -477,7 +503,14 @@ function curveSamples(el) {
             const s = evaluate(r[0]),
                 e = evaluate(r[1]);
             t0 = Number(s);
-            dt = (Number(e) - t0) / (pts.length - 1);
+            // Core accumulates the parameter step. Rounding can skip the
+            // last sample when that sum is just above the upper bound.
+            if (el.evalVisProp('lastarrow') && !el.dataX && !Array.isArray(el._X) &&
+                pts.length + 1 === el.evalVisProp('numberpointshigh')) {
+                const tip = sampleOf(el.F(Number(e)));
+                if (tip) out.push({ ...tip, t: Number(e) });
+            }
+            dt = (Number(e) - t0) / (out.length - 1);
         }
     } catch (e) {
         t0 = NaN;
@@ -503,6 +536,96 @@ function lineSamples(el) {
     return [];
 }
 
+// Cut the shaft in screen coordinates, before applying its dash pattern.
+// Keep the original tip for the SVG marker, even on a short or curved run.
+function shorten(points, distance) {
+    const tip = points[0];
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i],
+            segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length + segment < distance && i < points.length - 1) {
+            length += segment;
+            continue;
+        }
+        // Leave a nonempty segment for the marker on very short runs.
+        const t = segment ? Math.min(0.999, (distance - length) / segment) : 0;
+        const base = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        points.splice(0, i, base);
+        return { tip, base, length: length + segment * t };
+    }
+}
+
+function anchorHead(marker, cut, start) {
+    if (!marker || !cut) return;
+    const dx = cut.tip[0] - cut.base[0], dy = cut.tip[1] - cut.base[1],
+        size = Number(marker.getAttribute('markerWidth'));
+    if (!size) return;
+    // The core defines SVG heads in a ten-unit coordinate system.
+    const offset = 10 * Math.hypot(dx, dy) / size;
+    marker.setAttribute('refX', start ? offset : 10 - offset);
+    if (offset) marker.setAttribute('orient', Math.atan2(dy, dx) * 180 / Math.PI + (start ? 180 : 0));
+    else marker.setAttribute('orient', 'auto');
+}
+
+function arrowShaft(curve, painter, hidden) {
+    const write = curve.updateDataArray, render = curve.updateRenderer;
+    let first, last;
+    curve.updateDataArray = function () {
+        first = last = null;
+        if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
+        const data = painter.runs();
+        if (!data.source) return write.call(this);
+        const arrow = this.board.renderer.getArrowHeadData(this, this.evalVisProp('strokewidth'), '');
+        const paths = [];
+        for (const run of data.source) {
+            if (run.hidden !== hidden) continue;
+            const start = arrow.evFirst && run === data.source[0],
+                end = arrow.evLast && run === data.source.at(-1),
+                points = run.points.slice();
+            if (start) first = shorten(points, arrow.offFirst);
+            if (end) {
+                last = shorten(points.reverse(), arrow.offLast);
+                points.reverse();
+            }
+            const shaft = { hidden: false, points, start: run.start + (start ? first.length : 0) };
+            const parts = hidden && isPattern(data.pattern) ? dashify([shaft], data.pattern) : [shaft];
+            // If the marker falls in a dash gap, extend the adjacent dash up to its base.
+            if (!parts.length && (start || end)) parts.push(shaft);
+            if (start && parts[0] !== shaft) parts[0].points.unshift(points[0]);
+            if (end && parts[0] !== shaft) parts.at(-1).points.push(points.at(-1));
+            paths.push(...parts);
+        }
+        const { X, Y } = runsToUser(data.ctx, paths);
+        this.dataX = X;
+        this.dataY = Y;
+    };
+    curve.updateRenderer = function () {
+        const result = render.call(this);
+        anchorHead(this.rendNodeTriangleStart, first, true);
+        anchorHead(this.rendNodeTriangleEnd, last, false);
+        return result;
+    };
+}
+
+// SVG markers belong to the ends of the original path. Crossing a surface
+// splits that path into two curves, either of which may own each endpoint.
+function routeArrows(el, painter) {
+    for (const [curve, hidden] of [[painter.visible, false], [painter.hidden, true]]) {
+        if (!curve) continue;
+        const marker = (key, end) => () => {
+            const arrow = el.evalVisProp(key);
+            if (!arrow || painter.runs()[end] !== hidden) return false;
+            // A filled marker remains legible on a thinner, faded run. Honour
+            // any explicit marker style, including its size and shape.
+            return arrow === true ? { type: 1 } : arrow;
+        };
+        curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
+        curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
+        if (curve.board.renderer.svgRoot) arrowShaft(curve, painter, hidden);
+    }
+}
+
 function occludeCurve(el, opts) {
     const view = el.view;
     const painter = attachRuns(view, el, {
@@ -511,6 +634,8 @@ function occludeCurve(el, opts) {
         tag: opts.tag,
         visibleCurve: el.element2D
     });
+    routeArrows(el, painter);
+    guardAttributes(el.element2D, { firstarrow: () => {}, lastarrow: () => {} });
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;
@@ -530,6 +655,7 @@ function occludeLine(el, opts) {
         visible: vp.visible
     };
     // The segment stays for hit tests and dragging; the runs are drawn by curves.
+    vp.firstarrow = vp.lastarrow = false;
     vp.strokeopacity = 0;
     vp.highlightstrokeopacity = 0;
     const painter = attachRuns(view, el, {
@@ -539,6 +665,7 @@ function occludeLine(el, opts) {
         base
     });
     el.runCurve = painter.visible;
+    routeArrows(el, painter);
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     // Later style changes go to the run curves (the hidden one reads the visible one); the
@@ -593,10 +720,17 @@ export function wrapOcclusionCreators(JXG) {
         const orig = JXG.elements[name];
         if (typeof orig !== 'function' || orig.__gl3d) continue;
         const wrapper = function (board, parents, attributes) {
-            const o = attrValue(attributes, 'occlusion');
-            if (!o) return orig(board, parents, attributes);
-            const el = orig(board, parents, withoutKeys(attributes, ['occlusion']));
-            return el ? occlude(el, o) : el;
+            if (name === 'point3d') {
+                const label = attrValue(attributes, 'label'),
+                    display = attrValue(label, 'display') ?? board.options.point3d.label?.display ??
+                        board.options.point.label?.display ?? board.options.label?.display ?? board.options.text?.display;
+                if (display === 'internal' && attrValue(label, 'parse') === undefined) {
+                    attributes = { ...withoutKeys(attributes, ['label']), label: { ...label, parse: false } };
+                }
+            }
+            const el = orig(board, parents, attributes);
+            const option = el?.visProp?.occlusion;
+            return option ? occlude(el, option) : el;
         };
         wrapper.__gl3d = orig;
         JXG.registerElement(name, wrapper);
