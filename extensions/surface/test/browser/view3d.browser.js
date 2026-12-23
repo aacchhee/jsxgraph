@@ -322,6 +322,47 @@ test('creator wrappers: without `occlusion` (and without renderer:"webgl") the r
 
 // --------------------------------------------------------------------------------- createSurfaceView
 
+test('view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const rotate = async (native) => {
+        await p.evaluate((native) => {
+            const div = document.createElement('div');
+            div.style.cssText = 'width:400px;height:400px';
+            document.body.appendChild(div);
+            const board = JXG.JSXGraph.initBoard(div, { showNavigation: false });
+            const view = native
+                ? board.create('view3d', [[-1, -1], [2, 2], [[-1, 1], [-1, 1], [-1, 1]]], {})
+                : T.G.createSurfaceView(board, { navigation: 'view3d' });
+            view.setView(1, 0.6);
+            const point = view.create('point3d', [0, 0, 0], { tabindex: 0 });
+            // The original 1.14.4 core reaches the handlers but cannot rotate
+            // even a plain view. Check dispatch as well as the resulting angles.
+            const keys = [];
+            for (const name of ['_azEventHandler', '_elEventHandler']) {
+                const handler = view[name];
+                view[name] = function (event) {
+                    keys.push(event.key);
+                    return handler.call(this, event);
+                };
+            }
+            point.element2D.rendNode.focus();
+            window.rotation = () => {
+                const angles = [view.angles.az, view.angles.el];
+                T.free(board);
+                return { keys, angles };
+            };
+        }, native);
+        await p.keyboard.press('Control+ArrowRight');
+        await p.keyboard.press('Control+ArrowUp');
+        return p.evaluate(() => window.rotation());
+    };
+    const plain = await rotate(true);
+    assert.deepEqual(plain.keys, ['ArrowRight', 'ArrowUp']);
+    assert.deepEqual(await rotate(false), plain);
+    noErrors(p);
+});
+
 test('createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
@@ -385,8 +426,8 @@ test('createSurfaceView: explorer layout reproduces the legacy projection (B9), 
     assert.deepEqual(r.sliders, [false, false, false]);
     assert.deepEqual(r.boxAspect, [1, 1, 0.74]);
     assert.deepEqual(r.size, [[2, 2], [-1, -1]]);
-    assert.deepEqual(r.nav, [true, 'none', true, false, false]);
-    assert.deepEqual(r.nav2, [true, false]);
+    assert.deepEqual(r.nav, [true, 'none', true, true, false]);
+    assert.deepEqual(r.nav2, [true, true]);
     assert.equal(r.sliders2, true);
     assert.ok(Math.abs(r.camera2.azimuth - 1) < 1e-12 && Math.abs(r.camera2.elevation - 0.3) < 1e-12);
     assert.deepEqual(r.sizes, [[2, 1], [2, 2], [2, 1]]);

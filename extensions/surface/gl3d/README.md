@@ -186,7 +186,10 @@ these capabilities very close surfaces can still disagree across resolutions.
 stay real. `JXG.GL3D.createSurfaceView(board, opts)` builds a view with the bounding box, `boxAspect`, camera and
 navigation (`'own'` or `'view3d'`); `toViewAngles`/`fromViewAngles` convert between `{azimuth, elevation}` and
 View3D's `{az, el}`. `JXG.GL3D.createBoxAxes(view, opts)` draws tick labels and names with function-valued text.
-With `navigation: 'own'`, the default view leaves PageUp and PageDown to the page.
+With `navigation: 'view3d'`, View3D handles pointer rotation and its native keyboard
+shortcuts for azimuth and elevation (Ctrl+arrow keys by default). Override them through
+`attributes.az.keyboard` and `attributes.el.keyboard`.
+With `navigation: 'own'`, native rotation is off and the default view leaves PageUp and PageDown to the page.
 Pass a non-empty `attributes.values` list to opt into the core preset shortcuts.
 On the original 1.14.4 keyboard handler, enabling native axis keys also retains the native presets
 unless you supply `attributes.values: []`.

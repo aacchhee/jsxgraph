@@ -689,7 +689,7 @@ function configurePageKeys(view, attributes) {
  * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
- * keyboard off (A3.1), pointer navigation only with navigation 'view3d'. `boxAspect` defaults
+ * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'. `boxAspect` defaults
  * to null (the box shown in its true proportions); the explorer passes state.BOX_ASPECT.
  */
 export function createSurfaceView(board, opts = {}) {
@@ -715,7 +715,7 @@ export function createSurfaceView(board, opts = {}) {
         nav = (enabled) => ({
             slider: { visible: sliders },
             pointer: { enabled, key: 'none' },
-            keyboard: { enabled: false }
+            keyboard: { enabled }
         });
     const attrs = {
         projection: opts.projection || 'parallel',
