@@ -18,12 +18,12 @@ const MAX_DT = 0.1; // s: a long frame (tab switch, debugger) does not jump the 
 /**
  * @param {HTMLElement} container  the element is appended to it
  * @param {object} params  ParamSet (params.js createParams)
- * @param {{tr?: Function, fmt?: Function, signal?: AbortSignal, onInput?: Function, onPause?: Function}} [options]
+ * @param {{tr?: Function, fmt?: Function, fmtParam?: Function, signal?: AbortSignal, onInput?: Function, onPause?: Function}} [options]
  *   onInput(name, value) after a slider moved (the ParamSet has already been set).
  *   onPause(source) receives 'input' when a slider interrupted playback, or 'pause' otherwise.
  * @returns {{element: HTMLElement, play(): void, pause(): void, toggle(): void, playing(): boolean, destroy(): void}}
  */
-export function createParamControls(container, params, { tr = (s) => s, fmt = String, signal, onInput, onPause } = {}) {
+export function createParamControls(container, params, { tr = (s) => s, fmt = String, fmtParam = (v) => fmt(v), signal, onInput, onPause } = {}) {
     const doc = container.ownerDocument,
         win = doc.defaultView ?? globalThis,
         el = (tag, attrs = {}) => {
@@ -39,7 +39,7 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
         const parts = inputs.get(name);
         if (!parts) return;
         const v = params.get(name),
-            text = fmt(v);
+            text = fmtParam(v, parts.def);
         // The slider shows the value on its step grid; the output shows the exact (playing) value.
         if (parts.input.value !== String(v)) parts.input.value = String(v);
         parts.output.textContent = text;
