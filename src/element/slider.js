@@ -311,6 +311,8 @@ JXG.createSlider = function (board, parents, attributes) {
         // Stop at the last multiple of snapWidth inside the range instead.
         if (d > 0) {
             n = Math.min(n, Math.floor(d / ev_sw + Mat.eps));
+        } else {
+            n = Math.max(n, Math.ceil(d / ev_sw - Mat.eps));
         }
         return Type.snapRound(n * ev_sw + this._smin, ev_sw, this._smin);
     };
