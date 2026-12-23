@@ -574,6 +574,9 @@
 @media (forced-colors: active) {
     .sx svg text {
         fill: CanvasText !important;
+        stroke: Canvas !important;
+        stroke-width: 3px !important;
+        paint-order: stroke;
     }
     .sx-scale i {
         forced-color-adjust: none;
