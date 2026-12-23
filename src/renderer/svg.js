@@ -2444,7 +2444,6 @@ JXG.extend(
              */
             tmpImg = new Image();
             svg = this.dumpToDataURI(ignoreTexts);
-            tmpImg.src = svg;
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2463,18 +2462,23 @@ JXG.extend(
                         }
                     }, 200);
                 };
+                tmpImg.src = svg;
                 return this;
             }
 
             return new Promise(function (resolve, reject) {
-                try {
-                    tmpImg.onload = function () {
+                tmpImg.onerror = function () {
+                    reject(new Error("JSXGraph: could not load SVG for canvas export"));
+                };
+                tmpImg.onload = function () {
+                    try {
                         ctx.drawImage(tmpImg, 0, 0, w, h);
                         resolve();
-                    };
-                } catch (e) {
-                    reject(e);
-                }
+                    } catch (e) {
+                        reject(e);
+                    }
+                };
+                tmpImg.src = svg;
             });
         },
 

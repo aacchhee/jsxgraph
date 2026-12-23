@@ -80,4 +80,16 @@ describe("SVG export of form elements", function () {
         expect(field(doc) && field(doc).getAttribute("value")).toBe("7");
         expect(input.defaultValue).toBe("3");
     });
+
+    it("rejects a canvas export if the SVG image fails to load", function (done) {
+        var canvas = document.createElement("canvas");
+
+        canvas.id = "exportCanvas";
+        div.parentNode.appendChild(canvas);
+        spyOn(board.renderer, "dumpToDataURI").and.returnValue("data:image/svg+xml,broken");
+        board.renderer.dumpToCanvas(canvas.id, 100, 100).then(done.fail, function () {
+            done();
+        });
+        canvas.remove();
+    });
 });
