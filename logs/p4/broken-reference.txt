@@ -1,0 +1,30 @@
+TAP version 13
+# Subtest: a shared diagonal contributes once, with both winding orders and both surface orders
+not ok 1 - a shared diagonal contributes once, with both winding orders and both surface orders
+  ---
+  type: 'test'
+  location: 'picture-reference.test.js:6:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+    +   4,
+        2,
+        2,
+        2,
+    +   4,
+        2,
+        2,
+        2,
+    +   4
+    -   2,
+    -   2,
+    -   2
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 2

@@ -1,0 +1,471 @@
+{
+  "base": "f633cbd58b2008cc616f2eb617b1810d3d2feea6",
+  "head": "f633cbd58b2008cc616f2eb617b1810d3d2feea6",
+  "totals": {
+    "core": {
+      "files": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "extension": {
+      "files": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "tests": {
+      "files": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "other": {
+      "files": 0,
+      "added": 0,
+      "removed": 0
+    }
+  },
+  "coreBytes": [
+    1017588,
+    1017588
+  ],
+  "dependencies": {
+    "element2D": {
+      "gl3d/arrow3d.js": [
+        252
+      ],
+      "gl3d/glbox3d.js": [
+        324,
+        335
+      ],
+      "gl3d/glsurface3d.js": [
+        788,
+        800
+      ],
+      "gl3d/layer.js": [
+        719
+      ],
+      "gl3d/occlusion.js": [
+        432,
+        549,
+        559,
+        625,
+        625
+      ],
+      "gl3d/polyline3d.js": [
+        144,
+        144,
+        192,
+        196,
+        203
+      ],
+      "gl3d/view-ext.js": [
+        493,
+        498,
+        534,
+        536,
+        571,
+        574
+      ],
+      "navigation.js": [
+        107
+      ],
+      "scene.js": [
+        893
+      ]
+    },
+    "matrix3DRot": {
+      "gl3d/axes3d.js": [
+        37,
+        37,
+        37,
+        38,
+        38,
+        38
+      ],
+      "gl3d/glbox3d.js": [
+        61,
+        61,
+        61
+      ]
+    },
+    "element3d": {
+      "gl3d/axes3d.js": [
+        161,
+        267
+      ],
+      "gl3d/view-ext.js": [
+        572,
+        616
+      ]
+    },
+    "inUpdate": {
+      "gl3d/contour3d.js": [
+        151
+      ],
+      "gl3d/view-ext.js": [
+        569
+      ]
+    },
+    "projectionType": {
+      "gl3d/glbox3d.js": [
+        63
+      ],
+      "gl3d/projection.js": [
+        38
+      ]
+    },
+    "getCameraDistance": {
+      "gl3d/glbox3d.js": [
+        63,
+        65
+      ],
+      "gl3d/view-ext.js": [
+        131,
+        131,
+        132,
+        148
+      ]
+    },
+    "canvasWidth": {
+      "gl3d/glsurface3d.js": [
+        323
+      ],
+      "gl3d/layer.js": [
+        417,
+        452,
+        533,
+        630,
+        1021
+      ],
+      "gl3d/projection.js": [
+        52
+      ],
+      "gl3d/view-ext.js": [
+        200,
+        216
+      ]
+    },
+    "canvasHeight": {
+      "gl3d/glsurface3d.js": [
+        323
+      ],
+      "gl3d/layer.js": [
+        418,
+        453,
+        533,
+        631,
+        1022
+      ],
+      "gl3d/projection.js": [
+        53
+      ],
+      "gl3d/view-ext.js": [
+        201,
+        217
+      ]
+    },
+    "origin": {
+      "gl3d/glsurface3d.js": [
+        648,
+        649
+      ],
+      "gl3d/projection.js": [
+        54,
+        55
+      ],
+      "gl3d/view-ext.js": [
+        190
+      ],
+      "scene.js": [
+        1185
+      ]
+    },
+    "unitX": {
+      "gl3d/glsurface3d.js": [
+        648
+      ],
+      "gl3d/projection.js": [
+        56,
+        56,
+        103,
+        204
+      ],
+      "gl3d/view-ext.js": [
+        204,
+        204,
+        220,
+        220,
+        250
+      ],
+      "scene.js": [
+        1186
+      ]
+    },
+    "unitY": {
+      "gl3d/glsurface3d.js": [
+        649
+      ],
+      "gl3d/projection.js": [
+        57,
+        57,
+        103,
+        204
+      ],
+      "gl3d/view-ext.js": [
+        205,
+        205,
+        221,
+        221,
+        250
+      ],
+      "scene.js": [
+        1186
+      ]
+    },
+    "matrix3D": {
+      "gl3d/glsurface3d.js": [
+        670,
+        671
+      ],
+      "gl3d/projection.js": [
+        44,
+        44,
+        103,
+        198
+      ],
+      "gl3d/view-ext.js": [
+        110,
+        110,
+        197,
+        213
+      ]
+    },
+    "svgRoot": {
+      "gl3d/glsurface3d.js": [
+        806,
+        829
+      ],
+      "gl3d/layer.js": [
+        527,
+        682
+      ]
+    },
+    "renderer": {
+      "gl3d/glsurface3d.js": [
+        806,
+        810,
+        829
+      ],
+      "gl3d/layer.js": [
+        248,
+        527,
+        608,
+        740,
+        751,
+        758,
+        764
+      ]
+    },
+    "updateRenderer": {
+      "gl3d/layer.js": [
+        41,
+        50,
+        51,
+        52,
+        54
+      ]
+    },
+    "layer": {
+      "gl3d/layer.js": [
+        682,
+        740,
+        758,
+        764
+      ]
+    },
+    "defaultAxes": {
+      "gl3d/layer.js": [
+        704
+      ],
+      "navigation.js": [
+        112,
+        112
+      ]
+    },
+    "matrix3DRotShift": {
+      "gl3d/layer.js": [
+        711
+      ],
+      "gl3d/projection.js": [
+        45,
+        45,
+        130,
+        199
+      ],
+      "gl3d/view-ext.js": [
+        111,
+        111,
+        198,
+        214
+      ]
+    },
+    "isSuspendedUpdate": {
+      "gl3d/occlusion.js": [
+        216
+      ],
+      "gl3d/view-ext.js": [
+        537,
+        569
+      ],
+      "scene.js": [
+        380,
+        387
+      ]
+    },
+    "resolveShortcuts": {
+      "gl3d/occlusion.js": [
+        412,
+        412
+      ]
+    },
+    "points": {
+      "gl3d/occlusion.js": [
+        483
+      ]
+    },
+    "endpoints": {
+      "gl3d/occlusion.js": [
+        514
+      ]
+    },
+    "getPointCoords": {
+      "gl3d/occlusion.js": [
+        516,
+        518,
+        518
+      ]
+    },
+    "_set": {
+      "gl3d/occlusion.js": [
+        588,
+        591
+      ],
+      "gl3d/polyline3d.js": [
+        137
+      ],
+      "gl3d/view-ext.js": [
+        531
+      ]
+    },
+    "viewPortTransform": {
+      "gl3d/projection.js": [
+        46,
+        46,
+        113,
+        200
+      ],
+      "gl3d/view-ext.js": [
+        199,
+        215
+      ]
+    },
+    "size": {
+      "gl3d/view-ext.js": [
+        91,
+        91,
+        92
+      ]
+    },
+    "llftCorner": {
+      "gl3d/view-ext.js": [
+        93
+      ]
+    },
+    "bank_slide": {
+      "gl3d/view-ext.js": [
+        102
+      ],
+      "scene.js": [
+        668
+      ]
+    },
+    "copyPrototypeMethods": {
+      "gl3d/view-ext.js": [
+        488
+      ]
+    },
+    "objects": {
+      "gl3d/view-ext.js": [
+        556,
+        568,
+        585
+      ]
+    },
+    "elementsByName": {
+      "gl3d/view-ext.js": [
+        558,
+        566,
+        566,
+        587
+      ]
+    },
+    "fullUpdate": {
+      "gl3d/view-ext.js": [
+        600,
+        601,
+        603
+      ]
+    },
+    "keyDownHandler": {
+      "gl3d/view-ext.js": [
+        669
+      ]
+    },
+    "x_internalkeydown": {
+      "gl3d/view-ext.js": [
+        676,
+        678,
+        687
+      ]
+    },
+    "angles": {
+      "navigation.js": [
+        25,
+        29
+      ],
+      "scene.js": [
+        632
+      ]
+    },
+    "_change3DView": {
+      "navigation.js": [
+        38,
+        42,
+        52,
+        92
+      ],
+      "scene.js": [
+        364,
+        365,
+        367,
+        724,
+        1259
+      ]
+    },
+    "_trackball": {
+      "navigation.js": [
+        70
+      ]
+    },
+    "pointerUpHandler": {
+      "navigation.js": [
+        92
+      ],
+      "scene.js": [
+        717,
+        718,
+        724,
+        1259
+      ]
+    }
+  }
+}

@@ -1,0 +1,33 @@
+Replace all face colours with red
+chromium 154.0.8037.57
+style opacity mode pixels same-attrs(%>2 %>16 max mean) face-colours(%>2 %>16 max mean)
+colorarray 1 webgl2 57516 100.0000 100.0000 253 146.2700 100.0000 100.0000 255 255.0000
+colorarray 0.8 webgl2 57516 99.9513 97.3416 229 132.5329 100.0000 100.0000 204 204.0000
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+
+Use the old renderer in place of the eight passes
+chromium 154.0.8037.57 DPR 1
+case source mode samples max-layers passes inside(count >16 % max mean) edge(count >48 % max mean) all-interior(count >16 % max mean)
+planes base webgl2 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+planes head webgl2 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+planes centroid cpu 1 2 0 7756 0 0.0000 0.0000 0.0000 3392 129 3.8031 83.6250 8.3397 57774 0 0.0000 0.0000 0.0000
+planes changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings []
+FAIL planes eight passes
+FAIL planes inside
+gl1 base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+gl1 head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+gl1 centroid cpu 1 2 0 7756 0 0.0000 0.0000 0.0000 3392 129 3.8031 83.6250 8.3397 57774 0 0.0000 0.0000 0.0000
+gl1 changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings []
+FAIL gl1 eight passes
+FAIL gl1 inside
+nodepth base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+nodepth head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+nodepth centroid cpu 1 2 0 7756 0 0.0000 0.0000 0.0000 3392 129 3.8031 83.6250 8.3397 57774 0 0.0000 0.0000 0.0000
+nodepth changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings []
+FAIL nodepth fallback

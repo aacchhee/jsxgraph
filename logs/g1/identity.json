@@ -1,0 +1,78 @@
+{
+  "objects": [
+    "board",
+    "renderer",
+    "view",
+    "axes3d",
+    "point3d",
+    "line3d",
+    "text3d",
+    "curve3d",
+    "circle3d",
+    "sphere3d",
+    "plane3d",
+    "polygon3d",
+    "polyhedron3d",
+    "face3d",
+    "parametricsurface3d",
+    "functiongraph3d",
+    "intersection3d",
+    "intersectionline3d",
+    "intersectioncircle3d",
+    "vectorfield3d",
+    "axis3d",
+    "ticks3d",
+    "mesh3d"
+  ],
+  "load": {
+    "replaced": [
+      "View3D.prototype.getCameraDistance",
+      "View3D.prototype.remove",
+      "View3D.prototype.update",
+      "View3D.prototype.worldToFocal",
+      "elements.curve3d",
+      "elements.functiongraph3d",
+      "elements.line3d",
+      "elements.parametricsurface3d",
+      "elements.point3d",
+      "elements.text3d"
+    ],
+    "inherited": [
+      "view.getCameraDistance",
+      "view.update",
+      "view.worldToFocal"
+    ],
+    "added": [
+      "View3D.prototype.getDisplayScale",
+      "View3D.prototype.glLayer",
+      "View3D.prototype.isOccluded",
+      "View3D.prototype.occlusionInfo",
+      "View3D.prototype.pick",
+      "elements.arrow3d",
+      "elements.contour3d",
+      "elements.glbox3d",
+      "elements.glsurface3d",
+      "elements.polyline3d",
+      "view.getDisplayScale",
+      "view.glLayer",
+      "view.isOccluded",
+      "view.occlusionInfo",
+      "view.pick"
+    ]
+  },
+  "run": {
+    "replaced": [
+      "board.updateRenderer",
+      "renderer.dumpToDataURI"
+    ],
+    "inherited": [],
+    "added": []
+  },
+  "explicit": {
+    "replaced": [
+      "point3d.element2D.setAttribute"
+    ],
+    "inherited": [],
+    "added": []
+  }
+}
