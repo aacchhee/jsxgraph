@@ -166,6 +166,10 @@ accuracy. By default Newton steps refine the parameters against the projected su
 periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
 the pointer by more than 0.75 CSS px.
 
+Dragging a visible glider uses the frontmost pick. For a glider on a hidden sheet,
+`projectScreenCoords` starts the core screen-distance search at the glider's current
+parameters. Small drags then follow that sheet whether or not `occlusion` is enabled.
+
 When two opaque occluders have the same depth after applying `polygonOffset`, the first one
 drawn wins the colour and pick tests, including during motion. The GPU pick pass uses the
 canvas depth precision where available. Both renderers scale the offset by the maximum

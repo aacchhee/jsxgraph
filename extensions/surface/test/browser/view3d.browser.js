@@ -821,6 +821,41 @@ test('occlusion dashes: the dash phase is continuous across visible/hidden trans
 
 // --------------------------------------------------------------------------------- glider
 
+for (const occlusion of [false, true]) {
+    test('a 5 px drag stays on the back sheet with occlusion ' + occlusion, async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await open(t);
+        const start = await p.evaluate(async (occlusion) => {
+            const { board, view, div } = T.mount({
+                width: 600, height: 500, box: [[-2, 2], [-2, 2], [-2, 2]], boxAspect: null,
+                camera: { azimuth: Math.PI - 1, elevation: 0.4 }
+            });
+            const sphere = view.create('glsurface3d', T.sphere(1.5), { seam: 'auto' });
+            await T.live(view);
+            const uv = [3.04, 1.948];
+            const point = view.create('point3d', [...sphere.F(...uv), sphere], { size: 5, occlusion });
+            point.position = uv.slice();
+            board.update();
+            window.readGlider = () => {
+                const rect = div.getBoundingClientRect(), [, x, y] = point.element2D.coords.scrCoords;
+                return { x: rect.left + x, y: rect.top + y, xyz: point.coords.slice(1), hidden: view.isOccluded(point) };
+            };
+            return window.readGlider();
+        }, occlusion);
+        assert.equal(start.hidden, true);
+        await p.mouse.move(start.x, start.y);
+        await p.mouse.down();
+        await p.mouse.move(start.x + 4, start.y + 3, { steps: 4 });
+        await p.mouse.up();
+        const end = await p.evaluate(() => window.readGlider());
+        const distance = Math.hypot(...end.xyz.map((x, i) => x - start.xyz[i]));
+        assert.ok(distance > 0 && distance < 0.3, '3D distance ' + distance);
+        assert.ok(Math.hypot(end.x - start.x - 4, end.y - start.y - 3) < 2);
+        assert.equal(end.hidden, true);
+        noErrors(p);
+    });
+}
+
 test('glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);

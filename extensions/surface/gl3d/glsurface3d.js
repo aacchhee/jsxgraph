@@ -599,21 +599,24 @@ export function registerGLSurface(JXG) {
         },
 
         /**
-         * pScr in board user coordinates (as point3d passes it): the frontmost point of this surface
-         * under it (GPU pick, A4), else the core screen-distance minimiser.
+         * pScr in board user coordinates (as point3d passes it). A pick can only
+         * return the front sheet. Start the core minimiser at the glider's own
+         * parameters when it is hidden, regardless of its SVG occlusion style.
          */
         projectScreenCoords(pScr, params, cyclic) {
-            const b = this.board,
+            const seeded = Number.isFinite(params[0]) && Number.isFinite(params[1]),
+                hidden = seeded && this.view.isOccluded(this.F(params[0], params[1]), { on: this, uv: params }),
+                b = this.board,
                 sx = b.origin.scrCoords[1] + pScr[0] * b.unitX,
                 sy = b.origin.scrCoords[2] - pScr[1] * b.unitY,
-                hit = this.view.pick ? this.view.pick([sx, sy], { element: this }) : null;
+                hit = !hidden && this.view.pick ? this.view.pick([sx, sy], { element: this }) : null;
             if (hit && hit.uv && finite3(hit.xyz)) {
                 params[0] = hit.uv[0];
                 params[1] = hit.uv[1];
                 return [1, hit.xyz[0], hit.xyz[1], hit.xyz[2]];
             }
             const target = projectionTarget(this);
-            if (params.length < 2 || !Number.isFinite(params[0]) || !Number.isFinite(params[1])) {
+            if (!seeded) {
                 const { range_u: [u0, u1], range_v: [v0, v1] } = target;
                 params[0] = (u0 + u1) / 2;
                 params[1] = (v0 + v1) / 2;
