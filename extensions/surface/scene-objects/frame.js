@@ -16,11 +16,13 @@ export const FRAME_COLORS = Object.freeze({ T: '#c9534f', N: '#4aa36c', B: '#4f7
 const DASH = '—';
 
 /** The readout text of a frame result (tr and fmt of the scene). */
-export function frameReadout(f, t, { tr = (s) => s, fmt = (x) => String(x) } = {}) {
+export function frameReadout(f, t, { tr = (s) => s, fmt = (x) => String(x), fmtIn = fmt } = {}, range = undefined) {
     const k = f.degenerate === 'speed' ? DASH : f.degenerate === 'straight' ? fmt(0) : fmt(f.kappa),
         s = f.degenerate || f.tau === null ? DASH : fmt(f.tau);
-    return tr('Curvature') + ' κ = ' + k + ', ' + tr('torsion') + ' τ = ' + s + ', t = ' + fmt(t);
+    return tr('Curvature') + ' κ = ' + k + ', ' + tr('torsion') + ' τ = ' + s + ', t = ' + (range ? fmtIn(t, range) : fmt(t));
 }
+
+const tRangeOf = (ctx, id) => { const c = ctx.spec(id); return c && objectType(c.type).range?.(c); };
 
 export default {
     type: 'frame',
@@ -133,7 +135,7 @@ export default {
     },
     readout(el, ctx) {
         const { state, current } = el.__sx;
-        ctx.readout?.(state.o.id, frameReadout(current().frame, state.t, ctx));
+        ctx.readout?.(state.o.id, frameReadout(current().frame, state.t, ctx, tRangeOf(ctx, state.o.of)));
     },
     update(el, o, ctx) {
         const { state } = el.__sx;
@@ -156,7 +158,7 @@ export default {
             tau: frame.tau,
             degenerate: frame.degenerate,
             radius: circle ? circle.radius : null,
-            readout: frameReadout(frame, state.t, ctx),
+            readout: frameReadout(frame, state.t, ctx, tRangeOf(ctx, state.o.of)),
             arrows: Object.fromEntries(['T', 'N', 'B'].map((k) => [k, { visible: parts[k].evalVisProp('visible') !== false && !!parts[k].tip() }]))
         };
     },

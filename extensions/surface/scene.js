@@ -214,6 +214,19 @@ export function mount(root, spec = {}, JXG = namespace()) {
             locale = s.locale,
             number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }),
             fmt = (v) => number.format(Math.abs(v) < 1e-12 ? 0 : v);
+        // A value on the step grid of its slider, and a position or height in a range: enough decimals to tell neighbours apart.
+        const fixedFormats = new Map(),
+            fixed = (v, digits) => {
+                const d = Math.max(0, Math.min(15, digits));
+                if (!fixedFormats.has(d)) fixedFormats.set(d, new Intl.NumberFormat(locale, { maximumFractionDigits: d, useGrouping: false }));
+                return fixedFormats.get(d).format(Math.abs(v) < 1e-12 ? 0 : v);
+            },
+            decimals = (x) => {
+                const [mantissa, exponent] = String(x).split('e');
+                return (mantissa.split('.')[1]?.length ?? 0) - Number(exponent ?? 0);
+            },
+            fmtParam = (v, def) => fixed(v, Math.max(decimals(def.step), decimals(def.min))),
+            fmtIn = (v, [lo, hi]) => fixed(v, 3 - Math.floor(Math.log10(hi - lo)));
         // The author's objects and where they stand in the spec (re-normalization, FEATURES §2).
         const specs = new Map(s.objects.map((o) => [o.id, o])),
             infos = new Map();
@@ -409,6 +422,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             curveClip,
             tr,
             fmt,
+            fmtIn,
             readout,
             params,
             box: () => view.bbox3D.map((r) => r.slice()),
@@ -867,7 +881,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 p = objectType(o.type).answer(el, o);
             return tr('Point {name} at ({x}, {y}, {z}). Arrow keys move it on the surface.')
                 .replace('{name}', o.name || id)
-                .replace('({x}, {y}, {z})', '(' + p.map(fmt).join(comma ? '; ' : ', ') + ')');
+                .replace('({x}, {y}, {z})', '(' + p.map((v, k) => fmtIn(v, box[k])).join(comma ? '; ' : ', ') + ')');
         }
         function moveGlider(id, du, dv) {
             const el = elements.get(id),
@@ -935,7 +949,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         if (params) {
             controls = createParamControls(controlsEl, params, {
-                tr, fmt, signal,
+                tr, fmtParam, signal,
                 onPause(source) {
                     // The slider update continues in preview and restores full detail when it rests.
                     if (source !== 'input') fullResolution();
@@ -968,7 +982,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                     output = element('output');
                 const show = () => {
                     const v = Number(input.value);
-                    output.textContent = v >= 100 ? tr('off') : fmt(lo + ((hi - lo) * v) / 100);
+                    output.textContent = v >= 100 ? tr('off') : fmtIn(lo + ((hi - lo) * v) / 100, box[2]);
                     input.setAttribute('aria-valuetext', v >= 100 ? output.textContent : 'z ≤ ' + output.textContent);
                 };
                 syncZClip = () => {

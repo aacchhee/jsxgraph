@@ -622,3 +622,23 @@ test('scene.html follows pasted preset and custom links in the same tab', async 
     }
     noErrors(p);
 });
+
+test('scene sliders distinguish every year, including the spoken value', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        params: [{ name: 'a', min: 2000, max: 2030, step: 1, value: 2000 }],
+        objects: [{ id: 'S', type: 'graph', z: 'x/a' }]
+    });
+    const labels = await p.locator('[name=param-a]').evaluate((input) =>
+        Array.from({ length: 31 }, (_, k) => {
+            input.value = 2000 + k;
+            input.dispatchEvent(new Event('input'));
+            return [input.parentElement.querySelector('output').textContent, input.getAttribute('aria-valuetext')];
+        })
+    );
+    assert.equal(new Set(labels.map(([text]) => text)).size, 31);
+    for (const [k, [text, spoken]] of labels.entries()) {
+        assert.equal(text, String(2000 + k));
+        assert.ok(spoken.endsWith(text));
+    }
+});
