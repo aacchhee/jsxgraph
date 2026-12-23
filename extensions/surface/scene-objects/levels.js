@@ -4,6 +4,17 @@
 //    color: 'ramp' | css}
 import { COLORS, FULL_CELLS } from './common.js';
 
+// A count keeps its heights while the clip slider moves: they come from the authored clip or the
+// surface, and the current clip only removes levels.
+const heights = (o, ctx) =>
+    Array.isArray(o.levels)
+        ? o.levels
+        : (lo, hi) => {
+              const range = Array.isArray(ctx.authoredClip) ? ctx.authoredClip : ctx.element(o.of).mesh().zRange;
+              if (!range) return [];
+              return ctx.G.contour.levelsFor(...range, o.levels).filter((z) => z >= lo && z < hi);
+          };
+
 export default {
     type: 'levels',
     provides: [],
@@ -36,16 +47,16 @@ export default {
     },
     build(o, ctx) {
         return ctx.view.create('contour3d', [ctx.element(o.of)], {
-            levels: o.levels,
+            levels: heights(o, ctx),
             position: o.on,
             colorMap: o.color === 'ramp' ? 'ramp' : null,
             ...(o.color === 'ramp' ? {} : { strokeColor: o.color }),
             tag: o.id
         });
     },
-    update(el, o) {
+    update(el, o, ctx) {
         // The curves follow the surface's version by themselves; only the levels may change.
-        el.setAttribute({ levels: o.levels });
+        el.setAttribute({ levels: heights(o, ctx) });
         return el;
     },
     inspect(el) {

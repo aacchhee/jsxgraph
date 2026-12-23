@@ -403,6 +403,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             G,
             element: (id) => elements.get(id) ?? null,
             spec: (id) => specs.get(id) ?? null,
+            authoredClip: s.zClip,
             get zClip() {
                 return zClip;
             },
