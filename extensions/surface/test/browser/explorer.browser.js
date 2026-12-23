@@ -769,3 +769,24 @@ test('an inline explorer does not add nested slides to a Reveal deck', async (t)
     assert.equal(await p.locator('.sx-pair > *').count(), 2);
     assert.equal(await p.locator('.sx section').count(), 0);
 });
+
+test('height labels track the current range even at a large offset', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', {
+            domain: [[0, 1], [0, 1]], expression: 'x(1-x)', point: null, overlays: []
+        });
+    });
+    await ready(p);
+    const heights = () => p.locator('.sx-view svg text').evaluateAll((nodes) => nodes
+        .filter((node) => getComputedStyle(node).display !== 'none')
+        .map((node) => node.textContent.trim().replace('−', '-'))
+        .filter((s) => s && Number.isFinite(Number(s))).slice(-3).map(Number));
+    assert.deepEqual(await heights(), [0, 0.125, 0.25]);
+    await p.locator('[name=formula]').fill('1000+0.1x');
+    await p.locator('[name=formula]').press('Enter');
+    await settle(p);
+    assert.deepEqual(await heights(), [1000, 1000.05, 1000.1]);
+});

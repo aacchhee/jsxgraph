@@ -105,7 +105,12 @@ export function createSurfacePanel(
     view.create('glbox3d', [], { fillColor: 'none' });
     // The box edges come from glbox3d's depth-tested grid, as in the legacy panel; the SVG
     // front edges of createBoxAxes would cross the surface.
-    const axes = G.createBoxAxes(view, { fmt: (v) => fmt(v), fmtZ: (v) => fmt(v, 1), edgeColor: 'none' });
+    // Read the current span at draw time. Plotting a formula reuses these axes.
+    const axes = G.createBoxAxes(view, {
+        fmt: (v) => fmt(v),
+        fmtZ: (v) => fmt(v, Math.max(1, 3 - Math.floor(Math.log10(view.bbox3D[2][1] - view.bbox3D[2][0])))),
+        edgeColor: 'none'
+    });
     const layer = view.glLayer();
 
     // ------------------------------------------------------------------ geometry helpers
