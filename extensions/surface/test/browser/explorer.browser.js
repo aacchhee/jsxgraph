@@ -925,3 +925,16 @@ test('A4 print refits the explorer without squeezing it and restores the screen 
     assert.deepEqual(await p.evaluate(() => window.screenSize()), before);
     assert.deepEqual(p.errors, []);
 });
+
+test('the height colour scale keeps its gradient when background printing is disabled', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.emulateMedia({ media: 'print' });
+    const style = await p.locator('.sx-scale i').first().evaluate((bar) => {
+        const css = getComputedStyle(bar);
+        return [css.printColorAdjust || css.webkitPrintColorAdjust, css.backgroundImage, bar.clientWidth];
+    });
+    assert.equal(style[0], 'exact');
+    assert.match(style[1], /gradient/);
+    assert.ok(style[2] > 0);
+});

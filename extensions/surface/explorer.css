@@ -282,6 +282,8 @@
     font-weight: 600;
 }
 .sx-scale i {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     height: 9px;
     width: clamp(80px, 26%, 260px);
     border-radius: 8px;
