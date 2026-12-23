@@ -911,3 +911,11 @@ test('share state: the pure fields and their checks', () => {
     assert.deepEqual(checkShare(opts, { p: null }), { p: null });
     assert.equal(checkShare(resolveOptions({}), { c: 1 }).c, undefined, 'no cRange, no c');
 });
+
+test('a missing derivative rules out a Lagrange multiplier', () => {
+    const { state, scene } = plotted({ ...LAGRANGE, expression: 'abs(y)', point: [1, 0] });
+    const current = scene(state);
+    assert.equal(current.gradient, null);
+    assert.equal(current.lambda, null);
+    assert.doesNotMatch(current.readout, /λ/);
+});

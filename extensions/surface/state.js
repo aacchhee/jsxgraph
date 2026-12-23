@@ -675,7 +675,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
         map.levelf = contourAt(grid, z);
         lines.push({ key: 'level', path: map.levelf, color: LEVEL_COLOR });
     }
-    if (has('gradients') && state.g && valid) {
+    if (has('gradients') && state.g && valid && g) {
         const L = lagrangeAt(f, state.g, p, g);
         if (L.gradF && L.gradG) {
             // One scale for both arrows: the longer one is 0.19 of the shorter domain side.
