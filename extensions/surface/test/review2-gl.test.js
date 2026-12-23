@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxMesh } from '../gl3d/glbox3d.js';
 import { createRenderer } from '../gl3d/renderer.js';
+import { sampleGraph } from '../gl3d/mesh.js';
 import { bindNamespace, namespace } from '../gl3d/namespace.js';
 import { setOwnAttributes } from '../gl3d/view-ext.js';
 // A WebGL 1 context stub without OES_element_index_uint: every call succeeds, bufferData is
@@ -145,4 +146,31 @@ test('V3D-4: own keys stay on the 3D element, one board update, no warnings', ()
     assert.equal(el.element2D.visProp.layer, 3);
     assert.deepEqual(log.forwarded, [['visible', 'layer']]);
     assert.equal(log.updates, 2);
+});
+
+test('a translucent travelling wave keeps its winding through all frames', () => {
+    const { gl } = webgl1Stub();
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const wave = {
+        kind: 'surface',
+        opacity: 0.5,
+        mesh: () => sampleGraph((x) => 1.2 * Math.sin(2 * x + wave.version / 10), [-3, 3], [-3, 3], { nu: 96 })
+    };
+    for (wave.version = 0; wave.version < 60; wave.version++) {
+        assert.equal(renderer.upload(wave).inward, false, 'frame ' + wave.version);
+    }
+});
+
+test('box line width respects the portable one device pixel limit', () => {
+    const { gl } = webgl1Stub();
+    const widths = [];
+    gl.lineWidth = (width) => widths.push(width);
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const box = {
+        kind: 'lines', version: 1,
+        mesh: () => boxMesh(view, { x: -2, y: -1, floor: -3 }, 8),
+        style: () => ({ lineWidth: 3 })
+    };
+    renderer.drawColor({ drawables: [box], dpr: 2 }, new Float32Array(16), 640, 480);
+    assert.deepEqual(widths, [1]);
 });

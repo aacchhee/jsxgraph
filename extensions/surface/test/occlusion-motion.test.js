@@ -110,7 +110,7 @@ test('motion reads surface parameters once per path and refreshes them on the ne
     });
     let ranges = 0, wraps = 0, hi = 2, seam = 'periodic';
     const on = {
-        drawable: { kind: 'surface', occluder: true, id: 1 },
+        drawable: { kind: 'surface', occluder: true, id: 1, style: () => ({}) },
         kind: 'parametric',
         paramRange() {
             ranges++;
@@ -121,6 +121,8 @@ test('motion reads surface parameters once per path and refreshes them on the ne
             return { u: seam, v: 'none' };
         }
     };
+    // The layer's drawable list and synthetic depth buffer describe the same surface.
+    view._glLayer.drawables.push(on.drawable);
     const path = [10, 200].map((x) => ({ p: [x, 50, 0], uv: [2, 0] }));
     const hidden = () => computeRuns(view, path, { occlusion: { on } }).stats.anyHidden;
     assert.equal(hidden(), false);

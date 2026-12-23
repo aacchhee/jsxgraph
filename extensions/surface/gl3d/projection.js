@@ -15,6 +15,13 @@
 // - window depth wz = (ndcZ + 1) / 2 ∈ [0, 1]; nearer is smaller (depthFunc LESS);
 // - the GL matrix is column-major for vertex order [x, y, z, 1].
 
+// A distant axis can lose significant bits in both the vertex and the matrix.
+// Keep ordinary world meshes unchanged when the centre is within 32 box widths.
+export function meshOrigin(box) {
+    if (!box || !box.some(([a, b]) => Math.abs(a + b) > 64 * Math.abs(b - a))) return null;
+    return box.map(([a, b]) => (a + b) / 2);
+}
+
 const copyRows = (m) => (m ? m.map((row) => Array.from(row)) : null);
 
 /**
@@ -129,14 +136,15 @@ function clipRows(state) {
  * radius of F4). `float64: true` returns the same matrix as a Float64Array (tests, CPU use
  * where float32 parity with the GPU is not wanted).
  * @param {object} state ViewState
- * @param {{float64?: boolean}} [opts]
+ * @param {{float64?: boolean, origin?: number[]|null}} [opts]
  * @returns {Float32Array|Float64Array} 16 entries
  */
-export function glMatrix(state, { float64 = false } = {}) {
+export function glMatrix(state, { float64 = false, origin = null } = {}) {
     const rows = clipRows(state),
         out = float64 ? new Float64Array(16) : new Float32Array(16);
     for (let i = 0; i < 4; i++) {
         const g = [rows[i][1], rows[i][2], rows[i][3], rows[i][0]];
+        if (origin) g[3] += g[0] * origin[0] + g[1] * origin[1] + g[2] * origin[2];
         for (let j = 0; j < 4; j++) out[j * 4 + i] = g[j];
     }
     return out;

@@ -87,6 +87,28 @@ function centroidOf(positions) {
     return n ? [x / n, y / n, z / n] : null;
 }
 
+// Sum signed tetrahedron volumes around a nearby origin. Only the sign matters.
+// Do this once per mesh, including ones that become transparent later.
+function inwardWinding(p, indices, centre) {
+    if (!centre || !indices) return false;
+    let volume = 0, size = 0, area = 0, nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+        const a = 3 * indices[i], b = 3 * indices[i + 1], c = 3 * indices[i + 2],
+            x = p[a], y = p[a + 1], z = p[a + 2],
+            u = p[b] - x, v = p[b + 1] - y, w = p[b + 2] - z,
+            r = p[c] - x, s = p[c + 1] - y, t = p[c + 2] - z,
+            ex = v * t - w * s, ey = w * r - u * t, ez = u * s - v * r,
+            term = (x - centre[0]) * ex + (y - centre[1]) * ey + (z - centre[2]) * ez;
+        volume += term;
+        size += Math.abs(term);
+        nx += ex; ny += ey; nz += ez;
+        area += Math.hypot(ex, ey, ez);
+    }
+    // The area vectors of a closed surface add up to zero. An open sheet encloses no
+    // volume: its sign would turn the drawing order while the sheet moves.
+    return Math.hypot(nx, ny, nz) < 0.01 * area && volume < -0.01 * size;
+}
+
 // NDC z of a world point under a column-major matrix.
 function ndcZ(m, p) {
     const z = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
@@ -199,6 +221,10 @@ export function createRenderer(gl, caps = {}) {
         rec.vertices = positions.length / 3;
         rec.position = buffer(gl.ARRAY_BUFFER, positions, rec.position);
         rec.centroid = centroidOf(positions);
+        rec.inward = rec.kind === 'surface' && inwardWinding(positions, mesh.indices, rec.centroid);
+        // Reversing just one parameter flips triangle winding relative to
+        // F_u × F_v. Keep the original UV lattice for picking and interpolation.
+        rec.reversed = (mesh.uRange?.[0] > mesh.uRange?.[1]) !== (mesh.vRange?.[0] > mesh.vRange?.[1]);
         rec.zRange = mesh.zRange || null;
         if (rec.kind === 'surface' && mesh.params) {
             const params = mesh.params instanceof Float32Array ? mesh.params : Float32Array.from(mesh.params);
@@ -301,7 +327,7 @@ export function createRenderer(gl, caps = {}) {
         gl.uniform4f(u.uColor, c[0], c[1], c[2], source);
         const back = style.backColor ? rgb(style.backColor, null) : null;
         if (u.uBack) gl.uniform4f(u.uBack, back ? back[0] : 0, back ? back[1] : 0, back ? back[2] : 0, back ? 1 : 0);
-        if (u.uWinding) gl.uniform1f(u.uWinding, det4(matrix) > 0 ? 1 : 0);
+        if (u.uWinding) gl.uniform1f(u.uWinding, (det4(matrix) > 0) !== rec.reversed ? 1 : 0);
         gl.uniform3fv(u.uClip, clipOf(style));
         // No `wire` in the style: no grid. `wire: {}` uses the glsurface3d defaults (24 lines, .29).
         const wire = style.wire || {};
@@ -357,7 +383,7 @@ export function createRenderer(gl, caps = {}) {
         if (rec.kind === 'lines') return drawLines(d, rec, style, matrix, opacity, dpr);
         if (!cull) return drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         gl.enable(gl.CULL_FACE);
-        for (const face of [gl.FRONT, gl.BACK]) {
+        for (const face of rec.inward ? [gl.BACK, gl.FRONT] : [gl.FRONT, gl.BACK]) {
             gl.cullFace(face);
             drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         }
@@ -547,7 +573,7 @@ export function createRenderer(gl, caps = {}) {
 
     return {
         gl,
-        caps: { webgl2, derivatives },
+        caps: { webgl2, derivatives, uint32 },
         programs,
         get mrt() {
             return mrt;

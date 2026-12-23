@@ -174,3 +174,104 @@ for (const [mode, copy] of cases) {
         await checkOrder(t, p, true);
     });
 }
+
+async function openBoard(t) {
+    const browser = await launchEngine();
+    t.after(() => browser.close());
+    const p = await page(browser);
+    await p.setContent('<!doctype html><div id="board" style="position:relative;width:500px;height:500px"></div>');
+    for (const name of ['jsxgraphcore.js', 'jsxgraph-gl3d.js']) {
+        await p.addScriptTag({ path: join(ROOT, 'distrib', name) });
+    }
+    return p;
+}
+
+test('default View3D walls and axes paint behind WebGL while foreground lines stay above', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await openBoard(t);
+    await p.evaluate(() => {
+        const board = JXG.JSXGraph.initBoard('board', {
+            boundingbox: [-8, 8, 8, -8], showCopyright: false, showNavigation: false
+        });
+        const view = board.create('view3d', [[-5, -5], [10, 10], [[-3, 3], [-3, 3], [-3, 3]]], {});
+        view.setView(1, 0.45);
+        view.create('functiongraph3d', [(x, y) => 1.5 * Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {
+            renderer: 'webgl', colorMap: '#2060c0', lighting: false, wire: { visible: false }
+        });
+        const line = view.create('line3d', [[-3, -3, 2.8], [3, 3, 2.8]], {
+            strokeColor: '#ff00ff', strokeWidth: 6, point1: { visible: false }, point2: { visible: false }
+        });
+        window.scene = { board, view, line };
+        board.update();
+    });
+    await p.waitForFunction(() => window.scene.view.glLayer().live);
+    await p.evaluate(() => window.scene.board.update());
+    const screen = () => p.locator('#board').screenshot();
+    const actual = await screen();
+    await p.evaluate(() => {
+        const { board, line } = window.scene;
+        for (const el of board.objectsList) {
+            if (el.rendNode && el !== line.element2D) el.rendNode.style.visibility = 'hidden';
+        }
+    });
+    const clean = await screen();
+    const counts = await p.evaluate(async (shots) => {
+        const pixels = async (data) => {
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + data;
+            await img.decode();
+            const ctx = new OffscreenCanvas(500, 500).getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            return ctx.getImageData(0, 0, 500, 500).data;
+        };
+        const [a, b] = await Promise.all(shots.map(pixels));
+        let blue = 0, changed = 0, line = 0;
+        for (let i = 0; i < a.length; i += 4) {
+            if (a[i] > 240 && a[i + 1] < 15 && a[i + 2] > 240) line++;
+            if (b[i] !== 32 || b[i + 1] !== 96 || b[i + 2] !== 192) continue;
+            blue++;
+            if ([0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > 8)) changed++;
+        }
+        return { blue, changed, line };
+    }, [actual, clean].map((png) => png.toString('base64')));
+    assert.ok(counts.blue > 40000 && counts.changed < counts.blue * 0.01, JSON.stringify(counts));
+    assert.ok(counts.line > 950, JSON.stringify(counts));
+    assert.deepEqual(p.errors, []);
+});
+
+test('only unassigned View3D decorations move, only while the view has a GL surface', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await openBoard(t);
+    const states = await p.evaluate(async () => {
+        const board = JXG.JSXGraph.initBoard('board', { showCopyright: false, showNavigation: false });
+        const parents = [[-2, -2], [4, 4], [[-1, 1], [-1, 1], [-1, 1]]];
+        const other = board.create('view3d', parents, {});
+        const view = board.create('view3d', parents, {
+            webglLayer: 3, xAxis: { layer: 8 }, yPlaneRear: { polyhedron: { layer: 7 } },
+            zPlaneRear: { type: 'wireframe' }
+        });
+        const { xAxis, yAxis, xPlaneRear, yPlaneRear, zPlaneRear } = view.defaultAxes;
+        const items = [xAxis, yAxis, xPlaneRear.polyhedron.faces[0], yPlaneRear.polyhedron.faces[0],
+            zPlaneRear.mesh3d, other.defaultAxes.yAxis];
+        const nodes = items.map((el) => (el.element2D || el).rendNode);
+        const groups = board.renderer.layer;
+        const layers = () => nodes.map((n) => groups.indexOf(n.parentNode));
+        const before = layers();
+        const s = view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        for (let i = 0; i < 120 && view.glLayer().mode === 'pending'; i++) await new Promise(requestAnimationFrame);
+        if (!view.glLayer().live) throw Error('Expected WebGL, got ' + view.glLayer().mode);
+        board.update();
+        const host = view.glLayer().canvas.closest('foreignObject');
+        const behind = nodes.map((n) => !!(n.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const index = groups.indexOf(host.parentNode);
+        yAxis.setAttribute({ layer: 6 });
+        board.removeObject(s);
+        board.update();
+        return { before, behind, index, after: layers() };
+    });
+    assert.deepEqual(states.before, [8, 12, 12, 7, 1, 12]);
+    assert.equal(states.index, 3);
+    assert.deepEqual(states.behind, [false, true, true, false, true, false]);
+    assert.deepEqual(states.after, [8, 6, 12, 7, 1, 12]);
+    assert.deepEqual(p.errors, []);
+});

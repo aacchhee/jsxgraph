@@ -12,7 +12,8 @@
 // below the box sees the ceiling as the back face). walls: false draws no wall; ['x', 'y'] (or
 // ['x']) restricts the auto walls to those axes.
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
-// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
+// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on the layer of the view, behind the wireframe.
+import { meshOrigin } from './projection.js';
 import { GLLayer } from './layer.js';
 import {
     viewContext,
@@ -33,9 +34,9 @@ export const GLBOX_DEFAULTS = {
     fillColor: '#f6f9fb',
     fillOpacity: 1,
     strokeColor: '#d7e1ea',
-    strokeWidth: 0.85,
+    strokeWidth: 0.85, // SVG width. WebGL clamps it to the supported device range.
     visible: true,
-    layer: 0,
+    layer: null,
     highlight: false,
     fixed: true,
     needsRegularUpdate: true
@@ -94,13 +95,15 @@ export function boxMesh(view, sel, n, lines3 = null) {
         [x0, x1] = b[0],
         [y0, y1] = b[1],
         [z0, z1] = b[2],
+        origin = meshOrigin(b),
         pos = [],
         lines = [],
         tris = [],
         outlines = [],
         segments = [];
     const v = (x, y, z) => {
-        pos.push(x, y, z);
+        if (origin) pos.push(x - origin[0], y - origin[1], z - origin[2]);
+        else pos.push(x, y, z);
         return pos.length / 3 - 1;
     };
     const seg = (a, c) => {
@@ -270,6 +273,7 @@ export function registerGLBox(JXG) {
     });
 
     function drawableOf(el) {
+        let outline, outlineSource;
         // Lines and fill share one uOpacity: with a fill the wall opacity rules, else the stroke's.
         return {
             id: 0,
@@ -288,7 +292,15 @@ export function registerGLBox(JXG) {
                 return el.evalVisProp('visible') !== false;
             },
             mesh() {
-                const m = el.mesh();
+                let m = el.mesh();
+                if (m.positions.length > 3 * 65536 && el.layer.renderer?.caps.uint32 === false) {
+                    if (!outline) JXG.warn('glbox3d: more than 65536 vertices require WebGL 2 or OES_element_index_uint. Drawing walls and edges only.');
+                    if (outlineSource !== m) {
+                        outlineSource = m;
+                        outline = boxMesh(el.view, el._sel, 1);
+                    }
+                    m = outline;
+                }
                 return el._fill() ? m : { positions: m.positions, indices: m.indices };
             },
             style: () => el.style()
@@ -310,7 +322,7 @@ export function registerGLBox(JXG) {
         el.layer.add(el.drawable);
         // Hook (element3d): keeps the walls in step while the view rotates; SVG in cpu/lost mode.
         el.element2D = child2D(view, el, 'curve', [[], []], {
-            layer: 0,
+            layer: el.visProp.layer ?? 0,
             highlight: false,
             fixed: true,
             withLabel: false,
@@ -328,6 +340,16 @@ export function registerGLBox(JXG) {
                 this.dataX = [];
                 this.dataY = [];
                 return;
+            }
+            if (el.visProp.layer == null && this.board.renderer.svgRoot) {
+                const level = layer.layerIndex(),
+                    node = this.rendNode;
+                if (this.visProp.layer !== level) {
+                    this.visProp.layer = level;
+                    this.board.renderer.setLayer(this, level);
+                }
+                // The surface wireframe shares this SVG group. Keep the filled walls behind it.
+                if (node.previousSibling) node.parentNode.insertBefore(node, node.parentNode.firstChild);
             }
             const ctx = viewContext(view),
                 m = el.mesh(),

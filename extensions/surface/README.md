@@ -2,12 +2,17 @@
 
 Run `npm ci` and `make core gl3d` at the repository root. Serve that directory over HTTP
 and open [the moving saddle](gl3d.html). The example combines a JSXGraph slider with a
-surface and a polyline. Drag the view to see how the solid and dashed segments change.
+surface and a polyline. Tab to the slider or point and use arrow keys to move it.
+Drag the view or use Ctrl and the arrow keys to rotate it.
 
 Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
 `JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
 default behavior. Opt in with `renderer: 'webgl'` on a function graph or parametric surface.
-The board should use the SVG renderer. If WebGL is unavailable the same construction uses an
+On an SVG board, default coordinate axes sit behind the WebGL surface. Rear walls and
+grids follow the camera, including the eye position in central projection. Lines and curves keep their SVG layers. Use `webglLayer` on the view to position its
+canvas among other board elements.
+
+If WebGL is unavailable the same construction uses an
 SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
 the API, the limits of picking near folds, and context management.
 
@@ -94,3 +99,11 @@ The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
 intersection curves, tangent vectors and moving frames. The optional builder uses no
 preset gallery, application UI or assessment package.
+
+`ticks.js` chooses ranges and tick values for the box of a scene. `niceRange([lo, hi])` widens a range to
+round ends (symmetric when it nearly is), and `niceTicks([a, b])` uses a step of 1, 2, 2.5 or 5 times a
+power of ten. It falls back to the endpoints when fewer than two ticks fit. For example, widen [−3, 4] to
+[−4, 4] with ticks −4, −2, 0, 2, 4.
+
+- `niceTicks([0, 10]) → [0, 2.5, 5, 7.5, 10]`
+- `niceTicks([0, 1]) → [0, 0.25, 0.5, 0.75, 1]`
