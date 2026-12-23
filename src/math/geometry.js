@@ -4298,6 +4298,64 @@ JXG.extend(
                 (params.length > 1 && (params[1] < r_v[0] || params[1] > r_v[1]));
         },
 
+        _projectionRange: function (range) {
+            var r = Type.evaluate(range);
+
+            return [Type.evaluate(r[0]), Type.evaluate(r[1])];
+        },
+
+        // Infinite plane bounds are not constraints. Keep the initial
+        // simplex and constraint values finite for the minimizer.
+        _projectionConstraints: function (w, con, u, v) {
+            con[0] = Number.isFinite(u[0]) ? w[0] - u[0] : 1;
+            con[1] = Number.isFinite(u[1]) ? u[1] - w[0] : 1;
+            if (v) {
+                con[2] = Number.isFinite(v[0]) ? w[1] - v[0] : 1;
+                con[3] = Number.isFinite(v[1]) ? v[1] - w[1] : 1;
+            }
+        },
+
+        // A folded surface can have several local minima. Sample its parameter
+        // domain to find an independent starting point for a local search.
+        _projectionSeed: function (distance, u, v) {
+            var i, j, level, p, d, seed, best = Infinity,
+                nx = v ? 8 : 32, ny = v ? 8 : 1,
+                du = (u[1] - u[0]) / nx, dv = v ? (v[1] - v[0]) / ny : 0,
+                x = u[0] + du * 0.5, y = v ? v[0] + dv * 0.5 : 0;
+
+            if (!Number.isFinite(du) || !Number.isFinite(dv)) {
+                return;
+            }
+            // Refine the most promising cell before the local minimization.
+            // This helps near a cone tip where the two parameter directions
+            // can have very different scales.
+            for (level = 0; level <= 6; level++) {
+                for (i = 0; i < nx; i++) {
+                    for (j = 0; j < ny; j++) {
+                        p = [Mat.clamp(x + i * du, u[0], u[1])];
+                        if (v) {
+                            p.push(Mat.clamp(y + j * dv, v[0], v[1]));
+                        }
+                        d = distance(p.length, 0, p, []);
+                        if (d < best) {
+                            best = d;
+                            seed = p;
+                        }
+                    }
+                }
+                if (!v || !seed || best === 0) {
+                    break;
+                }
+                du *= 0.5;
+                dv *= 0.5;
+                x = seed[0] - du;
+                y = seed[1] - dv;
+                nx = 3;
+                ny = 3;
+            }
+            return seed;
+        },
+
         /**
          * Given the 2D screen coordinates of a point, finds the nearest point on the given
          * parametric curve or surface, and returns its view-space coordinates.
@@ -4318,22 +4376,25 @@ JXG.extend(
                 iprint = 0,            // no console output (Cobyla)
                 maxfun = 200,          // call objective function at most 200 times (Cobyla)
                 _minFunc,              // Objective function for Cobyla
-                f = Math.random() * 0.01 + 0.5,
+                seed,
                 r_u, r_v,
                 m = 2 * n;
 
             // adapt simplex size to parameter range
             if (n === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
 
             } else if (n === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
                     r_v[1] - r_v[0]
                 );
+            }
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
             }
             rhoend = rhobeg / 5e6;
 
@@ -4349,27 +4410,20 @@ JXG.extend(
                     yDiff = p[2] - p_new[2],
                     zDiff = p[3] - p_new[3];
 
-                if (m >= 2) {
-                    con[0] =  w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                }
-                if (m >= 4) {
-                    con[2] =  w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
             };
 
-            // First optimization without range constraints to give a smooth drag experience on
-            // cyclic structures.
-
-            // Set the start values
+            // Search the domain only on creation. Subsequent updates start
+            // at the previous parameters to preserve continuity.
             if (params.length === 0) {
-                // If length > 0: take the previous position as start values for the optimization
-                params[0] = f * (r_u[0] + r_u[1]);
+                seed = this._projectionSeed(_minFunc, r_u, r_v);
+                params[0] = seed ? seed[0] : Mat.clamp(0, r_u[0], r_u[1]);
                 if (n === 2) {
-                    params[1] = f * (r_v[0] + r_v[1]);
+                    params[1] = seed ? seed[1] : Mat.clamp(0, r_v[0], r_v[1]);
                 }
             } else {
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
@@ -4394,11 +4448,6 @@ JXG.extend(
             // Second optimization to obey the range constraints
 
             if (this._paramsOutOfRange(params, r_u, r_v)) {
-                // Set the start values again
-                // params[0] = f * (r_u[0] + r_u[1]);
-                // if (n === 2) {
-                //     params[1] = f * (r_v[0] + r_v[1]);
-                // }
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
                 params[0] = (params[0] >= r_u[1]) ? r_u[1] - Mat.eps : params[0];
                 if (n === 2) {
@@ -4433,16 +4482,17 @@ JXG.extend(
                 iprint = 0, // no console output (Cobyla)
                 maxfun = 200, // call objective function at most 200 times (Cobyla)
                 dim = params.length,
+                seed, error,
                 r_u, r_v,
                 _minFunc; // objective function (Cobyla)
 
             // Adapt simplex size to parameter range
             if (dim === 1) {
-                r_u = [Type.evaluate(target.range[0]), Type.evaluate(target.range[1])];
+                r_u = this._projectionRange(target.range);
                 rhobeg = 0.1 * (r_u[1] - r_u[0]);
             } else if (dim === 2) {
-                r_u = [Type.evaluate(target.range_u[0]), Type.evaluate(target.range_u[1])];
-                r_v = [Type.evaluate(target.range_v[0]), Type.evaluate(target.range_v[1])];
+                r_u = this._projectionRange(target.range_u);
+                r_v = this._projectionRange(target.range_v);
 
                 rhobeg = 0.1 * Math.min(
                     r_u[1] - r_u[0],
@@ -4450,6 +4500,9 @@ JXG.extend(
                 );
             }
 
+            if (!Number.isFinite(rhobeg) || rhobeg === 0) {
+                rhobeg = 1;
+            }
             rhoend = rhobeg / 5e6;
 
             // Minimize screen distance to cursor
@@ -4464,14 +4517,8 @@ JXG.extend(
                 xDiff = pScr[0] - c2d[1],
                 yDiff = pScr[1] - c2d[2];
 
-                if (n === 1) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                } else if (n === 2) {
-                    con[0] = w[0] - r_u[0];
-                    con[1] = -w[0] + r_u[1];
-                    con[2] = w[1] - r_v[0];
-                    con[3] = -w[1] + r_v[1];
+                if (m) {
+                    Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
                 return xDiff * xDiff + yDiff * yDiff;
@@ -4480,12 +4527,27 @@ JXG.extend(
             if (cyclic) {
                 // Cyclic
                 Mat.Nlp.FindMinimum(_minFunc, dim, 0 /*2 * dim*/, params, rhobeg, rhoend, iprint, maxfun);
-                params[0] = (params[0] + 20 * r_u[1]) % (r_u[1] - r_u[0]);
+                params[0] = Mat.wrap(params[0], r_u[0], r_u[1]);
                 if (dim === 2) {
-                    params[1] = (params[1] + 20 * r_v[1]) % (r_v[1] - r_v[0]);
+                    params[1] = Mat.wrap(params[1], r_v[0], r_v[1]);
                 }
             } else {
                 Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, params, rhobeg, rhoend, iprint, maxfun);
+                // Preserve the current sheet on ordinary moves. Retry only
+                // when the local result misses the pointer.
+                if (dim === 2) {
+                    error = _minFunc(dim, 0, params, []);
+                    if (error > 1e-6) {
+                        seed = this._projectionSeed(_minFunc, r_u, r_v);
+                        if (seed) {
+                            Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, seed, rhobeg, rhoend, iprint, maxfun);
+                            if (_minFunc(dim, 0, seed, []) < error) {
+                                params[0] = seed[0];
+                                params[1] = seed[1];
+                            }
+                        }
+                    }
+                }
             }
 
             return [1, target.X.apply(target, params), target.Y.apply(target, params), target.Z.apply(target, params)];
