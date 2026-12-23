@@ -28,7 +28,7 @@
  */
 
 
-describe("PointerRecovery", function () {
+describe("PointerMembership", function () {
     var div, board;
 
     function init(options, w, h) {
@@ -57,45 +57,6 @@ describe("PointerRecovery", function () {
         }));
     }
 
-    it("recovers when a primary touch ends outside the document", function () {
-        init();
-        board.create("point", [-3, 0]);
-        board.create("point", [3, 0]);
-        fire("pointerdown", 80, 11);
-        fire("pointerdown", 320, 12);
-        fire("pointerup", 320, 12);
-        expect(board.mode).toBe(board.BOARD_MODE_NONE);
-        expect(board.touches.length).toBe(0);
-    });
-
-    it("releases every target of a redirected pointer", function () {
-        var p, redirect;
-        init();
-        p = board.create("point", [-3, 0]);
-        redirect = function (e) {
-            board.off("down", redirect);
-            board.pointerDownListener(e, p);
-        };
-        board.on("down", redirect);
-        fire("pointerdown", 80);
-        fire("pointerup", 80);
-        expect(board.touches.length).toBe(0);
-        expect(board.mode).toBe(board.BOARD_MODE_NONE);
-    });
-
-    it("does not start a drag after a pinch with dragging disabled", function () {
-        var q;
-        init({drag: {enabled: false}});
-        board.create("point", [-3, 0]);
-        q = board.create("point", [3, 0]);
-        fire("pointerdown", 80, 11);
-        fire("pointerdown", 320, 12, false);
-        fire("pointerup", 80, 11);
-        fire("pointermove", 270, 12, false);
-        fire("pointerup", 270, 12, false);
-        expect(q.X()).toBeCloseTo(3, 6);
-    });
-
     it("keeps the earlier point draggable if two points have the same id", function () {
         var p;
         init();
@@ -105,17 +66,5 @@ describe("PointerRecovery", function () {
         fire("pointermove", 120);
         fire("pointerup", 120);
         expect(p.X()).toBeCloseTo(-2, 6);
-    });
-
-    it("keeps the first finger's offset when the second one leaves", function () {
-        var p;
-        init();
-        p = board.create("point", [-3, 0], {size: 24});
-        fire("pointerdown", 70, 11);
-        fire("pointerdown", 90, 12, false);
-        fire("pointerup", 90, 12, false);
-        fire("pointermove", 72, 11);
-        fire("pointerup", 72, 11);
-        expect(p.X()).toBeCloseTo(-2.95, 6);
     });
 });

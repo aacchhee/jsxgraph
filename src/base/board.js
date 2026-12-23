@@ -2865,12 +2865,9 @@ JXG.extend(
                 evt.target.releasePointerCapture(evt.pointerId);
             }
 
-            // A new primary press starts a new gesture. A previous drag
-            // may have ended outside this document without a pointerup.
-            if (!object && evt.isPrimary && this.mode === this.BOARD_MODE_DRAG &&
-                    this.touches.length > 0) {
-                this._pointerClearTouches();
-                this._pendingMoves = null;
+            if (!object && evt.isPrimary) {
+                // First finger down. To be on the safe side this._board_touches is cleared.
+                // this._pointerClearTouches();
             }
 
             // A missing click (e.g. after a touch drag) must not leave a
@@ -2950,7 +2947,6 @@ JXG.extend(
 
             target_obj = {
                 num: evt.pointerId,
-                offset: this._drag_offset,
                 X: pos[0],
                 Y: pos[1],
                 Xprev: pos[0],
@@ -3301,7 +3297,6 @@ JXG.extend(
 
                                 if (touchTargets.length === 1) {
                                     // Touch by one finger: this is possible for all elements that can be dragged
-                                    this._drag_offset = touchTargets[j].offset;
                                     this.moveObject(pos[0], pos[1], this.touches[i], evt, type);
                                 } else if (touchTargets.length === 2) {
                                     // Touch by two fingers: e.g. moving lines
@@ -3350,16 +3345,12 @@ JXG.extend(
          */
         pointerUpListener: function (evt) {
             var i, j, found, eh,
-                touchTargets, dragging = this.mode === this.BOARD_MODE_DRAG,
+                touchTargets,
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
 
-            if (this._pressedMouse && this._pressedMouse.pointerId === evt.pointerId) {
-                this._pressedMouse = null;
-            }
-            if (pending) {
-                delete this._pendingMoves[evt.pointerId];
-            }
+            this._pressedMouse = null;
+            this._pendingMoves = null;
             // Apply the final throttled move before up handlers see the object.
             if (pending && evt.type !== 'pointercancel') {
                 this._handlePointerMove(pending);
@@ -3369,16 +3360,16 @@ JXG.extend(
             this.displayInfobox(false);
 
             if (evt) {
-                // A redirected press can register the same pointer twice.
-                for (i = this.touches.length - 1; i >= 0; i--) {
+                for (i = 0; i < this.touches.length; i++) {
                     touchTargets = this.touches[i].targets;
-                    for (j = touchTargets.length - 1; j >= 0; j--) {
+                    for (j = 0; j < touchTargets.length; j++) {
                         if (touchTargets[j].num === evt.pointerId) {
                             touchTargets.splice(j, 1);
+                            if (touchTargets.length === 0) {
+                                this.touches.splice(i, 1);
+                            }
+                            break;
                         }
-                    }
-                    if (touchTargets.length === 0) {
-                        this.touches.splice(i, 1);
                     }
                 }
             }
@@ -3438,17 +3429,6 @@ JXG.extend(
             }
 
             // Another pointer may lift before the one rotating the view.
-            if (dragging && this.touches.length > 0) {
-                // Keep the document listeners and remaining drag targets active.
-                this._pointerRemoveTouches(evt);
-                this.mode = this.BOARD_MODE_DRAG;
-                if (updateNeeded) {
-                    this.update();
-                }
-                return true;
-            }
-
-            this._pendingMoves = null;
             if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
@@ -3496,7 +3476,7 @@ JXG.extend(
                 this._leftDuringDrag = true;
             } else {
                 this.objectsList.slice().forEach(function (el) {
-                    if (el.mouseover && board.objectsList[el._pos] === el) {
+                    if (el.mouseover && board.objects[el.id] === el) {
                         el.mouseover = false;
                         el.triggerEventHandlers(['mouseout', 'out'], [evt]);
                     }

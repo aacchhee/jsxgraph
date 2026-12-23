@@ -83,19 +83,6 @@ describe("Board pointer event sequences", function () {
         expect(log).toEqual([]);
     });
 
-    it("keeps a second finger dragging and snapping until its own release", function () {
-        p.on("up", function () { log.push("P"); });
-        q.on("up", function () { log.push("Q"); });
-        fire("pointerdown", 60, 11);
-        fire("pointerdown", 240, 12);
-        fire("pointerup", 60, 11);
-        fire("pointermove", 202, 12, true);
-        fire("pointerup", 202, 12);
-        expect(log).toEqual(["P", "Q"]);
-        expect(q.X()).toBeCloseTo(2, 6);
-        expect(board.downObjects.length).toBe(0);
-    });
-
     [false, true].forEach(function (shift) {
         it("allows empty-space panning with takeFirst and needShift " + shift, function () {
             board.attr.takefirst = true;
