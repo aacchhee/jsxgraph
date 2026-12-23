@@ -88,3 +88,14 @@ test('a supplied grid with custom winding keeps its front and back during motion
     const reversed = fromGrid(grid);
     assert.ok(motionMesh(reversed) === reversed, 'keep the supplied winding');
 });
+
+test('the motion preview is used up to 16 missing triangles and not beyond', () => {
+    // Isolated missing interior vertices each remove six triangles.
+    for (const count of [2, 3]) {
+        const missing = new Set(Array.from({ length: count }, (_, i) => (5 + 8 * i) / 48 - 1));
+        const m = sampleGraph((x, y) => y === 0 && missing.has(x) ? NaN : x + y, [-1, 1], [-1, 1], { nu: 96 });
+        assert.equal(2 * m.nu * m.nv - m.indices.length / 3, count * 6);
+        if (count === 2) assert.ok(motionMesh(m).nu < m.nu);
+        else assert.ok(motionMesh(m) === m, 'the full mesh');
+    }
+});
