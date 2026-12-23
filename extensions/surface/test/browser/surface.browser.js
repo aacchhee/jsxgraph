@@ -174,3 +174,27 @@ test('mesh and camera stay aligned with SVG in distant boxes', async (t) => {
     });
     assert.ok(worst < 0.5, worst + ' px');
 });
+
+test('descending pairs preserve graph winding, clipping, colours and display scale', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { board } = window.mount();
+        const range = [2, -2], clip = [1, -1];
+        const view = board.create('view3d', [[-3, -3], [6, 6], [[-2, 2], [-2, 2], clip]], { boxAspect: [1, 1, 1] });
+        const s = view.create('glsurface3d', [() => 0, () => range, [-1, 1]], {
+            zClip: clip, colorRange: range, colorMap: '#00ff00', backColor: '#ff0000',
+            wire: { visible: false }, lighting: false
+        });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        view.setView(0.4, 1.3);
+        board.update();
+        layer.render();
+        const pixel = new Uint8Array(4), gl = layer.gl;
+        gl.readPixels(200, 200, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return [[...pixel], s.mesh().uRange, s.style().clip, s.style().colorRange,
+            view.getDisplayScale(), range, clip];
+    });
+    assert.deepEqual(result, [[0, 255, 0, 255], [2, -2], [-1, 1], [-2, 2], [1, 1, 2], [2, -2], [1, -1]]);
+});

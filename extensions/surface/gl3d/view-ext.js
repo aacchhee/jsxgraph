@@ -52,7 +52,7 @@ export function displayScale(view) {
     const a = aspectOf(view),
         b = view.bbox3D;
     if (!a || !b) return [1, 1, 1];
-    const d = b.map((r) => r[1] - r[0]);
+    const d = b.map((r) => Math.abs(r[1] - r[0]));
     if (!d.every((x) => Number.isFinite(x) && x > 0)) return [1, 1, 1];
     return [1, (a[1] / a[0]) * (d[0] / d[1]), (a[2] / a[0]) * (d[0] / d[2])];
 }
@@ -136,7 +136,7 @@ function installBoxAspect(JXG) {
             // The displayed diagonal (F4): call the original with the displayed box.
             const real = this.bbox3D,
                 c = real.map((r) => (r[0] + r[1]) / 2),
-                d = real.map((r) => r[1] - r[0]);
+                d = real.map((r) => Math.abs(r[1] - r[0]));
             this.bbox3D = real.map((r, k) => [c[k] - (S[k] * d[k]) / 2, c[k] + (S[k] * d[k]) / 2]);
             try {
                 return distance.apply(this, arguments);
@@ -694,7 +694,7 @@ function configurePageKeys(view, attributes) {
  * to null (the box shown in its true proportions); the explorer passes state.BOX_ASPECT.
  */
 export function createSurfaceView(board, opts = {}) {
-    const box = opts.box3D || [
+    const box = opts.box3D?.map(([a, b]) => a > b ? [b, a] : [a, b]) || [
             [-1, 1],
             [-1, 1],
             [-1, 1]

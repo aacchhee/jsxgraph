@@ -216,6 +216,9 @@ export function createRenderer(gl, caps = {}) {
         rec.position = buffer(gl.ARRAY_BUFFER, positions, rec.position);
         rec.centroid = centroidOf(positions);
         rec.inward = rec.kind === 'surface' && inwardWinding(positions, mesh.indices, rec.centroid);
+        // Reversing just one parameter flips triangle winding relative to
+        // F_u × F_v. Keep the original UV lattice for picking and interpolation.
+        rec.reversed = (mesh.uRange?.[0] > mesh.uRange?.[1]) !== (mesh.vRange?.[0] > mesh.vRange?.[1]);
         rec.zRange = mesh.zRange || null;
         if (rec.kind === 'surface' && mesh.params) {
             const params = mesh.params instanceof Float32Array ? mesh.params : Float32Array.from(mesh.params);
@@ -318,7 +321,7 @@ export function createRenderer(gl, caps = {}) {
         gl.uniform4f(u.uColor, c[0], c[1], c[2], source);
         const back = style.backColor ? rgb(style.backColor, null) : null;
         if (u.uBack) gl.uniform4f(u.uBack, back ? back[0] : 0, back ? back[1] : 0, back ? back[2] : 0, back ? 1 : 0);
-        if (u.uWinding) gl.uniform1f(u.uWinding, det4(matrix) > 0 ? 1 : 0);
+        if (u.uWinding) gl.uniform1f(u.uWinding, (det4(matrix) > 0) !== rec.reversed ? 1 : 0);
         gl.uniform3fv(u.uClip, clipOf(style));
         // No `wire` in the style: no grid. `wire: {}` uses the glsurface3d defaults (24 lines, .29).
         const wire = style.wire || {};

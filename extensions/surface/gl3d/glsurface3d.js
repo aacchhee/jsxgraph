@@ -94,14 +94,16 @@ function gridMesh(grid) {
     return m;
 }
 
+const ordered = (a, b) => a > b ? [b, a] : [a, b];
+
 // Core's minimizers require increasing numeric bounds. Evaluate the original surface
 // with its own range order, in particular when interpolating a grid or crossing a seam.
 function projectionTarget(el) {
     const [u, v] = el.paramRange();
     return {
         view: el.view,
-        range_u: u[0] < u[1] ? u : [u[1], u[0]],
-        range_v: v[0] < v[1] ? v : [v[1], v[0]],
+        range_u: ordered(...u),
+        range_v: ordered(...v),
         X: el.X.bind(el),
         Y: el.Y.bind(el),
         Z: el.Z.bind(el)
@@ -401,14 +403,14 @@ export function registerGLSurface(JXG) {
                 lighting = this.evalVisProp('lighting') !== false,
                 po = Number(this.evalVisProp('polygonoffset')) || 0,
                 zr = m.zRange || [NaN, NaN],
-                colorRange = Array.isArray(cr) && cr.length >= 2 ? [Number(cr[0]), Number(cr[1])] : zr.slice(),
+                colorRange = Array.isArray(cr) && cr.length >= 2 ? ordered(Number(cr[0]), Number(cr[1])) : zr.slice(),
                 clip =
                     zc === 'auto'
                         ? Number.isFinite(zr[0]) && Number.isFinite(zr[1])
                             ? zr.slice()
                             : null
                         : Array.isArray(zc) && zc.length >= 2 && Number.isFinite(Number(zc[0])) && Number.isFinite(Number(zc[1]))
-                          ? [Number(zc[0]), Number(zc[1])]
+                          ? ordered(Number(zc[0]), Number(zc[1]))
                           : null,
                 w = {
                     visible: wire === false ? false : wire.visible !== false,

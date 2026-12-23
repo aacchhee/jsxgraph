@@ -50,6 +50,8 @@ It cuts edges at non-finite samples and where the change fails to shrink after a
 16 subdivisions per path or 256 extra probes per edge. A discontinuity can escape detection
 if the original midpoint and endpoints look smooth. Increase `resolution` to resolve fine detail.
 
+Parameter ranges, `zClip` and `colorRange` accept either order. The mesh keeps
+the supplied parameter order. The front colour stays on the side of F_u × F_v. Box aspect uses absolute spans.
 Each range must supply two distinct finite numbers. For live ranges, use a function returning
 a pair or functions for the endpoints. A pre-sampled square grid with `n` steps must have
 `(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces
