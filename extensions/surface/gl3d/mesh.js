@@ -191,9 +191,28 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
     const finite = (k) => xyz[3 * k] === xyz[3 * k] && xyz[3 * k + 1] === xyz[3 * k + 1] && xyz[3 * k + 2] === xyz[3 * k + 2];
     const span = [0, 1, 2].map((c) => (hi[c] >= lo[c] ? hi[c] - lo[c] : 0)),
         mid = new Float64Array(3);
-    // math.js jump rule, per coordinate: the value at the edge midpoint must be finite and
-    // within 10 % of that coordinate's range of the average of the end points. For graphs
-    // only z can deviate, so this is exactly the math.js rule on the finite z range.
+    // Curvature can fail the midpoint test too. Check both halves: near
+    // an even-order pole the steeper half can lie entirely on one side.
+    function shrinks(f, i, j, i2, j2, a, b, m) {
+        const initial = Math.max(Math.abs(m - a), Math.abs(b - m));
+        // Bound the work even for noise or unresolved oscillations.
+        let probes = 256;
+        function refine(left, right, x, y, peak, depth) {
+            if (depth === 0 || probes === 0) return false;
+            probes--;
+            const t = (left + right) / 2,
+                u = u0 + ((u1 - u0) * (i + (i2 - i) * t)) / nu,
+                v = v0 + ((v1 - v0) * (j + (j2 - j) * t)) / nv,
+                z = f(u, v);
+            if (!Number.isFinite(z)) return false;
+            const change = Math.max(Math.abs(z - x), Math.abs(y - z));
+            if (change < peak / 8) return true;
+            const next = Math.max(peak, change);
+            return refine(left, t, x, z, next, depth - 1) && refine(t, right, z, y, next, depth - 1);
+        }
+        return refine(0, 0.5, a, m, initial, 16) && refine(0.5, 1, m, b, initial, 16);
+    }
+    const coordinates = [X, Y, Z];
     function connected(p, q) {
         if (!finite(p) || !finite(q)) return false;
         if (!jumps) return true;
@@ -203,8 +222,13 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
             j2 = (q - i2) / (nu + 1);
         at(u0 + ((u1 - u0) * (i + i2)) / (2 * nu), v0 + ((v1 - v0) * (j + j2)) / (2 * nv), mid, 0);
         for (let c = 0; c < 3; c++) {
-            const dev = Math.abs(mid[c] - (xyz[3 * p + c] + xyz[3 * q + c]) / 2);
-            if (!(dev < 0.1 * span[c] || dev === 0)) return false;
+            if (!Number.isFinite(mid[c])) return false;
+            const a = xyz[3 * p + c], b = xyz[3 * q + c],
+                dev = Math.abs(mid[c] - (a + b) / 2);
+            // A centred step can hit the mean exactly. Check graph edges
+            // spanning nearly the entire height range even in that case.
+            const steep = kind === 'graph' && c === 2 && Math.abs(a - b) > 0.8 * span[c];
+            if ((steep || (dev > 0 && dev >= 0.1 * span[c])) && !shrinks(coordinates[c], i, j, i2, j2, a, b, mid[c])) return false;
         }
         return true;
     }
@@ -263,7 +287,7 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
 
 /**
  * Samples z = F(x, y) on a regular grid. `jumps` drops triangles across discontinuities
- * (math.js midpoint rule on the finite z range). lo/hi are the finite min/max of z (NaN when
+ * (midpoint rule followed by bisection). lo/hi are the finite min/max of z (NaN when
  * there is none; the mesh is then empty).
  * @returns {object} Mesh & {lo, hi}
  */

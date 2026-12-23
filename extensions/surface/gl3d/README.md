@@ -31,6 +31,13 @@ view.create('glsurface3d', [grid], attrs)                           // a pre-sam
 `functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
 The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
 
+The sampler bisects suspect edges to distinguish curvature from a persistent jump.
+It checks both halves when the midpoint deviates from the endpoint average by at least
+10% of a coordinate's range or a graph edge spans over 80% of the height range.
+It cuts edges at non-finite samples and where the change fails to shrink after at most
+16 subdivisions per path or 256 extra probes per edge. A discontinuity can escape detection
+if the original midpoint and endpoints look smooth. Increase `resolution` to resolve fine detail.
+
 Each range must supply two distinct finite numbers. For live ranges, use a function returning
 a pair or functions for the endpoints. A pre-sampled square grid with `n` steps must have
 `(n + 1)²` vertices, up to 65,536. A view accepts up to 254 drawables, counting both surfaces

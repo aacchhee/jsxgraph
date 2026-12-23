@@ -85,6 +85,29 @@ test('fromGrid round trip with sampled data', () => {
         for (let c = 0; c < 3; c++) assert.equal(m.positions[3 * k + c], Math.fround(g.vertices[k][c]));
 });
 
+test('midpoint refinement keeps smooth graphs intact and cuts steps and poles', () => {
+    const r = [-5, 5], n = 96;
+    for (const f of [(x, y) => Math.sin(x * x + y * y), (x) => Math.sin(20 * x)]) {
+        assert.equal(sampleGraph(f, r, r, { nu: n }).indices.length, 6 * n * n);
+    }
+    for (const f of [Math.sign, (x) => 1 / x, (x) => 1 / (x * x)]) {
+        const m = sampleGraph((x) => f(x - 0.013), r, r, { nu: n });
+        assert.equal(m.indices.length, 6 * (n - 1) * n);
+        for (let t = 0; t < m.indices.length; t += 3) {
+            const sides = [0, 1, 2].map((k) => m.positions[3 * m.indices[t + k]] < 0.013);
+            assert.ok(sides.every((side) => side === sides[0]));
+        }
+    }
+});
+
+test('a large height change can conceal a step or pole at an apparently linear midpoint', () => {
+    const r = [-2, 2];
+    for (const f of [(x) => Math.sign(x - 0.5), (x) => 1 / (x - 0.2) ** 2]) {
+        assert.equal(sampleGraph(f, r, r, { nu: 4 }).indices.length, 6 * 3 * 4);
+    }
+    assert.equal(sampleGraph((x) => x, r, r, { nu: 1 }).indices.length, 6);
+});
+
 test('sampleGraph uses the math.sample layout and drops jumps', () => {
     const bowl = sampleGraph((x, y) => x * x + y * y, [-2, 2], [-2, 2]);
     assert.equal(bowl.kind, 'graph');
