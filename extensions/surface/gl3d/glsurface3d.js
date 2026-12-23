@@ -773,7 +773,16 @@ export function registerGLSurface(JXG) {
     create.__gl3dCreator = true;
     JXG.registerElement('glsurface3d', create);
 
-    const isWebGL = (attributes) => String(attrValue(attributes, 'renderer') || '').toLowerCase() === 'webgl';
+    const warned = new WeakSet();
+    function useWebGL(board, attributes) {
+        if (String(attrValue(attributes, 'renderer')).toLowerCase() !== 'webgl') return false;
+        if (board.renderer?.svgRoot) return true;
+        if (!warned.has(board)) {
+            warned.add(board);
+            JXG.warn("WebGL surfaces require an SVG board. Using the native surface renderer.");
+        }
+        return false;
+    }
     const wrap = (name, make) => {
         const orig = JXG.elements[name];
         if (typeof orig !== 'function' || orig.__gl3d) return;
@@ -783,14 +792,14 @@ export function registerGLSurface(JXG) {
     };
     wrap('functiongraph3d', (orig) =>
         function (board, parents, attributes) {
-            if (!isWebGL(attributes)) return orig(board, parents, attributes);
+            if (!useWebGL(board, attributes)) return orig(board, parents, attributes);
             return JXG.elements.glsurface3d(board, [parents[0], parents[1], parents[2], parents[3]], withoutKeys(attributes, ['renderer']));
         }
     );
     wrap('parametricsurface3d', (orig) =>
         function (board, parents, attributes) {
             // [view, base, transform] stays with core.
-            if (!isWebGL(attributes) || parents.length === 3) return orig(board, parents, attributes);
+            if (!useWebGL(board, attributes) || parents.length === 3) return orig(board, parents, attributes);
             // [view, F(u,v) → [x,y,z], range_u, range_v] or the three-function form.
             return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), true);
         }

@@ -56,3 +56,22 @@ test('turning a view brings each near wall back in front of the surface', async 
     assert.deepEqual(states, [[true, true, true], [false, false, true], [true, false, true], [true, true, true]]);
     assert.deepEqual(p.errors, []);
 });
+
+test('non-SVG boards use native surfaces and warn only once per board', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const renderer of ['canvas', 'no']) {
+        const p = await open(t);
+        const result = await p.evaluate((renderer) => {
+            const { view } = window.mount({ renderer });
+            const warnings = [];
+            JXG.warn = (msg) => warnings.push(msg);
+            const R = [-1, 1], opts = { renderer: 'webgl', stepsU: 5, stepsV: 5 };
+            const graph = view.create('functiongraph3d', [(x, y) => x + y, R, R], opts);
+            const param = view.create('parametricsurface3d', [(u, v) => [u, v, u], R, R], opts);
+            return { native: graph.elType === 'functiongraph3d' && param.elType === 'surface3d' && !view.glLayer(false), warnings };
+        }, renderer);
+        assert.equal(result.native, true);
+        assert.equal(result.warnings.length, 1);
+        assert.match(result.warnings[0], /SVG/);
+    }
+});

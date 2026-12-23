@@ -212,7 +212,8 @@ board update. The layer number rounds down and stays within the available SVG gr
 Views paint in the order they entered a group, followed by the group's SVG elements.
 Use a lower layer number to place an object behind the surface. The canvas passes
 pointer events through to the board. CPU wireframes keep their own SVG layer.
-Non-SVG boards have no SVG groups.
+On boards without SVG, `renderer: 'webgl'` falls back to the native surface
+creator and emits one warning per board.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
 the canvas. Each rear plane and its grid move there only when the plane lies
