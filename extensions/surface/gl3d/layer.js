@@ -30,6 +30,40 @@ const layers = new Set();
 let maxContexts = 6;
 let dprTimer = null;
 
+// Finish the frame with the board's render pass, before public update listeners.
+// Several views can share a board and be removed in any order.
+const renderHooks = new WeakMap();
+
+function attachRedraw(layer) {
+    const board = layer.board;
+    let views = renderHooks.get(board);
+    if (!views) {
+        const original = board.updateRenderer,
+            own = Object.hasOwn(board, 'updateRenderer');
+        views = new Set();
+        function redraw(...args) {
+            const result = original.apply(this, args);
+            for (const item of views) item._update();
+            return result;
+        }
+        views.restore = () => {
+            if (board.updateRenderer !== redraw) return;
+            if (own) board.updateRenderer = original;
+            else delete board.updateRenderer;
+        };
+        board.updateRenderer = redraw;
+        renderHooks.set(board, views);
+    }
+    views.add(layer);
+    return () => {
+        views.delete(layer);
+        if (!views.size) {
+            views.restore();
+            renderHooks.delete(board);
+        }
+    };
+}
+
 // Chromium can change devicePixelRatio without firing resize or a media query
 // change. Share a slow fallback check, only while there are live contexts.
 function syncDprTimer() {
@@ -200,8 +234,7 @@ export class GLLayer {
         }
         this.img = null;
 
-        this._onUpdate = () => this._update();
-        this.board.on('update', this._onUpdate);
+        this._detachRedraw = attachRedraw(this);
         // Moving between displays can change the backing size without resizing the board.
         this._onDpr = () => {
             if (this.destroyed) return;
@@ -455,11 +488,7 @@ export class GLLayer {
         if (this._mutations) this._mutations.disconnect();
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
-        try {
-            if (this._onUpdate) this.board.off('update', this._onUpdate);
-        } catch (e) {
-            // a freed board
-        }
+        this._detachRedraw();
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
         this._exportHook?.remove(this);

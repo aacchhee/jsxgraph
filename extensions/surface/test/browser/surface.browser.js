@@ -93,3 +93,29 @@ test('a transformed copy of a GL surface is rejected before registration', async
     assert.match(result[0], /transform.*glsurface3d/i);
     assert.equal(result[1], 0);
 });
+
+test('redraw survives removed or throwing public update handlers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    for (const remove of [true, false]) {
+        const p = await open(t);
+        const drawn = await p.evaluate(async (remove) => {
+            const { board, view } = window.mount();
+            let fail = false, calls = 0;
+            board.on('update', () => { if (fail) throw new Error('user handler'); });
+            view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+            const layer = view.glLayer();
+            while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+            const gl = layer.gl, draw = gl.drawElements.bind(gl);
+            gl.drawElements = (...args) => { calls++; draw(...args); };
+            if (remove) board.off('update');
+            fail = true;
+            try {
+                view.setView(1.9, 0.7);
+            } catch (err) {
+                if (remove || err.message !== 'user handler') throw err;
+            }
+            return calls;
+        }, remove);
+        assert.ok(drawn > 0);
+    }
+});
