@@ -159,18 +159,27 @@ function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
 }
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
-function at(f, [x, y]) {
+function at(f, [x, y], domain = null) {
     const z = f(x, y);
     const unavailable = { z, gradient: null, plane: null };
     if (!Number.isFinite(z)) return unavailable;
+    // One length per axis: a quarter of the domain span, or the coordinate itself without a domain.
+    const [sx, sy] = [x, y].map((v, i) => (domain ? Math.max((domain[i][1] - domain[i][0]) / 4, 1e-6 * Math.abs(v)) : Math.max(1, Math.abs(v))));
     // Test opposite one-sided differences and convergence to a linear model
     // along oblique rays too. This is a numerical check, not a proof.
-    const h = 0.0001 * Math.max(1, Math.abs(x), Math.abs(y));
-    const quotient = ([a, b], s) => (f(x + s * a, y + s * b) - z) / s;
-    const gradient = [
+    const h = 0.0001;
+    const quotient = ([a, b], s) => (f(x + s * a * sx, y + s * b * sy) - z) / s;
+    const central = (u, s) => (quotient(u, s) + quotient(u, -s)) / 2;
+    const scaled = [
         [1, 0],
         [0, 1]
-    ].map((u) => (quotient(u, h / 8) + quotient(u, -h / 8)) / 2);
+    ].map((u, i) => {
+        const d = central(u, h / 8);
+        // Truncation from a second step, rounding from the heights and from the argument.
+        const error = Math.abs(central(u, h / 4) - d) / 2 +
+            (4 * Number.EPSILON * (Math.abs(z) + Math.abs(d) * Math.abs([x / sx, y / sy][i]))) / (h / 8);
+        return Math.abs(d) <= error ? 0 : d;
+    });
     for (const u of [
         [1, 0],
         [0, 1],
@@ -178,7 +187,7 @@ function at(f, [x, y]) {
         [1, -1],
         [1, 2]
     ]) {
-        const expected = dot(gradient, u);
+        const expected = dot(scaled, u);
         for (const s of [h, -h]) {
             const d = quotient(u, s),
                 near = quotient(u, s / 8);
@@ -190,6 +199,7 @@ function at(f, [x, y]) {
                 return unavailable;
         }
     }
+    const gradient = [scaled[0] / sx, scaled[1] / sy];
     return { z, gradient, plane: [...gradient, z - dot(gradient, [x, y])] };
 }
 
