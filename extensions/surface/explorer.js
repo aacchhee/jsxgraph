@@ -214,11 +214,25 @@ export function mount(root, options = {}) {
     function notify() {
         for (const fn of listeners) fn(answer());
     }
+    // Keep the offending token in messages with a translated template.
+    function errorText(message) {
+        const translated = tr(message);
+        if (translated !== message) return translated;
+        for (const [pattern, template] of [
+            [/^Unknown symbol “(.+)”. Use /, 'Unknown symbol “{token}”. Check the formula.'],
+            [/^Use ([a-z]+)\(…\)\.$/, 'Use {token}(…).'],
+            [/^Insert an operator before (.+)\.$/, 'Insert an operator before {token}.']
+        ]) {
+            const match = message.match(pattern);
+            if (match && tr(template) !== template) return tr(template).replace('{token}', () => match[1]);
+        }
+        return message;
+    }
     // Store a reducer result and mirror the error line (sticky formula errors).
     function commit(next) {
         state = next;
         if (errorEl.dataset.kind !== state.error.kind) errorEl.dataset.kind = state.error.kind;
-        const text = tr(state.error.text);
+        const text = errorText(state.error.text);
         if (errorEl.textContent !== text) errorEl.textContent = text;
     }
 
@@ -534,8 +548,8 @@ export function mount(root, options = {}) {
         for (const [name, f] of Object.entries(opts.examples)) picker.add(new Option(tr(name), f));
         on(picker, 'change', () => {
             if (picker.value) plot(picker.value);
-            picker.selectedIndex = 0;
         });
+        on(input, 'input', () => { picker.selectedIndex = 0; });
         action($('.sx-form'), () => plot(input.value));
     }
     // An in-progress edit is unanswered. Keep both fields intact until

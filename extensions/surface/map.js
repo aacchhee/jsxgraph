@@ -203,11 +203,17 @@ export function createContourMap(
     // Motion group, created once, in the legacy drawing order.
     const length = Math.min(w, h);
     curve(B, () => model.road, '#172545', 3, 2, { visible: () => !!model.road });
+    // Keep white contours visible on the light end of the height scale.
+    curve(B, () => model.rim, '#19324b', 5.5, 0, { visible: () => !!model.rim });
     curve(B, () => model.rim, '#fff', 3, 0, { visible: () => !!model.rim });
     // Lagrange (FEATURES §6.3): the constraint g = c and the level curve of f through P.
     curve(B, () => model.constraint, '#0b6e4f', 3, 0, {
         cssClass: 'sx-constraint',
         visible: () => !!model.constraint
+    });
+    curve(B, () => model.levelf, '#19324b', 5, 0, {
+        cssClass: 'sx-levelf-outline',
+        visible: () => !!model.levelf
     });
     curve(B, () => model.levelf, '#fff', 2.5, 0, {
         cssClass: 'sx-levelf',

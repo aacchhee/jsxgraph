@@ -824,3 +824,56 @@ test('typing the circle centre explains that the point cannot be projected', asy
     await p.locator('[name=y]').press('Enter');
     assert.match(await p.locator('.sx-error').textContent(), /constraint/);
 });
+
+test('the examples menu supports successive arrow keys and custom formulas', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const menu = p.locator('.sx-form + select'), formula = p.locator('[name=formula]');
+    for (const index of [1, 2, 3]) {
+        await menu.press('ArrowDown');
+        assert.equal(await menu.evaluate((el) => el.selectedIndex), index);
+        assert.equal(await formula.inputValue(), await menu.inputValue());
+    }
+    await formula.fill('x+y');
+    assert.equal(await menu.inputValue(), '');
+});
+
+test('the height key follows its gradient on right-to-left pages', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    const [lo, hi] = await p.locator('.sx-scale span:not(:first-child)').evaluateAll(
+        (labels) => labels.map((label) => label.getBoundingClientRect().left)
+    );
+    assert.ok(lo < hi);
+});
+
+test('Norwegian formula feedback includes the offending symbol', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb' } });
+    const field = p.locator('[name=formula]');
+    for (const [input, message] of [['x*(', /tall, en variabel eller en funksjon/], ['x+@', /Ukjent symbol “@”/]]) {
+        await field.fill(input);
+        await field.press('Enter');
+        assert.match(await p.locator('.sx-error').textContent(), message);
+    }
+});
+
+test('editor borders and the outline of the white level curve have sufficient contrast', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'lagrange' });
+    await p.locator('[name=x]').fill('0.3');
+    await p.locator('[name=y]').fill('0.4');
+    await p.locator('[name=y]').press('Enter');
+    const colours = await p.evaluate(() => {
+        const field = document.querySelector('[name=x]');
+        const outline = document.querySelector('.sx-levelf-outline');
+        return [getComputedStyle(field).borderTopColor, outline && getComputedStyle(outline).stroke];
+    });
+    for (const colour of colours) {
+        assert.ok(colour);
+        const [r, g, b] = colour.match(/\d+/g).map((v) => ((v / 255 + 0.055) / 1.055) ** 2.4);
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        assert.ok(1.05 / (luminance + 0.05) >= 3, colour);
+    }
+});
