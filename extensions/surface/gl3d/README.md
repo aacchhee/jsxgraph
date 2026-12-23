@@ -318,6 +318,10 @@ Two resolution factors, both public properties of the layer:
 In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Returning it to 1
 restores the configured line count on the next board update, even at the same camera position.
 
+For a drag that only moves SVG overlays, call `layer.setMotion(true, { overlayOnly: true })`.
+This previews depth at quarter resolution while keeping the full colour frame.
+Call `layer.setMotion(false)` and update the board when the drag ends.
+
 Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
 board on release. Ending motion restores both scales to their pre-motion values.
 The preview uses half-size colour and a quarter-size CPU depth buffer at the

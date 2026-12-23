@@ -380,11 +380,11 @@ export class GLLayer {
     }
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
-    setMotion(active) {
+    setMotion(active, { overlayOnly = false } = {}) {
         if (active && !this.previewDepth) {
             this._savedScales = { renderScale: this.renderScale, pickScale: this.pickScale };
         }
-        if (this.motion && !active) {
+        if (this.motion && (!active || overlayOnly)) {
             // The newest draw may not even have been submitted yet. Check a
             // draw two frames back, once, without waiting for the GL queue.
             const gl = this.gl;
@@ -392,10 +392,10 @@ export class GLLayer {
                 gl.clientWaitSync(this._fences[0], 0, 0) === gl.TIMEOUT_EXPIRED;
             this._clearFences();
         }
-        this.motion = active;
+        this.motion = active && !overlayOnly;
         this.previewDepth = active;
         if (active) {
-            this.renderScale = 0.5;
+            this.renderScale = this.motion ? 0.5 : this._savedScales.renderScale;
             this.pickScale = 0.25;
         } else if (this._savedScales) {
             Object.assign(this, this._savedScales);

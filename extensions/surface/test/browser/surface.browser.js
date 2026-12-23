@@ -753,3 +753,35 @@ test('occluded arrow shafts stop at the head while dashed tips reach their targe
         assert.ok(gap === size && gap === reach && gap > 0, JSON.stringify(checks));
     }
 });
+
+test('an overlay-only drag keeps the full colour frame while previewing depth', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const values = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+        const point = view.create('point3d', [0, 0, 0], { occlusion: true });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        board.update();
+        const draw = layer.renderer.drawColor, full = layer.depth();
+        let draws = 0;
+        layer.renderer.drawColor = function (...args) {
+            draws++;
+            return draw.apply(this, args);
+        };
+        layer.setMotion(true, { overlayOnly: true });
+        point.setPosition([0.2, 0, 0]);
+        board.update();
+        const during = [layer.renderScale, layer.canvas.width, layer.depth().width, draws];
+        layer.setMotion(false);
+        board.update();
+        const restored = [layer.depth() === full, draws];
+        layer.setMotion(true);
+        board.update();
+        layer.setMotion(true, { overlayOnly: true });
+        board.update();
+        return [during, restored, layer.renderScale, layer.canvas.width, layer.depth().width];
+    });
+    assert.deepEqual(values, [[1, 400, 100, 0], [true, 0], 1, 400, 100]);
+});
