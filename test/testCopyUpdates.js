@@ -83,4 +83,11 @@ describe("CopyUpdates", function () {
         expect(copy.points.length).toBe(2);
         expect(copy.points[0]).toEqual([1, 1, 0, 0]);
     });
+
+    it("accepts a function in place of a range array", function () {
+        var range = function () { return [0, 1]; },
+            line = view.create('line3d', [[0, 0, 0], [1, 0, 0], range]),
+            copy = view.create('line3d', [line, t]);
+        expect(copy.range).toBe(range);
+    });
 });
