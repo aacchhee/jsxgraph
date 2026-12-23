@@ -338,3 +338,11 @@ test('vectors label clears the gradient head and switching presets frees each sl
     assert.ok(gap >= 3, 'label-to-arrow clearance: ' + gap);
     assert.deepEqual(warnings, []);
 });
+
+test('the scene chooser fits a 320 px screen even with long preset names', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'scene.html');
+    await p.setViewportSize({ width: 320, height: 640 });
+    await ready(p);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
+});

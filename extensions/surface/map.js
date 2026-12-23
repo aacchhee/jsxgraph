@@ -339,7 +339,10 @@ export function createContourMap(
         }),
         'map-P'
     );
-    if (movable) P.rendNode?.setAttribute('aria-label', tr('Point P'));
+    if (movable) {
+        P.rendNode?.setAttribute('role', 'application');
+        P.rendNode?.setAttribute('aria-roledescription', tr('movable point'));
+    }
     // Keyboard support is enabled for the handle even on fixed maps. The SVG renderer
     // serializes a null tabindex as the literal string "null" on visibility changes.
     else B.on('update', () => P.rendNode?.removeAttribute('tabindex'));
@@ -390,7 +393,14 @@ export function createContourMap(
     // handle follows the pointer until release, then returns to its radius.
     function positionControls() {
         derive();
-        if (model.p) P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
+        if (model.p) {
+            const xy = model.p.slice(0, 2);
+            P.coords.setCoordinates(JXG.COORDS_BY_USER, xy);
+            if (movable) {
+                const values = xy.map((v) => fmt(v)).join(fmt(0.5).includes(',') ? '; ' : ', ');
+                P.rendNode?.setAttribute('aria-label', tr('Point P') + ' (' + values + ')');
+            }
+        }
         if (place.handle && (pointer?.control !== 'handle' || pointer.releasing))
             handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
     }
