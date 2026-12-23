@@ -218,6 +218,18 @@ JXG.extend(
             return this;
         },
 
+        // Bound all four corners, including rotated or reflected images.
+        bounds: function () {
+            var origin = this.span[0], u = this.span[1], v = this.span[2];
+
+            return [
+                origin[1] + Math.min(0, u[1]) + Math.min(0, v[1]),
+                origin[2] + Math.max(0, u[2]) + Math.max(0, v[2]),
+                origin[1] + Math.max(0, u[1]) + Math.max(0, v[1]),
+                origin[2] + Math.min(0, u[2]) + Math.min(0, v[2])
+            ];
+        },
+
         /**
          * Update the anchor point of the image, i.e. the lower left corner
          * and the two vectors which span the rectangle.

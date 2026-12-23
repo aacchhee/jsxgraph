@@ -5626,7 +5626,8 @@ JXG.extend(
             for (i = 0; i < elements.length; i++) {
                 e = this.select(elements[i]);
 
-                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds)) {
+                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds) ||
+                        e.bounds === JXG.GeometryElement.prototype.bounds) {
                     continue;
                 }
                 box = e.bounds();

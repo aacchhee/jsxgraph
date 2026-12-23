@@ -97,4 +97,25 @@ describe("ShapeUpdates", function () {
             expect(board.objects[tick.id] === undefined).toBe(true);
         });
     });
+
+    it("excludes elements with no bounds of their own", function () {
+        var line, ticks, c;
+        init({boundingbox: [15, 25, 25, 15]});
+        line = board.create("line", [[19, 20], [21, 20]]);
+        ticks = board.create("ticks", [line, 1]);
+        c = board.create("circle", [[20, 20], 1]);
+        board.zoomElements([c, ticks]);
+        expect(board.getBoundingBox()[0]).toBeCloseTo(18.5, 6);
+    });
+
+    it("keeps an image inside the zoomed view", function () {
+        var image, box;
+        init({boundingbox: [15, 25, 25, 15]});
+        image = board.create("image", ["", [20, 20], [2, 3]]);
+        board.zoomElements([image]);
+        box = board.getBoundingBox();
+        expect(box[0]).toBeGreaterThan(15);
+        expect(box[0]).toBeLessThan(20);
+        expect(box[1]).toBeGreaterThan(23);
+    });
 });
