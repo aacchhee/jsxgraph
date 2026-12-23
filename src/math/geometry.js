@@ -4298,7 +4298,15 @@ JXG.extend(
         _projectionRange: function (range) {
             var r = Type.evaluate(range);
 
-            return [Type.evaluate(r[0]), Type.evaluate(r[1])];
+            // Limits may be strings, for example the value of an input
+            return [+Type.evaluate(r[0]), +Type.evaluate(r[1])];
+        },
+
+        // Start in the middle. A range without a limit has no middle.
+        _projectionStart: function (range, f) {
+            var mid = f * (range[0] + range[1]);
+
+            return Number.isFinite(mid) ? mid : Mat.clamp(0, range[0], range[1]);
         },
 
         // Infinite plane bounds are not constraints. Keep the initial
@@ -4310,47 +4318,6 @@ JXG.extend(
                 con[2] = Number.isFinite(v[0]) ? w[1] - v[0] : 1;
                 con[3] = Number.isFinite(v[1]) ? v[1] - w[1] : 1;
             }
-        },
-
-        // A folded surface can have several local minima. Sample its parameter
-        // domain to find an independent starting point for a local search.
-        _projectionSeed: function (distance, u, v) {
-            var i, j, level, p, d, seed, best = Infinity,
-                nx = v ? 8 : 32, ny = v ? 8 : 1,
-                du = (u[1] - u[0]) / nx, dv = v ? (v[1] - v[0]) / ny : 0,
-                x = u[0] + du * 0.5, y = v ? v[0] + dv * 0.5 : 0;
-
-            if (!Number.isFinite(du) || !Number.isFinite(dv)) {
-                return;
-            }
-            // Refine the most promising cell before the local minimization.
-            // This helps near a cone tip where the two parameter directions
-            // can have very different scales.
-            for (level = 0; level <= 6; level++) {
-                for (i = 0; i < nx; i++) {
-                    for (j = 0; j < ny; j++) {
-                        p = [Mat.clamp(x + i * du, u[0], u[1])];
-                        if (v) {
-                            p.push(Mat.clamp(y + j * dv, v[0], v[1]));
-                        }
-                        d = distance(p.length, 0, p, []);
-                        if (d < best) {
-                            best = d;
-                            seed = p;
-                        }
-                    }
-                }
-                if (!v || !seed || best === 0) {
-                    break;
-                }
-                du *= 0.5;
-                dv *= 0.5;
-                x = seed[0] - du;
-                y = seed[1] - dv;
-                nx = 3;
-                ny = 3;
-            }
-            return seed;
         },
 
         /**
@@ -4373,7 +4340,7 @@ JXG.extend(
                 iprint = 0,            // no console output (Cobyla)
                 maxfun = 200,          // call objective function at most 200 times (Cobyla)
                 _minFunc,              // Objective function for Cobyla
-                seed,
+                f = Math.random() * 0.01 + 0.5,
                 r_u, r_v,
                 m = 2 * n;
 
@@ -4405,24 +4372,24 @@ JXG.extend(
                     ],
                     xDiff = p[1] - p_new[1],
                     yDiff = p[2] - p_new[2],
-                    zDiff = p[3] - p_new[3],
-                    d = xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
+                    zDiff = p[3] - p_new[3];
 
                 if (m) {
                     Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
-                // An undefined place is far away. With NaN the search may never end.
-                return isNaN(d) ? 1e20 : d;
+                return xDiff * xDiff + yDiff * yDiff + zDiff * zDiff;
             };
 
-            // Search the domain only on creation. Subsequent updates start
-            // at the previous parameters to preserve continuity.
+            // First optimization without range constraints to give a smooth drag experience on
+            // cyclic structures.
+
+            // Set the start values
             if (params.length === 0) {
-                seed = this._projectionSeed(_minFunc, r_u, r_v);
-                params[0] = seed ? seed[0] : Mat.clamp(0, r_u[0], r_u[1]);
+                // If length > 0: take the previous position as start values for the optimization
+                params[0] = this._projectionStart(r_u, f);
                 if (n === 2) {
-                    params[1] = seed ? seed[1] : Mat.clamp(0, r_v[0], r_v[1]);
+                    params[1] = this._projectionStart(r_v, f);
                 }
             } else {
                 params[0] = (params[0] <= r_u[0]) ? r_u[0] + Mat.eps : params[0];
@@ -4513,14 +4480,13 @@ JXG.extend(
                 ],
                 c2d = target.view.project3DTo2D(c3d),
                 xDiff = pScr[0] - c2d[1],
-                yDiff = pScr[1] - c2d[2],
-                d = xDiff * xDiff + yDiff * yDiff;
+                yDiff = pScr[1] - c2d[2];
 
                 if (m) {
                     Mat.Geometry._projectionConstraints(w, con, r_u, r_v);
                 }
 
-                return isNaN(d) ? 1e20 : d;
+                return xDiff * xDiff + yDiff * yDiff;
             };
 
             if (cyclic) {
