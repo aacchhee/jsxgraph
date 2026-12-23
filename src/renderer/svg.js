@@ -1165,12 +1165,24 @@ JXG.extend(
 
         // Already documented in JXG.AbstractRenderer
         updateEllipsePrim: function (node, x, y, rx, ry, el) {
-            var large = el && Math.max(Math.abs(x), Math.abs(y), Math.abs(rx), Math.abs(ry)) > 200000,
+            var large = el && Math.max(Math.abs(rx), Math.abs(ry)) > 200000,
                 tag = large ? 'path' : 'ellipse',
-                replacement, i, attr;
+                replacement, focused, i, attr;
 
             if (el && node.localName !== tag) {
-                replacement = this.createPrim(tag, el.id);
+                if (!node.parentNode) {
+                    return;
+                }
+                focused = node.ownerDocument.activeElement === node;
+                // Reuse each shape so that native listeners survive a zoom cycle.
+                replacement = el._alternateEllipse || this.createPrim(tag, el.id);
+                el._alternateEllipse = node;
+                while (replacement.attributes.length) {
+                    replacement.removeAttributeNode(replacement.attributes[0]);
+                }
+                while (node.firstChild) {
+                    replacement.appendChild(node.firstChild);
+                }
                 for (i = 0; i < node.attributes.length; i++) {
                     attr = node.attributes[i];
                     if (!/^(cx|cy|rx|ry|d)$/.test(attr.name)) {
@@ -1180,6 +1192,9 @@ JXG.extend(
                 replacement._jxgShadowFilter = node._jxgShadowFilter;
                 node.parentNode.replaceChild(replacement, node);
                 node = el.rendNode = replacement;
+                if (focused) {
+                    node.focus({preventScroll: true});
+                }
                 // Pending style callbacks target the old node.
                 Type.clearVisPropOld(el);
                 this._updateVisual(el);

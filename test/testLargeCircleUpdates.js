@@ -62,4 +62,20 @@ describe("LargeCircleUpdates", function () {
             done();
         }, 30);
     });
+
+    it("retains focus, title and listeners across a zoom cycle", function () {
+        var c, title, calls = 0;
+        init();
+        c = board.create("circle", [[0, 0], 1], {tabIndex: 0});
+        title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+        c.rendNode.appendChild(title);
+        c.rendNode.addEventListener("example", function () { calls++; });
+        c.rendNode.focus();
+        zoom();
+        expect(document.activeElement === c.rendNode).toBe(true);
+        expect(title.parentNode === c.rendNode).toBe(true);
+        board.setBoundingBox([-5, 5, 5, -5]);
+        c.rendNode.dispatchEvent(new Event("example"));
+        expect(calls).toBe(1);
+    });
 });
