@@ -56,4 +56,25 @@ describe("SVG markers of arrows", function () {
             expect(markers()).toBe(n + 1);
         });
     });
+
+    it("removes both markers with the curve", function () {
+        var n = markers(), c = board.create("curve", [[0, 1, 2], [0, 1, 0]], {
+            firstArrow: true, lastArrow: true
+        });
+        expect(markers()).toBe(n + 2);
+        board.removeObject(c);
+        expect(markers()).toBe(n);
+    });
+
+    it("removes the markers of traces in clearTrace", function () {
+        var n = markers(), p = board.create("point", [0, 0]),
+            arrow = board.create("arrow", [p, [2, 2]], {trace: true});
+
+        p.moveTo([1, 0]);
+        p.moveTo([1, 1]);
+        arrow.clearTrace();
+        expect(markers()).toBe(n + 1);
+        board.removeObject(arrow);
+        expect(markers()).toBe(n);
+    });
 });
