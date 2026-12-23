@@ -668,3 +668,37 @@ test('a wireframe fallback explains why the shading is missing', async (t) => {
     await p.waitForFunction(() => scene.inspect().mode === 'cpu', null, { timeout: 5000 });
     assert.match(await p.locator('#scene').innerText(), /WebGL.*wireframe/);
 });
+
+test('a throwing observer cannot block answer or share notifications', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        objects: [
+            { type: 'graph', id: 'S', z: 'x*y' },
+            { type: 'point', id: 'P', at: { on: 'S', uv: [0, 0] } }
+        ]
+    });
+    await p.evaluate(() => {
+        window.received = [];
+        for (const event of ['onChange', 'onShareChange']) {
+            scene[event](() => { throw Error('listener failed'); });
+            scene[event](() => window.received.push(event));
+        }
+    });
+    await p.locator('.sx-glider').press('ArrowRight');
+    await settle(p);
+    assert.deepEqual(await p.evaluate(() => window.received), ['onChange', 'onShareChange']);
+});
+
+test('playback pauses when an ancestor hides the scene', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        params: [{ name: 'a', min: 0, max: 1, value: 0.5, animate: true }],
+        objects: [{ type: 'graph', z: 'a*x' }]
+    });
+    await p.evaluate(() => scene.play());
+    await settle(p);
+    assert.equal((await inspect(p)).playing, true);
+    await p.evaluate(() => { document.querySelector('#scene').style.display = 'none'; });
+    await settle(p);
+    assert.equal((await inspect(p)).playing, false);
+});

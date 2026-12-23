@@ -212,6 +212,15 @@ export function mount(root, spec = {}, JXG = namespace()) {
 
     function build() {
         const listeners = new Set();
+        function notify(observers, ...args) {
+            for (const fn of [...observers]) {
+                try {
+                    fn(...args);
+                } catch (error) {
+                    console.error('SurfaceScene listener failed', error);
+                }
+            }
+        }
         const s = result.spec,
             locale = s.locale,
             number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }),
@@ -846,7 +855,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (now === last) return;
             last = now;
             const data = answer();
-            for (const fn of listeners) fn(data);
+            notify(listeners, data);
         }
         // A dragged glider ends with a board 'up'.
         board.on('up', () =>
@@ -1064,7 +1073,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 const now = JSON.stringify(shareState());
                 if (now === lastShared) return;
                 lastShared = now;
-                for (const fn of [...shareListeners]) fn();
+                notify(shareListeners);
             });
         }
         // Rotations (pointer, keys) end in board updates.
