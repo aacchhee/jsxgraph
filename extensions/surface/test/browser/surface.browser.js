@@ -688,3 +688,29 @@ test('a torus pick detects both seams without wrapping contours or hidden lines'
     });
     assert.deepEqual(result, [0, 0, { u: 'none', v: 'none' }]);
 });
+
+test('a shifted colour ramp reuses preview colours across camera frames', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { view } = window.mount({}, { axesPosition: 'none' }, [[-2, 2], [-2, 2], [200, 206]]);
+        const s = view.create('glsurface3d', [(x) => 203 + x, [-2, 2], [-2, 2]],
+            { resolution: 96, colorMap: (x) => [100 + 50 * x, 0, 0] });
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        layer.setMotion(true);
+        layer.render();
+        const gl = layer.gl, upload = gl.bufferData;
+        let uploads = 0;
+        gl.bufferData = function (...args) {
+            uploads++;
+            return upload.apply(this, args);
+        };
+        for (let i = 0; i < 10; i++) view.setView(1 + i / 10, 0.45);
+        const during = uploads;
+        s.setAttribute({ colorMap: () => [0, 255, 0] });
+        layer.render();
+        return [during, uploads > during, s.drawable.style().colorRange];
+    });
+    assert.deepEqual(result, [0, true, [-2, 2]]);
+});

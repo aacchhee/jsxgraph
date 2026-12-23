@@ -713,6 +713,7 @@ export function registerGLSurface(JXG) {
 
     function drawableOf(el) {
         const preview = () => el.layer?.motion;
+        let shifted;
         return {
             id: 0,
             element: el,
@@ -746,8 +747,13 @@ export function registerGLSurface(JXG) {
                 let style = el.style();
                 const z0 = el.mesh().origin?.[2];
                 if (z0) {
-                    style = { ...style, colorRange: style.colorRange.map((z) => z - z0),
-                        clip: style.clip?.map((z) => z - z0) ?? null };
+                    // Preserve the key for previewStyles across camera-only updates.
+                    if (shifted?.source !== style || shifted.z0 !== z0) {
+                        const value = { ...style, colorRange: style.colorRange.map((z) => z - z0),
+                            clip: style.clip?.map((z) => z - z0) ?? null };
+                        shifted = { source: style, z0, value };
+                    }
+                    style = shifted.value;
                 }
                 if (!preview() || !style.colors) return style;
                 if (previewStyles.has(style)) return previewStyles.get(style);
