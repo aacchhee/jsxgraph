@@ -78,4 +78,18 @@ describe("LargeCircleUpdates", function () {
         c.rendNode.dispatchEvent(new Event("example"));
         expect(calls).toBe(1);
     });
+
+    ["linear", "radial"].forEach(function (kind) {
+        it("keeps the " + kind + " gradient relative to the whole circle", function () {
+            var c, matrix;
+            init();
+            c = board.create("circle", [[0, 0], 1], {gradient: kind, fillColor: "#ffffff"});
+            zoom();
+            matrix = c.gradNode.gradientTransform.baseVal.consolidate();
+            expect(matrix && matrix.matrix.a).toBe(800000);
+            expect(matrix && matrix.matrix.e).toBe(-399800);
+            board.setBoundingBox([-5, 5, 5, -5]);
+            expect(c.gradNode.hasAttribute("gradientTransform")).toBe(false);
+        });
+    });
 });

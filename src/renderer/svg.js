@@ -1167,7 +1167,7 @@ JXG.extend(
         updateEllipsePrim: function (node, x, y, rx, ry, el) {
             var large = el && Math.max(Math.abs(rx), Math.abs(ry)) > 200000,
                 tag = large ? 'path' : 'ellipse',
-                replacement, focused, i, attr;
+                replacement, focused, clipped, i, attr;
 
             if (el && node.localName !== tag) {
                 if (!node.parentNode) {
@@ -1198,6 +1198,21 @@ JXG.extend(
                 // Pending style callbacks target the old node.
                 Type.clearVisPropOld(el);
                 this._updateVisual(el);
+            }
+            // Map the unit gradient onto the original ellipse before clipping.
+            if (el && el.gradNode) {
+                clipped = el.gradNode.hasAttribute('gradientTransform');
+                if (large) {
+                    this.setAttributeIfChanged(el.gradNode, 'gradientUnits', 'userSpaceOnUse');
+                    this.setAttributeIfChanged(el.gradNode, 'gradientTransform', 'matrix(' +
+                        [2 * Math.abs(rx), 0, 0, 2 * Math.abs(ry), x - Math.abs(rx), y - Math.abs(ry)].join(' ') + ')');
+                } else {
+                    el.gradNode.removeAttribute('gradientUnits');
+                    el.gradNode.removeAttribute('gradientTransform');
+                }
+                if (clipped !== large) {
+                    this.updateGradient(el);
+                }
             }
             if (large) {
                 this.setAttributeIfChanged(node, 'd', this._ellipsePath(el, x, y, Math.abs(rx), Math.abs(ry)));
@@ -2176,12 +2191,18 @@ JXG.extend(
          * @param {Number} fr  SVG value fr (value between 0 and 1)
          */
         updateGradientCircle: function (node, cx, cy, r, fx, fy, fr) {
-            this.setAttributeIfChanged(node, "cx", cx * 100 + "%"); // Center first color
-            this.setAttributeIfChanged(node, "cy", cy * 100 + "%");
-            this.setAttributeIfChanged(node, "r", r * 100 + "%");
-            this.setAttributeIfChanged(node, "fx", fx * 100 + "%"); // Center second color / focal point
-            this.setAttributeIfChanged(node, "fy", fy * 100 + "%");
-            this.setAttributeIfChanged(node, "fr", fr * 100 + "%");
+            var clipped = node.hasAttribute('gradientTransform');
+
+            function position(value) {
+                return clipped ? value : value * 100 + "%";
+            }
+
+            this.setAttributeIfChanged(node, "cx", position(cx)); // Center first color
+            this.setAttributeIfChanged(node, "cy", position(cy));
+            this.setAttributeIfChanged(node, "r", position(r));
+            this.setAttributeIfChanged(node, "fx", position(fx)); // Center second color / focal point
+            this.setAttributeIfChanged(node, "fy", position(fy));
+            this.setAttributeIfChanged(node, "fr", position(fr));
         },
 
         /* ********* Renderer control *********** */
