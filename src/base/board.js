@@ -5179,7 +5179,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to this board.
          */
         moveOrigin: function (x, y, diff, requestedBox) {
-            var ox, oy, ul, lr;
+            var ox, oy, ul, lr, box, dx, dy;
             if (Type.exists(x) && Type.exists(y)) {
                 ox = this.origin.scrCoords[1];
                 oy = this.origin.scrCoords[2];
@@ -5208,9 +5208,15 @@ JXG.extend(
                     this.origin.scrCoords[2] = oy;
                 } else if (isFinite(ul[1]) && (requestedBox !== undefined ||
                         ox !== this.origin.scrCoords[1] || oy !== this.origin.scrCoords[2])) {
-                    // A pan requests the visible box. A fit must remember the box
-                    // before aspect-ratio padding, or repeated resizes drift.
-                    this._resizeBox = requestedBox === undefined ? this.getBoundingBox() : requestedBox;
+                    if (requestedBox === undefined) {
+                        // Translate the unpadded request. The visible box may
+                        // contain extra space from keeping the aspect ratio.
+                        box = this._resizeBox || this.attr.boundingbox;
+                        dx = (ox - this.origin.scrCoords[1]) / this.unitX;
+                        dy = (this.origin.scrCoords[2] - oy) / this.unitY;
+                        requestedBox = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
+                    }
+                    this._resizeBox = requestedBox;
                 }
             }
 
@@ -5453,6 +5459,17 @@ JXG.extend(
             return this;
         },
 
+        // Apply the zoom about the same centre to the requested box,
+        // without incorporating padding from previous resizes.
+        _zoomedRequest: function (bb, lr, tr, sx, sy) {
+            var box = this._resizeBox || this.attr.boundingbox,
+                x = bb[0] + (bb[2] - bb[0]) * lr,
+                y = bb[1] - (bb[1] - bb[3]) * tr;
+
+            return [x + (box[0] - x) * sx, y + (box[1] - y) * sy,
+                x + (box[2] - x) * sx, y + (box[3] - y) * sy];
+        },
+
         /**
          * Zooms into the board by the factors board.attr.zoom.factorX and board.attr.zoom.factorY and applies the zoom.
          * The zoom operation is centered at x, y.
@@ -5493,7 +5510,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', this._zoomedRequest(bb, lr, tr, 1 / zX, 1 / zY)
             );
             return this.calculateSnapSizes();
         },
@@ -5533,7 +5550,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', this._zoomedRequest(bb, lr, tr, zX, zY)
             );
 
             return this.calculateSnapSizes();
@@ -6625,7 +6642,7 @@ JXG.extend(
          * 'update' adapts these values accoring to the new bounding box and 'keep' does nothing.
          * @returns {JXG.Board} Reference to the board
          */
-        setBoundingBox: function (bbox, keepaspectratio, setZoom) {
+        setBoundingBox: function (bbox, keepaspectratio, setZoom, requestedBox) {
             var h, w, ux, uy,
                 offX = 0,
                 offY = 0,
@@ -6729,7 +6746,7 @@ JXG.extend(
             // moveOrigin redraws elements that depend on the zoom factors.
             this.moveOrigin(
                 -this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY), false,
-                setZoom === 'keep' ? this._resizeBox || null : bbox.slice()
+                requestedBox === undefined ? (setZoom === 'keep' ? this._resizeBox || null : bbox.slice()) : requestedBox
             );
 
             return this;
