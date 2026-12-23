@@ -92,7 +92,21 @@ window.mk = function (o) {
             surf((x, y) => 0.25 * y, 'ramp', b);
         }
     };
-    S[o.scene]();
+    if (!o.shape) return S[o.scene]();
+    surf((x, y) => (x * x - y * y) / 3, R, a);
+    const centre = view.create('point3d', [0, 0, 0], off);
+    const ring = [[-2, -2, 0], [2, -2, 0], [2, 2, 0], [0, 0.5, 0], [-2, 2, 0]];
+    const parents = {
+        glsphere3d: [centre, 1.65],
+        glplane3d: [centre, [1, 0, 0.2], [0, 1, 0.1]],
+        glcircle3d: [centre, [0, -0.1, 1], 2],
+        glpolygon3d: ring
+    };
+    // The baseline can draw these triangles as a grid, even though it
+    // does not have the four constructors under test.
+    window.shape = o.grid
+        ? view.create('glsurface3d', [o.grid], { colorMap: B, lighting: false, wire: { visible: false }, fillOpacity: b })
+        : view.create(o.shape, parents[o.shape], { fillColor: B, fillOpacity: b });
 };
 window.ready = async function () {
     const raf = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -132,6 +146,7 @@ window.grab = function (withMesh = true) {
         warnings: window.warnings
     };
     if (withMesh) {
+        out.grid = window.shape?.grid;
         out.matrix = Array.from(L.matrix());
         out.display = L.state.displayScale;
         out.d = L.drawables.map((d) => {

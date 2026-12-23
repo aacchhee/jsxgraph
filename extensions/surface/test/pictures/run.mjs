@@ -24,6 +24,10 @@ Object.assign(cases, {
     nodepth: { scene: 'planes', gl1: 'nodepth' },
     stack: { scene: 'stack' }
 });
+for (const shape of ['glsphere3d', 'glplane3d', 'glcircle3d', 'glpolygon3d']) {
+    cases[shape] = { shape, a: 0.5 };
+    cases[shape + '-opaque'] = { shape, a: 1 };
+}
 const failures = [];
 function check(ok, detail) {
     if (!ok) {
@@ -54,7 +58,8 @@ console.log(
 );
 async function measure(name, o) {
     const g = await capture(dist, o, true);
-    const before = await capture(base, o, false);
+    if (o.shape) assert.ok(g.grid?.triangles.length > 0);
+    const before = await capture(base, { ...o, grid: g.grid }, false);
     const L = R.layers(g),
         T = R.compose(g, L),
         N = g.w * g.h,
@@ -93,6 +98,8 @@ async function measure(name, o) {
     );
     check(B.a.n > 0 && B.b.n > 0, name + ' coverage');
     check(H.b.mean <= B.b.mean && H.b.bad <= B.b.bad, name + ' edges');
+    if (o.gl1 === 'nodepth') check(!g.depth, name + ' simulated missing extension');
+    else if (o.gl1 && engine !== 'webkit') check(g.depth, name + ' WebGL 1 extension');
     if (o.a === 1 && (o.b ?? 1) === 1) {
         check(bytes === 0 && g.passes === 0, name + ' opaque bytes');
         check(H.c.pct < 0.1, name + ' opaque interior');
