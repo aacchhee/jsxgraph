@@ -2377,7 +2377,7 @@ JXG.extend(
                             }
                         }
 
-                        this.ticks.splice(t, 1);
+                        delete this.ticks[t];
                         break;
                     }
                 }

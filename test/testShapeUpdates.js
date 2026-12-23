@@ -56,4 +56,16 @@ describe("ShapeUpdates", function () {
         s.setValue(4);
         expect(s.Value()).toBe(4);
     });
+
+    it("does not reuse the id of a surviving set of ticks", function () {
+        var axis, a, b;
+        init({axis: true, grid: true});
+        axis = board.defaultAxes.x;
+        a = board.create("ticks", [axis, 1]);
+        axis.removeTicks(axis.defaultTicks);
+        b = board.create("ticks", [axis, 2]);
+        board.fullUpdate();
+        expect(b.id).not.toBe(a.id);
+        expect(board.objects[a.id]).toBe(a);
+    });
 });
