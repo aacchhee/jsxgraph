@@ -128,4 +128,19 @@ describe("Board pointer event sequences", function () {
         fire("pointerup", -5);
         expect(log).toEqual(["over", "up", "out"]);
     });
+
+    ["down", "over"].forEach(function (name) {
+        it("skips removed elements during " + name + " without skipping their neighbours", function () {
+            var last = board.create("point", [-3, 0]);
+            q.moveTo([-3, 0]);
+            p.on(name, function () {
+                board.removeObject(q);
+                board.removeObject(p);
+            });
+            q.on(name, function () { log.push("removed"); });
+            last.on(name, function () { log.push("last"); });
+            fire(name === "down" ? "pointerdown" : "pointermove", 60);
+            expect(log).toEqual(["last"]);
+        });
+    });
 });

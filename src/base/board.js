@@ -1388,7 +1388,8 @@ JXG.extend(
                 collect = [],
                 offset = [],
                 haspoint,
-                len = this.objectsList.length,
+                objects = this.objectsList.slice(),
+                len = objects.length,
                 dragEl = { visProp: { layer: -10000 } };
 
             // Store status of key presses for 3D movement
@@ -1397,11 +1398,17 @@ JXG.extend(
 
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
-                pEl = this.objectsList[el];
+                pEl = objects[el];
+                if (this.objects[pEl.id] !== pEl) {
+                    continue;
+                }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
+                    if (this.objects[pEl.id] !== pEl) {
+                        continue;
+                    }
                     this.downObjects.push(pEl);
                 }
 
@@ -1832,11 +1839,15 @@ JXG.extend(
                 pEl,
                 pId,
                 overObjects = {},
-                len = this.objectsList.length;
+                objects = this.objectsList.slice(),
+                len = objects.length;
 
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
-                pEl = this.objectsList[el];
+                pEl = objects[el];
+                if (this.objects[pEl.id] !== pEl) {
+                    continue;
+                }
                 pId = pEl.id;
                 if (
                     Type.exists(pEl.hasPoint) &&
@@ -1864,7 +1875,10 @@ JXG.extend(
             }
 
             for (el = 0; el < len; el++) {
-                pEl = this.objectsList[el];
+                pEl = objects[el];
+                if (this.objects[pEl.id] !== pEl) {
+                    continue;
+                }
                 pId = pEl.id;
                 if (pEl.mouseover) {
                     if (!overObjects[pId]) {
