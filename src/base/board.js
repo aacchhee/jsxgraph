@@ -6970,8 +6970,7 @@ JXG.extend(
                         }
                         break;
                     case 'title':
-                        this.document.getElementById(this.container + '_ARIAlabel')
-                            .innerText = value;
+                        this.containerObj.setAttribute('aria-label', value);
                         this._set(key, value);
                         break;
                     case 'keepaspectratio':
