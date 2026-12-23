@@ -378,11 +378,11 @@ export class GLLayer {
     }
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
-    setMotion(active, { overlayOnly = false } = {}) {
+    setMotion(active) {
         if (active && !this.previewDepth) {
             this._savedScales = { renderScale: this.renderScale, pickScale: this.pickScale };
         }
-        if (this.motion && (!active || overlayOnly)) {
+        if (this.motion && !active) {
             // The newest draw may not even have been submitted yet. Check a
             // draw two frames back, once, without waiting for the GL queue.
             const gl = this.gl;
@@ -390,10 +390,10 @@ export class GLLayer {
                 gl.clientWaitSync(this._fences[0], 0, 0) === gl.TIMEOUT_EXPIRED;
             this._clearFences();
         }
-        this.motion = active && !overlayOnly;
+        this.motion = active;
         this.previewDepth = active;
         if (active) {
-            this.renderScale = this.motion ? 0.5 : this._savedScales.renderScale;
+            this.renderScale = 0.5;
             this.pickScale = 0.25;
         } else if (this._savedScales) {
             Object.assign(this, this._savedScales);
@@ -443,7 +443,7 @@ export class GLLayer {
     depth() {
         const state = this.viewState(),
             key = this.key(state),
-            // Keep the stationary full-resolution buffer across an overlay drag.
+            // Keep the stationary full-resolution buffer across a preview.
             // The key still invalidates it on camera, geometry and mode changes.
             cache = this.previewDepth ? '_previewDepth' : '_depth';
         if (this[cache]?.key === key) return this[cache];

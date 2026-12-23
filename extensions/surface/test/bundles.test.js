@@ -1,7 +1,7 @@
 // Check webpack's resolved graph, including imports hidden behind re-exports and lazy chunks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,5 +28,7 @@ async function modules(t, config) {
 test('the WebGL entry builds solely from the GL3D source tree', async (t) => {
     const files = await modules(t, gl3d);
     assert.ok(files.includes('gl3d/renderer.js'));
+    const shipped = (await readdir(join(root, 'gl3d'))).filter((name) => name.endsWith('.js'));
+    assert.deepEqual(shipped.filter((name) => !files.includes('gl3d/' + name)), [], 'unreachable renderer modules');
     assert.deepEqual(files.filter((file) => file !== 'index-gl3d.js' && !file.startsWith('gl3d/')), []);
 });

@@ -124,14 +124,8 @@ including underscores, carets and angle brackets.
 ### Box axes and ticks
 
 `JXG.GL3D.createBoxAxes(view, {ticks, fmt, fmtZ, …})` labels the box edges. `ticks: 4` (default) puts labels at
-0, ½ and 1 of each live range. `ticks: [xs, ys, zs]` gives the label values per axis, for example
-from `gl3d/ticks.js`: `niceRange([lo, hi])` widens a range to round ends (symmetric when it nearly is), and
-`niceTicks([a, b])` uses a step of 1, 2, 2.5 or 5 times a power of ten. It falls back to the endpoints
-when fewer than two ticks fit. For example, widen [−3, 4] to [−4, 4] with ticks −4, −2, 0, 2, 4.
+0, ½ and 1 of each live range. `ticks: [xs, ys, zs]` gives the label values per axis.
 Labels go through `fmt`, so the locale decides the decimal separator.
-
-- `niceTicks([0, 10]) → [0, 2.5, 5, 7.5, 10]`
-- `niceTicks([0, 1]) → [0, 0.25, 0.5, 0.75, 1]`
 
 ### polyline3d
 
@@ -325,9 +319,6 @@ hole boundaries. Graphs with more missing triangles and parametric meshes with a
 triangles keep the full mesh. Narrow parametric meshes of at most 32² cells also keep all their
 corners, even when one axis exceeds 32 steps.
 
-During a map drag, `{overlayOnly: true}` keeps
-the colour canvas unchanged and preserves the stationary depth buffer for reuse on release.
-
 During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks
 the oldest of those three once with a zero timeout. If it is still pending, the CPU rasterises the
 full mesh at full pick resolution for this pose. Subsequent camera or geometry changes can use GPU
@@ -337,7 +328,7 @@ readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 
 `projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests, seam-aware uv test),
 `mesh.js` (sampling, seam detection), `contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads),
-`colors.js` and `ticks.js` (nice ranges and ticks) are pure and tested in Node.
+`colors.js` are pure and tested in Node.
 `programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
 namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
 
