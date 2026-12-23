@@ -237,7 +237,8 @@
         "Point P": "Punkt P",
         "Drag to rotate · Tap to select": "Dra for å rotere · Trykk for å velge",
         "P is hidden · Drag to rotate": "P er skjult · Dra for å rotere",
-        "Drag or tap to select": "Dra eller trykk for å velge"
+        "Drag or tap to select": "Dra eller trykk for å velge",
+        "movable point": "flyttbart punkt"
       },
       "attrs": [],
       "prompt": "Velg et punkt på flaten der tangentplanet er vannrett. Du kan velge punktet på flaten eller i nivåkurvekartet.",

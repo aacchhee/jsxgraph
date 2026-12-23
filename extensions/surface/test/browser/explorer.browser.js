@@ -112,11 +112,22 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
         fig.destroy();
         out.destroyed = { ...count(), layer: layer.destroyed === true, html: document.querySelector('#figure').innerHTML };
         fig.destroy(); // idempotent
+        const paper = new Set(), media = window.matchMedia;
+        window.matchMedia = (query) => {
+            const list = media.call(window, query), add = list.addEventListener, remove = list.removeEventListener;
+            if (query === 'print') {
+                list.addEventListener = (type, f) => { paper.add(f); add.call(list, type, f); };
+                list.removeEventListener = (type, f) => { paper.delete(f); remove.call(list, type, f); };
+            }
+            return list;
+        };
         window.fig = SurfaceExplorer.mount('#figure', { expression: 'x^2-y^2', point: [0.5, 0.5] });
         const t0 = performance.now();
         while (fig.inspect().mode === 'pending' && performance.now() - t0 < 10000) await new Promise(requestAnimationFrame);
         out.remounted = { ...count(), mode: fig.inspect().mode };
+        out.paper = [paper.size > 0];
         fig.destroy();
+        out.paper.push(paper.size);
         out.again = count();
         return out;
     });
@@ -125,6 +136,7 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
     assert.deepEqual(r.destroyed, { boards: 0, live: 0, layer: true, html: '' });
     assert.deepEqual(r.remounted, { boards: 2, live: 1, mode: 'webgl2' });
     assert.deepEqual(r.again, { boards: 0, live: 0 });
+    assert.deepEqual(r.paper, [true, 0]);
     noErrors(p);
 });
 

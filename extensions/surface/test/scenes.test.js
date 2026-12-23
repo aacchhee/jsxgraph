@@ -170,7 +170,7 @@ test('labels.nb and i18n.nb cover the time scenes', () => {
 });
 
 test('every horizontal label key is a literal of the explorer sources', () => {
-    const sources = ['explorer.js', 'state.js', 'panel3d.js', 'surface.js']
+    const sources = ['explorer.js', 'state.js', 'panel3d.js', 'surface.js', 'map.js']
         .filter((file) => existsSync(here(file)))
         .map((file) => readFileSync(here(file), 'utf8'))
         .join('\n');
