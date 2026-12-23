@@ -81,4 +81,20 @@ describe("ShapeUpdates", function () {
             expect(arc.rendNode.getBBox().width).toBeGreaterThan(90);
         });
     });
+
+    it("allows a forward loop to remove every set of ticks", function () {
+        var axis, ticks, i;
+        init({axis: true});
+        axis = board.defaultAxes.x;
+        board.create("ticks", [axis, 1]);
+        board.create("ticks", [axis, 2]);
+        ticks = axis.ticks.slice();
+        for (i = 0; i < axis.ticks.length; i++) {
+            axis.removeTicks(axis.ticks[i]);
+        }
+        axis.removeAllTicks();
+        ticks.forEach(function (tick) {
+            expect(board.objects[tick.id] === undefined).toBe(true);
+        });
+    });
 });
