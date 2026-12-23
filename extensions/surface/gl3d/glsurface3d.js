@@ -52,9 +52,8 @@ export const GLSURFACE_DEFAULTS = {
     polygonOffset: 0,
     wireframe: { strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 24 },
     visible: true,
-    // The layer of the SVG hook (the wireframe in modes 'cpu' and 'lost'): 1 keeps it under every
-    // overlay, as the GL canvas is under the whole SVG (glbox3d's SVG fallback uses layer 0).
-    layer: 1,
+    // Inherit the view's layer unless the wireframe has its own.
+    layer: null,
     highlight: false,
     fixed: true,
     needsRegularUpdate: true
@@ -780,7 +779,7 @@ export function registerGLSurface(JXG) {
         const wf = () => el.evalVisProp('wireframe') || {};
         el.element2D = child2D(view, el, 'curve', [[], []], {
             name: el.name,
-            layer: attr.layer ?? 1,
+            layer: attr.layer ?? el.layer.layerIndex(),
             highlight: false,
             fixed: true,
             withLabel: false,
@@ -796,6 +795,13 @@ export function registerGLSurface(JXG) {
                 mode = layer && !layer.destroyed ? layer.mode : null;
             el._wireOn = (mode === 'cpu' || mode === 'lost') && el.evalVisProp('visible') !== false;
             if (el._wireOn) {
+                if (el.visProp.layer == null && this.board.renderer.svgRoot) {
+                    const level = layer.layerIndex();
+                    if (this.visProp.layer !== level) {
+                        this.visProp.layer = level;
+                        this.board.renderer.setLayer(this, level);
+                    }
+                }
                 const d = el._wireframe();
                 this.dataX = d.X;
                 this.dataY = d.Y;

@@ -327,3 +327,24 @@ test('CSS enlargement increases the colour buffer without changing board coordin
     });
     assert.deepEqual(result, [1200, 1200, 400, 400]);
 });
+
+test('CPU wireframes follow webglLayer unless given a layer of their own', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, () => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type.includes('webgl') ? null : get.call(this, type, ...args);
+        };
+    });
+    const result = await p.evaluate(async () => {
+        const { board, view } = window.mount({}, { webglLayer: 4 });
+        const surfaces = [{}, { layer: 2 }].map((a) => view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]], a));
+        while (view.glLayer().mode === 'pending') await new Promise(requestAnimationFrame);
+        const layers = () => surfaces.map((s) => board.renderer.layer.indexOf(s.element2D.rendNode.parentNode));
+        const before = layers();
+        view.setAttribute({ webglLayer: 5 });
+        board.update();
+        return [view.glLayer().mode, before, layers()];
+    });
+    assert.deepEqual(result, ['cpu', [4, 2], [5, 2]]);
+});

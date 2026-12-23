@@ -747,11 +747,14 @@ export class GLLayer {
         this._backdrop = null;
     }
 
+    layerIndex() {
+        const groups = this.board.renderer.layer || [],
+            level = Number(this.view.evalVisProp?.('webgllayer'));
+        return Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0;
+    }
+
     _placeHost() {
-        const groups = this.board.renderer.layer,
-            level = Number(this.view.evalVisProp?.('webgllayer')),
-            index = Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0,
-            group = groups[index];
+        const group = this.board.renderer.layer[this.layerIndex()];
         if (this._host.parentNode === group) return;
         // Keep same-layer SVG elements above GL, including ones drawn first.
         // Views in a group paint in the order in which they entered it.

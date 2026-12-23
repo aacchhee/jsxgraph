@@ -230,7 +230,7 @@ The default is 0. A number or function returning a number selects the group on e
 board update. The layer number rounds down and stays within the available SVG groups.
 Views paint in the order they entered a group, followed by the group's SVG elements.
 Use a lower layer number to place an object behind the surface. The canvas passes
-pointer events through to the board. CPU wireframes keep their own SVG layer.
+pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
 On boards without SVG, `renderer: 'webgl'` falls back to the native surface
 creator and emits one warning per board.
 
