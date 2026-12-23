@@ -762,3 +762,10 @@ test('parameter play: advances, never notifies, throttles share changes, analyse
     assert.ok(r.minGap === null || r.minGap >= 200, 'share gap ' + r.minGap);
     noErrors(p);
 });
+
+test('an inline explorer does not add nested slides to a Reveal deck', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    assert.equal(await p.locator('.sx-pair > *').count(), 2);
+    assert.equal(await p.locator('.sx section').count(), 0);
+});

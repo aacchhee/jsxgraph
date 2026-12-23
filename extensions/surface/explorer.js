@@ -87,12 +87,12 @@ export function mount(root, options = {}) {
       <div class="sx-error" role="alert"></div>
       ${editable ? '<div class="sx-interpreted">' + label('Interpreted as') + ' <span></span></div>' : ''}
       <div class="sx-pair">
-        <section><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
+        <div class="sx-panel"><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
           <div class="sx-view" role="img" tabindex="0"></div>
-        </section>
-        <section><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
+        </div>
+        <div class="sx-panel"><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
           <div class="sx-map"></div>
-        </section>
+        </div>
       </div>
       <div class="sx-scale">${label('Height')}<span></span><i></i><span></span></div>
       <div class="sx-controls">
