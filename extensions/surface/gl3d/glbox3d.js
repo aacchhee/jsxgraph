@@ -273,6 +273,7 @@ export function registerGLBox(JXG) {
     });
 
     function drawableOf(el) {
+        let outline, outlineSource;
         // Lines and fill share one uOpacity: with a fill the wall opacity rules, else the stroke's.
         return {
             id: 0,
@@ -291,7 +292,15 @@ export function registerGLBox(JXG) {
                 return el.evalVisProp('visible') !== false;
             },
             mesh() {
-                const m = el.mesh();
+                let m = el.mesh();
+                if (m.positions.length > 3 * 65536 && el.layer.renderer?.caps.uint32 === false) {
+                    if (!outline) JXG.warn('glbox3d: more than 65536 vertices require WebGL 2 or OES_element_index_uint. Drawing walls and edges only.');
+                    if (outlineSource !== m) {
+                        outlineSource = m;
+                        outline = boxMesh(el.view, el._sel, 1);
+                    }
+                    m = outline;
+                }
                 return el._fill() ? m : { positions: m.positions, indices: m.indices };
             },
             style: () => el.style()

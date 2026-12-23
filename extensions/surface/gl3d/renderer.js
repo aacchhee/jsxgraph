@@ -567,7 +567,7 @@ export function createRenderer(gl, caps = {}) {
 
     return {
         gl,
-        caps: { webgl2, derivatives },
+        caps: { webgl2, derivatives, uint32 },
         programs,
         get mrt() {
             return mrt;

@@ -98,7 +98,9 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 draws the floor and the two back walls (those whose outward normal points away from the camera)
 depth-tested behind everything. It never occludes. On WebGL implementations with a line
 width range of [1, 1], including Chromium and Firefox, the grid and outlines are
-one device pixel wide. Wider lines depend on browser and GPU support. The floor is a back face too: z = z0 seen from above and
+one device pixel wide. Wider lines depend on browser and GPU support.
+On WebGL 1 without `OES_element_index_uint`, boxes larger than 65536 vertices
+issue one warning and draw just the walls and edges. The floor is a back face too: z = z0 seen from above and
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
 `createBoxAxes` puts the x and y labels on the edges of that face.
 

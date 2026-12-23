@@ -348,3 +348,34 @@ test('CPU wireframes follow webglLayer unless given a layer of their own', async
     });
     assert.deepEqual(result, ['cpu', [4, 2], [5, 2]]);
 });
+
+test('an oversized box warns once on WebGL 1 and leaves board updates working', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, () => {
+        const get = HTMLCanvasElement.prototype.getContext, ext = WebGLRenderingContext.prototype.getExtension;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            return type === 'webgl2' ? null : get.call(this, type, ...args);
+        };
+        WebGLRenderingContext.prototype.getExtension = function (name) {
+            return name === 'OES_element_index_uint' ? null : ext.call(this, name);
+        };
+    });
+    const result = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const lines = Array.from({ length: 12000 }, (_, i) => -2 + i / 3000);
+        const warnings = [];
+        JXG.warn = (msg) => warnings.push(msg);
+        view.create('glbox3d', [], { gridLines: [lines, lines, lines] });
+        let updates = 0;
+        board.on('update', () => updates++);
+        for (const a of [1, 2, 3]) view.setView(a, 0.4);
+        return { mode: layer.mode, warnings, updates };
+    });
+    assert.equal(result.mode, 'webgl1');
+    assert.ok(result.updates >= 3);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /glbox3d.*OES_element_index_uint/);
+});
