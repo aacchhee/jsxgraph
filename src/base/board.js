@@ -2856,6 +2856,12 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            // A missing click (e.g. after a touch drag) must not leave a
+            // previous target on the list for the next press.
+            if (!Type.evaluate(this.attr.dblclicksuppressclick)) {
+                this.clickObjects = {};
+            }
+
             if (evt.pointerType === 'mouse') {
                 this._pressedMouse = evt.buttons > 0 ? evt : null;
             }
@@ -3048,7 +3054,7 @@ JXG.extend(
          */
         _handleClicks: function(evt, evtArray) {
             var that = this,
-                el, delay, suppress;
+                el, delay, suppress, clicked;
 
             if (this.selectingMode) {
                 evt.stopPropagation();
@@ -3087,12 +3093,11 @@ JXG.extend(
                     }
                 }
 
-                // Clear list of clicked elements with a delay
-                setTimeout(function() {
-                    for (el in that.clickObjects) {
-                        if (that.clickObjects.hasOwnProperty(el)) {
-                            delete that.clickObjects[el];
-                        }
+                // A timer from an earlier press must not clear a newer list.
+                clicked = this.clickObjects;
+                setTimeout(function () {
+                    if (that.clickObjects === clicked) {
+                        that.clickObjects = {};
                     }
                 }, delay);
             }
