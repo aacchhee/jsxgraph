@@ -4474,7 +4474,7 @@ JXG.extend(
          * @param {Array} bbox
          * @see JXG.Board#updateContainerDims
          */
-        recomputeUnits: function (w, h, bbox) {
+        recomputeUnits: function (w, h, bbox, ratio) {
             var offX = 0,
                 offY = 0;
 
@@ -4492,12 +4492,13 @@ JXG.extend(
                      * sides defined by the bounding box and the ratio of the dimensions of the div tag
                      * which contains the board do not coincide, then the smaller side is chosen.
                      */
-                    if (Math.abs(this.unitX) < Math.abs(this.unitY)) {
-                        this.unitY = (Math.abs(this.unitX) * this.unitY) / Math.abs(this.unitY);
+                    ratio = ratio || 1;
+                    if (Math.abs(this.unitX) < Math.abs(this.unitY) * ratio) {
+                        this.unitY = Math.abs(this.unitX) * Mat.sign(this.unitY) / ratio;
                         // Add the additional units in equal portions above and below
                         offY = (h / this.unitY - (bbox[1] - bbox[3])) * 0.5;
                     } else {
-                        this.unitX = (Math.abs(this.unitY) * this.unitX) / Math.abs(this.unitX);
+                        this.unitX = Math.abs(this.unitY) * Mat.sign(this.unitX) * ratio;
                         // Add the additional units in equal portions left and right
                         offX = (w / this.unitX - (bbox[2] - bbox[0])) * 0.5;
                     }
@@ -4596,8 +4597,8 @@ JXG.extend(
                 this._resizeBox = p.bbox;
             } else if (uninitialized || changed) {
                 if (!uninitialized && this._resizeBox) {
-                    this.recomputeUnits(w, h, this._resizeBox);
-                } else if (useUnits) {
+                    this.recomputeUnits(w, h, this._resizeBox, Math.abs(this.unitX / this.unitY));
+                } else if (useUnits && uninitialized) {
                     // Use the same defaults as initBoard for omitted attributes.
                     this.unitX = Type.def(this.attr.unitx, 50) * this.zoomX;
                     this.unitY = Type.def(this.attr.unity, 50) * this.zoomY;
@@ -4607,7 +4608,7 @@ JXG.extend(
                         usrCoords: [1, 0, 0],
                         scrCoords: [1, x, y]
                     };
-                } else {
+                } else if (!useUnits) {
                     this.recomputeUnits(w, h, this.attr.boundingbox);
                 }
             }
@@ -5211,10 +5212,10 @@ JXG.extend(
                     if (requestedBox === undefined) {
                         // Translate the unpadded request. The visible box may
                         // contain extra space from keeping the aspect ratio.
-                        box = this._resizeBox || this.attr.boundingbox;
+                        box = this._requestedBounds();
                         dx = (ox - this.origin.scrCoords[1]) / this.unitX;
                         dy = (this.origin.scrCoords[2] - oy) / this.unitY;
-                        requestedBox = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
+                        requestedBox = box && [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
                     }
                     this._resizeBox = requestedBox;
                 }
@@ -5459,14 +5460,20 @@ JXG.extend(
             return this;
         },
 
+        // With explicit units a resize keeps the scale and origin until
+        // the caller requests a particular bounding box.
+        _requestedBounds: function () {
+            return this._resizeBox || (this.attr.unitx || this.attr.unity ? null : this.attr.boundingbox);
+        },
+
         // Apply the zoom about the same centre to the requested box,
         // without incorporating padding from previous resizes.
         _zoomedRequest: function (bb, lr, tr, sx, sy) {
-            var box = this._resizeBox || this.attr.boundingbox,
+            var box = this._requestedBounds(),
                 x = bb[0] + (bb[2] - bb[0]) * lr,
                 y = bb[1] - (bb[1] - bb[3]) * tr;
 
-            return [x + (box[0] - x) * sx, y + (box[1] - y) * sy,
+            return box && [x + (box[0] - x) * sx, y + (box[1] - y) * sy,
                 x + (box[2] - x) * sx, y + (box[3] - y) * sy];
         },
 

@@ -66,4 +66,25 @@ describe("ResizeRequests", function () {
             expect(board.getBoundingBox()[0]).toBeCloseTo(action === "pan" ? -16 : -10, 7);
         });
     });
+
+    [true, false].forEach(function (keep) {
+        it("preserves explicit units and pan with keepAspectRatio " + keep, function () {
+            var x, y;
+            init({unitX: 40, unitY: keep ? 20 : 40, keepAspectRatio: keep});
+            board.updateContainerDims(400, 400);
+            div.style.width = "600px";
+            board.moveOrigin(160, 150);
+            board.updateContainerDims(600, 400);
+            expect(board.unitX).toBeCloseTo(40, 7);
+            expect(board.unitY).toBeCloseTo(keep ? 20 : 40, 7);
+            expect(board.origin.scrCoords[1]).toBe(160);
+            board.zoomIn();
+            x = board.unitX;
+            y = board.unitY;
+            div.style.cssText = "width:650px;height:350px;";
+            board.updateContainerDims(650, 350);
+            expect(board.unitX).toBeCloseTo(x, 7);
+            expect(board.unitY).toBeCloseTo(y, 7);
+        });
+    });
 });
