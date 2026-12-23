@@ -55,4 +55,18 @@ describe("Test view slider visibility", function () {
         view = board.create('view3d', [[-6, -3], [8, 8], [[-3, 3], [-3, 3], [-3, 3]]], { visible: true });
         expect(view.az_slide.visPropCalc.visible).toBeTruthy();
     });
+
+    it("temporarily hides explicitly enabled sliders with their view", function () {
+        view = board.create('view3d', [[-6, -3], [8, 8], [[-3, 3], [-3, 3], [-3, 3]]],
+            { az: { slider: { visible: true } }, el: { slider: { visible: true } } });
+        view.hide();
+        board.update();
+        expect(view.az_slide.visPropCalc.visible).toBeFalsy();
+        expect(view.el_slide.visPropCalc.visible).toBeFalsy();
+        view.show();
+        board.update();
+        expect(view.az_slide.visPropCalc.visible).toBeTruthy();
+        expect(view.el_slide.visPropCalc.visible).toBeTruthy();
+        expect(view.bank_slide.visPropCalc.visible).toBeFalsy();
+    });
 });

@@ -2961,6 +2961,10 @@ JXG.createView3D = function (board, parents, attributes) {
     [attr_az, attr_el, attr_bank].forEach(function (slider) {
         if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
             slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
         }
     });
 
