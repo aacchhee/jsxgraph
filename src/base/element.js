@@ -1394,8 +1394,6 @@ JXG.extend(
                             if (Type.isPoint(this)) {
                                 this.visProp.face = value;
                                 this.board.renderer.changePointStyle(this);
-                            } else if (this.type === Const.OBJECT_TYPE_GRID) {
-                                this._set(key, value);
                             }
                             break;
                         case "generatelabelvalue":
@@ -1457,7 +1455,7 @@ JXG.extend(
                         case "maxlength":
                             this._set(key, value);
                             if (Type.exists(this.rendNodeInput)) {
-                                if (this.eval(value) >= 1) {
+                                if (this.eval(value) >= 1 && this.eval(value) < 2147483648) {
                                     this.rendNodeInput.maxLength = this.eval(value);
                                 } else {
                                     this.rendNodeInput.removeAttribute('maxlength');

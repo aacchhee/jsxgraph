@@ -51,7 +51,7 @@ describe("AttributeLimits", function () {
         var input;
         init();
         input = board.create("input", [0, 0, "", "x"], {maxLength: 3});
-        ["", false, 0, NaN, function () { return null; }, -1].forEach(function (limit) {
+        ["", false, 0, NaN, function () { return null; }, -1, Infinity, Math.pow(2, 31)].forEach(function (limit) {
             input.setAttribute({maxLength: 3});
             input.setAttribute({maxLength: limit, fontSize: 20});
             expect(input.rendNodeInput.hasAttribute("maxlength")).toBe(false);
