@@ -99,6 +99,11 @@ export function createParamControls(container, params, { tr = (s) => s, fmt = St
     function step(now) {
         frame = 0;
         if (destroyed) return;
+        // A collapsed figure can remain in a visible document.
+        if (element.getClientRects?.().length === 0 || doc.visibilityState === 'hidden') {
+            pause();
+            return;
+        }
         const dt = last ? Math.min(MAX_DT, Math.max(0, (now - last) / 1000)) : 0;
         last = now;
         const next = {};
