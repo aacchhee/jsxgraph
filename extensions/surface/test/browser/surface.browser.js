@@ -815,3 +815,23 @@ test('the bar of arrow type 3 ends at its target, and highlighting does not move
     });
     for (const [type, head, lit, gap] of gaps) assert.ok(gap < 0.6, [type, head, lit, gap].join(' '));
 });
+
+test('camera frames do not read the size of the canvas on the page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const reads = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const read = Element.prototype.getBoundingClientRect;
+        let count = 0;
+        layer.canvas.getBoundingClientRect = function () { count++; return read.call(this); };
+        for (let i = 0; i < 10; i++) view.setView(1 + i / 10, 0.4);
+        const turning = count;
+        board.resizeContainer(400, 280);
+        layer.render();
+        return [turning, count > turning];
+    });
+    assert.deepEqual(reads, [0, true]);
+});
