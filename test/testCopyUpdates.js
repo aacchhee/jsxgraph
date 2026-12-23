@@ -66,4 +66,18 @@ describe("CopyUpdates", function () {
         expect(part.endpoints[0].X()).toBeCloseTo(-1, 8);
         expect(part.endpoints[1].X()).toBeCloseTo(2, 8);
     });
+
+    it("keeps changes to copy ranges local", function () {
+        var s = view.create('line3d', [[0, 0, 0], [1, 0, 0]]),
+            p = view.create('plane3d', [[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 1], [0, 2]]),
+            line = view.create('line3d', [s, t]),
+            plane = view.create('plane3d', [p, t]);
+        line.range[1] = 3;
+        plane.range_u[0] = -2;
+        plane.range_v[1] = 3;
+        board.update();
+        expect(s.endpoints[1].X()).toBeCloseTo(1, 8);
+        expect(p.range_u).toEqual([-1, 1]);
+        expect(p.range_v).toEqual([0, 2]);
+    });
 });
