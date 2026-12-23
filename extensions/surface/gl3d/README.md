@@ -71,6 +71,8 @@ including a callback if supplied. The latter method returns a copy with lower-ca
 parameters on both sides of the seam. A contour crossing it keeps the two parameter values at the join,
 so each segment interpolates on its own side. Graphs and grids are never wrapped. With `seam: 'auto'` the
 wrap is detected once per mesh by comparing the opposite edges (`mesh.detectWrap`).
+Contour tracing also matches coincident edges before comparing heights, so a level curve
+lying along a parameter seam appears once even when the two sampled heights differ by roundoff.
 
 Near silhouettes and folds, neighbouring pixels can belong to different sheets. A short span within
 about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
