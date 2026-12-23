@@ -2108,6 +2108,11 @@ JXG.extend(
                 time === 0 ||
                 Math.abs(where.usrCoords[0] - this.coords.usrCoords[0]) > Mat.eps
             ) {
+                // Cancel movement without interrupting an attribute animation.
+                delete this.animationPath;
+                if (!this.animationData) {
+                    delete this.board.animationObjects[this.id];
+                }
                 this.setPosition(Const.COORDS_BY_USER, where.usrCoords);
                 return this.board.update(this);
             }
