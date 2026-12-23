@@ -901,3 +901,27 @@ test('editor borders and the outline of the white level curve have sufficient co
         assert.ok(1.05 / (luminance + 0.05) >= 3, colour);
     }
 });
+
+test('A4 print refits the explorer without squeezing it and restores the screen size', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { viewport: { width: 1200, height: 900 } });
+    const before = await p.evaluate(() => {
+        const b = fig.view3d.board;
+        const size = () => [b.canvasWidth, b.canvasHeight, b.containerObj.clientWidth, b.containerObj.clientHeight,
+            b.unitX, b.unitY];
+        window.screenSize = size;
+        matchMedia('print').addEventListener('change', (event) => {
+            if (event.matches) window.printSize = size();
+        });
+        return size();
+    });
+    await p.pdf({ format: 'A4' });
+    const [w, h, width, height, sx, sy] = await p.evaluate(() => window.printSize);
+    assert.ok(width < before[0], 'the sheet must be narrower than the screen');
+    close(w, width, 1, 'paper width');
+    close(h, height, 1, 'paper height');
+    close(sx, sy, 1e-6, 'equal units');
+    await p.waitForFunction((size) => window.screenSize()[0] === size, before[0]);
+    assert.deepEqual(await p.evaluate(() => window.screenSize()), before);
+    assert.deepEqual(p.errors, []);
+});
