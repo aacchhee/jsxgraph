@@ -555,3 +555,26 @@ test('minimizing reflow keeps the scaled colour buffer stable during rotation', 
     });
     assert.deepEqual(widths, [[800], [800]]);
 });
+
+test('a zoomed SVG gives its canvas an explicit board height, including after resize', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const sizes = await p.evaluate(async () => {
+        document.body.style.zoom = '2';
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const measure = () => {
+            const svg = board.renderer.svgRoot;
+            const canvas = svg.querySelector('foreignObject canvas');
+            return [canvas.style.height, canvas.getBoundingClientRect().height, svg.getBoundingClientRect().height,
+                layer.canvas.height];
+        };
+        const before = measure();
+        board.resizeContainer(400, 280);
+        layer.render();
+        return [before, measure()];
+    });
+    assert.deepEqual(sizes, [['400px', 800, 800, 800], ['280px', 560, 560, 560]]);
+});

@@ -415,6 +415,8 @@ export class GLLayer {
         if (!this.live || this.gl.isContextLost()) return;
         const state = this.viewState();
         this.state = state;
+        // WebKit applies zoom twice to percentage heights inside foreignObject.
+        (this._presentation?.canvas || this.canvas).style.height = this.board.canvasHeight + 'px';
         this.dpr = this._dpr();
         const W = this.board.canvasWidth,
             H = this.board.canvasHeight,
