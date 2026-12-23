@@ -91,16 +91,22 @@ function centroidOf(positions) {
 // Do this once per mesh, including ones that become transparent later.
 function inwardWinding(p, indices, centre) {
     if (!centre || !indices) return false;
-    let volume = 0;
+    let volume = 0, size = 0, area = 0, nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < indices.length; i += 3) {
         const a = 3 * indices[i], b = 3 * indices[i + 1], c = 3 * indices[i + 2],
             x = p[a], y = p[a + 1], z = p[a + 2],
             u = p[b] - x, v = p[b + 1] - y, w = p[b + 2] - z,
-            r = p[c] - x, s = p[c + 1] - y, t = p[c + 2] - z;
-        volume += (x - centre[0]) * (v * t - w * s) +
-            (y - centre[1]) * (w * r - u * t) + (z - centre[2]) * (u * s - v * r);
+            r = p[c] - x, s = p[c + 1] - y, t = p[c + 2] - z,
+            ex = v * t - w * s, ey = w * r - u * t, ez = u * s - v * r,
+            term = (x - centre[0]) * ex + (y - centre[1]) * ey + (z - centre[2]) * ez;
+        volume += term;
+        size += Math.abs(term);
+        nx += ex; ny += ey; nz += ez;
+        area += Math.hypot(ex, ey, ez);
     }
-    return volume < 0;
+    // The area vectors of a closed surface add up to zero. An open sheet encloses no
+    // volume: its sign would turn the drawing order while the sheet moves.
+    return Math.hypot(nx, ny, nz) < 0.01 * area && volume < -0.01 * size;
 }
 
 // NDC z of a world point under a column-major matrix.
