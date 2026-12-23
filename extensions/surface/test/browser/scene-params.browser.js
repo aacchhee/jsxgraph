@@ -260,3 +260,17 @@ test('playing never increases auto resolution, even for four surfaces', async (t
     const after = await p.evaluate(() => Object.values(scene.inspect().objects).map((o) => o.vertices));
     assert.deepEqual(after, before);
 });
+
+test('a paused value between steps keeps its extra digits when restored', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { ...WAVE, params: [{ name: 'a', min: 0, max: 1, step: 0.1, value: 0.2, animate: true }] });
+    await p.evaluate(() => {
+        scene.params().setValues({ a: 0.243 }, { snap: false, source: 'play' });
+        const state = scene.shareState();
+        scene.params().set('a', 0.9);
+        scene.applyShareState(state);
+    });
+    assert.equal(await p.locator('.sx-param output').textContent(), '0.243');
+    await p.evaluate(() => scene.params().set('a', 0.243));
+    assert.equal(await p.locator('.sx-param output').textContent(), '0.2');
+});

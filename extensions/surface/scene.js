@@ -222,7 +222,12 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 const [mantissa, exponent] = String(x).split('e');
                 return (mantissa.split('.')[1]?.length ?? 0) - Number(exponent ?? 0);
             },
-            fmtParam = (v, def) => fixed(v, Math.max(decimals(def.step), decimals(def.min))),
+            fmtParam = (v, def) => {
+                const digits = Math.max(0, decimals(def.step), decimals(def.min));
+                // A paused animation can stop between slider steps.
+                const steps = (v - def.min) / def.step;
+                return fixed(v, digits + (Math.abs(steps - Math.round(steps)) > 1e-8 ? 2 : 0));
+            },
             fmtIn = (v, [lo, hi]) => fixed(v, 3 - Math.floor(Math.log10(hi - lo)));
         // The author's objects and where they stand in the spec (re-normalization, FEATURES §2).
         const specs = new Map(s.objects.map((o) => [o.id, o])),
