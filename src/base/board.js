@@ -1388,8 +1388,7 @@ JXG.extend(
                 collect = [],
                 offset = [],
                 haspoint,
-                objects = this.objectsList.slice(),
-                len = objects.length,
+                len = this.objectsList.length,
                 dragEl = { visProp: { layer: -10000 } };
 
             // Store status of key presses for 3D movement
@@ -1398,18 +1397,19 @@ JXG.extend(
 
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objectsList[pEl._pos] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
-                    if (this.objectsList[pEl._pos] !== pEl) {
+                    this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
                         continue;
                     }
-                    this.downObjects.push(pEl);
                 }
 
                 if (haspoint &&
@@ -1839,14 +1839,14 @@ JXG.extend(
                 pEl,
                 pId,
                 overObjects = {},
-                objects = this.objectsList.slice(),
-                len = objects.length;
+                len = this.objectsList.length;
 
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objectsList[pEl._pos] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (
@@ -1875,9 +1875,10 @@ JXG.extend(
             }
 
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objectsList[pEl._pos] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (pEl.mouseover) {

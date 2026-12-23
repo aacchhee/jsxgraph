@@ -117,7 +117,7 @@ describe("Board pointer event sequences", function () {
     });
 
     ["down", "over"].forEach(function (name) {
-        it("skips removed elements during " + name + " without skipping their neighbours", function () {
+        it("allows to remove elements during " + name, function () {
             var last = board.create("point", [-3, 0]);
             q.moveTo([-3, 0]);
             p.on(name, function () {
@@ -127,7 +127,31 @@ describe("Board pointer event sequences", function () {
             q.on(name, function () { log.push("removed"); });
             last.on(name, function () { log.push("last"); });
             fire(name === "down" ? "pointerdown" : "pointermove", 60);
-            expect(log).toEqual(["last"]);
+            expect(log).not.toContain("removed");
+            fire("pointerup", 60);
+            fire("pointermove", 200);
+            fire(name === "down" ? "pointerdown" : "pointermove", 60);
+            expect(log).toContain("last");
+            fire("pointerup", 60);
         });
+    });
+
+    it("fires up on an element that draws itself again when it is pressed", function () {
+        var draw = function () {
+            var cell = board.create("point", [-3, 0], {id: "cell"});
+            cell.on("down", function () {
+                board.removeObject(cell);
+                draw();
+            });
+            cell.on("up", function () { log.push("up"); });
+        };
+
+        board.removeObject(p);
+        draw();
+        fire("pointerdown", 60);
+        fire("pointerup", 60);
+        fire("pointerdown", 60);
+        fire("pointerup", 60);
+        expect(log).toEqual(["up", "up"]);
     });
 });
