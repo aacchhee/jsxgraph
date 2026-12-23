@@ -1082,7 +1082,13 @@ JXG.extend(
             return this;
         }
 
-        object = this.select(object);
+        // Meshes and ticks are board curves owned by this view.
+        o = this.board.objects[Type.isString(object) ? object : object && object.id];
+        if (o && o.view === this && !o.is3D) {
+            object = o;
+        } else {
+            object = this.select(object);
+        }
 
         // If the object which is about to be removed unknown or a string, do nothing.
         // it is a string if a string was given and could not be resolved to an element.
