@@ -650,7 +650,7 @@ JXG.createLine3D = function (board, parents, attributes) {
         if (base !== null) {
             point = Type.providePoints3D(view, [[0, 0, 0]], attributes, 'line3d', ['point'])[0];
             direction = [0, 0, 0, 0.0001];
-            range = parents[3] || [-Infinity, Infinity];
+            range = parents[3] || base.range;
         } else if (
             (Type.exists(parents[2].view) && parents[2].type === Const.OBJECT_TYPE_LINE3D) || // direction given by another line
             Type.isFunction(parents[2]) || (parents[2].length === 3) || (parents[2].length === 4) // direction given as function or array
@@ -1713,8 +1713,8 @@ JXG.createPlane3D = function (board, parents, attributes) {
             point = Type.providePoints3D(view, [[0, 0, 0, 0]],  attributes,  'plane3d', ['point'])[0];
             dir1 = [0, 0.0001, 0, 0];
             dir2 = [0, 0, 0.0001, 0];
-            range_u = parents[3] || [-Infinity, Infinity];
-            range_v = parents[4] || [-Infinity, Infinity];
+            range_u = parents[3] || base.range_u;
+            range_v = parents[4] || base.range_v;
         } else {
             // Point, direction and ranges
             point = Type.providePoints3D(view, [parents[1]], attributes, 'plane3d', ['point'])[0];
