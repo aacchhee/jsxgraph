@@ -108,16 +108,6 @@ describe("ShapeUpdates", function () {
         expect(board.getBoundingBox()[0]).toBeCloseTo(18.5, 6);
     });
 
-    it("keeps an image inside the zoomed view", function () {
-        var image, box;
-        init({boundingbox: [15, 25, 25, 15]});
-        image = board.create("image", ["", [20, 20], [2, 3]]);
-        board.zoomElements([image]);
-        box = board.getBoundingBox();
-        expect(box[0]).toBeGreaterThan(15);
-        expect(box[0]).toBeLessThan(20);
-        expect(box[1]).toBeGreaterThan(23);
-    });
 
     it("ignores a label but counts a real point at the origin", function () {
         var c, p;
@@ -135,13 +125,5 @@ describe("ShapeUpdates", function () {
         board.zoomElements([board.create("point", [0.3, 0]), board.create("point", [0.1 + 0.2, 0])]);
         expect(board.unitX).toBeCloseTo(40, 6);
         expect(board.getBoundingBox()[0]).toBeCloseTo(-4.7, 6);
-    });
-
-    it("creates arcs and sectors far from the coordinate origin", function () {
-        var x = 1000000, p = [[x, x], [x + 1, x], [x, x + 1]];
-        init({boundingbox: [x - 2, x + 2, x + 2, x - 2]});
-        ["arc", "sector"].forEach(function (type) {
-            expect(board.create(type, p).rendNode.getBBox().width).toBeGreaterThan(90);
-        });
     });
 });

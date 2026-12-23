@@ -464,7 +464,7 @@ JXG.createGrid = function (board, parents, attributes) {
             startX, startY,
             x, y, m,
             dataArr,
-            finite, delta, ticks,
+            finite, delta,
 
             gridX = this.evalVisProp('gridx'), // for backwards compatibility
             gridY = this.evalVisProp('gridy'), // for backwards compatibility
@@ -503,9 +503,8 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitX)));
             majorStep[0] = delta;
 
-            ticks = parentAxes[0] && parentAxes[0].ticks.find(Type.exists);
-            if (ticks) {
-                majorStep[0] = ticks.getDistanceMajorTicks();
+            if (Type.exists(parentAxes[0]) && parentAxes[0].ticks.some(Type.exists)) {
+                majorStep[0] = parentAxes[0].ticks.find(Type.exists).getDistanceMajorTicks();
             }
         } else {
             // This allows the value to have unit px, abs, % or fr.
@@ -518,9 +517,8 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitY)));
             majorStep[1] = delta;
 
-            ticks = parentAxes[1] && parentAxes[1].ticks.find(Type.exists);
-            if (ticks) {
-                majorStep[1] = ticks.getDistanceMajorTicks();
+            if (Type.exists(parentAxes[1]) && parentAxes[1].ticks.some(Type.exists)) {
+                majorStep[1] = parentAxes[1].ticks.find(Type.exists).getDistanceMajorTicks();
             }
         } else {
             // This allows the value to have unit px, abs, % or fr.

@@ -1304,7 +1304,7 @@ JXG.extend(
                             // Search for point inside of virtual canvas
                             if (i > 0) {
                                 scr2 = points[i - 1].scrCoords;
-                            } else if (i + 1 < len) {
+                            } else if (i <  len) {
                                 scr2 = points[i + 1].scrCoords;
                             } else {
                                 continue;

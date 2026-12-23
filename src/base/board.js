@@ -5626,13 +5626,13 @@ JXG.extend(
             for (i = 0; i < elements.length; i++) {
                 e = this.select(elements[i]);
 
-                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds) ||
-                        e.bounds === JXG.GeometryElement.prototype.bounds ||
-                        (e.type === Const.OBJECT_TYPE_TEXT && e.evalVisProp('islabel'))) {
+                if (!e || e.elementClass === Const.OBJECT_CLASS_3D || !Type.isFunction(e.bounds)) {
                     continue;
                 }
                 box = e.bounds();
-                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite)) {
+                // [0, 0, 0, 0] means "no size of its own", except for a point at the origin.
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) &&
+                    (box.some(Boolean) || Type.isPoint(e))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
