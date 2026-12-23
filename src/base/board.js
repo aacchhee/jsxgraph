@@ -4299,10 +4299,10 @@ JXG.extend(
                     this.clickRightArrow();
 
                     // Zoom keys
-                } else if (doZoom && evt.keyCode === 171) {
+                } else if (doZoom && [61, 107, 171, 187].indexOf(evt.keyCode) !== -1) {
                     // +
                     this.zoomIn();
-                } else if (doZoom && evt.keyCode === 173) {
+                } else if (doZoom && [109, 173, 189].indexOf(evt.keyCode) !== -1) {
                     // -
                     this.zoomOut();
                 } else if (doZoom && evt.keyCode === 79) {
