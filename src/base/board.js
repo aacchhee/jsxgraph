@@ -4380,24 +4380,29 @@ JXG.extend(
                         sY = el.point2.Y() - el.point1.Y();
                         range = el._smax - el._smin;
                         sign = Math.sign((dir[0] * sX + dir[1] * sY) * range);
+                        value = el.Value();
                         step = el.evalVisProp('snapwidth');
+                        if (!(step > 0) && sign !== 0) {
+                            // Without snapWidth the step is keyboard.dx or dy, measured along the slider.
+                            step = Math.abs((dir[0] * sX + dir[1] * sY) * range) / (sX * sX + sY * sY);
+                        }
+                        // A snap value holds the slider within snapValueDistance. Leave it in one step:
+                        // to the edge of that range or to the next snap value, whichever is nearer.
                         values = el.evalVisProp('snapvalues');
-                        if (Type.isArray(values) && values.length) {
-                            value = el.Value();
-                            step = Infinity;
-                            for (i = 0; i < values.length; i++) {
-                                distance = sign * (values[i] - value);
-                                if (distance > Mat.eps && distance < step) {
-                                    step = distance;
+                        distance = el.evalVisProp('snapvaluedistance');
+                        if (sign !== 0 && Type.isArray(values) && distance > 0) {
+                            i = el.findClosestSnapValue((value + sign * step - el._smin) / range);
+                            if (i !== null && Math.abs(values[i] - value) < Mat.eps) {
+                                step = distance;
+                                for (i = 0; i < values.length; i++) {
+                                    distance = sign * (values[i] - value);
+                                    if (distance > Mat.eps && distance < step) {
+                                        step = distance;
+                                    }
                                 }
                             }
-                            if (step === Infinity) {
-                                step = 0;
-                            }
                         }
-                        if (step >= 0) {
-                            dir = [sX * sign * step / range, sY * sign * step / range];
-                        }
+                        dir = [sX * sign * step / range, sY * sign * step / range];
                     }
                     if (Type.exists(el.coords)) {
                         dir[0] += actPos[0];
