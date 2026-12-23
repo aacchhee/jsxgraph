@@ -73,7 +73,10 @@ function syncDprTimer() {
     } else {
         dprTimer ??= setInterval(() => {
             for (const layer of layers) {
-                if (layer.live && layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
+                if (!layer.live) continue;
+                if (layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
+                // CSS transforms (including fullscreen) do not fire resize events.
+                else if (layer.dpr !== layer._dpr()) layer._update();
             }
         }, 500);
     }
@@ -520,7 +523,13 @@ export class GLLayer {
 
     _dpr() {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
-        return Math.min(2, this.window.devicePixelRatio || 1) * r;
+        const { canvasWidth: w, canvasHeight: h } = this.board,
+            rect = (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
+            zoom = w && h ? Math.max(1, rect.width / w, rect.height / h) : 1,
+            ratio = Math.min(2, this.window.devicePixelRatio || 1);
+        // Keep one scale for both axes, including the depth offset calculation.
+        // Limit enlargement to a 4096 px edge without reducing the unscaled frame.
+        return r * Math.max(ratio, Math.min(ratio * zoom, 4096 / Math.max(w, h)));
     }
 
     _watchDpr() {
@@ -610,8 +619,9 @@ export class GLLayer {
             this._syncBackdrop();
         }
         if (!this.live || this._deferOutputDraw) return;
-        const w = Math.round(this.board.canvasWidth * this._dpr()),
-            h = Math.round(this.board.canvasHeight * this._dpr());
+        const dpr = this._dpr(),
+            w = Math.round(this.board.canvasWidth * dpr),
+            h = Math.round(this.board.canvasHeight * dpr);
         const key = cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h;
         if (this._printing) {
             // Core can resize the board for paper after beforeprint. Refresh the

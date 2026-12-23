@@ -283,7 +283,7 @@ Two resolution factors, both public properties of the layer:
 | property | default | meaning |
 |---|---|---|
 | `pickScale` | `1` | buffer pixels per CSS pixel of the depth/uv pick buffer that `pick`, `isOccluded` and the hidden-line tests read. `0.5` makes each readback 4× cheaper; the depth tolerance adapts to the pixel spacing |
-| `renderScale` | `1` | a factor in (0, 1] on the colour canvas' backing store, relative to CSS px × `min(2, devicePixelRatio)`. Values outside (0, 1] mean 1. A change takes effect at the next render; the canvas is upscaled by CSS. It does not touch the pick buffer, which `pickScale` controls |
+| `renderScale` | `1` | a factor in (0, 1] on the colour canvas' backing store, relative to on-screen CSS px × `min(2, devicePixelRatio)`. Fullscreen and CSS enlargement can increase the longest edge up to 4096 pixels. Values outside (0, 1] mean 1. A change takes effect at the next render; the canvas is upscaled by CSS. It does not touch the pick buffer, which `pickScale` controls |
 
 In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Returning it to 1
 restores the configured line count on the next board update, even at the same camera position.

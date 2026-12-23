@@ -312,3 +312,18 @@ test('an unrelated point leaves hidden-line work cached until the camera moves',
     });
     assert.deepEqual(result, [true, true]);
 });
+
+test('CSS enlargement increases the colour buffer without changing board coordinates', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { view, board } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        board.containerObj.style.transform = 'scale(3)';
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        return [layer.canvas.width, layer.canvas.height, board.canvasWidth, layer.depth().width];
+    });
+    assert.deepEqual(result, [1200, 1200, 400, 400]);
+});
