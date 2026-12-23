@@ -1908,7 +1908,20 @@ JXG.extend(
 
             // The default shadow is an object. Its other options only matter
             // once enabled. Use the same cache key as a boolean false shadow.
-            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
+            if (ev_s && typeof ev_s === 'object') {
+                if (el.eval(ev_s.enabled)) {
+                    ev_s = {
+                        color: el.eval(ev_s.color),
+                        blur: el.eval(ev_s.blur),
+                        blend: el.eval(ev_s.blend),
+                        offset: el.eval(ev_s.offset),
+                        opacity: el.eval(ev_s.opacity)
+                    };
+                } else {
+                    ev_s = false;
+                }
+            }
+            ev_s_json = JSON.stringify(ev_s);
             if (ev_s_json === el.visPropOld.shadow) {
                 return;
             }
@@ -1921,18 +1934,14 @@ JXG.extend(
                 bl = 0.1;
                 o = [5, 5];
                 op = 1;
-            } else {
-                if (el.evalVisProp('shadow.enabled')) {
-                    use_board_filter = false;
-                    show = true;
-                    c = JXG.rgbParser(el.evalVisProp('shadow.color'));
-                    b = el.evalVisProp('shadow.blur');
-                    bl = el.evalVisProp('shadow.blend');
-                    o = el.evalVisProp('shadow.offset');
-                    op = el.evalVisProp('shadow.opacity');
-                } else {
-                    show = false;
-                }
+            } else if (ev_s) {
+                use_board_filter = false;
+                show = true;
+                c = JXG.rgbParser(ev_s.color);
+                b = ev_s.blur;
+                bl = ev_s.blend;
+                o = ev_s.offset;
+                op = ev_s.opacity;
             }
 
             if (Type.exists(el.rendNode)) {
