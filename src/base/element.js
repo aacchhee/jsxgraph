@@ -1332,6 +1332,10 @@ JXG.extend(
                         Type.mergeAttr(this._draftOptions, value);
                         value = this._draftOptions.draft;
                     }
+                    if (this.minorGrid && (key === 'major' || key === 'minor') && value && Type.isObject(value)) {
+                        (key === 'major' ? this : this.minorGrid).setAttribute(value);
+                        continue;
+                    }
                     // Only tabindex and gradient support null as a scalar setting.
                     if (key !== "tabindex" && !(key === "gradient" && value === null) &&
                         Type.isObject(value) && Type.exists(this.visProp[key])) {
@@ -1393,6 +1397,8 @@ JXG.extend(
                             if (Type.isPoint(this)) {
                                 this.visProp.face = value;
                                 this.board.renderer.changePointStyle(this);
+                            } else if (this.type === Const.OBJECT_TYPE_GRID) {
+                                this._set(key, value);
                             }
                             break;
                         case "generatelabelvalue":
