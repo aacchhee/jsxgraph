@@ -76,7 +76,7 @@ and boxes. If `setData` throws, the previous surface and mesh remain available.
 Methods: `F(u,v)`, `X/Y/Z(u,v)`, `range_u`, `range_v`, `setData(parents)`, `mesh()`, `uvWrap()`, `projectCoords`,
 `projectScreenCoords` (a depth-buffer pick, falling back to the core minimiser), `remove()`. `setAttribute` sets the keys of
 this table on the 3D element only and updates the board once; other keys (`visible`, `layer`, ...) also go to the
-SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours and widths.
+SVG hook curve as in core. glbox3d does the same for `walls`, `floor`, `grid`, `gridLines` and its colours.
 For GL3D settings, `getAttribute('colorMap')` and `getAttributes().colormap` return the configured value,
 including a callback if supplied. The latter method returns a copy with lower-case keys.
 
@@ -96,7 +96,9 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 
 `view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
 draws the floor and the two back walls (those whose outward normal points away from the camera)
-depth-tested behind everything. It never occludes. The floor is a back face too: z = z0 seen from above and
+depth-tested behind everything. It never occludes. On WebGL implementations with a line
+width range of [1, 1], including Chromium and Firefox, the grid and outlines are
+one device pixel wide. Wider lines depend on browser and GPU support. The floor is a back face too: z = z0 seen from above and
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
 `createBoxAxes` puts the x and y labels on the edges of that face.
 
