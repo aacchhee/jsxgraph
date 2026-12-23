@@ -522,6 +522,7 @@ JXG.extend(
 
                     context.beginPath();
                     context.rect(scr[1] - size, scr[2] - size, 2 * size, 2 * size);
+                    context.lineJoin = 'miter';
                     this._fill(el);
                     this._stroke(el);
                     break;

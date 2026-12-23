@@ -86,4 +86,12 @@ describe("CanvasStyles", function () {
         expect(alpha(200, 224)).toBe(0);
         expect(alpha(223, 200)).toBe(255);
     });
+
+    it("keeps square corners after drawing a cross", function () {
+        init({renderer: "canvas"});
+        board.create("point", [-3, 3], {face: "x", withLabel: false});
+        board.create("point", [0, 0], {face: "[]", size: 20, strokeWidth: 16,
+            withLabel: false, fillColor: "none"});
+        expect(alpha(172, 172)).toBe(255);
+    });
 });
