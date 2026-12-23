@@ -296,7 +296,8 @@ In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Return
 restores the configured line count on the next board update, even at the same camera position.
 
 Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
-board on release. The preview uses half-size colour and a quarter-size CPU depth buffer at the
+board on release. Ending motion restores both scales to their pre-motion values.
+The preview uses half-size colour and a quarter-size CPU depth buffer at the
 current pose. Both passes use the same `motionMesh` preview, normally sampled at up to 32 steps
 per axis. Each reduced vertex has its original index in `sourceIndices`, so a custom `colorMap`
 reuses the corresponding colours without calling the function again. The full mesh and colours

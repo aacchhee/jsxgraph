@@ -48,13 +48,12 @@ Dashes mark the parts hidden behind the saddle.</p>
         if (!down.isPrimary) return;
         const layer = view.glLayer(), drag = new AbortController();
         const options = { capture: true, signal: drag.signal };
-        let timer, saved;
+        let timer, moving = false;
         function restore() {
             clearTimeout(timer);
-            if (!saved || layer.destroyed) return;
+            if (!moving || layer.destroyed) return;
             layer.setMotion(false);
-            Object.assign(layer, saved);
-            saved = null;
+            moving = false;
             board.update();
         }
         function finish(event) {
@@ -66,7 +65,7 @@ Dashes mark the parts hidden behind the saddle.</p>
             if (move.pointerId !== down.pointerId) return;
             if (!move.buttons) return finish(move);
             if (!layer.previewDepth) {
-                saved = { renderScale: layer.renderScale, pickScale: layer.pickScale };
+                moving = true;
                 layer.setMotion(true);
             }
             clearTimeout(timer);

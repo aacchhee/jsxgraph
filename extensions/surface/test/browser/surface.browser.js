@@ -395,3 +395,24 @@ test('SVG names for arrows, axes and points are literal text', async (t) => {
     });
     assert.deepEqual(labels, ['r_u', 'x^2', '<value>', 'r_u', 'x^2', '<value>', 'P_0']);
 });
+
+test('motion restores the page scales even after repeated start and stop calls', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const values = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        layer.renderScale = 0.8;
+        layer.pickScale = 0.5;
+        layer.setMotion(true);
+        layer.setMotion(true);
+        view.setView(1.2, 0.6);
+        layer.setMotion(false);
+        layer.setMotion(false);
+        board.update();
+        return [layer.renderScale, layer.pickScale, layer.canvas.width, layer.depth().width];
+    });
+    assert.deepEqual(values, [0.8, 0.5, 320, 200]);
+});

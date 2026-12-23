@@ -379,6 +379,9 @@ export class GLLayer {
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
     setMotion(active, { overlayOnly = false } = {}) {
+        if (active && !this.previewDepth) {
+            this._savedScales = { renderScale: this.renderScale, pickScale: this.pickScale };
+        }
         if (this.motion && (!active || overlayOnly)) {
             // The newest draw may not even have been submitted yet. Check a
             // draw two frames back, once, without waiting for the GL queue.
@@ -389,9 +392,13 @@ export class GLLayer {
         }
         this.motion = active && !overlayOnly;
         this.previewDepth = active;
-        this.renderScale = this.motion ? 0.5 : 1;
-        this.pickScale = active ? 0.25 : 1;
-        if (!active) this._previewDepth = null;
+        if (active) {
+            this.renderScale = this.motion ? 0.5 : this._savedScales.renderScale;
+            this.pickScale = 0.25;
+        } else if (this._savedScales) {
+            Object.assign(this, this._savedScales);
+            this._savedScales = this._previewDepth = null;
+        }
     }
 
     _clearFences() {
