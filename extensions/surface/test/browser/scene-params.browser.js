@@ -171,7 +171,7 @@ test("a 'once' animation stops at max; a parameter error is non-fatal and clears
     await settle(p);
     const bad = await vec();
     assert.equal(bad.b, 1.5);
-    assert.equal(bad.error, 'objects[1].v[0]: Use a number or a constant expression such as 2pi.');
+    assert.equal(bad.error, 'objects[1].v[0]: The expression has no finite real value for b = 1.5.');
     assert.equal(bad.mode, 'webgl2', 'the scene keeps running');
     await p.evaluate(() => scene.params().set('a', 0.5));
     assert.equal((await vec()).error, bad.error, 'an unrelated parameter cannot clear the error');
