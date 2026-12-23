@@ -99,3 +99,11 @@ The [object registry](scene-objects/index.js) lists the available constructions.
 The [browser examples](test/browser/scene-objects.browser.js) cover coordinate surfaces,
 intersection curves, tangent vectors and moving frames. The optional builder uses no
 preset gallery, application UI or assessment package.
+
+`ticks.js` chooses ranges and tick values for the box of a scene. `niceRange([lo, hi])` widens a range to
+round ends (symmetric when it nearly is), and `niceTicks([a, b])` uses a step of 1, 2, 2.5 or 5 times a
+power of ten. It falls back to the endpoints when fewer than two ticks fit. For example, widen [−3, 4] to
+[−4, 4] with ticks −4, −2, 0, 2, 4.
+
+- `niceTicks([0, 10]) → [0, 2.5, 5, 7.5, 10]`
+- `niceTicks([0, 1]) → [0, 0.25, 0.5, 0.75, 1]`

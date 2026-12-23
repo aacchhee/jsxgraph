@@ -55,7 +55,6 @@ test('the scene entry resolves only its own modules and the required GL3D helper
         'curves.js',
         'geom3d.js',
         'gl3d/namespace.js',
-        'gl3d/ticks.js',
         'index-scene.js',
         'math.js',
         'navigation.js',
@@ -80,7 +79,8 @@ test('the scene entry resolves only its own modules and the required GL3D helper
         'scene-objects/vector.js',
         'scene-shared.js',
         'scene-spec.js',
-        'scene.js'
+        'scene.js',
+        'ticks.js'
     ]);
     assert.deepEqual(externals, [
         ['(globalThis.JXG?.GL3D?.contour ?? {})', ['niceStep']],

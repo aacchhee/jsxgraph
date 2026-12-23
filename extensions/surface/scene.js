@@ -11,7 +11,7 @@
 // controls; a change re-normalizes every object that depends on a changed name and calls its
 // type's `update`. Shareable links (U10, FEATURES §4.2): the handle's shareState /
 // applyShareState / onShareChange / shareSlot, used by share.js attachShare. The box gets nice
-// ranges and ticks (gl3d/ticks.js, fix a); drags lower the GL render and pick scales (fix g).
+// ranges and ticks (ticks.js, fix a); drags lower the GL render and pick scales (fix g).
 import { parse } from './math.js';
 import { MAX_RESOLUTION, normalizeSpec, normalizeObject } from './scene-spec.js';
 import { objectType } from './scene-objects/index.js';
@@ -21,7 +21,7 @@ import { board as makeBoard } from './boards.js';
 import { orbitKeys, quietDefaultAxes, touchOrbit } from './navigation.js';
 import { createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
-import { niceRange, niceTicks, niceGrid } from './gl3d/ticks.js';
+import { niceRange, niceTicks, niceGrid } from './ticks.js';
 import { namespace } from './gl3d/namespace.js';
 
 // Source modules, compiled scripts and separate JSXGraph cores can share a host.
@@ -71,7 +71,7 @@ function parameterSamples(defs, scope) {
 }
 
 // Bounding box of every object, sampled through the `bounds` of its type at every parameter
-// sample, each axis widened to a nice range (gl3d/ticks.js niceRange).
+// sample, each axis widened to a nice range (ticks.js niceRange).
 function autoBox(s, compile) {
     const lo = [Infinity, Infinity, Infinity],
         hi = [-Infinity, -Infinity, -Infinity];
@@ -222,7 +222,11 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 const [mantissa, exponent] = String(x).split('e');
                 return (mantissa.split('.')[1]?.length ?? 0) - Number(exponent ?? 0);
             },
-            fmtParam = (v, def) => fixed(v, Math.max(decimals(def.step), decimals(def.min))),
+            // Playback also stops between the steps: two more decimals show where.
+            fmtParam = (v, def) => {
+                const d = Math.max(0, decimals(def.step), decimals(def.min));
+                return fixed(v, Math.abs(v - Number(v.toFixed(d))) < 1e-9 * Math.max(1, Math.abs(v)) ? d : d + 2);
+            },
             fmtIn = (v, [lo, hi]) => fixed(v, 3 - Math.floor(Math.log10(hi - lo)));
         // The author's objects and where they stand in the spec (re-normalization, FEATURES §2).
         const specs = new Map(s.objects.map((o) => [o.id, o])),
