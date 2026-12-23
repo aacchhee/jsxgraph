@@ -252,7 +252,9 @@ Views paint in the order they entered a group, followed by the group's SVG eleme
 Use a lower layer number to place an object behind the surface. The canvas passes
 pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
 On boards without SVG, `renderer: 'webgl'` falls back to the native surface
-creator and emits one warning per board.
+creator and emits one warning per board. Native surfaces lack `setData` and
+`mesh`. They cannot serve as a parent of `contour3d` or be picked with `view.pick`.
+Use an SVG board for those operations.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
 the canvas. Each rear plane and its grid move there only when the plane lies

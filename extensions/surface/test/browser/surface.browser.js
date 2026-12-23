@@ -68,11 +68,19 @@ test('non-SVG boards use native surfaces and warn only once per board', async (t
             const R = [-1, 1], opts = { renderer: 'webgl', stepsU: 5, stepsV: 5 };
             const graph = view.create('functiongraph3d', [(x, y) => x + y, R, R], opts);
             const param = view.create('parametricsurface3d', [(u, v) => [u, v, u], R, R], opts);
-            return { native: graph.elType === 'functiongraph3d' && param.elType === 'surface3d' && !view.glLayer(false), warnings };
+            let error;
+            try {
+                view.create('contour3d', [graph], { levels: 3 });
+            } catch (e) {
+                error = e.message;
+            }
+            return { error, native: graph.elType === 'functiongraph3d' && param.elType === 'surface3d' && !view.glLayer(false), warnings };
         }, renderer);
         assert.equal(result.native, true);
         assert.equal(result.warnings.length, 1);
         assert.match(result.warnings[0], /SVG/);
+        assert.match(result.error, /contour3d.*glsurface3d.*SVG/);
+        for (const part of ['contour3d', 'setData', 'mesh', 'pick']) assert.ok(result.warnings[0].includes(part));
     }
 });
 

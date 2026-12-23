@@ -829,7 +829,7 @@ export function registerGLSurface(JXG) {
         if (board.renderer?.svgRoot) return true;
         if (!warned.has(board)) {
             warned.add(board);
-            JXG.warn("WebGL surfaces require an SVG board. Using the native surface renderer.");
+            JXG.warn("WebGL surfaces require an SVG board. Using a native surface without contour3d, setData, mesh or view.pick support.");
         }
         return false;
     }
