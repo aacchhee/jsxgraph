@@ -4295,6 +4295,31 @@ JXG.extend(
                 (params.length > 1 && (params[1] < r_v[0] || params[1] > r_v[1]));
         },
 
+        // A folded surface can have several local minima. Sample its parameter
+        // domain to find an independent starting point for a local search.
+        _projectionSeed: function (distance, u, v) {
+            var i, j, p, d, seed, best = Infinity,
+                nx = v ? 12 : 32, ny = v ? 12 : 0;
+
+            if (!Number.isFinite(u[1] - u[0]) || (v && !Number.isFinite(v[1] - v[0]))) {
+                return;
+            }
+            for (i = 0; i <= nx; i++) {
+                for (j = 0; j <= ny; j++) {
+                    p = [u[0] + (u[1] - u[0]) * (i / nx)];
+                    if (v) {
+                        p.push(v[0] + (v[1] - v[0]) * (j / ny));
+                    }
+                    d = distance(p.length, 0, p, []);
+                    if (d < best) {
+                        best = d;
+                        seed = p;
+                    }
+                }
+            }
+            return seed;
+        },
+
         /**
          * Given the 2D screen coordinates of a point, finds the nearest point on the given
          * parametric curve or surface, and returns its view-space coordinates.
@@ -4430,6 +4455,7 @@ JXG.extend(
                 iprint = 0, // no console output (Cobyla)
                 maxfun = 200, // call objective function at most 200 times (Cobyla)
                 dim = params.length,
+                seed, error,
                 r_u, r_v,
                 _minFunc; // objective function (Cobyla)
 
@@ -4483,6 +4509,21 @@ JXG.extend(
                 }
             } else {
                 Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, params, rhobeg, rhoend, iprint, maxfun);
+                // Preserve the current sheet on ordinary moves. Retry only
+                // when the local result misses the pointer.
+                if (dim === 2) {
+                    error = _minFunc(dim, 0, params, []);
+                    if (error > 1e-6) {
+                        seed = this._projectionSeed(_minFunc, r_u, r_v);
+                        if (seed) {
+                            Mat.Nlp.FindMinimum(_minFunc, dim, 2 * dim, seed, rhobeg, rhoend, iprint, maxfun);
+                            if (_minFunc(dim, 0, seed, []) < error) {
+                                params[0] = seed[0];
+                                params[1] = seed[1];
+                            }
+                        }
+                    }
+                }
             }
 
             return [1, target.X.apply(target, params), target.Y.apply(target, params), target.Z.apply(target, params)];
