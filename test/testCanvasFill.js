@@ -75,13 +75,13 @@ describe("Canvas renderer: fill", function () {
         expect(alpha(0.4, 0)).toBeGreaterThan(0);
     });
 
-    it("uses independent opacities at the two gradient stops", function () {
+    it("applies the second stop opacity on top of fillOpacity", function () {
         board.create("circle", [[0, 0], 4], {
             strokeWidth: 0, fillColor: "#ff0000", fillOpacity: 0.25, gradient: "linear",
             gradientSecondColor: "#0000ff", gradientSecondOpacity: 0.75, center: {visible: false}
         });
         board.update();
         expect(Math.abs(alpha(-3.8, 0) - 64)).toBeLessThan(10);
-        expect(Math.abs(alpha(3.8, 0) - 191)).toBeLessThan(10);
+        expect(Math.abs(alpha(3.8, 0) - 48)).toBeLessThan(10);
     });
 });

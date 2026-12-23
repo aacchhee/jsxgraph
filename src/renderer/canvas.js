@@ -305,8 +305,13 @@ JXG.extend(
                 if (opacity === 1) {
                     return color;
                 }
+                if (!Number.isFinite(opacity)) {
+                    return "transparent";
+                }
                 parts = Color.rgba2rgbo(color);
-                return Color.rgbo2rgba(parts[0], parts[1] * Math.min(1, Math.max(0, opacity)));
+                // Preserve CSS colors unknown to the JSXGraph color parser.
+                parts = Color.rgbo2rgba(parts[0], parts[1] * Math.min(1, Math.max(0, opacity)));
+                return parts.indexOf("NaN") === -1 ? parts : color;
             }
 
             if (ev_g === 'linear') {
@@ -329,7 +334,7 @@ JXG.extend(
             if (col !== "none" && col !== "" && col !== false) {
                 gradient.addColorStop(
                     el.evalVisProp('gradientstartoffset'),
-                    stopColor(col, el.evalVisProp('fillopacity'))
+                    col
                 );
                 gradient.addColorStop(
                     el.evalVisProp('gradientendoffset'),
@@ -391,8 +396,9 @@ JXG.extend(
                 // Trace snapshots lack geometry methods. Keep the solid
                 // fill above if the gradient has no bounding box.
                 if ((grad === "linear" || grad === 'radial') && Type.isFunction(el.getBoundingBox)) {
-                    // Each stop already carries its own opacity.
-                    this.context.globalAlpha = 1;
+                    // Fill opacity covers both stops. Only the second stop
+                    // has an additional gradient opacity.
+                    this.context.globalAlpha = oo;
                     this.context[targetType + "Style"] = this.updateGradient(el);
                     return hasColor;
                 }
