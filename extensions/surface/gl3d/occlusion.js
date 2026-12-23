@@ -184,6 +184,8 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     return {
         visible,
         hidden,
+        firstHidden: res.runs[0]?.hidden,
+        lastHidden: res.runs[res.runs.length - 1]?.hidden,
         stats: { visible: res.lengths.visible, hidden: res.lengths.hidden, anyHidden: res.anyHidden },
         ctx
     };
@@ -469,7 +471,14 @@ function curveSamples(el) {
             const s = evaluate(r[0]),
                 e = evaluate(r[1]);
             t0 = Number(s);
-            dt = (Number(e) - t0) / (pts.length - 1);
+            // Core accumulates the parameter step. Rounding can skip the
+            // last sample when that sum is just above the upper bound.
+            if (el.evalVisProp('lastarrow') && !el.dataX && !Array.isArray(el._X) &&
+                pts.length + 1 === el.evalVisProp('numberpointshigh')) {
+                const tip = sampleOf(el.F(Number(e)));
+                if (tip) out.push({ ...tip, t: Number(e) });
+            }
+            dt = (Number(e) - t0) / (out.length - 1);
         }
     } catch (e) {
         t0 = NaN;
@@ -495,6 +504,23 @@ function lineSamples(el) {
     return [];
 }
 
+// SVG markers belong to the ends of the original path. Crossing a surface
+// splits that path into two curves, either of which may own each endpoint.
+function routeArrows(el, painter) {
+    for (const [curve, hidden] of [[painter.visible, false], [painter.hidden, true]]) {
+        if (!curve) continue;
+        const marker = (key, end) => () => {
+            const arrow = el.evalVisProp(key);
+            if (!arrow || painter.runs()[end] !== hidden) return false;
+            // A filled marker remains legible on a thinner, faded run. Honour
+            // any explicit marker style, including its size and shape.
+            return arrow === true ? { type: 1 } : arrow;
+        };
+        curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
+        curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
+    }
+}
+
 function occludeCurve(el, opts) {
     const view = el.view;
     const painter = attachRuns(view, el, {
@@ -503,6 +529,7 @@ function occludeCurve(el, opts) {
         tag: opts.tag,
         visibleCurve: el.element2D
     });
+    routeArrows(el, painter);
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;
@@ -522,6 +549,7 @@ function occludeLine(el, opts) {
         visible: vp.visible
     };
     // The segment stays for hit tests and dragging; the runs are drawn by curves.
+    vp.firstarrow = vp.lastarrow = false;
     vp.strokeopacity = 0;
     vp.highlightstrokeopacity = 0;
     const painter = attachRuns(view, el, {
@@ -531,6 +559,7 @@ function occludeLine(el, opts) {
         base
     });
     el.runCurve = painter.visible;
+    routeArrows(el, painter);
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     // Later style changes go to the run curves (the hidden one reads the visible one); the

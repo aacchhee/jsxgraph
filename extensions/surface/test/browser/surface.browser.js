@@ -222,3 +222,33 @@ test('browser CSS colours extend the core parser without accepting invalid value
     });
     assert.deepEqual(colors, [[102, 51, 153], [41, 102, 163], [10, 200, 30], [26, 128, 230], null]);
 });
+
+test('occluded arrows have one head on the run containing the tip', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.setView(Math.PI + 0.6, 0.7);
+        const heads = [];
+        for (const type of ['line3d', 'curve3d']) {
+            const from = [0, 0, 1.2], to = [-0.4, 1.9, -1.2];
+            const path = (t) => from.map((x, i) => x + t * (to[i] - x));
+            const el = view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]],
+                { firstArrow: true, lastArrow: true, strokeWidth: 3, occlusion: true });
+            board.update();
+            for (const c of [el.runCurve || el.element2D, el.hiddenCurve]) {
+                const node = c.rendNode, tip = node.getPointAtLength(node.getTotalLength()),
+                    q = view.project3DTo2D(...to),
+                    x = board.origin.scrCoords[1] + q[1] * board.unitX,
+                    y = board.origin.scrCoords[2] - q[2] * board.unitY;
+                if (c === el.hiddenCurve && (Math.hypot(tip.x - x, tip.y - y) > 0.5 || c.evalVisProp('strokeopacity') <= 0)) {
+                    throw Error(type + ' hidden arrow must end at its projected tip');
+                }
+                heads.push(['start', 'end'].map((k) => !!node.getAttribute('marker-' + k)));
+            }
+        }
+        return heads;
+    });
+    assert.deepEqual(result, [[true, false], [false, true], [true, false], [false, true]]);
+});
