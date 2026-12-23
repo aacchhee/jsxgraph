@@ -1180,6 +1180,9 @@ JXG.extend(
                 replacement._jxgShadowFilter = node._jxgShadowFilter;
                 node.parentNode.replaceChild(replacement, node);
                 node = el.rendNode = replacement;
+                // Pending style callbacks target the old node.
+                Type.clearVisPropOld(el);
+                this._updateVisual(el);
             }
             if (large) {
                 this.setAttributeIfChanged(node, 'd', this._ellipsePath(el, x, y, Math.abs(rx), Math.abs(ry)));
