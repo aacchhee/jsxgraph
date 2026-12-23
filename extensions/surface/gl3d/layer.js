@@ -1002,6 +1002,7 @@ export class GLLayer {
         }
         // A translucent surface must only be composited once, also in print.
         (this._presentation?.canvas || this.canvas).style.display = 'none';
+        this.img.style.height = this.board.canvasHeight + 'px';
         this.img.src = url;
         this.img.hidden = false;
         this.img.style.display = 'block';

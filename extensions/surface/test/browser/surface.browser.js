@@ -835,3 +835,20 @@ test('camera frames do not read the size of the canvas on the page', async (t) =
     });
     assert.deepEqual(reads, [0, true]);
 });
+
+test('the picture for print has the height of a zoomed board', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const heights = await p.evaluate(async () => {
+        document.body.style.zoom = '1.5';
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        window.dispatchEvent(new Event('beforeprint'));
+        const shown = [layer.img.style.height, layer.img.hidden];
+        window.dispatchEvent(new Event('afterprint'));
+        return [...shown, board.canvasHeight + 'px'];
+    });
+    assert.deepEqual(heights, [heights[2], false, heights[2]]);
+});
