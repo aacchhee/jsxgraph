@@ -1937,7 +1937,13 @@ Mat.Numerics = {
             }
         }
 
-        x.length = y.length = n;
+        // Typed arrays are compacted in place but cannot be shortened.
+        if (Array.isArray(x)) {
+            x.length = n;
+        }
+        if (Array.isArray(y)) {
+            y.length = n;
+        }
         for (i = 0; i < n; i++) {
             x[i] = data[i].X;
             y[i] = data[i].Y;
@@ -1997,7 +2003,7 @@ Mat.Numerics = {
         var i, j,
             a, b, c, d,
             x_,
-            n = Math.min(x.length, y.length),
+            n = Math.min(x.length, y.length, F.length),
             l = 1,
             asArray = false,
             y0 = [];
