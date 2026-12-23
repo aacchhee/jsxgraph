@@ -2322,7 +2322,7 @@ JXG.extend(
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
-                svg, str, node, copies, fields, input, i;
+                svg, str, node, doc, layer, fields, input, i;
 
             // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
@@ -2330,18 +2330,16 @@ JXG.extend(
             // Serialize copies so that setting the current values as attributes
             // does not change the live controls or their reset defaults.
             if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.setAttribute("display", 'inline');
-                copies = this.container.ownerDocument.createDocumentFragment();
-                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
-                    copies.appendChild(node.cloneNode(true));
+                // An inert document keeps grouped controls and image load events
+                // independent of the page being exported.
+                doc = this.container.ownerDocument.implementation.createHTMLDocument("");
+                svgRoot = doc.importNode(svgRoot, true);
+                layer = svgRoot.getElementById(this.foreignObjLayer.id);
+                layer.setAttribute("display", "inline");
+                for (node = this.svgRoot.nextSibling; node; node = node.nextSibling) {
+                    layer.appendChild(doc.importNode(node, true));
                 }
-                // A copied radio button in the document would untick the live one of its group.
-                fields = copies.querySelectorAll('input[type="radio"]');
-                for (i = 0; i < fields.length; i++) {
-                    fields[i].removeAttribute("name");
-                }
-                this.foreignObjLayer.appendChild(copies);
-                fields = this.foreignObjLayer.getElementsByTagName("input");
+                fields = layer.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
                     input = fields[i];
                     input.setAttribute("value", input.value);
@@ -2377,11 +2375,6 @@ JXG.extend(
             // Replacing &quot;s might be necessary for older Safari versions
             // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
             // svg = svg.replace(/&quot;/g, "");
-
-            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.textContent = "";
-                this.foreignObjLayer.setAttribute("display", 'none');
-            }
 
             // Parameter for btoa(): Replace utf-16 chars by their numerical entity
             // In particular, this is necessary for the coyright sign
