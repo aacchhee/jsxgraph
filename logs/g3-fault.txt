@@ -1,0 +1,37 @@
+23 12 2026 23:40:33.453:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+23 12 2026 23:40:33.457:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+23 12 2026 23:40:33.481:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+23 12 2026 23:40:33.683:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+23 12 2026 23:40:33.683:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+23 12 2026 23:40:33.700:INFO [launcher]: Starting browser ChromeHeadless
+23 12 2026 23:40:35.374:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view preserves the geometry, fill and stroke of a circle in the SVG file FAILED
+	Expected '#000000' to be '#173957'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:48:45)
+	    at <Jasmine>
+	Expected '#000000' to be '#c09361'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:49:43)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view exports the current projection of a 3D curve after a camera change FAILED
+	Expected '#000000' to be '#4d0b92'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:64:46)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view moves the painted point on a canvas board when the camera turns FAILED
+	Expected $[0] = 185 to equal 195.
+	Expected $[1] = 185 to equal 42.
+	Expected $[2] = 185 to equal 87.
+	Expected $[3] = 77 to equal 255.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:92:30)
+	    at <Jasmine>
+	Expected $[0] = 179 to equal 195.
+	Expected $[1] = 179 to equal 42.
+	Expected $[2] = 179 to equal 87.
+	Expected $[3] = 77 to equal 255.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:97:31)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 3 of 3 (3 FAILED) (4.034 secs / 3.956 secs)
