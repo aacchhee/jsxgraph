@@ -40,4 +40,14 @@ describe("SplineTypedArrays", function () {
             expect(N.splineEval(2, x, y, F)).toBeCloseTo(2, 10);
         });
     });
+
+    it("removes only repeated points from the caller's arrays", function () {
+        var N = JXG.Math.Numerics, x = [0, 1, 2, 3];
+
+        N.splineDef(x, [0, 1, 4]);
+        expect(x).toEqual([0, 1, 2, 3]);
+        x = [0, 1, 1, 2, 3];
+        N.splineDef(x, [1, 3, 3, 2]);
+        expect(x).toEqual([0, 1, 2, 3]);
+    });
 });

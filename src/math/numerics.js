@@ -1914,6 +1914,7 @@ Mat.Numerics = {
     splineDef: function (x, y) {
         var pair, i, l,
             n = Math.min(x.length, y.length),
+            len = n,
             diag = [],
             z = [],
             data = [],
@@ -1939,10 +1940,10 @@ Mat.Numerics = {
 
         // Typed arrays are compacted in place but cannot be shortened.
         if (Array.isArray(x)) {
-            x.length = n;
+            x.splice(n, len - n);
         }
         if (Array.isArray(y)) {
-            y.length = n;
+            y.splice(n, len - n);
         }
         for (i = 0; i < n; i++) {
             x[i] = data[i].X;
