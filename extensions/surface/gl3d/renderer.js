@@ -12,6 +12,7 @@
 //   style() → {ramp, colorRange, color, colors, backColor, clip, wire, lighting, polygonOffset, lineColor, lineWidth}
 // Colours are 0..1 floats; arrays whose largest value exceeds 1 are taken as 0..255.
 // For a lines drawable `color` is the fill colour of `triangles`, `lineColor` the line colour.
+import { createPeeler } from './peel.js';
 import { link, SHADERS } from './programs.js';
 import { rampFloat32 } from './colors.js';
 import { vertexNormals } from './mesh.js';
@@ -344,9 +345,8 @@ export function createRenderer(gl, caps = {}) {
         gl.drawElements(gl.TRIANGLES, rec.count, rec.indexType, 0);
     }
 
-    function drawLines(d, rec, style, matrix, opacity, dpr) {
-        const p = programs.lines,
-            u = p.u;
+    function drawLines(p, rec, style, matrix, opacity, dpr) {
+        const u = p.u;
         gl.useProgram(p.program);
         gl.uniformMatrix4fv(u.uMatrix, false, matrix);
         gl.uniform1f(u.uOpacity, opacity);
@@ -370,11 +370,11 @@ export function createRenderer(gl, caps = {}) {
         }
     }
 
-    function drawOne(d, matrix, display, dpr, cull, surface) {
+    function drawOne(d, matrix, display, dpr, cull, surface, lines = programs.lines) {
         const rec = upload(d),
             style = d.style() || {},
             opacity = Math.max(0, Math.min(1, d.opacity ?? 1));
-        if (rec.kind === 'lines') return drawLines(d, rec, style, matrix, opacity, dpr);
+        if (rec.kind === 'lines') return drawLines(lines, rec, style, matrix, opacity, dpr);
         if (!cull) return drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         gl.enable(gl.CULL_FACE);
         for (const face of rec.inward ? [gl.BACK, gl.FRONT] : [gl.FRONT, gl.BACK]) {
@@ -384,8 +384,11 @@ export function createRenderer(gl, caps = {}) {
         gl.disable(gl.CULL_FACE);
     }
 
+    const peeler = createPeeler(gl, opts, { attributes, buffer, colorTexture, drawOne });
+
     /**
-     * Colour pass into the default framebuffer: opaque drawables first, then
+     * Use per-pixel depth order when translucent surfaces are visible.
+     * Opaque-only and fallback paths draw into the default framebuffer: opaque drawables first, then
      * translucent ones back to front by centroid depth with depthMask(false),
      * premultiplied blending and two cull passes (back faces, then front faces).
      */
@@ -414,6 +417,12 @@ export function createRenderer(gl, caps = {}) {
             if (a > 0 && d.kind !== 'lines') surfaces++;
             if (a >= 1) opaque.push(d);
             else if (a > 0) translucent.push(d);
+        }
+        peeler.info.passes = 0;
+        if (translucent.some((d) => d.kind !== 'lines') &&
+            peeler.draw(layer, opaque.concat(translucent), matrix, ds, dpr, w, h)) {
+            offset(0);
+            return;
         }
         const surface = layer.motion && surfaces <= 1 && programs.preview ? programs.preview : programs.surface;
         if (surface.u.uHalfViewport) {
@@ -552,6 +561,7 @@ export function createRenderer(gl, caps = {}) {
     }
 
     function destroy() {
+        peeler.destroy();
         for (const rec of store.values()) free(rec);
         store.clear();
         for (const p of Object.values(programs)) gl.deleteProgram(p.program);
@@ -569,6 +579,7 @@ export function createRenderer(gl, caps = {}) {
         gl,
         caps: { webgl2, derivatives, uint32 },
         programs,
+        peelInfo: peeler.info,
         get mrt() {
             return mrt;
         },

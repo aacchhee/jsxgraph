@@ -1,0 +1,178 @@
+// A colour pass for translucent surfaces. Depth picking still uses the normal
+// occluder rules. All resources here belong to one renderer (one GL context).
+import { namespace } from './namespace.js';
+import { link, SHADERS } from './programs.js';
+
+const PASSES = 8,
+    SCALE = 2,
+    unsupported = new WeakSet(),
+    full = new WeakSet();
+
+function warnOnce(boards, board, message) {
+    if (board && !boards.has(board)) {
+        boards.add(board);
+        namespace()?.warn(message);
+    }
+}
+
+const COPY_VS = `
+attribute vec3 aPosition;
+varying vec2 vAt;
+void main() {
+    vAt = aPosition.xy * 0.5 + 0.5;
+    gl_Position = vec4(aPosition, 1.0);
+}
+`;
+
+const COPY_FS = `
+varying vec2 vAt;
+uniform sampler2D uTex;
+void main() { gl_FragColor = texture2D(uTex, vAt); }
+`;
+
+/**
+ * Lazily allocate two alternating depth buffers and one premultiplied
+ * accumulator. Return false on unsupported hardware, before touching the
+ * default framebuffer, so the caller can use whole-object blending.
+ */
+export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawOne }) {
+    const info = { passes: 0 },
+        targets = [],
+        programs = {};
+    let quad = null, width = 0, height = 0, reason = null, last = null;
+
+    function clearTargets() {
+        for (const t of targets) {
+            gl.deleteFramebuffer(t.fb);
+            gl.deleteTexture(t.color);
+            if (t.depth) gl.deleteTexture(t.depth);
+        }
+        targets.length = 0;
+        width = height = 0;
+        last = null;
+    }
+
+    function destroy() {
+        clearTargets();
+        if (quad) gl.deleteBuffer(quad);
+        quad = null;
+        for (const key of Object.keys(programs)) {
+            gl.deleteProgram(programs[key].program);
+            delete programs[key];
+        }
+    }
+
+    function target(depth) {
+        const t = { fb: gl.createFramebuffer(), color: gl.createTexture(), depth: depth && gl.createTexture() };
+        targets.push(t);
+        if (!t.fb || !t.color || (depth && !t.depth)) throw Error('texture allocation failed');
+        colorTexture(t.color, width, height);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.color, 0);
+        if (depth) {
+            gl.bindTexture(gl.TEXTURE_2D, t.depth);
+            const format = opts.webgl2 ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT;
+            gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.depth, 0);
+        } else {
+            // One bilinear fetch at each output pixel averages its four samples.
+            gl.bindTexture(gl.TEXTURE_2D, t.color);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        }
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+            throw Error('incomplete depth framebuffer');
+    }
+
+    function prepare(w, h) {
+        if (!quad) {
+            if (!opts.webgl2 && !gl.getExtension('WEBGL_depth_texture')) throw Error('no depth texture');
+            const define = '#define JXG_FINE ' + SCALE + '.0\n';
+            for (const name of ['surface', 'lines']) {
+                const { vs, fs } = SHADERS[name];
+                programs[name] = link(gl, vs, define + fs, opts);
+            }
+            programs.copy = link(gl, COPY_VS, COPY_FS, opts);
+            quad = buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]));
+        }
+        if (width === w && height === h) return;
+        clearTargets();
+        const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+        if (Math.max(w, h) > limit) throw Error('depth texture too large');
+        width = w;
+        height = h;
+        target(true);
+        target(true);
+        target(false);
+    }
+
+    function copy(texture, destination) {
+        const p = programs.copy;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
+        gl.disable(gl.DEPTH_TEST);
+        gl.useProgram(p.program);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.uniform1i(p.u.uTex, 0);
+        attributes(p, [['aPosition', quad, 3]]);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.enable(gl.DEPTH_TEST);
+    }
+
+    function draw(layer, list, matrix, display, dpr, w, h) {
+        gl.activeTexture(gl.TEXTURE0);
+        if (!reason) {
+            try {
+                prepare(w * SCALE, h * SCALE);
+            } catch (e) {
+                destroy();
+                reason = e.message;
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            }
+        }
+        if (reason) {
+            warnOnce(unsupported, layer.board, 'GL3D: ' + reason + '. Blending translucent surfaces by centre.');
+            return false;
+        }
+
+        const acc = targets[2];
+        gl.viewport(0, 0, width, height);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        for (let i = 0; i < PASSES; i++) {
+            const to = targets[i % 2], from = targets[1 - i % 2];
+            gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
+            gl.bindTexture(gl.TEXTURE_2D, from.depth);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            for (const p of [programs.surface, programs.lines]) {
+                gl.useProgram(p.program);
+                gl.uniform1i(p.u.uPrev, 0);
+                gl.uniform1i(p.u.uFirst, i === 0 ? 1 : 0);
+                gl.uniform2f(p.u.uSize, width, height);
+                if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, height / 2);
+            }
+            for (const d of list) drawOne(d, matrix, display, dpr * SCALE, false, programs.surface, programs.lines);
+            // Detect a full ray even if all layers are folds of a single surface.
+            // Never wait on an occlusion query or read back a motion preview.
+            if (i === PASSES - 1 && !layer.motion && layer.board && !full.has(layer.board)) {
+                last ??= new Uint8Array(4 * width * height);
+                gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, last);
+                if (last.some(Boolean)) warnOnce(full, layer.board, 'GL3D: reached 8 layers. Deeper fragments are omitted.');
+            }
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+            copy(to.color, acc.fb);
+            gl.disable(gl.BLEND);
+        }
+        gl.viewport(0, 0, w, h);
+        copy(acc.color, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        info.passes = PASSES;
+        return true;
+    }
+
+    return { info, draw, destroy };
+}
