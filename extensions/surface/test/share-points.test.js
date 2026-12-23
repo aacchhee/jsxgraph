@@ -21,3 +21,12 @@ test('the road restores the exact path point at all 41 shared positions', () => 
         assert.equal(selectPoint(slider, opts, [s, 2.01 - s]).ok, false);
     }
 });
+
+test('rounding a shared domain endpoint outwards restores the endpoint', () => {
+    for (const range of [[0, 2 * Math.PI], [-Math.PI / 2, Math.PI / 2]]) {
+        const opts = resolveOptions({ domain: [range, range] });
+        assert.deepEqual(roundTrip(opts, range).p, range);
+        assert.deepEqual(roundTrip(opts, [1, 1]).p, [1, 1]);
+        assert.equal(roundTrip(opts, [1, 7]).p[1], 7); // Still rejected by validPoint.
+    }
+});

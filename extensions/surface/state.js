@@ -759,7 +759,13 @@ export function checkShare(opts, share) {
     if ('p' in share)
         out.p =
             share.p === null || (Array.isArray(share.p) && share.p.length === 2 && share.p.every(num))
-                ? share.p && share.p.slice()
+                ? share.p && share.p.map((v, i) => {
+                      const [lo, hi] = opts.domain[i];
+                      // Reverse only the outward rounding performed by encodeState.
+                      if (v < lo && v === Number(lo.toPrecision(6))) return lo;
+                      if (v > hi && v === Number(hi.toPrecision(6))) return hi;
+                      return v;
+                  })
                 : undefined;
     if ('par' in share)
         out.par =
