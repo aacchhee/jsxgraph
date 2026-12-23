@@ -642,3 +642,13 @@ test('scene sliders distinguish every year, including the spoken value', async (
         assert.ok(spoken.endsWith(text));
     }
 });
+
+test('mount accepts a selector and releases the previous scene', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, SPEC);
+    assert.equal(await p.evaluate(() => {
+        const h = (window.SurfaceScene ?? JXG.SurfaceScene).mount('#scene', { objects: [{ type: 'graph', z: 'x+y' }] });
+        return !!h.view && document.querySelectorAll('#scene .sx-view').length === 1;
+    }), true);
+    noErrors(p);
+});

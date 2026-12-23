@@ -126,6 +126,8 @@ export function requireGL3D(JXG) {
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
 export function mount(root, spec = {}, JXG = namespace()) {
+    if (typeof root === 'string') root = document.querySelector(root);
+    if (!root) throw new Error('SurfaceScene.mount needs a host element.');
     const G = requireGL3D(JXG);
     // The downstream explorer and scene API also expose the active handle on the host.
     (root[OWNER] ?? root.explorer)?.destroy?.();
