@@ -5630,9 +5630,9 @@ JXG.extend(
                     continue;
                 }
                 box = e.bounds();
-                // [0, 0, 0, 0] means "no size of its own", except for a point at the origin.
-                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) &&
-                    (box.some(Boolean) || Type.isPoint(e))) {
+                // For texts, sliders, etc. [0, 0, 0, 0] means "no size of its own".
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) && (box.some(Boolean) ||
+                    (e.elementClass !== Const.OBJECT_CLASS_TEXT && e.elementClass !== Const.OBJECT_CLASS_OTHER))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
