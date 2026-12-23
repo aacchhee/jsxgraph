@@ -39,6 +39,10 @@ which faces to draw first, so reversing the winding preserves the blend.
 Two passes and sorting by centre depth are approximate for a torus seen
 from the side, nested balls and other surfaces with overlapping layers.
 
+For boxes far from zero, mesh positions are relative to `mesh.origin`, the
+box centre. The layer matrix includes this offset. Surface callbacks, contour
+levels, bounds and picked points still use world coordinates.
+
 The sampler bisects suspect edges to distinguish curvature from a persistent jump.
 It checks both halves when the midpoint deviates from the endpoint average by at least
 10% of a coordinate's range or a graph edge spans over 80% of the height range.

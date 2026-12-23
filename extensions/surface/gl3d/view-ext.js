@@ -7,7 +7,7 @@
 // is scoped to a new view in createSurfaceView. Every prototype change is either a
 // `??=` addition or a wrapper with a marker, so a second install changes nothing.
 import { GLLayer } from './layer.js';
-import { viewState, glMatrix, toScreen } from './projection.js';
+import { viewState, glMatrix, meshOrigin, toScreen } from './projection.js';
 import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
 import { isOccluder } from './renderer.js';
 
@@ -220,7 +220,8 @@ export function viewContext(view, screenOnly = false) {
         clipW: state.projection === 'central'
             ? (p) => m64[3] * p[0] + m64[7] * p[1] + m64[11] * p[2] + m64[15]
             : null,
-        m32: glMatrix(state),
+        // Overlay queries use world points. Avoid rounding away the translation.
+        m32: meshOrigin(state.bbox3D) ? m64 : glMatrix(state),
         _buf: undefined,
         get buf() {
             if (this._buf === undefined) this._buf = this.layer && !this.layer.destroyed ? this.layer.depth() : null;

@@ -12,6 +12,7 @@
 // colorMap 'ramp' colours each level with the surface ramp over its colour range; on the
 // surface the ramp colour is darkened (×0.55) so the line stays visible on the ramp-coloured
 // surface. colorMap null (or any non-'ramp' value) uses strokeColor.
+import { worldPositions } from './mesh.js';
 import { contourLinesForLevels, levelsFor } from './contour.js';
 import { rampColor } from './colors.js';
 import { batchCurves, normalizeOcclusion } from './occlusion.js';
@@ -101,7 +102,9 @@ export function registerContour(JXG) {
             if (paths === this._paths) return this;
             if (!paths) {
                 paths = { surface: [], floor: [] };
-                for (const lines of contourLinesForLevels(mesh, this.levels)) {
+                const world = { ...mesh, positions: worldPositions(mesh) },
+                    z0 = mesh.origin?.[2] ?? 0;
+                for (const lines of contourLinesForLevels(world, this.levels)) {
                     const sp = [], fp = [];
                     for (const line of lines) {
                         for (const p of line.points) {
@@ -113,8 +116,8 @@ export function registerContour(JXG) {
                     }
                     // Keep explicit levels addressable. A floor contour is a
                     // separate projection, even if the surface was cut away.
-                    const z = Math.fround(this.levels[paths.surface.length]);
-                    paths.surface.push(r.clip && (z < Math.fround(r.clip[0]) || z > Math.fround(r.clip[1])) ? [] : sp);
+                    const z = Math.fround(this.levels[paths.surface.length] - z0);
+                    paths.surface.push(r.clip && (z < Math.fround(r.clip[0] - z0) || z > Math.fround(r.clip[1] - z0)) ? [] : sp);
                     paths.floor.push(fp);
                 }
                 this._byMesh.set(mesh, paths);

@@ -13,6 +13,7 @@
 // ['x']) restricts the auto walls to those axes.
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
 // equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
+import { meshOrigin } from './projection.js';
 import { GLLayer } from './layer.js';
 import {
     viewContext,
@@ -94,13 +95,15 @@ export function boxMesh(view, sel, n, lines3 = null) {
         [x0, x1] = b[0],
         [y0, y1] = b[1],
         [z0, z1] = b[2],
+        origin = meshOrigin(b),
         pos = [],
         lines = [],
         tris = [],
         outlines = [],
         segments = [];
     const v = (x, y, z) => {
-        pos.push(x, y, z);
+        if (origin) pos.push(x - origin[0], y - origin[1], z - origin[2]);
+        else pos.push(x, y, z);
         return pos.length / 3 - 1;
     };
     const seg = (a, c) => {

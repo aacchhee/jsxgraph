@@ -14,7 +14,7 @@
 //             img.jxg-gl-snapshot; it reacquires when it scrolls back into view
 // depth() answers in every mode: GPU readback when a context with highp exists,
 // else the CPU rasteriser of depth.js, in the same DepthBuffer format.
-import { viewState, glMatrix, cameraKey } from './projection.js';
+import { viewState, glMatrix, meshOrigin, cameraKey } from './projection.js';
 import { unpackGPU, rasterize } from './depth.js';
 import { createRenderer, isOccluder } from './renderer.js';
 
@@ -366,7 +366,7 @@ export class GLLayer {
 
     /** The GL matrix of the current camera (column-major Float32Array(16)). */
     matrix(state = this.viewState()) {
-        return glMatrix(state);
+        return glMatrix(state, { origin: meshOrigin(state.bbox3D) });
     }
 
     /** cameraKey(viewState(view), dataVersion): changes with the camera, the data and the occluder set. */

@@ -15,7 +15,8 @@
 // back faces, the side opposite F_u × F_v), seam ('none' | 'auto' | {u, v}: see uvWrap(), used
 // by the seam-aware hidden-line tests), zClip, wire, lighting, occluder, polygonOffset.
 import { GLLayer } from './layer.js';
-import { sampleGraph, sampleParametric, fromGrid, gridSize, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
+import { meshOrigin } from './projection.js';
+import { worldPositions, sampleGraph, sampleParametric, fromGrid, gridSize, motionMesh, autoSteps, MAX_STEPS, detectWrap } from './mesh.js';
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import {
@@ -303,12 +304,13 @@ export function registerGLSurface(JXG) {
         /** The Mesh (C2), rebuilt when the data, the resolution or a range changes. */
         mesh() {
             const [nu, nv] = this._steps(),
+                origin = meshOrigin(this.view?.bbox3D),
                 ranges = this.kind === 'grid' ? null : this.paramRange(),
-                key = this._data + '|' + nu + 'x' + nv + '|' + (ranges ? ranges.join(',') : '');
+                key = String(origin) + '|' + this._data + '|' + nu + 'x' + nv + '|' + (ranges ? ranges.join(',') : '');
             if (this._mesh && key === this._meshKey) return this._mesh;
             let m;
-            if (this.kind === 'grid') m = gridMesh(this.grid);
-            else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv });
+            if (this.kind === 'grid') m = origin ? fromGrid(this.grid, origin) : gridMesh(this.grid);
+            else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv, origin });
             else if (this._vector) {
                 // sampleParametric reads X, Y, Z in order. Share the evaluation only within
                 // that triple: an analytic query at the same (u, v) must see fresh inputs.
@@ -317,8 +319,8 @@ export function registerGLSurface(JXG) {
                     point = this._vector(u, v) || [NaN, NaN, NaN];
                     return point[0];
                 };
-                m = sampleParametric(X, () => point[1], () => point[2], ranges[0], ranges[1], { nu, nv });
-            } else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv });
+                m = sampleParametric(X, () => point[1], () => point[2], ranges[0], ranges[1], { nu, nv, origin });
+            } else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv, origin });
             this._mesh = m;
             this._meshKey = key;
             this._cells = null;
@@ -444,7 +446,7 @@ export function registerGLSurface(JXG) {
                 clip = this.style().clip,
                 key = this._meshKey + '|' + (clip ? clip.join(',') : '');
             if (this._bounds && this._bounds.key === key) return this._bounds.value;
-            const P = m.positions,
+            const P = worldPositions(m),
                 lo = [Infinity, Infinity, Infinity],
                 hi = [-Infinity, -Infinity, -Infinity];
             for (let k = 0; k + 2 < P.length; k += 3) {
@@ -462,8 +464,9 @@ export function registerGLSurface(JXG) {
             if (clip) {
                 // Keep the original limits for contour levels. Compare positions
                 // with the Float32 limits received by the shader.
-                lo[2] = Math.max(lo[2], Math.fround(clip[0]));
-                hi[2] = Math.min(hi[2], Math.fround(clip[1]));
+                const z0 = m.origin?.[2] ?? 0;
+                lo[2] = Math.max(lo[2], Math.fround(clip[0] - z0) + z0);
+                hi[2] = Math.min(hi[2], Math.fround(clip[1] - z0) + z0);
             }
             const value = lo.every((v, k) => v <= hi[k]) ? lo.map((v, k) => [v, hi[k]]) : null;
             this._bounds = { key, value };
@@ -474,13 +477,14 @@ export function registerGLSurface(JXG) {
         _vertexColors(cm) {
             if (this._colors && this._colorFn === cm) return this._colors;
             const m = this.mesh(),
-                N = m.positions.length / 3,
+                P = worldPositions(m),
+                N = P.length / 3,
                 out = new Float32Array(3 * N),
                 [[u0, u1], [v0, v1]] = this.paramRange();
             for (let k = 0; k < N; k++) {
-                const x = m.positions[3 * k],
-                    y = m.positions[3 * k + 1],
-                    z = m.positions[3 * k + 2];
+                const x = P[3 * k],
+                    y = P[3 * k + 1],
+                    z = P[3 * k + 2];
                 if (!(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z))) continue;
                 let c;
                 try {
@@ -519,12 +523,13 @@ export function registerGLSurface(JXG) {
         // world-space sample set, invalidated with the mesh, clip or density.
         _wireSamples(m, range, n) {
             const [[u0, u1], [v0, v1]] = range,
-                clip = this.style().clip?.map(Math.fround),
+                z0 = m.origin?.[2] ?? 0,
+                clip = this.style().clip?.map((z) => Math.fround(z - z0)),
                 ns = Math.max(24, Math.min(160, Math.max(m.nu || 0, m.nv || 0) || 96)),
                 samples = [];
             const push = (u, v) => {
                 const p = this.covers(u, v) ? this.F(u, v) : null,
-                    z = clip && p ? Math.fround(p[2]) : null;
+                    z = clip && p ? Math.fround(p[2] - z0) : null;
                 if (!finite3(p) || (clip && (z < clip[0] || z > clip[1]))) samples.push(null);
                 else samples.push({ p, uv: [u, v] });
             };
@@ -702,7 +707,12 @@ export function registerGLSurface(JXG) {
                 return el.dataBounds();
             },
             style() {
-                const style = el.style();
+                let style = el.style();
+                const z0 = el.mesh().origin?.[2];
+                if (z0) {
+                    style = { ...style, colorRange: style.colorRange.map((z) => z - z0),
+                        clip: style.clip?.map((z) => z - z0) ?? null };
+                }
                 if (!preview() || !style.colors) return style;
                 if (previewStyles.has(style)) return previewStyles.get(style);
                 const { sourceIndices } = this.mesh();

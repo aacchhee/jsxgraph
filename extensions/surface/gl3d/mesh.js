@@ -1,7 +1,7 @@
 // Typed-array triangle meshes for graphs and parametric surfaces (C2). Pure. Owner WP1.
 //
 // Mesh = { kind: 'graph'|'parametric', nu, nv,
-//          positions: Float32Array(3·(nu+1)(nv+1))  world xyz, NaN for vertices no triangle uses,
+//          positions: Float32Array(3·(nu+1)(nv+1))  xyz relative to origin (default zero), NaN for vertices no triangle uses,
 //          params:    Float32Array(2·(nu+1)(nv+1))  u, v normalised to [0, 1],
 //          indices:   Uint16Array                   triangles,
 //          uRange, vRange, zRange }
@@ -33,7 +33,7 @@ export function gridSize(grid) {
  * (x, y), indices = `grid.triangles`, zRange = [grid.lo, grid.hi] (the clipped colour range).
  * @returns {object} Mesh
  */
-export function fromGrid(grid) {
+export function fromGrid(grid, origin = null) {
     const n = grid.n,
         N = gridSize(grid);
     const [[a, b], [c, d]] = grid.domain,
@@ -51,12 +51,15 @@ export function fromGrid(grid) {
         const p = grid.vertices[k];
         params[2 * k] = (p[0] - a) / (b - a);
         params[2 * k + 1] = (p[1] - c) / (d - c);
-        if (used[k]) positions.set(p, 3 * k);
+        if (used[k]) {
+            for (let j = 0; j < 3; j++) positions[3 * k + j] = p[j] - (origin?.[j] ?? 0);
+        }
     }
     return {
         kind: 'graph',
         nu: n,
         nv: n,
+        origin,
         positions,
         params,
         indices,
@@ -64,6 +67,12 @@ export function fromGrid(grid) {
         vRange: [c, d],
         zRange: [grid.lo, grid.hi]
     };
+}
+
+// Contours and user callbacks operate in world coordinates.
+export function worldPositions(mesh) {
+    const { positions, origin } = mesh;
+    return origin ? Float64Array.from(positions, (x, i) => x + origin[i % 3]) : positions;
 }
 
 // Only the graph sampler guarantees a regular XY lattice. A pre-sampled
@@ -163,7 +172,7 @@ export function motionMesh(mesh) {
 }
 
 // Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice.
-function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
+function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin) {
     const N = (nu + 1) * (nv + 1),
         xyz = new Float64Array(3 * N),
         params = new Float32Array(2 * N),
@@ -263,6 +272,9 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
             // (p+1, p+W+1, p+W): edges p+1–p+W+1, p+W+1–p+W, p+W–p+1 (diagonal)
             if (vertical[p + 1] && horizontal[p + W] && diagonal[p]) emit(p + 1, p + W + 1, p + W);
         }
+    if (origin) {
+        for (let k = 0; k < xyz.length; k++) xyz[k] -= origin[k % 3];
+    }
     const positions = new Float32Array(xyz);
     if (count < indices.length) {
         for (let k = 0; k < N; k++)
@@ -274,6 +286,7 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
         kind,
         nu,
         nv,
+        origin,
         positions,
         params,
         indices: count === indices.length ? indices : indices.slice(0, count),
@@ -291,10 +304,10 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
  * there is none; the mesh is then empty).
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true } = {}) {
+export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true, origin = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a),
-        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph');
+        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph', origin);
     if (mesh.indices.length < 6 * a * b) sampledGraphs.add(mesh);
     return mesh;
 }
@@ -304,10 +317,10 @@ export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true 
  * coordinate against its own finite range. lo/hi are the finite min/max of Z.
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true } = {}) {
+export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true, origin = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a);
-    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric');
+    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric', origin);
 }
 
 /**

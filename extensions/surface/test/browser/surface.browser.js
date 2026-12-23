@@ -146,3 +146,31 @@ test('translucent spheres blend the near side last for both windings', async (t)
     });
     for (const [r, , b] of pixels) assert.ok(Math.abs(r - 128) < 4 && Math.abs(b - 64) < 4, pixels);
 });
+
+test('mesh and camera stay aligned with SVG in distant boxes', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const worst = await p.evaluate(() => {
+        const board = JXG.JSXGraph.initBoard('box', { boundingbox: [-1, 1, 1, -1] });
+        const start = 1760000000, day = 2460000, end = start + 3600;
+        const view = JXG.GL3D.createSurfaceView(board, {
+            box3D: [[start, end], [0, 1], [day, day + 10]], boxAspect: [1, 1, 1]
+        });
+        const s = view.create('glsurface3d', [(x, y) => day + 10 * y, [start, end], [0, 1]], { resolution: 32 });
+        view.setView(0.8, 0.7);
+        board.update();
+        const m = view.glLayer().matrix(), pos = s.mesh().positions;
+        let error = 0;
+        for (let i = 0; i <= 32; i++) {
+            const k = 3 * i * 34, f = i / 32, q = view.project3DTo2D(start + 3600 * f, f, day + 10 * f);
+            const row = (r) => Math.fround(m[r] * pos[k]) + Math.fround(m[4 + r] * pos[k + 1]) +
+                Math.fround(m[8 + r] * pos[k + 2]) + m[12 + r];
+            error = Math.max(error, Math.hypot(
+                (1 + row(0) / row(3)) * 200 - board.origin.scrCoords[1] - q[1] * board.unitX,
+                (1 - row(1) / row(3)) * 200 - board.origin.scrCoords[2] + q[2] * board.unitY
+            ));
+        }
+        return error;
+    });
+    assert.ok(worst < 0.5, worst + ' px');
+});
