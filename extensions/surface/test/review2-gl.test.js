@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxMesh } from '../gl3d/glbox3d.js';
 import { createRenderer } from '../gl3d/renderer.js';
-import { sampleGraph } from '../gl3d/mesh.js';
+import { sampleGraph, sampleParametric } from '../gl3d/mesh.js';
 import { bindNamespace, namespace } from '../gl3d/namespace.js';
 import { setOwnAttributes } from '../gl3d/view-ext.js';
 // A WebGL 1 context stub without OES_element_index_uint: every call succeeds, bufferData is
@@ -173,4 +173,15 @@ test('box line width respects the portable one device pixel limit', () => {
     };
     renderer.drawColor({ drawables: [box], dpr: 2 }, new Float32Array(16), 640, 480);
     assert.deepEqual(widths, [1]);
+});
+
+test('bodies with an opening keep the drawing order of closed bodies', () => {
+    const { gl } = webgl1Stub();
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const inward = (to, side) => renderer.upload({
+        kind: 'surface', version: 1, opacity: 0.5,
+        mesh: () => sampleParametric((u, v) => Math.cos(u) * Math.sin(v), (u, v) => side * Math.sin(u) * Math.sin(v),
+            (u, v) => Math.cos(v), [0, to], [0, Math.PI], { nu: 48 })
+    }).inward;
+    for (const to of [2 * Math.PI, 6, 5]) assert.deepEqual([inward(to, 1), inward(to, -1)], [true, false], 'u up to ' + to);
 });
