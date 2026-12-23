@@ -640,7 +640,7 @@ export function wrapOcclusionCreators(JXG) {
             if (name === 'point3d') {
                 const label = attrValue(attributes, 'label'),
                     display = attrValue(label, 'display') ?? board.options.point3d.label?.display ??
-                        board.options.point.label?.display ?? board.options.label?.display;
+                        board.options.point.label?.display ?? board.options.label?.display ?? board.options.text?.display;
                 if (display === 'internal' && attrValue(label, 'parse') === undefined) {
                     attributes = { ...withoutKeys(attributes, ['label']), label: { ...label, parse: false } };
                 }

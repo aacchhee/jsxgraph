@@ -619,3 +619,16 @@ test('changing arrow attributes keeps a single head on each end of an occluded c
     });
     assert.deepEqual(heads, [[[true, false], [false, true]], [[false, false], [false, false]]]);
 });
+
+test('point labels honour inherited internal text display', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const label = await p.evaluate(() => {
+        JXG.Options.text.display = 'internal';
+        const { board, view } = window.mount();
+        const point = view.create('point3d', [1, 0, 0], { name: 'P_1', withLabel: true });
+        board.update();
+        return point.element2D.label.rendNode.textContent;
+    });
+    assert.equal(label, 'P_1');
+});
