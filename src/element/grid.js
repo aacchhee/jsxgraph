@@ -503,7 +503,7 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitX)));
             majorStep[0] = delta;
 
-            if (Type.exists(parentAxes[0])) {
+            if (Type.exists(parentAxes[0]) && Type.exists(parentAxes[0].ticks[0])) {
                 majorStep[0] = parentAxes[0].ticks[0].getDistanceMajorTicks();
             }
         } else {
@@ -517,7 +517,7 @@ JXG.createGrid = function (board, parents, attributes) {
             delta = Math.pow(10, Math.floor(Mat.log10(50 / this.board.unitY)));
             majorStep[1] = delta;
 
-            if (Type.exists(parentAxes[1])) {
+            if (Type.exists(parentAxes[1]) && Type.exists(parentAxes[1].ticks[0])) {
                 majorStep[1] = parentAxes[1].ticks[0].getDistanceMajorTicks();
             }
         } else {
