@@ -548,20 +548,20 @@ function shorten(points, distance) {
     }
 }
 
-function anchorHead(marker, cut, start) {
+function anchorHead(marker, cut, start, tip = 10) {
     if (!marker || !cut) return;
     const dx = cut.tip[0] - cut.base[0], dy = cut.tip[1] - cut.base[1],
         size = Number(marker.getAttribute('markerWidth'));
     if (!size) return;
-    // The core defines SVG heads in a ten-unit coordinate system.
+    // The core defines SVG heads in a ten-unit coordinate system. The bar of type 3 ends at 3.33.
     const offset = 10 * Math.hypot(dx, dy) / size;
-    marker.setAttribute('refX', start ? offset : 10 - offset);
+    marker.setAttribute('refX', start ? offset : tip - offset);
     if (offset) marker.setAttribute('orient', Math.atan2(dy, dx) * 180 / Math.PI + (start ? 180 : 0));
     else marker.setAttribute('orient', 'auto');
 }
 
 function arrowShaft(curve, painter, hidden) {
-    const write = curve.updateDataArray, render = curve.updateRenderer;
+    const write = curve.updateDataArray;
     let first, last;
     curve.updateDataArray = function () {
         first = last = null;
@@ -592,12 +592,16 @@ function arrowShaft(curve, painter, hidden) {
         this.dataX = X;
         this.dataY = Y;
     };
-    curve.updateRenderer = function () {
-        const result = render.call(this);
-        anchorHead(this.rendNodeTriangleStart, first, true);
-        anchorHead(this.rendNodeTriangleEnd, last, false);
-        return result;
-    };
+    // Highlighting changes the size of the head, so it needs a new anchor too.
+    for (const key of ['updateRenderer', 'highlight', 'noHighlight']) {
+        const draw = curve[key];
+        curve[key] = function (...args) {
+            const result = draw.apply(this, args);
+            anchorHead(this.rendNodeTriangleStart, first, true);
+            anchorHead(this.rendNodeTriangleEnd, last, false, this.visPropCalc.typeLast === 3 ? 3.33 : 10);
+            return result;
+        };
+    }
 }
 
 // SVG markers belong to the ends of the original path. Crossing a surface

@@ -785,3 +785,70 @@ test('an overlay-only drag keeps the full colour frame while previewing depth', 
     });
     assert.deepEqual(values, [[1, 400, 100, 0], [true, 0], 1, 400, 100]);
 });
+
+test('the bar of arrow type 3 ends at its target, and highlighting does not move a head', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const gaps = await p.evaluate(() => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        view.setView(Math.PI + 0.6, 0.7);
+        const from = [0, 0, 1.2], to = [-0.4, 1.9, 1.4];
+        const path = (t) => from.map((x, i) => x + t * (to[i] - x));
+        const result = [];
+        for (const type of ['line3d', 'curve3d']) for (const head of [1, 3]) for (const lit of [false, true]) {
+            const el = view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]], {
+                lastArrow: { type: head }, strokeWidth: 3, highlightStrokeWidth: 6, highlight: true, occlusion: true
+            });
+            board.update();
+            const c = el.runCurve || el.element2D;
+            if (lit) c.highlight(true);
+            const node = c.rendNode, marker = c.rendNodeTriangleEnd;
+            const end = node.getPointAtLength(node.getTotalLength()), q = view.project3DTo2D(...to);
+            const gap = Math.hypot(board.origin.scrCoords[1] + q[1] * board.unitX - end.x,
+                board.origin.scrCoords[2] - q[2] * board.unitY - end.y);
+            // The head reaches from the end of the shaft to its tip, at 10 or, for the bar, at 10/3 units.
+            const reach = ((head === 3 ? 3.33 : 10) - Number(marker.getAttribute('refX'))) * Number(marker.getAttribute('markerWidth')) / 10;
+            result.push([type, head, lit, Math.abs(gap - reach)]);
+        }
+        return result;
+    });
+    for (const [type, head, lit, gap] of gaps) assert.ok(gap < 0.6, [type, head, lit, gap].join(' '));
+});
+
+test('camera frames do not read the size of the canvas on the page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const reads = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const read = Element.prototype.getBoundingClientRect;
+        let count = 0;
+        layer.canvas.getBoundingClientRect = function () { count++; return read.call(this); };
+        for (let i = 0; i < 10; i++) view.setView(1 + i / 10, 0.4);
+        const turning = count;
+        board.resizeContainer(400, 280);
+        layer.render();
+        return [turning, count > turning];
+    });
+    assert.deepEqual(reads, [0, true]);
+});
+
+test('the picture for print has the height of a zoomed board', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const heights = await p.evaluate(async () => {
+        document.body.style.zoom = '1.5';
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        window.dispatchEvent(new Event('beforeprint'));
+        const shown = [layer.img.style.height, layer.img.hidden];
+        window.dispatchEvent(new Event('afterprint'));
+        return [...shown, board.canvasHeight + 'px'];
+    });
+    assert.deepEqual(heights, [heights[2], false, heights[2]]);
+});

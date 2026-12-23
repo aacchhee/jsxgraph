@@ -67,8 +67,8 @@ Supply `domain` as the x and y ranges, `vertices` as rows of xyz triples (x vari
 fastest), and `triangles` as triples of zero-based vertex indices. The step count
 `n` applies to both axes. `lo` and `hi` give the height range for the colour ramp
 and automatic clipping. If either limit is missing or nonfinite, the renderer
-uses the finite heights of vertices referenced by the triangles. An empty range
-defaults to `[0, 1]`. This grid describes one cell.
+uses the finite heights of vertices referenced by the triangles. Without
+a finite height they are `[0, 1]`. This grid describes one cell.
 
 ```js
 const grid = {
@@ -86,7 +86,7 @@ view.create('glsurface3d', [grid]);
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
-| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()`. With `none`, picking still detects coincident edges. Contours and hidden lines keep the open domain. |
+| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()`. With `none`, picking still detects coincident edges; `{u: 'none', v: 'none'}` switches that off too. Contours and hidden lines keep the open domain. |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
 | `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
@@ -120,7 +120,8 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 draws the floor and the two back walls (those whose outward normal points away from the camera)
 depth-tested behind everything. It never occludes. On WebGL implementations with a line
 width range of [1, 1], including Chromium and Firefox, the grid and outlines are
-one device pixel wide. The `strokeWidth` option controls the SVG fallback. WebGL
+one device pixel wide. The `strokeWidth` option controls the SVG fallback, which is
+drawn in `webglLayer` behind the wireframes unless the box has a `layer` of its own. WebGL
 clamps the requested width to the range supported by the browser and GPU.
 On WebGL 1 without `OES_element_index_uint`, boxes larger than 65536 vertices
 issue one warning and draw just the walls and edges. The floor is a back face too: z = z0 seen from above and
@@ -318,10 +319,6 @@ Two resolution factors, both public properties of the layer:
 In CPU mode, `renderScale` also scales the number of SVG wireframe lines. Returning it to 1
 restores the configured line count on the next board update, even at the same camera position.
 
-For a drag that only moves SVG overlays, call `layer.setMotion(true, { overlayOnly: true })`.
-This previews depth at quarter resolution while keeping the full colour frame.
-Call `layer.setMotion(false)` and update the board when the drag ends.
-
 Call `layer.setMotion(true)` before navigation updates, then `layer.setMotion(false)` and update the
 board on release. Ending motion restores both scales to their pre-motion values.
 The preview uses half-size colour and a quarter-size CPU depth buffer at the
@@ -329,6 +326,10 @@ current pose. Both passes use the same `motionMesh` preview, normally sampled at
 per axis. Each reduced vertex has its original index in `sourceIndices`, so a custom `colorMap`
 reuses the corresponding colours without calling the function again. The full mesh and colours
 remain available through `mesh()` and `style()`.
+
+For a drag that only moves SVG overlays, call `layer.setMotion(true, { overlayOnly: true })`.
+This previews depth at quarter resolution while keeping the full colour frame.
+Call `layer.setMotion(false)` and update the board when the drag ends.
 
 For sampled graphs with up to 16 missing triangles, the preview keeps additional samples along
 hole boundaries. Graphs with more missing triangles and parametric meshes with any missing
