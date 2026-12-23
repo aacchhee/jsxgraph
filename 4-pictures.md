@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232334-24594
 
-Updated: 2026-12-23 23:34:51 UTC
+Updated: 2026-12-23 23:36:34 UTC
 
-Branch and revision: proto/pictures
+Branch and revision: proto/pictures from f633cbd58
 
-Next action: Check the reference after the base build.
+Next action: Measure the reference scenes against the frozen base.
 
 ## Gates
 
