@@ -534,8 +534,10 @@ export class GLLayer {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
         const { canvasWidth: w, canvasHeight: h } = this.board,
             rect = (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
-            zoom = w && h ? Math.max(1, rect.width / w, rect.height / h) : 1,
+            // The board temporarily detaches the SVG during a minimized reflow.
+            zoom = w && h && rect.width ? Math.max(1, rect.width / w, rect.height / h) : this._cssZoom || 1,
             ratio = Math.min(2, this.window.devicePixelRatio || 1);
+        this._cssZoom = zoom;
         // Keep one scale for both axes, including the depth offset calculation.
         // Limit enlargement to a 4096 px edge without reducing the unscaled frame.
         return r * Math.max(ratio, Math.min(ratio * zoom, 4096 / Math.max(w, h)));

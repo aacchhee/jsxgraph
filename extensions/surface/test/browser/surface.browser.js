@@ -530,3 +530,28 @@ test('the first redraw after a turn sorts returning walls with the other faces a
     });
     assert.equal(stable, true);
 });
+
+test('minimizing reflow keeps the scaled colour buffer stable during rotation', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const widths = await p.evaluate(async () => {
+        const result = [];
+        for (const minimizeReflow of ['svg', 'all']) {
+            const { board, view } = window.mount({ minimizeReflow });
+            board.containerObj.style.transform = 'scale(2)';
+            view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+            const layer = view.glLayer();
+            while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+            layer.render();
+            const seen = new Set([layer.canvas.width]);
+            for (let i = 0; i < 40; i++) {
+                view.setView(1 + i / 50, 0.45);
+                seen.add(layer.canvas.width);
+            }
+            result.push([...seen]);
+            JXG.JSXGraph.freeBoard(board);
+        }
+        return result;
+    });
+    assert.deepEqual(widths, [[800], [800]]);
+});
