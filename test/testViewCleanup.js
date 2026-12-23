@@ -68,4 +68,15 @@ describe("ViewCleanup", function () {
         expect(count).toBeLessThan(33);
         expect(board.isSuspendedUpdate).toBe(false);
     });
+
+    it("ignores a request to remove only the projection of a point", function () {
+        var v, p, projection;
+        init();
+        v = createView();
+        p = v.create('point3d', [1, 2, 1]);
+        projection = p.element2D;
+        v.removeObject(projection);
+        expect(board.objects[projection.id] === projection).toBe(true);
+        expect(v.objects[p.id] === p).toBe(true);
+    });
 });
