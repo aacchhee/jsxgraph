@@ -790,3 +790,17 @@ test('height labels track the current range even at a large offset', async (t) =
     await settle(p);
     assert.deepEqual(await heights(), [1000, 1000.05, 1000.1]);
 });
+
+test('different parameter spans cannot collapse the map to a strip', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    for (const domain of [[[0, 100], [0, 1]], [[0, 1], [0, 100]]]) {
+        await p.evaluate((box) => {
+            fig.destroy();
+            window.fig = SurfaceExplorer.mount('#figure', { expression: 'x*y', domain: box });
+        }, domain);
+        await ready(p);
+        const { width, height } = await p.locator('.sx-map').boundingBox();
+        assert.ok(Math.max(width, height) <= 3 * Math.min(width, height) + 1);
+    }
+});

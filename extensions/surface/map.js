@@ -11,6 +11,7 @@ import {
     contourStep,
     labelDigits,
     placeLabels,
+    mapScale,
     handlePlacement,
     gradientGlyph,
     profileTransform,
@@ -125,9 +126,9 @@ export function createContourMap(
     const [[a, b], [c, d]] = domain,
         w = b - a,
         h = d - c;
-    // Equal x and y scales keep perpendiculars perpendicular (EM invariant 13).
-    el.style.aspectRatio = w + ' / ' + h;
-    if (w < h) el.style.maxWidth = (86.2069 * w) / h + '%';
+    const scale = mapScale(w, h);
+    el.style.aspectRatio = String(scale.ratio);
+    if (w < h) el.style.maxWidth = 86.2069 * scale.ratio + '%';
     const snapSize =
         snap === true
             ? [w / 40, h / 40]
@@ -214,7 +215,7 @@ export function createContourMap(
     });
     const hasGlyph = () => !!glyph;
     curve(B, () => glyph?.segment, '#19324b', 2, 2, { visible: hasGlyph });
-    curve(B, () => glyph?.corner, '#19324b', 1.6, 0, { visible: hasGlyph });
+    curve(B, () => glyph?.corner, '#19324b', 1.6, 0, { visible: () => !!glyph?.corner });
     const arrowStyle = {
         ...FIXED,
         strokeWidth: 3,
@@ -278,7 +279,7 @@ export function createContourMap(
         });
     }
     const hasHandle = () => !!place.handle;
-    const uLength = () => (place.side === 1 ? place.radius * 0.82 : 0.065 * length);
+    const uLength = () => (place.side === 1 || !model.u ? place.radius * 0.82 : (0.065 * length) / scale.distance(...model.u));
     curve(B, () => place.handle && [place.handle, model.p], '#9b1445', 2, 2, {
         visible: () => hasHandle() && place.side === -1
     });
