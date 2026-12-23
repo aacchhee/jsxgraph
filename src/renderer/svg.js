@@ -2324,6 +2324,9 @@ JXG.extend(
                 btoa = window.btoa || Base64.encode,
                 svg, str, node, fields, input, i;
 
+            // Only convert board images, before adding inline icons from HTML text.
+            this._getImgDataURL(svgRoot);
+
             // Serialize copies so that setting the current values as attributes
             // does not change the live controls or their reset defaults.
             if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
@@ -2342,9 +2345,6 @@ JXG.extend(
                     }
                 }
             }
-
-            // Dump all image tags
-            this._getImgDataURL(svgRoot);
 
             // Convert the SVG graphic into a string containing SVG code
             svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");

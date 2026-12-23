@@ -92,4 +92,12 @@ describe("SVG export of form elements", function () {
         });
         canvas.remove();
     });
+
+    it("leaves inline SVG icons in HTML text intact", function () {
+        var text = board.create("text", [0, 0,
+            '<svg width="10" height="10"><image xlink:href="icon.png"/></svg>']);
+
+        expect(exported().querySelector("parsererror")).toBeNull();
+        expect(text.rendNode.parentNode).toBe(div);
+    });
 });
