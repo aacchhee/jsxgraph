@@ -62,4 +62,21 @@ describe("DetachedExport", function () {
         expect(exported).toMatch(/<details[^>]* open=/);
         expect(details.open).toBe(true);
     });
+
+    it("removes the helper canvas and popup when screenshot conversion fails", function () {
+        var count, reject;
+        init();
+        count = div.parentNode.childElementCount;
+        spyOn(JXG, "warn");
+        spyOn(board.renderer, "dumpToCanvas").and.returnValue({
+            then: function (success, failure) { reject = failure; }
+        });
+        board.renderer.screenshot(board);
+        expect(typeof reject).toBe("function");
+        if (reject) {
+            reject(new Error("image load failed"));
+        }
+        expect(div.parentNode.childElementCount).toBe(count);
+        expect(JXG.warn).toHaveBeenCalled();
+    });
 });

@@ -2602,7 +2602,15 @@ JXG.extend(
 
             // Create screenshot in image element
             if ("Promise" in window) {
-                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
+                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg, function (error) {
+                    if (!isDebug && canvas.parentNode) {
+                        canvas.parentNode.removeChild(canvas);
+                    }
+                    if (newImg && node.parentNode) {
+                        node.parentNode.removeChild(node);
+                    }
+                    JXG.warn("Screenshot failed: " + error);
+                });
             } else {
                 // IE
                 this.dumpToCanvas(id, w, h, ignoreTexts);
