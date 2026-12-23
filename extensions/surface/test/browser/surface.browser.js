@@ -211,3 +211,14 @@ test('new graph gliders start at the same nearest point in both renderers', asyn
     });
     for (const [native, gl] of pairs) assert.ok(Math.hypot(...gl.map((x, i) => x - native[i])) < 0.001);
 });
+
+test('browser CSS colours extend the core parser without accepting invalid values', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const colors = await p.evaluate(async () => {
+        const { rgb01 } = await import('/extensions/surface/gl3d/glsurface3d.js');
+        return ['rebeccapurple', 'hsl(210, 60%, 40%)', 'rgb(10 200 30)', 'rgb(10%, 50%, 90%)', 'bogus']
+            .map((color) => rgb01(JXG, color)?.map((x) => Math.round(x * 255)) ?? null);
+    });
+    assert.deepEqual(colors, [[102, 51, 153], [41, 102, 163], [10, 200, 30], [26, 128, 230], null]);
+});

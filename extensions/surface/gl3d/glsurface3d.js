@@ -121,11 +121,32 @@ function safe(f) {
     };
 }
 
+let colorContext;
+
+function browserColor(color) {
+    if (typeof document === 'undefined') return null;
+    if (!colorContext) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        colorContext = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    const ctx = colorContext;
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 1, 1);
+    // An invalid assignment leaves fillStyle unchanged.
+    ctx.fillStyle = 'transparent';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const rgba = ctx.getImageData(0, 0, 1, 1).data;
+    return rgba[3] ? rgba : null;
+}
+
 /** 0..1 RGB of a CSS colour, or null. */
 export function rgb01(JXG, color) {
     if (typeof color !== 'string' || color === 'none' || color === 'transparent') return null;
     try {
-        const c = JXG.rgbParser(color);
+        let c = JXG.rgbParser(color);
+        if (!c || c.length < 3) c = browserColor(color);
         if (!c || c.length < 3) return null;
         const v = [0, 1, 2].map((k) => Number(c[k]) / 255);
         return v.every((x) => Number.isFinite(x)) ? v : null;
