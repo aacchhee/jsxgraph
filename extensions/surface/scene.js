@@ -460,7 +460,11 @@ export function mount(root, spec = {}, JXG = namespace()) {
         viewEl.setAttribute('role', 'img');
         viewEl.tabIndex = 0;
         viewEl.ariaLabel = tr('3D scene. Drag to rotate. Arrow keys rotate. Plus and minus zoom.');
+        const hint = element('p', 'sx-hint');
+        hint.textContent = tr('Shaded surface needs WebGL. Showing a wireframe.');
         const setMode = (mode) => {
+            if (mode === 'cpu') viewEl.after(hint);
+            else hint.remove();
             if (viewEl.dataset.gl !== mode) viewEl.dataset.gl = mode;
         };
         board.on('glmode', (mode) => setMode(mode));
@@ -1271,6 +1275,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 if (destroyed) return;
                 destroyed = true;
                 if (activePointer !== null && board._change3DView) view.pointerUpHandler();
+                hint.remove();
                 controls?.destroy();
                 controller.abort();
                 listeners.clear();
