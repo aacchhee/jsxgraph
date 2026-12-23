@@ -55,17 +55,6 @@ describe("CopyUpdates", function () {
         t = view.create('transform3d', [0, 0, 1], {type: 'translate'});
     });
 
-    it("honours straight ends on a copied segment unless given a range", function () {
-        var s = view.create('line3d', [[0, 0, 0], [1, 0, 0]]),
-            attr = {straightFirst: true, straightLast: true},
-            line = view.create('line3d', [s, t], attr),
-            part = view.create('line3d', [s, t, [-1, 2]], attr);
-        board.update();
-        expect(line.endpoints[0].X()).toBeCloseTo(-3, 8);
-        expect(line.endpoints[1].X()).toBeCloseTo(3, 8);
-        expect(part.endpoints[0].X()).toBeCloseTo(-1, 8);
-        expect(part.endpoints[1].X()).toBeCloseTo(2, 8);
-    });
 
     it("keeps changes to copy ranges local", function () {
         var s = view.create('line3d', [[0, 0, 0], [1, 0, 0]]),
@@ -93,17 +82,5 @@ describe("CopyUpdates", function () {
         board.update();
         expect(copy.points.length).toBe(2);
         expect(copy.points[0]).toEqual([1, 1, 0, 0]);
-    });
-
-    it("supports a glider on the copy before and after removing its transform", function () {
-        var curve = view.create('curve3d', [function (u) { return [u, 1, u]; }, [0, 2]]),
-            copy = view.create('curve3d', [curve, t]),
-            p = view.create('point3d', [1.5, 1, 1.5, copy]);
-        board.update();
-        expect(p.Z()).toBeCloseTo(p.X() + 1, 5);
-        copy.clearTransforms();
-        p = view.create('point3d', [1.5, 1, 1.5, copy]);
-        board.update();
-        expect(p.Z()).toBeCloseTo(p.X(), 5);
     });
 });

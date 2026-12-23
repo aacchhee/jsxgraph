@@ -650,10 +650,7 @@ JXG.createLine3D = function (board, parents, attributes) {
         if (base !== null) {
             point = Type.providePoints3D(view, [[0, 0, 0]], attributes, 'line3d', ['point'])[0];
             direction = [0, 0, 0, 0.0001];
-            range = parents[3] || [
-                function () { return el.evalVisProp('straightfirst') ? -Infinity : Type.evaluate(base.range[0]); },
-                function () { return el.evalVisProp('straightlast') ? Infinity : Type.evaluate(base.range[1]); }
-            ];
+            range = parents[3] || base.range.slice();
         } else if (
             (Type.exists(parents[2].view) && parents[2].type === Const.OBJECT_TYPE_LINE3D) || // direction given by another line
             Type.isFunction(parents[2]) || (parents[2].length === 3) || (parents[2].length === 4) // direction given as function or array
