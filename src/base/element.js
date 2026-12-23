@@ -1286,7 +1286,7 @@ JXG.extend(
          * });
          */
         setAttribute: function (attr) {
-            var i, j, le, key, value, arg,
+            var i, j, le, key, value, arg, part,
                 opacity, pair, oldvalue,
                 attributes = {};
 
@@ -1350,6 +1350,8 @@ JXG.extend(
                         }
                         Type.mergeAttr(this.visProp[key], value);
 
+                        // Composite elements can expose camel-case parts such as baseLeft.
+                        part = this[key] || this[i];
                         // First, handle the special case
                         // ticks.setAttribute({label: {anchorX: "right", ..., visible: true});
                         if (this.type === Const.OBJECT_TYPE_TICKS && Type.exists(this.labels)) {
@@ -1357,15 +1359,15 @@ JXG.extend(
                             for (j = 0; j < le; j++) {
                                 this.labels[j].setAttribute(value);
                             }
-                        } else if (Type.exists(this[key]) && !Type.isFunction(this[key])) {
+                        } else if (Type.exists(part) && !Type.isFunction(part)) {
                             // Attribute looks like: point1: {...}
                             // Some options share their name with a method, e.g. shadow().
-                            if (Type.isArray(this[key])) {
-                                for (j = 0; j < this[key].length; j++) {
-                                    this[key][j].setAttribute(value);
+                            if (Type.isArray(part)) {
+                                for (j = 0; j < part.length; j++) {
+                                    part[j].setAttribute(value);
                                 }
                             } else {
-                                this[key].setAttribute(value);
+                                part.setAttribute(value);
                             }
                         } else {
                             // Cases like firstarrow: {...}
