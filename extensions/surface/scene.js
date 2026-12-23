@@ -330,13 +330,25 @@ export function mount(root, spec = {}, JXG = namespace()) {
         const playing = () => !!controls?.playing();
 
         // ------------------------------------------------------------------ readouts
-        // <p class="sx-readout" aria-live="polite" data-for="id"> below the controls.
+        // Keep the visible values current, but speak only the settled values.
         const readouts = new Map();
+        const summary = element('p', 'sx-sr', { 'aria-live': 'polite' });
+        let summaryTimer;
+        function announceReadouts() {
+            clearTimeout(summaryTimer);
+            if (playing() || !readouts.size) return;
+            summaryTimer = setTimeout(() => {
+                if (playing()) return;
+                const text = [...readouts.values()].map((r) => r.text).join('. ');
+                if (summary.textContent !== text) summary.textContent = text;
+            }, 350);
+        }
         let readoutTimer = null,
             readoutShown = 0;
         function showReadouts() {
             readoutTimer = null;
             readoutShown = Date.now();
+            announceReadouts();
             for (const r of readouts.values()) if (r.node.textContent !== r.text) r.node.textContent = r.text;
         }
         function readout(id, text) {
@@ -344,12 +356,15 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (text === null || text === undefined) {
                 readouts.get(id)?.node.remove();
                 readouts.delete(id);
+                if (!readouts.size) summary.remove();
+                announceReadouts();
                 controlsEl.hidden = !controlsEl.childElementCount;
                 return;
             }
             let r = readouts.get(id);
             if (!r) {
-                const node = element('p', 'sx-readout', { 'aria-live': 'polite', 'data-for': id });
+                if (!readouts.size) controlsEl.append(summary);
+                const node = element('p', 'sx-readout', { 'data-for': id });
                 controlsEl.append(node);
                 controlsEl.hidden = false;
                 r = { node, text: '' };
@@ -956,6 +971,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             controls = createParamControls(controlsEl, params, {
                 tr, fmtParam, signal,
                 onPause(source) {
+                    announceReadouts();
                     // The slider update continues in preview and restores full detail when it rests.
                     if (source !== 'input') fullResolution();
                 }
@@ -1275,6 +1291,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 if (activePointer !== null && board._change3DView) view.pointerUpHandler();
                 hint.remove();
                 controls?.destroy();
+                clearTimeout(summaryTimer);
                 controller.abort();
                 listeners.clear();
                 shareListeners.clear();

@@ -520,3 +520,39 @@ test('playback pauses when an ancestor hides the scene', async (t) => {
     await settle(p);
     assert.equal((await inspect(p)).playing, false);
 });
+
+test('readouts announce the final slider value once after a pause', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        params: [{ name: 's', min: 0, max: 6, value: 1, step: 0.05, animate: true }],
+        objects: [
+            { id: 'C', type: 'curve', x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, 6] },
+            { type: 'frame', of: 'C', at: 's', length: 0.7 }
+        ]
+    });
+    await p.evaluate(() => {
+        window.spoken = [];
+        for (const el of document.querySelectorAll('.sx-controls [aria-live=polite]')) {
+            new MutationObserver(() => window.spoken.push(el.textContent)).observe(el, { subtree: true, childList: true });
+        }
+    });
+    for (let i = 0; i < 4; i++) await p.locator('.sx-params input').press('ArrowRight');
+    await p.waitForTimeout(600);
+    assert.deepEqual(await p.evaluate(() => window.spoken), [await p.locator('.sx-readout').textContent()]);
+    await p.evaluate(() => scene.play());
+    await p.waitForTimeout(700);
+    assert.equal(await p.evaluate(() => window.spoken.length), 1);
+});
+
+test('forced colours use the system foreground for axis numbers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ type: 'graph', z: 'x' }] });
+    await p.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    const fills = await p.locator('.sx-view svg text').evaluateAll((nodes) => {
+        const sample = document.createElement('span');
+        sample.style.color = 'CanvasText';
+        document.body.append(sample);
+        return nodes.map((node) => getComputedStyle(node).fill === getComputedStyle(sample).color);
+    });
+    assert.ok(fills.length && fills.every(Boolean));
+});

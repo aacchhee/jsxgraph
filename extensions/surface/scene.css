@@ -199,3 +199,9 @@
         padding: 5px 8px;
     }
 }
+
+@media (forced-colors: active) {
+    .sx-scene svg text {
+        fill: CanvasText !important;
+    }
+}
