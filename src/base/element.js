@@ -371,6 +371,7 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
             }
         }
 
+        this._draftOptions = this.visProp.draft;
         this.visProp.draft = attr.draft && attr.draft.draft;
         //this.visProp.gradientangle = '270';
         // this.visProp.gradientsecondopacity = this.evalVisProp('fillopacity');
@@ -1285,7 +1286,7 @@ JXG.extend(
          * });
          */
         setAttribute: function (attr) {
-            var i, j, le, key, value, arg,
+            var i, j, le, key, value, arg, part,
                 opacity, pair, oldvalue,
                 attributes = {};
 
@@ -1327,6 +1328,14 @@ JXG.extend(
                     if (key === "name" && value === null) {
                         continue;
                     }
+                    if (key === 'draft' && value && Type.isObject(value)) {
+                        Type.mergeAttr(this._draftOptions, value);
+                        value = this._draftOptions.draft;
+                    }
+                    if (this.minorGrid && (key === 'major' || key === 'minor') && value && Type.isObject(value)) {
+                        (key === 'major' ? this : this.minorGrid).setAttribute(value);
+                        continue;
+                    }
                     // Only tabindex and gradient support null as a scalar setting.
                     if (key !== "tabindex" && !(key === "gradient" && value === null) &&
                         Type.isObject(value) && Type.exists(this.visProp[key])) {
@@ -1341,6 +1350,8 @@ JXG.extend(
                         }
                         Type.mergeAttr(this.visProp[key], value);
 
+                        // Composite elements can expose camel-case parts such as baseLeft.
+                        part = this[key] || this[i];
                         // First, handle the special case
                         // ticks.setAttribute({label: {anchorX: "right", ..., visible: true});
                         if (this.type === Const.OBJECT_TYPE_TICKS && Type.exists(this.labels)) {
@@ -1348,15 +1359,15 @@ JXG.extend(
                             for (j = 0; j < le; j++) {
                                 this.labels[j].setAttribute(value);
                             }
-                        } else if (Type.exists(this[key]) && !Type.isFunction(this[key])) {
+                        } else if (Type.exists(part) && !Type.isFunction(part)) {
                             // Attribute looks like: point1: {...}
                             // Some options share their name with a method, e.g. shadow().
-                            if (Type.isArray(this[key])) {
-                                for (j = 0; j < this[key].length; j++) {
-                                    this[key][j].setAttribute(value);
+                            if (Type.isArray(part)) {
+                                for (j = 0; j < part.length; j++) {
+                                    part[j].setAttribute(value);
                                 }
                             } else {
-                                this[key].setAttribute(value);
+                                part.setAttribute(value);
                             }
                         } else {
                             // Cases like firstarrow: {...}
@@ -1388,6 +1399,8 @@ JXG.extend(
                             if (Type.isPoint(this)) {
                                 this.visProp.face = value;
                                 this.board.renderer.changePointStyle(this);
+                            } else if (this.type === Const.OBJECT_TYPE_GRID) {
+                                this._set(key, value);
                             }
                             break;
                         case "generatelabelvalue":
@@ -1447,9 +1460,9 @@ JXG.extend(
                             this._set(key, value);
                             break;
                         case "maxlength":
-                            // input. Is not available on initial call.
-                            if (Type.exists(this.rendNodeTag)) {
-                                this.rendNodeTag.maxlength = !!value;
+                            this._set(key, value);
+                            if (Type.exists(this.rendNodeInput)) {
+                                this.rendNodeInput.maxLength = this.eval(value);
                             }
                             break;
                         case "name":

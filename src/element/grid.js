@@ -1052,6 +1052,11 @@ JXG.createGrid = function (board, parents, attributes) {
         return parentAxes.slice();
     };
 
+    // Both updateDataArray methods are installed after creating the curves.
+    if (!board.isSuspendedUpdate) {
+        majorGrid.prepareUpdate().update().updateVisibility().updateRenderer();
+        minorGrid.prepareUpdate().update().updateVisibility().updateRenderer();
+    }
     return majorGrid;
 };
 
