@@ -159,7 +159,7 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
         motion = !!ctx.layer?.motion,
         project = (p) => screenOf(ctx, p);
     let res;
-    if (occlusion && ctx.layer)
+    if (occlusion && ctx.layer && (ctx.hasOccluders || typeof occlusion.test === 'function' || typeof occlusion.uv === 'function'))
         res = splitRuns(samples, {
             project,
             clipW: ctx.clipW,
@@ -222,6 +222,15 @@ export function batchCurves(board, change) {
     }
 }
 
+// Built-in sample producers return fresh point arrays or immutable cached paths.
+function sameSamples(a, b) {
+    return a === b || (a && a.length === b.length && a.every((s, i) => {
+        const t = b[i];
+        return s === t || (s && t && s.t === t.t &&
+            s.p.every((v, j) => v === t.p[j]) && s.uv?.[0] === t.uv?.[0] && s.uv?.[1] === t.uv?.[1]);
+    }));
+}
+
 // --------------------------------------------------------------------------- run painter
 
 /**
@@ -252,7 +261,17 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
             return state.value;
         let r;
         try {
-            r = computeRuns(view, samples(), { occlusion: occl, dash: typeof dash === 'function' ? dash() : dash });
+            const list = samples(), pattern = typeof dash === 'function' ? dash() : dash,
+                cacheable = typeof occl?.test !== 'function' && typeof occl?.uv !== 'function',
+                signature = [pattern, occl?.dash, occl?.step, occl?.refine, occl?.bias, occl?.on?.drawable?.id].join('|');
+            if (cacheable && state.value?.ctx === ctx && !state.value.error &&
+                state.key[2] === version && state.signature === signature && sameSamples(state.samples, list)) {
+                state.key[0] = tick;
+                return state.value;
+            }
+            state.samples = cacheable ? list : null;
+            state.signature = signature;
+            r = computeRuns(view, list, { occlusion: occl, dash: pattern });
         } catch (e) {
             r = { visible: [], hidden: [], stats: { visible: 0, hidden: 0, anyHidden: false }, ctx, error: e };
         }
@@ -345,7 +364,7 @@ function memoOccluded(el, view, opts) {
     const on = () => (opts.on && isGLSurface(opts.on) ? opts.on : el.slide && isGLSurface(el.slide) ? el.slide : null);
     return () => {
         const ctx = viewContext(view);
-        if (!ctx.layer) return false;
+        if (!ctx.hasOccluders) return false;
         const xyz = xyzOf(el.coords),
             surface = on(),
             uv = typeof opts.uv === 'function' ? opts.uv(el) : surface && surface === el.slide ? el.position : null,

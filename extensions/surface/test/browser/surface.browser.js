@@ -274,3 +274,41 @@ test('board occlusion defaults apply to all four native creators and allow opt-o
     });
     assert.deepEqual(result, Array(4).fill([true, false]));
 });
+
+test('hidden-line work stops when no drawable can hide a curve', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const reads = await p.evaluate(() => {
+        const { view } = window.mount();
+        const s = view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], { fillOpacity: 0.4 });
+        const layer = view.glLayer(), depth = layer.depth.bind(layer);
+        let count = 0;
+        layer.depth = () => { count++; return depth(); };
+        view.create('curve3d', [(t) => [t, 0, -1], [-1, 1]], { occlusion: true });
+        view.setView(1.7, 1.3);
+        const empty = count;
+        s.setAttribute({ fillOpacity: 1 });
+        return [empty, count];
+    });
+    assert.equal(reads[0], 0);
+    assert.ok(reads[1] > 0);
+});
+
+test('an unrelated point leaves hidden-line work cached until the camera moves', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(() => {
+        const { view, board } = window.mount();
+        const q = board.create('point', [3, 3]);
+        view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
+        const line = view.create('line3d', [[-1, 0, 1], [1, 0, -1]], { occlusion: true });
+        board.update();
+        const before = line.runs();
+        q.setPosition(JXG.COORDS_BY_USER, [3, 2]);
+        board.update(q);
+        const after = line.runs();
+        view.setView(2.3, 1);
+        return [after === before, line.runs() !== after];
+    });
+    assert.deepEqual(result, [true, true]);
+});

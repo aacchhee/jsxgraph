@@ -157,9 +157,15 @@ export function layerOf(view) {
     return layer && !layer.destroyed ? layer : null;
 }
 
+// Core may allocate equal matrices again on an unrelated board update.
+function sameRows(a, b) {
+    return a === b || !!(a && b && a.length === b.length &&
+        a.every((row, i) => row.length === b[i].length && row.every((v, j) => v === b[i][j])));
+}
+
 function dataStamp(layer) {
     if (!layer) return '';
-    let s = layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
+    let s = layer._epoch + '|' + layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
     for (const d of layer.drawables) {
         if (!isOccluder(d)) continue;
         s += ';' + d.id + ':' + d.version;
@@ -188,9 +194,9 @@ export function viewContext(view, screenOnly = false) {
     let c = view.__gl3dCtx;
     if (
         c &&
-        c.m3 === view.matrix3D &&
-        c.rs === view.matrix3DRotShift &&
-        c.vp === view.viewPortTransform &&
+        sameRows(c.m3, view.matrix3D) &&
+        sameRows(c.rs, view.matrix3DRotShift) &&
+        sameRows(c.vp, view.viewPortTransform) &&
         c.W === board.canvasWidth &&
         c.H === board.canvasHeight &&
         c.ox === o[1] &&
@@ -214,6 +220,7 @@ export function viewContext(view, screenOnly = false) {
         unitX: board.unitX,
         unitY: board.unitY,
         layer,
+        hasOccluders: !!layer?.drawables.some(isOccluder),
         stamp: stamp ?? dataStamp(layer),
         state,
         m64,
@@ -277,7 +284,7 @@ export function normalizedUV(on, uv, range = on.paramRange()) {
  * @returns {{occluded: boolean, test: 'uv'|'depth'}}
  */
 export function classify(ctx, p, { on = null, uv = null, bias, params } = {}) {
-    const buf = ctx.buf;
+    const buf = ctx.hasOccluders && ctx.buf;
     if (!buf || !p || !(Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2])))
         return { occluded: false, test: 'depth' };
     if (on && isGLSurface(on) && on.drawable.id && buf.u && isOccluder(on.drawable)) {
