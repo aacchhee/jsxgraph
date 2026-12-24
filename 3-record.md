@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 18:24:02 UTC
+Updated: 2026-12-24 19:19:56 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Complete R1 across the three drawing branches and repeat scene checks for the two faults missed by native. R2 failed identically on both branches.
+Next action: Complete R1 and the picture comparison for ignored opacity. The missing wall was undetected in all four modes.
 
 ## Gates
 
@@ -242,7 +242,7 @@ Each row compares an isolated change at the same location on both designs. Count
 | 4. Transform | [Yes (2)](logs/r3/third/native-third-4/) | — | [Yes (3)](logs/r3/third/hooks-third-4/) | — |
 | 5. Depth | [Yes (3)](logs/r3/third/native-third-5/) | — | [Yes (2)](logs/r3/third/hooks-third-5/) | — |
 | 6. Camera | [Yes (7)](logs/r3/third/native-third-6/) | — | [Yes (7)](logs/r3/third/hooks-third-6/) | — |
-| 7. Wall | [No](logs/r3/third/native-third-7/) | Pending | [Yes (1)](logs/r3/third/hooks-third-7/) | — |
+| 7. Wall | [No](logs/r3/third/native-third-7/) | [No](logs/third-native-third-7/) | [Yes (1)](logs/r3/third/hooks-third-7/) | — |
 | 8. Removal | [Yes (1)](logs/r3/third/native-third-8/) | — | [Yes (1)](logs/r3/third/hooks-third-8/) | — |
 | 9. NaN | [Yes (4)](logs/r3/third/native-third-9/) | — | [Yes (4)](logs/r3/third/hooks-third-9/) | — |
 | 10. Revision | [Yes (1)](logs/r3/third/native-third-10/) | — | [Yes (1)](logs/r3/third/hooks-third-10/) | — |
@@ -268,5 +268,11 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 
 | Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
 |---|---|---:|---:|---:|---:|---:|---:|
+| Native wall fault | [3svg](logs/third-native-third-7/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+| Native wall fault | [3canvas](logs/third-native-third-7/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | Native wall fault | [2svg](logs/third-native-third-7/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | Native wall fault | [2canvas](logs/third-native-third-7/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+
+## Missing wall in the third comparison
+
+The missing-wall change passed all core checks on native and produced no picture or 2D call differences across 8,439 states. The external painter receives an incomplete list, while the gate examples use native drawing. The dummy painter in the hooks design caught it in a core test.

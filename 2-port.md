@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 18:24:03 UTC
+Updated: 2026-12-24 19:19:56 UTC
 
 Branch and revision: proto/port at 2423592a5
 
-Next action: Finish M08 and M17, then verify their probes and screenshots. P1 is running with the second baseline repeat complete.
+Next action: Finish the two probes and image checks on M17. P1 and all other port gates passed.
 
 ## Gates
 
@@ -192,3 +192,14 @@ P5 passed. [All ten frames](logs/port-three/actual-pixels.txt) from gl3d.html an
 ## Isolated third port changes
 
 Nine isolated changes triggered existing core checks. The [setter rename](logs/port-three/faults/M10.txt) was confirmed directly in an existing browser test in addition to its indirect failure in Karma. The [timer cleanup](logs/port-three/faults/M14.txt) case was run alone to isolate it from later examples. The [individual logs](logs/port-three/faults/) include file counts and bundle hashes.
+
+## Third P1 comparisons
+
+Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158. The two 2D modes include the order of calls. Errors count steps with the same error on both sides. Each table includes setup failures.
+
+| Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|
+| port | [3svg](logs/third-port/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+| port | [3canvas](logs/third-port/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
+| port | [2svg](logs/third-port/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| port | [2canvas](logs/third-port/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |

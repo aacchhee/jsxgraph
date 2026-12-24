@@ -5,7 +5,7 @@
 | G1 | Passed | proto/gates 08bc9bf44 | [Two runs in five modes](1-gates.md#third-g1-comparisons) |
 | G2 | Passed | proto/gates 08bc9bf44 | [Six controls](1-gates.md#third-g2-at-08bc9bf44) |
 | G3 | Passed | proto/gates 08bc9bf44 | [980 cases](logs/gates-3-karma.txt) |
-| P1 | Passed | proto/port 85c7856a6 | [8,439 states and 535 drags](logs/port/expanded/modes.txt) |
+| P1 | Passed | proto/port 2423592a5 | [8,439 states and 535 drags](2-port.md#third-p1-comparisons) |
 | P2, P6 | Passed | proto/port 2423592a5 | [Inventory](logs/port-three/inventories.txt) and [size](logs/port-three/size.txt) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 2423592a5 | [Lifetime and recovery](logs/port-three/lifecycle.txt) |

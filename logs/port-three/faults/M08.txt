@@ -1,0 +1,66 @@
+M08 on 2423592a5
+M08 createView3D keeps a private reference to the base remove method
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 2
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+0d91e740fa217fd5d843f9c0e8349fbd06c9651c5033808c5bc026db92f465d0  port-check-M08/distrib/jsxgraphcore.js
+356d8c46acdb30aa46a487bb7ce2972dab9d98d16fbf0b949396cd527fb6fceb  port-check-M08/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M08/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M08/distrib/jsxgraph-scene.js
+
+check-node exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+check-unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+check-karma exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (3 mins 41.35 secs / 3 mins 35.05 secs)
+
+check-browser exit 0
+ℹ tests 184
+ℹ pass 184
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+view removed, one surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+view removed, layer without a surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+line3d from coordinates, point1: {occlusion: true}: end point carries the occlusion test: no, attribute ignored
+distance between the drawn run curve and core's own line, both ends: before 0.000 and 0.000, during the camera move 0.000 and 0.000, after a full update 0.000 and 0.000
+
+Chromium 154.0.8037.57 --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-rasterization --disable-partial-raster
+gl3d load camera [ 3.6915926535897943, 0.52, 0, 0 ] same pixels 990000 different 0 max 0 d0cf51a4e9a456a2 d0cf51a4e9a456a2
+gl3d [ 0.2, 0.6 ] camera [ 0.19999999999999998, 0.6000000000000001, 0, 0 ] same pixels 990000 different 0 max 0 b8b13acb1f40f344 b8b13acb1f40f344
+gl3d [ 1.4, 1.2 ] camera [ 1.4, 1.2000000000000002, 0, 0 ] same pixels 990000 different 0 max 0 d5e5faecfd3f8044 d5e5faecfd3f8044
+gl3d [ 4.9, 0.3 ] camera [ 4.9, 0.30000000000000004, 0, 0 ] same pixels 990000 different 0 max 0 a9f613c096761053 a9f613c096761053
+gl3d drag camera [
+  5.40314411356782,
+  0.5081318604534086,
+  0.2566358180180215,
+  0.25663581801802104
+] same pixels 990000 different 0 max 0 0dbc569e0b8fde85 0dbc569e0b8fde85
+scene load camera [ 3.6915926535897943, 0.52, 0, 0 ] same pixels 990000 different 0 max 0 21bf1f1a27296618 21bf1f1a27296618
+scene [ 0.2, 0.6 ] camera [ 0.19999999999999998, 0.6000000000000001, 0, 0 ] same pixels 990000 different 0 max 0 7d31f4b85e9e0a84 7d31f4b85e9e0a84
+scene [ 1.4, 1.2 ] camera [ 1.4, 1.2000000000000002, 0, 0 ] same pixels 990000 different 0 max 0 048edb824d4b1c76 048edb824d4b1c76
+scene [ 4.9, 0.3 ] camera [ 4.9, 0.30000000000000004, 0, 0 ] same pixels 990000 different 0 max 0 9fef6e1982952b5d 9fef6e1982952b5d
+scene drag camera [
+  5.488308361273512,
+  0.4656659271532071,
+  0.28689011694789146,
+  0.2868901169478915
+] same pixels 990000 different 0 max 0 3a1df4d33aaa1529 3a1df4d33aaa1529
+pairs 10 mismatches 0
+
+port-check-M08 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test
