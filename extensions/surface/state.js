@@ -69,6 +69,10 @@ const CAMERA = { azimuth: -0.55, elevation: 0.52, zoom: 1, projection: 'parallel
 // EM §1.1 defaults. Function-valued options (path, level, levelPoint,
 // describe, formulaLabel) are kept as given.
 export function resolveOptions(options = {}) {
+    const domain = options.domain ?? [[-2, 2], [-2, 2]];
+    if (!Array.isArray(domain) || domain.length !== 2 || !domain.every((r) =>
+        Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) && r[0] < r[1]
+    )) throw Error('Use two finite increasing ranges for the domain.');
     const constraint = normalizeConstraint(options.constraint);
     const valid = (k, i, list) =>
         (OVERLAY_KEYS.includes(k) || ANALYSIS_KEYS.includes(k)) &&
@@ -76,10 +80,7 @@ export function resolveOptions(options = {}) {
         list.indexOf(k) === i;
     return {
         ...options,
-        domain: options.domain ?? [
-            [-2, 2],
-            [-2, 2]
-        ],
+        domain,
         editable: options.editable ?? true,
         movable: options.movable ?? true,
         linked: options.linked ?? 'contour',
@@ -126,7 +127,7 @@ export function formatter({ locale = 'en', precision = 3 } = {}) {
         const digits = Math.min(k, 12);
         const rounded = +n.toFixed(digits);
         // A small signed slope must not read “0 · Downhill”.
-        if (rounded === 0 && Math.abs(n) > 1e-12) {
+        if (Math.abs(n) < 10 ** -digits && Math.abs(n) > 1e-12) {
             scientific ??= new Intl.NumberFormat(locale, { notation: 'scientific', maximumFractionDigits: 2 });
             return scientific.format(n);
         }
@@ -135,7 +136,9 @@ export function formatter({ locale = 'en', precision = 3 } = {}) {
     const separator = fmt(0.5, 1).includes(',') ? '; ' : ', ';
     const pair = (v) => '(' + v.map((n) => fmt(n)).join(separator) + ')';
     // Exactly k decimals (the λ readout: 0.500).
-    const fixed = (n, k = precision) => Number.isFinite(n) ? number(padded, k).format(+n.toFixed(k) || 0) : '—';
+    const fixed = (n, k = precision) =>
+        Math.abs(n) > 1e-12 && Math.abs(n) < 10 ** -k ? fmt(n, k) :
+            Number.isFinite(n) ? number(padded, k).format(+n.toFixed(k) || 0) : '—';
     return { fmt, pair, fixed };
 }
 
@@ -330,8 +333,12 @@ export function selectPoint(state, opts, p, { draft = false } = {}) {
         notify: false
     });
     if (!state.grid) return fail('no-grid');
-    if (p !== null && opts.path && opts.path(state.parameter).some((v, i) => v !== p?.[i]))
-        return fail('off-path');
+    if (p !== null && opts.path) {
+        const q = opts.path(state.parameter);
+        if (!Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite) ||
+            q.some((v, i) => !(Math.abs(v - p[i]) <= 1e-5 * Math.abs(v) + 1e-12))) return fail('off-path');
+        p = q;
+    }
     // The error kind is kept: a formula error stays sticky under a point error.
     if (p !== null && !validPoint(state, opts, p))
         return fail('invalid', { ...state, error: { kind: state.error.kind, text: POINT_ERROR } });
@@ -517,7 +524,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
     const view = { lines },
         map = { p };
     let profileData = null;
-    const value = p ? M.at(f, p) : {};
+    const value = p ? M.at(f, p, domain) : {};
     const { z, gradient: g } = value;
     const finite = Number.isFinite(z);
     const valid = !!(p && finite && grid.valid(z));
@@ -531,7 +538,7 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
         directional,
         angleFieldVisible: directional && controls.includes('direction'),
         angleValue: +angle.toFixed(2),
-        fieldValues: editing ? null : [0, 1].map((i) => (p ? String(+p[i].toFixed(5)) : '')),
+        fieldValues: editing ? null : [0, 1].map((i) => (p ? String(+p[i].toFixed(5) || p[i]) : '')),
         tipKey: profile
             ? 'Solid curve · Dashed tangent'
             : directional && valid
@@ -671,8 +678,8 @@ export function derive(state, opts, { fmt, pair, tr, fixed, colors = MARK_COLORS
         map.levelf = contourAt(grid, z);
         lines.push({ key: 'level', path: map.levelf, color: LEVEL_COLOR });
     }
-    if (has('gradients') && state.g && valid) {
-        const L = lagrangeAt(f, state.g, p);
+    if (has('gradients') && state.g && valid && g) {
+        const L = lagrangeAt(f, state.g, p, g);
         if (L.gradF && L.gradG) {
             // One scale for both arrows: the longer one is 0.19 of the shorter domain side.
             const big = Math.max(Math.hypot(...L.gradF), Math.hypot(...L.gradG)),
@@ -755,7 +762,13 @@ export function checkShare(opts, share) {
     if ('p' in share)
         out.p =
             share.p === null || (Array.isArray(share.p) && share.p.length === 2 && share.p.every(num))
-                ? share.p && share.p.slice()
+                ? share.p && share.p.map((v, i) => {
+                      const [lo, hi] = opts.domain[i];
+                      // Reverse only the outward rounding performed by encodeState.
+                      if (v < lo && v === Number(lo.toPrecision(6))) return lo;
+                      if (v > hi && v === Number(hi.toPrecision(6))) return hi;
+                      return v;
+                  })
                 : undefined;
     if ('par' in share)
         out.par =

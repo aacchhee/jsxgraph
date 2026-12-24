@@ -48,7 +48,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         .filter((name) => letters.includes(name[0]))
         .sort((a, b) => b.length - a.length);
     const token = new RegExp(
-        String.raw`\s+|\d+(?:\.\d*)?|\.\d+|` +
+        String.raw`\s+|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
             (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
             (letters.length ? '[' + letters.join('') + ']|' : '') +

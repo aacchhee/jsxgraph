@@ -13,6 +13,8 @@ import { cross, dot3, normalize3, planeBasis, clipLineToBox } from '../geom3d.js
 
 const DEFAULT_RESOLUTION = 160;
 const RESIDUAL = 1e-9;
+// Coordinate subtraction and interpolation lose absolute precision away from the origin.
+const roundoffAt = (...xs) => 32 * Number.EPSILON * Math.max(1, ...xs.map(Math.abs));
 // Types with `implicit`: needed at validation time, where only the author's types are known.
 const IMPLICIT = (type) => !!objectType(type)?.implicit;
 
@@ -72,7 +74,8 @@ function planeLine(a, b, box, n) {
             q = p.map((x, c) => x + t * direction[c]),
             da = dot3(n1, q.map((x, c) => x - a.spec.point[c])),
             db = dot3(n2, q.map((x, c) => x - b.spec.point[c]));
-        if (!(Math.abs(da) <= RESIDUAL && Math.abs(db) <= RESIDUAL)) return [];
+        const limit = RESIDUAL + roundoffAt(...q, ...a.spec.point, ...b.spec.point);
+        if (!(Math.abs(da) <= limit && Math.abs(db) <= limit)) return [];
         path.push(q);
     }
     return path;
@@ -84,8 +87,8 @@ function planeLine(a, b, box, n) {
 function root(g, u0, v0, u1, v1, a, b) {
     const scale = Math.max(Math.abs(a), Math.abs(b)),
         best = Math.min(Math.abs(a), Math.abs(b)),
-        roundoff = 4 * Number.EPSILON * Math.max(1, scale),
-        target = Math.min(RESIDUAL, 1e-8 * scale, 0.5 * best + roundoff);
+        roundoff = roundoffAt(u0, v0, u1, v1, scale),
+        target = Math.min(RESIDUAL, 1e-8 * scale, 0.5 * best) + roundoff;
     let lo = 0, hi = 1;
     for (let i = 0; i < 24; i++) {
         const t = i >= 3 && i % 2 ? (lo + hi) / 2 : lo + (hi - lo) * (a / (a - b)),
@@ -236,8 +239,10 @@ export function intersect(a, b, { resolution = DEFAULT_RESOLUTION, box = null, c
     const check = F.def.implicit?.(F.spec, ctx);
     const point = (u, v) => {
         const p = el.F(u, v);
-        if (!p || !p.every(Number.isFinite) || !(Math.abs(imp(...p)) <= RESIDUAL)) return null;
-        if (check && !(Math.abs(check(...p)) <= RESIDUAL)) return null;
+        if (!p || !p.every(Number.isFinite)) return null;
+        const limit = RESIDUAL + roundoffAt(...p, u, v);
+        if (!(Math.abs(imp(...p)) <= limit)) return null;
+        if (check && !(Math.abs(check(...p)) <= limit)) return null;
         return [...p, u, v];
     };
     return { path: section(el, equation, point, ur, vr, n), F, G };

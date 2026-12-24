@@ -68,7 +68,9 @@ function validators({ parse, getters, errors }) {
             }
             used(r.uses);
             const v = r.f();
-            return Number.isFinite(v) ? v : fail(path, 'Use a number or a constant expression such as 2pi.');
+            if (Number.isFinite(v)) return v;
+            const values = [...(r.uses ?? [])].map((name) => name + ' = ' + parameters[name]());
+            return fail(path, 'The expression has no finite real value' + (values.length ? ' for ' + values.join(', ') : '') + '.');
         }
         return fail(path, 'Use a number or a constant expression such as 2pi.');
     }

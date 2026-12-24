@@ -353,3 +353,15 @@ test('constrainedExtrema: f constant on the constraint is reported, not guessed'
     // Non-constant f on the same circle is unaffected.
     assert.equal(constrainedExtrema(fn('xy'), fn('x^2+y^2'), 1, D, NO_BUDGET).points.length, 4);
 });
+
+test('unmatched turns on a constraint make the extrema list incomplete', () => {
+    for (const [f, g, c] of [
+        ['x+2y', 'abs(x)+abs(y)', 1],
+        ['x', '(y-0.3)^2-(x-0.1)^3', 0],
+        ['abs(x)', 'x^2+y^2', 1],
+        ['abs(x)+abs(y)', 'x^2+y^2', 1]
+    ]) {
+        assert.equal(constrainedExtrema(fn(f), fn(g), c, D2, NO_BUDGET).complete, false, f);
+    }
+    assert.equal(constrainedExtrema(fn('x'), fn('y'), 0, D2, NO_BUDGET).complete, true);
+});
