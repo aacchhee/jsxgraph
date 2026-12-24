@@ -2,8 +2,8 @@
 
 An upstream candidate. Nothing here knows about lessons, scenes or the explorer: the folder uses
 only relative imports inside `gl3d/`, and `install(JXG)` creates `JXG.GL3D`. It is shipped from this
-extension (`distrib/jsxgraph-gl3d.js` alone, or inside `jsxgraph-surface.js`) and does not change
-`src/`.
+extension (`distrib/jsxgraph-gl3d.js` alone, or inside `jsxgraph-surface.js`) and needs no
+change in `src/`.
 
 ```html
 <script src="jsxgraphcore.js"></script>
@@ -396,8 +396,8 @@ quality immediately in both views.
 | `boxAspect` view attribute | wrappers of `update`, `worldToFocal`, `getCameraDistance` | the display scale in `matrix3D`/`matrix3DRotShift` and in `getCameraDistance`, which should use the displayed diagonal |
 | `glbox3d`, `contour3d`, `arrow3d`, `polyline3d` | registered elements | new files in `src/3d/` |
 | renderer export hook | instance wrap of `dumpToDataURI` | a `renderer.foreignLayers` list that `dumpToDataURI` rasterises |
-| keyboard rotation | `orbitKeys` in the extension | fix the core: `_azEventHandler` and `_elEventHandler` return early unless `board._change3DView` is set (`view3d.js`), and the keydown handler never sets it (the line is commented out), so View3D's keyboard rotation never fires |
-| `_change3DView` flag | cleared by the extension before updates it triggers from pointer handlers | `pointerDownHandler` sets the flag on every pointerdown, even when pointer navigation is disabled; only the document-level pointerup clears it, there is no `pointercancel` handling, and while it is set elements without `element3d` are not updated |
+| keyboard rotation | `orbitKeys` in the extension | the core turns the view with Ctrl and an arrow key (`az.keyboard`, `el.keyboard`), since its key handler sets `board._change3DView` (`view3d.js`); `orbitKeys` takes the arrow keys alone and the zoom keys |
+| `_change3DView` flag | cleared by the extension before updates it triggers from pointer handlers | View3D sets the flag when a press starts a navigation and clears it on `pointerup` or `pointercancel` of the document; while it is set elements without `element3d` are not updated |
 | arrow-key direction | own orbit handler | ArrowUp lowers the elevation in View3D, the reverse of the usual convention; pointer drag speeds depend on the canvas width |
 
 ## Files

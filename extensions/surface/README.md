@@ -58,7 +58,10 @@ Playwright fail instead, so the suite cannot pass with every test skipped.
 | `distrib/jsxgraph-gl3d.js` | the upstream candidate only (`gl3d/`) | `JXG.GL3D` |
 
 Two consecutive builds give identical bundles. The bundles are gitignored like
-`jsxgraphcore.js`. `src/` and `config/webpack.config.js` are not touched.
+`jsxgraphcore.js`. `config/webpack.config.js` is not touched. The extension needs no change in `src/`,
+but this branch carries some that upstream `ce2f37607` does not have: faster face colours, wireframes and
+polyhedra (`src/3d`, `src/base/board.js`), cached attribute names (`src/base/element.js`), no duplicate
+axis line (`src/base/line.js`), and fewer shadow, marker and opacity writes (`src/renderer`).
 
 Browser support: the bundles are not transpiled. `jsxgraph-surface.js` needs ES2021 syntax, the ES2022
 built-ins `Object.hasOwn` and `Array.prototype.at`, and `structuredClone`: Safari 15.4, Chrome or Edge 98,
@@ -442,7 +445,7 @@ second checkout's root directory as an optional argument. Build the browser bund
 - `node extensions/surface/bench/core.mjs` counts updates on boards running only JSXGraph core.
   Append `--none` after a checkout path only if that core supports planes with `type: 'none'`.
 
-The ordinary `npm test` Karma run includes seven Jasmine checks in `test/testGL3D.js`. They import
+The ordinary `npm test` Karma run includes the Jasmine checks in `test/testGL3D.js`. They import
 the standalone GL3D modules into their own iframe. Keep running the Node and Playwright suites for
 scene, explorer, lesson and browser integration coverage.
 
