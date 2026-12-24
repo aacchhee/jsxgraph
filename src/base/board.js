@@ -7386,7 +7386,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         emulateColorblindness: function (deficiency) {
-            var i, o, original, objects = this.objectsList.slice(),
+            var i, o, attr, original, objects = this.objectsList.slice(),
                 suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
@@ -7422,12 +7422,14 @@ JXG.extend(
                     if (deficiency === 'none') {
                         JXG.extend(o.visProp, original);
                     } else {
-                        o.setAttribute({
-                            strokecolor: Color.rgb2cb(o.eval(original.strokecolor), deficiency),
-                            fillcolor: Color.rgb2cb(o.eval(original.fillcolor), deficiency),
-                            highlightstrokecolor: Color.rgb2cb(o.eval(original.highlightstrokecolor), deficiency),
-                            highlightfillcolor: Color.rgb2cb(o.eval(original.highlightfillcolor), deficiency)
+                        // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
+                        attr = {};
+                        Object.keys(original).forEach(function (key) {
+                            if (Type.exists(original[key])) {
+                                attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                            }
                         });
+                        o.setAttribute(attr);
                     }
                 }
                 this.currentCBDef = deficiency;

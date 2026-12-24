@@ -1416,7 +1416,7 @@ JXG.extend(
                 nodeList = ["rendNode", "rendNodeTag", "rendNodeLabel"],
                 lenN = nodeList.length,
                 fontUnit = el.evalVisProp('fontunit'),
-                cssList, saved, cacheKey,
+                cssList,
                 prop, pair,
                 style,
                 cssString,
@@ -1455,25 +1455,15 @@ JXG.extend(
                             el[nodeList[node]] !== el.rendNodeInput) {
                             continue;
                         }
-                        cacheKey = styleList[style] + '_' + node;
-                        if ((el.visPropOld[cacheKey] || '') !== (cssString || '')) {
-                            // Restore only properties overridden by the previous style.
-                            saved = el.visPropOld[cacheKey + '_saved'] || {};
-                            for (prop in saved) if (saved.hasOwnProperty(prop)) {
-                                el[nodeList[node]].style[prop] = saved[prop];
-                            }
-                            saved = {};
-                            cssList = Type.css2js(cssString || '');
+                        if (cssString !== "" && el.visPropOld[styleList[style] + '_' + node] !== cssString) {
+                            cssList = Type.css2js(cssString);
                             for (prop in cssList) if (cssList.hasOwnProperty(prop)) {
                                 pair = cssList[prop];
-                                if (!saved.hasOwnProperty(pair.key)) {
-                                    saved[pair.key] = el[nodeList[node]].style[pair.key];
-                                }
                                 el[nodeList[node]].style[pair.key] = pair.val;
                             }
-                            el.visPropOld[cacheKey + '_saved'] = saved;
-                            el.visPropOld[cacheKey] = cssString;
+                            el.visPropOld[styleList[style] + '_' + node] = cssString;
                         }
+                        // el.visPropOld[styleList[style]] = cssString;
                     }
                 }
 
@@ -1988,19 +1978,20 @@ JXG.extend(
             if (!el.evalVisProp('draft')) {
                 return;
             }
-            var draft = el._draftOptions;
+            var draftColor = el.board.options.elements.draft.color,
+                draftOpacity = el.board.options.elements.draft.opacity;
 
-            this.setObjectTransition(el);
+                this.setObjectTransition(el);
             if (el.type === Const.OBJECT_TYPE_POLYGON) {
-                this.setObjectFillColor(el, el.eval(draft.fillcolor), el.eval(draft.fillopacity));
+                this.setObjectFillColor(el, draftColor, draftOpacity);
             } else {
                 if (el.elementClass === Const.OBJECT_CLASS_POINT) {
-                    this.setObjectFillColor(el, el.eval(draft.fillcolor), el.eval(draft.fillopacity));
+                    this.setObjectFillColor(el, draftColor, draftOpacity);
                 } else {
                     this.setObjectFillColor(el, "none", 0);
                 }
-                this.setObjectStrokeColor(el, el.eval(draft.strokecolor), el.eval(draft.strokeopacity));
-                this.setObjectStrokeWidth(el, el.eval(draft.strokewidth));
+                this.setObjectStrokeColor(el, draftColor, draftOpacity);
+                this.setObjectStrokeWidth(el, el.board.options.elements.draft.strokeWidth);
             }
         },
 
