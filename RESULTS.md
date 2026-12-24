@@ -10,8 +10,8 @@
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
 | P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
-| R1, R4 shared record | First pass | proto/record f1c06c3de | [Four tables and sizes](3-record.md#second-snapshot) |
-| R1 variants | First pass only | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
+| R1, R4 shared record | Passed | proto/record f1c06c3de | [Four repeats](3-record.md#expanded-r1-and-r3-comparisons) and [sizes](3-record.md#second-snapshot) |
+| R1 variants | Native passed, hooks running | proto/native 162fb3e51, proto/hooks 44492cc8d | [Repeated checks](3-record.md#expanded-r1-and-r3-comparisons) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis and adjacent faces](AXIS-REVIEW.md) |
 | R3 | Core trials complete, pictures pending | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
 | R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 10:36:38 UTC
+Updated: 2026-12-24 11:22:06 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Both 3D modes match exactly on record and native. Check the 2D traces and then hooks and the two controls.
+Next action: R1 passed all 8,439 states on both record and native. Check hooks and the two native faults.
 
 ## Gates
 
@@ -110,6 +110,10 @@ Each table comes from the same comparison tool at `1892e583f` in Chromium 158 ag
 | native | [3svg](logs/wide-native/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
 | record | [3canvas](logs/wide-record/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
 | native | [3canvas](logs/wide-native/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
+| record | [2svg](logs/wide-record/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
+| native | [2svg](logs/wide-native/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
+| record | [2canvas](logs/wide-record/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
+| native | [2canvas](logs/wide-native/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
 
 ### Expanded R3 counts
 
