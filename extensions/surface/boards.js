@@ -38,7 +38,8 @@ export function board(node, box, attrs = {}, JXG = namespace()) {
         const w = node.clientWidth,
             h = node.clientHeight;
         if (!w || !h) return;
-        b.resizeContainer(w, h, true);
+        // setBoundingBox refits and paints once. Avoid painting the old bounds first.
+        if (w !== b.canvasWidth || h !== b.canvasHeight) b.renderer.resize(w, h);
         b.setBoundingBox(fit(w, h), false);
     }
     const resize = new ResizeObserver(refit);

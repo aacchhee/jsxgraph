@@ -129,6 +129,8 @@ export function requireGL3D(JXG) {
  * are shown in `.sx-error[role=alert]` and the returned handle has no view.
  */
 export function mount(root, spec = {}, JXG = namespace()) {
+    if (typeof root === 'string') root = document.querySelector(root);
+    if (!root) throw new Error('SurfaceScene.mount needs a host element.');
     const G = requireGL3D(JXG);
     root[OWNER]?.destroy();
     const classes = ['sx', 'sx-scene'].filter((name) => !root.classList.contains(name));
@@ -210,6 +212,15 @@ export function mount(root, spec = {}, JXG = namespace()) {
 
     function build() {
         const listeners = new Set();
+        function notify(observers, ...args) {
+            for (const fn of [...observers]) {
+                try {
+                    fn(...args);
+                } catch (error) {
+                    globalThis.console?.error?.('SurfaceScene listener failed', error);
+                }
+            }
+        }
         const s = result.spec,
             locale = s.locale,
             number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 }),
@@ -225,10 +236,11 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 const [mantissa, exponent] = String(x).split('e');
                 return (mantissa.split('.')[1]?.length ?? 0) - Number(exponent ?? 0);
             },
-            // Playback also stops between the steps: two more decimals show where.
             fmtParam = (v, def) => {
-                const d = Math.max(0, decimals(def.step), decimals(def.min));
-                return fixed(v, Math.abs(v - Number(v.toFixed(d))) < 1e-9 * Math.max(1, Math.abs(v)) ? d : d + 2);
+                const digits = Math.max(0, decimals(def.step), decimals(def.min));
+                // A paused animation can stop between slider steps.
+                const steps = (v - def.min) / def.step;
+                return fixed(v, digits + (Math.abs(steps - Math.round(steps)) > 1e-8 ? 2 : 0));
             },
             fmtIn = (v, [lo, hi]) => fixed(v, 3 - Math.floor(Math.log10(hi - lo)));
         // The author's objects and where they stand in the spec (re-normalization, FEATURES §2).
@@ -287,8 +299,19 @@ export function mount(root, spec = {}, JXG = namespace()) {
             trackball: s.camera.trackball,
             // The scene and its saved cameras use signed elevation in either orbit mode.
             attributes: {
+                // Invisible slider labels would still measure their text on every orbit frame.
+                az: {
+                    slider: { visible: false, withLabel: false },
+                    pointer: { enabled: true, key: 'none' },
+                    keyboard: { enabled: true }
+                },
+                bank: {
+                    slider: { visible: false, withLabel: false },
+                    pointer: { enabled: false },
+                    keyboard: { enabled: false }
+                },
                 el: {
-                    slider: { visible: false, min: -Math.PI / 2, max: Math.PI / 2 },
+                    slider: { visible: false, withLabel: false, min: -Math.PI / 2, max: Math.PI / 2 },
                     pointer: { enabled: true, key: 'none' },
                     keyboard: { enabled: false },
                     continuous: false
@@ -306,9 +329,12 @@ export function mount(root, spec = {}, JXG = namespace()) {
         const tickNumber = new Intl.NumberFormat(locale, { maximumSignificantDigits: 15, useGrouping: false });
         G.createBoxAxes(view, { fmt: tickNumber.format, ticks });
         const layer = view.glLayer();
+        const hint = element('p', 'sx-hint');
+        hint.textContent = tr('Shaded surface needs WebGL. Showing a wireframe.');
         built.teardown = () => {
             destroyed = true;
             controller.abort();
+            hint.remove();
             if (layer && !layer.destroyed) layer.destroy();
             handle.destroy();
         };
@@ -321,13 +347,29 @@ export function mount(root, spec = {}, JXG = namespace()) {
         const playing = () => !!controls?.playing();
 
         // ------------------------------------------------------------------ readouts
-        // <p class="sx-readout" aria-live="polite" data-for="id"> below the controls.
+        // Keep the visible values current, but speak only the settled values.
         const readouts = new Map();
+        const summary = element('p', 'sx-sr', { 'aria-live': 'polite' });
+        let summaryTimer;
+        function announceReadouts() {
+            clearTimeout(summaryTimer);
+            if (destroyed || playing() || !readouts.size) return;
+            summaryTimer = setTimeout(() => {
+                if (playing()) return;
+                const text = [...readouts.values()].map((r) => r.text).join('. ');
+                if (summary.textContent !== text) summary.textContent = text;
+            }, 350);
+        }
         let readoutTimer = null,
             readoutShown = 0;
+        signal.addEventListener('abort', () => {
+            clearTimeout(readoutTimer);
+            clearTimeout(summaryTimer);
+        }, { once: true });
         function showReadouts() {
             readoutTimer = null;
             readoutShown = Date.now();
+            announceReadouts();
             for (const r of readouts.values()) if (r.node.textContent !== r.text) r.node.textContent = r.text;
         }
         function readout(id, text) {
@@ -335,12 +377,18 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (text === null || text === undefined) {
                 readouts.get(id)?.node.remove();
                 readouts.delete(id);
+                if (!readouts.size) {
+                    summary.remove();
+                    summary.textContent = '';
+                }
+                announceReadouts();
                 controlsEl.hidden = !controlsEl.childElementCount;
                 return;
             }
             let r = readouts.get(id);
             if (!r) {
-                const node = element('p', 'sx-readout', { 'aria-live': 'polite', 'data-for': id });
+                if (!readouts.size) controlsEl.append(summary);
+                const node = element('p', 'sx-readout', { 'data-for': id });
                 controlsEl.append(node);
                 controlsEl.hidden = false;
                 r = { node, text: '' };
@@ -370,17 +418,22 @@ export function mount(root, spec = {}, JXG = namespace()) {
         // setAttribute updates the board, with every occlusion test: a control over every surface or a
         // shared state over every object would cost one full update per element (SEC-2).
         let batching = 0,
-            wasSuspended = false;
-        function batch(fn) {
+            wasSuspended = false,
+            fullUpdate = false;
+        function batch(fn, full = false) {
             if (batching++ === 0) {
+                fullUpdate = false;
                 wasSuspended = updatesSuspended(board);
                 board.suspendUpdate();
             }
             try {
+                // A camera refit can be nested inside applyShareState.
+                if (full) fullUpdate = true;
                 return fn();
             } finally {
                 if (--batching === 0 && !wasSuspended) {
-                    resumeScene(board, refresh);
+                    if (fullUpdate) quietly(() => board.unsuspendUpdate());
+                    else resumeScene(board, refresh);
                 }
             }
         }
@@ -448,6 +501,9 @@ export function mount(root, spec = {}, JXG = namespace()) {
         viewEl.tabIndex = 0;
         viewEl.ariaLabel = tr('3D scene. Drag to rotate. Arrow keys rotate. Plus and minus zoom.');
         const setMode = (mode) => {
+            if (destroyed) return;
+            if (mode === 'cpu') viewEl.after(hint);
+            else hint.remove();
             if (viewEl.dataset.gl !== mode) viewEl.dataset.gl = mode;
         };
         board.on('glmode', (mode) => setMode(mode));
@@ -642,27 +698,29 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         function setCamera(next = {}) {
             if (destroyed) return;
-            const now = camera();
-            if (Number.isFinite(next.zoom) && clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) !== zoom) {
-                zoom = clamp(next.zoom, ZOOM_MIN, ZOOM_MAX);
-                handle.refit();
-            }
-            if ((next.projection === 'central' || next.projection === 'parallel') && next.projection !== now.projection) {
-                view.setAttribute({ projection: next.projection });
-                view.needsUpdate = true;
-                if (projection) projection.value = next.projection;
-            }
-            if (typeof next.trackball === 'boolean' && next.trackball !== now.trackball)
-                view.setAttribute({ trackball: { enabled: next.trackball } });
-            const azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
+            const now = camera(),
+                nextZoom = Number.isFinite(next.zoom) ? clamp(next.zoom, ZOOM_MIN, ZOOM_MAX) : zoom,
+                project = (next.projection === 'central' || next.projection === 'parallel') && next.projection !== now.projection,
+                toggle = typeof next.trackball === 'boolean' && next.trackball !== now.trackball,
+                azimuth = Number.isFinite(next.azimuth) ? next.azimuth : now.azimuth,
                 elevation = Number.isFinite(next.elevation) ? clamp(next.elevation, -Math.PI / 2, Math.PI / 2) : now.elevation,
                 bank = Number.isFinite(next.bank) ? wrapPi(next.bank) : now.bank,
                 a = G.toViewAngles({ azimuth, elevation });
-            quietly(() => {
-                // setView keeps the bank slider: set it first, View3D rebuilds the rotation from all three.
+            batch(() => {
+                if (nextZoom !== zoom) {
+                    zoom = nextZoom;
+                    handle.refit();
+                }
+                if (project) {
+                    view.setAttribute({ projection: next.projection });
+                    view.needsUpdate = true;
+                    if (projection) projection.value = next.projection;
+                }
+                if (toggle) view.setAttribute({ trackball: { enabled: next.trackball } });
+                // View3D.setView reconciles trackball bounds and reads the roll slider.
                 setRoll(view, bank);
                 view.setView(a.az, a.el);
-            });
+            }, nextZoom !== zoom || project || toggle);
             shareChanged();
         }
         orbitKeys(viewEl, view, {
@@ -816,7 +874,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (now === last) return;
             last = now;
             const data = answer();
-            for (const fn of listeners) fn(data);
+            notify(listeners, data);
         }
         // A dragged glider ends with a board 'up'.
         board.on('up', () =>
@@ -928,6 +986,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             controls = createParamControls(controlsEl, params, {
                 tr, fmtParam, signal,
                 onPause(source) {
+                    announceReadouts();
                     // The slider update continues in preview and restores full detail when it rests.
                     if (source !== 'input') fullResolution();
                 }
@@ -1034,7 +1093,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 const now = JSON.stringify(shareState());
                 if (now === lastShared) return;
                 lastShared = now;
-                for (const fn of [...shareListeners]) fn();
+                notify(shareListeners);
             });
         }
         // Rotations (pointer, keys) end in board updates.
@@ -1245,6 +1304,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 if (destroyed) return;
                 destroyed = true;
                 if (activePointer !== null) endOrbit(view);
+                hint.remove();
                 controls?.destroy();
                 controller.abort();
                 listeners.clear();
@@ -1253,7 +1313,6 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 cancelAnimationFrame(shareFrame);
                 clearTimeout(lowTimer);
                 clearTimeout(dragTimer);
-                clearTimeout(readoutTimer);
                 clearTimeout(announceTimer);
                 for (const [id, el] of elements) {
                     const o = specs.get(id);
