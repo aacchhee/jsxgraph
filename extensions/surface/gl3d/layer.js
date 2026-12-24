@@ -20,7 +20,8 @@ import { createRenderer, isOccluder } from './renderer.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg',
     CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
-    FILL = 'width:100%;height:100%;pointer-events:none;',
+    // Also undoes what page styles often give every canvas or img.
+    FILL = 'width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;pointer-events:none;',
     IN_SVG = 'position:static;display:block;' + FILL,
     OVERLAY = 'position:absolute;left:0;top:0;' + FILL,
     MAX_ID = 254;
