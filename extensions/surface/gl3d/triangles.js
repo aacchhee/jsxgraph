@@ -269,7 +269,9 @@ export function buildTriangles(vertices, faces, bbox, options) {
     }
     return {
         corners: true, origin, bounds: used ? range : null, count, params, indices,
-        positions: positions.slice(0,9*used), normals: lighting.slice(0,9*used),
-        face: face.slice(0,used), triangle: triangle.slice(0,used), edges: Float32Array.from(adj.lines)
+        positions: used === size ? positions : positions.slice(0,9*used),
+        normals: used === size ? lighting : lighting.slice(0,9*used),
+        face: used === size ? face : face.slice(0,used),
+        triangle: used === size ? triangle : triangle.slice(0,used), edges: Float32Array.from(adj.lines)
     };
 }

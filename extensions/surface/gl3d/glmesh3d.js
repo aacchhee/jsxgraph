@@ -10,7 +10,7 @@ export const GLMESH_DEFAULTS = {
     lighting: true, visible: true, layer: null, fixed: true, highlight: false,
     needsRegularUpdate: true
 };
-const SVG_LIMIT = 300;
+const SVG_LIMIT = 300, NO_COLORS = [];
 const world = (m,i) => m.origin.map((x,k) => x + m.positions[3*i+k]);
 
 // The two packed parameter channels store one discrete triangle number.
@@ -105,7 +105,11 @@ export function registerGLMesh(JXG) {
         },
         setData(parents) {
             if (!Array.isArray(parents) || parents.length !== 2) throw Error('glmesh3d: expected [vertices, faces]');
-            this._prepare(parents);
+            try {
+                this._prepare(parents);
+            } finally {
+                this._failedKey = this._failedPalette = null;
+            }
             return this;
         },
         _prepare(parents) {
@@ -117,9 +121,12 @@ export function registerGLMesh(JXG) {
             const options = { fit: read('fit'), up: read('up'), scale: read('scale'), shift: read('shift'),
                 shading: read('shading'), angle: read('angle'), edges: read('edges') };
             const fill = read('fillcolor'), stroke = read('strokecolor'), lighting = read('lighting');
-            const palette = this.visProp.fillcolorarray || [];
+            const palette = this.visProp.fillcolorarray || NO_COLORS;
             const key = JSON.stringify([options,this.view.bbox3D,fill,stroke,lighting]);
             if (!parents && this._key === key && this._palette === palette) return;
+            if (!parents && this._failedKey === key && this._failedPalette === palette) return;
+            this._failedKey = key;
+            this._failedPalette = palette;
             const input = parents || this._input;
             const m = buildTriangles(input[0],input[1],this.view.bbox3D,options);
             const style = { lighting, color: rgb01(JXG,fill) || [0,0,0], lineColor: rgb01(JXG,stroke) || [0,0,0] };
@@ -133,6 +140,7 @@ export function registerGLMesh(JXG) {
                     for (let k = 0; k < 3; k++) style.colors.set(cache.get(name),9*i+3*k);
                 }
             }
+            this._failedKey = this._failedPalette = null;
             this._input = input;
             this._key = key;
             this._palette = palette;
@@ -142,8 +150,17 @@ export function registerGLMesh(JXG) {
             this.version++;
             this.layer?.invalidate();
         },
+        // Attribute callbacks run inside Board.update. Leave a working
+        // mesh in place on invalid edits and retry when the values change.
+        _refreshMesh() {
+            try {
+                this._prepare();
+            } catch (error) {
+                JXG.warn(error.message);
+            }
+        },
         update() {
-            if (this.needsUpdate && this._mesh) this._prepare();
+            if (this.needsUpdate && this._mesh) this._refreshMesh();
             return this;
         },
         updateRenderer() {
@@ -189,7 +206,7 @@ export function registerGLMesh(JXG) {
             });
             el.element2D.updateDataArray = function () {
                 if (!el.layer) return;
-                el._prepare();
+                el._refreshMesh();
                 fallback(el,this,JXG);
             };
         });
