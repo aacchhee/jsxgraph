@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 12:12:59 UTC
+Updated: 2026-12-24 12:23:31 UTC
 
-Branch and revision: proto/explorer at 425ad1e89
+Branch and revision: proto/explorer at 93382fe84
 
-Next action: Verify the complete clean build in CI and the full local suites, including the host teardown and browser fixture corrections.
+Next action: Confirm the final CI run after bringing the continuous playback clock in line with the other lesson tests.
 
 ## Scope
 
