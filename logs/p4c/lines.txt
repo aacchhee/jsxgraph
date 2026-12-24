@@ -1,0 +1,16 @@
+box-red-chromium exit 1
+chromium 154.0.8037.57 GL error, passes, total black coverage [ [ 0, 0, 3697 ], [ 0, 8, 1563 ], [ 0, 8, 1563 ] ]
+AssertionError [ERR_ASSERTION]: one pixel stays one pixel
+
+wide-chromium exit 1
+chromium 154.0.8037.57 GL error, passes, total black coverage [ [ 0, 0, 3697 ], [ 0, 8, 3165 ], [ 0, 8, 4596 ] ]
+AssertionError [ERR_ASSERTION]: one pixel stays one pixel
+
+wide2-chromium exit 0
+chromium 154.0.8037.57 GL error, passes, total black coverage [ [ 0, 0, 3697 ], [ 0, 8, 3708 ], [ 0, 8, 6346 ] ]
+
+wide2-firefox exit 0
+firefox firefox/153.5.1 GL error, passes, total black coverage [ [ 0, 0, 3693 ], [ 0, 8, 3706 ], [ 0, 8, 6345 ] ]
+
+wide2-webkit exit 0
+webkit 2.52.6 GL error, passes, total black coverage [ [ 0, 0, 3696 ], [ 0, 8, 3709 ], [ 0, 8, 6348 ] ]

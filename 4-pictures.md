@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:00:20 UTC
+Updated: 2026-12-24 07:06:31 UTC
 
 Branch and revision: proto/pictures at 645ae0c7f
 
-Next action: Overlap and line checks running across the three engines. Measure high-density edges against the 4 by 4 reference.
+Next action: Check high-density edges, texture lifetime and recovery from oversize views.
 
 ## Gates
 
@@ -88,3 +88,8 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 
 - The budget is eight layers, including opaque fragments. On an idle draw the renderer reads the eighth buffer and warns once if a sample reached the limit. A nine-sheet stack warned in all engines. This is a conservative warning on rasterised fragments. [Exact subsample counts](logs/p4/order.txt) found one 11-hit ray on the central saddle even though pixel centres had at most three hits. Firefox and WebKitGTK warned there. Chromium warned on the sphere where the CPU found six layers at most. The warning needs a decision about precision at nearly tangent triangles. A full-size readback and three colour plus two depth textures also need a memory budget.
 - The new types supply fills. They do not reproduce native constructions such as analytic glider hosts. Matching gradients needs interpolated paint coordinates and stops. Matching strokes needs edge geometry, width and paint order. SVG seams come from separate antialiasing of neighbouring paths, which would require separate coverage per face. Highlighting needs a face hit and a refreshed colour. Camera-dependent shaders need fresh colours whenever the camera changes.
+
+## 24 December follow-up
+
+- V2 overlap extension passed on a0ad5ef81. [Original failure on 8d060e4e8](logs/p4c/before.txt), [first trials](logs/p4c/initial.txt) and [all three engines](logs/p4c/ties.txt). The first reference ordered a third hit on a folded sheet as though the three depths were equal. Corrected the reference to break only actual ties and repeated the negative control. Seven scenes, two poses and three modes per engine. With no depth texture the test checks the warning and fallback. Separate the opaque backdrop from the eight translucent layers. A small depth offset for ties can change the order of very close surfaces, especially without fragment depth writes.
+- [Box line coverage](logs/p4c/lines.txt) passed on 645ae0c7f. Width now affects a rectangle in screen space. The first trial covered too little of the wall where the rectangle crossed it.
