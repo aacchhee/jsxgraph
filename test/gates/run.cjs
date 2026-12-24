@@ -20,14 +20,17 @@ const table = [['Check', 'Result', 'Details']];
 const show = (key, n, detail = '') => table.push([key, String(n), detail]);
 
 async function run() {
+    for (const dir of new Set([opts.base, opts.head])) require('./build.cjs')(dir, opts.core);
     const info = metrics(opts.base, opts.head);
     for (const [k, v] of Object.entries(info.totals))
         show(k + ' files', v.files, '+' + v.added + ' -' + v.removed);
     show('Core bytes', info.coreBytes[1], 'base ' + info.coreBytes[0]);
     const privateNames = Object.keys(info.dependencies).sort();
-    show('Implementation fields', privateNames.length, privateNames.join(', '));
+    show('Private core names', privateNames.length, privateNames.join(', '));
+    const instance = Object.keys(info.instanceFields).sort();
+    show('Other instance fields', instance.length, instance.join(', '));
     info.inventory = await inventory(opts.head);
-    for (const phase of ['load', 'run', 'explicit']) {
+    for (const phase of ['load', 'run', 'explicit', 'scene']) {
         const names = info.inventory[phase].replaced;
         show('Replaced at ' + phase, names.length, names.join(', '));
     }

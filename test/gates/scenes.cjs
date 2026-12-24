@@ -10,7 +10,7 @@ const { chromium } = require('playwright'),
 const o = { core: 'jsxgraphcore.js' };
 for (let i = 2; i < process.argv.length; i += 2) o[process.argv[i].slice(2)] = process.argv[i + 1];
 const ORIGIN = 'http://gates.invalid/',
-    LIMIT = 90000;
+    LIMIT = 300000;
 
 function load(root) {
     const files = [],
@@ -170,6 +170,7 @@ function record() {
         'prepend',
         'insertAdjacentHTML'
     ]);
+    wrap(EventTarget.prototype, 'DOM', ['addEventListener', 'removeEventListener']);
     wrap(Document.prototype, 'DOM', ['createElement', 'createElementNS', 'createTextNode']);
     wrap(HTMLCanvasElement.prototype, 'DOM', ['getContext']);
     wrap(
@@ -215,9 +216,10 @@ const PAGE = {
         }
         return null;
     },
+    // The first objects of a 3D scene are its walls and axes, the last ones are what the author drew.
     colour: () => {
         for (const b of Object.values(JXG.boards))
-            for (const e of [...b.objectsList].slice(0, 60))
+            for (const e of new Set([...b.objectsList.slice(0, 60), ...b.objectsList.slice(-60)]))
                 try {
                     e.setAttribute({
                         strokeColor: '#123456',
@@ -229,10 +231,11 @@ const PAGE = {
                     (window.__errs = window.__errs || []).push(String(x));
                 }
     },
+    // Not the view itself: a hidden view leaves an empty picture for all later steps.
     hide: () => {
         for (const b of Object.values(JXG.boards))
-            [...b.objectsList].slice(0, 60).forEach((e, i) => {
-                if (i % 3 === 0)
+            [...new Set([...b.objectsList.slice(0, 60), ...b.objectsList.slice(-60)])].forEach((e, i) => {
+                if (i % 3 === 0 && e.elType !== 'view3d')
                     try {
                         e.setAttribute({ visible: false });
                     } catch (x) {
@@ -247,6 +250,46 @@ const PAGE = {
                 .find((x) => x.elType !== 'view3d' && !/axis|ticks|label/.test(x.elType));
             if (e) b.removeObject(e);
         }
+    },
+    empty: () => {
+        const r = Object.values(JXG.boards)[0].containerObj.getBoundingClientRect();
+        return [r.left + 12, r.top + 12];
+    },
+    key: (key) => {
+        const box = Object.values(JXG.boards)[0].containerObj;
+        box.dispatchEvent(
+            new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true })
+        );
+    },
+    // Only through the 3D elements: their faces and 2D parts must follow by themselves.
+    colour3d: () => {
+        for (const b of Object.values(JXG.boards))
+            for (const v of b.objectsList.filter((x) => x.elType === 'view3d'))
+                for (const e of Object.values(v.objects)
+                    .filter((x) => x.is3D && x.elType !== 'face3d')
+                    .slice(-20))
+                    try {
+                        e.setAttribute({ strokeColor: '#654321', fillColor: '#fedcba', fillOpacity: 0.6 });
+                    } catch (x) {
+                        (window.__errs = window.__errs || []).push(String(x));
+                    }
+    },
+    // The documented way to remove a 3D element, then the whole view, then the board.
+    remove3d: () => {
+        for (const b of Object.values(JXG.boards))
+            for (const v of b.objectsList.filter((x) => x.elType === 'view3d')) {
+                const e = Object.values(v.objects)
+                    .reverse()
+                    .find((x) => x.elType !== 'face3d' && !/axis|axes|ticks|mesh|plane/.test(x.elType));
+                if (e) v.removeObject(e);
+            }
+    },
+    removeView: () => {
+        for (const b of Object.values(JXG.boards))
+            for (const v of b.objectsList.filter((x) => x.elType === 'view3d')) b.removeObject(v);
+    },
+    free: () => {
+        for (const b of Object.values(JXG.boards)) JXG.JSXGraph.freeBoard(b);
     },
     file: () =>
         Object.values(JXG.boards)
@@ -270,6 +313,9 @@ async function open(browser, dir) {
         }),
         page = await ctx.newPage();
     page.net = [];
+    page.said = [];
+    page.on('console', (m) => page.said.push(m.type() + ': ' + m.text().slice(0, 300)));
+    page.on('pageerror', (e) => page.said.push('uncaught: ' + String(e).slice(0, 300)));
     page.on('dialog', (d) => d.dismiss().catch(() => {}));
     await ctx.route('**', (r) => {
         const u = r.request().url();
@@ -321,6 +367,7 @@ async function one(browser, dir, it) {
             ])
                 await step('camera ' + c, () => page.evaluate(PAGE.camera, c));
         const p = await page.evaluate(PAGE.point);
+        if (p) await step('hover', () => page.mouse.move(...p));
         if (p)
             await step('drag', async () => {
                 await page.mouse.move(...p);
@@ -329,6 +376,20 @@ async function one(browser, dir, it) {
                 await page.mouse.up();
                 await page.mouse.move(0, 0);
             });
+        if (it.dim === 3) {
+            await step('turn with the mouse', async () => {
+                const e = await page.evaluate(PAGE.empty);
+                await page.mouse.move(...e);
+                await page.mouse.down();
+                for (let i = 1; i <= 4; i++) await page.mouse.move(e[0] + 9 * i, e[1] + 6 * i);
+                await page.mouse.up();
+                await page.mouse.move(0, 0);
+            });
+            await step('turn with keys', async () => {
+                for (const k of ['ArrowLeft', 'ArrowUp']) await page.evaluate(PAGE.key, k);
+            });
+        }
+        if (it.dim === 3) await step('colour 3D', () => page.evaluate(PAGE.colour3d));
         await step('colour', () => page.evaluate(PAGE.colour));
         await step('hide', () => page.evaluate(PAGE.hide));
         if (o.renderer !== 'canvas') {
@@ -338,8 +399,12 @@ async function one(browser, dir, it) {
             });
             S.file = f || 'ERROR';
         }
+        if (it.dim === 3) await step('remove 3D', () => page.evaluate(PAGE.remove3d));
         await step('remove', () => page.evaluate(PAGE.remove));
+        if (it.dim === 3) await step('remove view', () => page.evaluate(PAGE.removeView));
+        await step('free', () => page.evaluate(PAGE.free));
         S.errors = JSON.stringify(await page.evaluate(() => window.__errs || []));
+        S.said = JSON.stringify(page.said);
         return { S, C, drag: !!p, net: page.net.length };
     } finally {
         await page
@@ -364,6 +429,7 @@ const near = (a, b) => {
 module.exports = { load, repeatable, PAGE, plain, open };
 if (require.main === module)
     (async () => {
+        for (const dir of new Set([o.base, o.head])) require('./build.cjs')(dir, o.core);
         const items = load(o.base).filter(
             (x) =>
                 (!o.dim || x.dim === +o.dim) && (!o.only || o.only.split(',').some((s) => x.id.includes(s)))

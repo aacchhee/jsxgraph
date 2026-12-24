@@ -100,4 +100,46 @@ describe("Drawing and exporting a 3D view", function () {
         board.update();
         expect(pixel(second)).not.toEqual([195, 42, 87, 255]);
     });
+
+    it("shows the nearer opaque face on canvas and clears the old position", function () {
+        var canvas, ctx, left, right,
+            red = [192, 35, 36, 255], blue = [26, 111, 219, 255],
+            clear = [0, 0, 0, 0];
+
+        function pixel(x, y) {
+            return Array.from(ctx.getImageData(
+                Math.round(x * canvas.width / board.canvasWidth),
+                Math.round(y * canvas.height / board.canvasHeight), 1, 1
+            ).data);
+        }
+
+        setup("canvas");
+        box.style.backgroundColor = "white";
+        canvas = box.querySelector("canvas");
+        ctx = canvas.getContext("2d");
+        ["x", "y", "z"].forEach(function (axis) {
+            view.defaultAxes[axis + "PlaneRear"].setAttribute({ visible: false });
+        });
+        // The two squares have the same projection looking along either
+        // direction of the y-axis. A half turn exchanges front and back.
+        view.setView(0, 0);
+        left = pixel(140, 182);
+        right = pixel(260, 182);
+        expect(left).toEqual(clear);
+        expect(right).toEqual(clear);
+        view.create("polyhedron3d", [
+            [
+                [0.5, 1, -0.2], [1.5, 1, -0.2], [1.5, 1, 0.8], [0.5, 1, 0.8],
+                [0.5, -1, -0.2], [1.5, -1, -0.2], [1.5, -1, 0.8], [0.5, -1, 0.8]
+            ],
+            [[0, 1, 2, 3], [4, 5, 6, 7]]
+        ], { fillColorArray: ["#c02324", "#1a6fdb"], fillOpacity: 1, strokeWidth: 0 });
+        board.update();
+        expect(pixel(140, 182)).toEqual(red);
+        expect(pixel(260, 182)).toEqual(right);
+        view.setView(Math.PI, 0);
+        board.update();
+        expect(pixel(260, 182)).toEqual(blue);
+        expect(pixel(140, 182)).toEqual(left);
+    });
 });

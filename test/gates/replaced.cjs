@@ -150,6 +150,38 @@ async function inventory(root) {
             if (guarded) explicit.replaced.push('point3d.element2D.setAttribute');
             return { objects: Object.keys(window.subjects), load, run, explicit };
         });
+        await add('jsxgraph-scene');
+        report.scene = await page.evaluate(() => {
+            // Snapshot the actual board and view as they enter the scene. Separate
+            // changes to these fresh instances from those on the first GL3D board.
+            const root = document.body.appendChild(document.createElement('div'));
+            root.style.cssText = 'width:500px;height:500px';
+            const gl = JXG.GL3D;
+            const create = gl.createSurfaceView;
+            let scene;
+            gl.createSurfaceView = function (board, ...args) {
+                const view = create.call(this, board, ...args);
+                Object.assign(window.subjects, {
+                    sceneView: view,
+                    sceneBoard: board,
+                    sceneRenderer: board.renderer
+                });
+                window.check();
+                return view;
+            };
+            try {
+                scene = JXG.SurfaceScene.mount(root, {
+                    objects: [{ id: 'S', type: 'graph', z: 'x*y' }]
+                });
+                if (scene.view !== window.subjects.sceneView || scene.board !== window.subjects.sceneBoard)
+                    throw Error('Scene view and board not observed');
+                return window.check();
+            } finally {
+                gl.createSurfaceView = create;
+                scene?.destroy();
+                root.remove();
+            }
+        });
         if (errors.length) throw Error(errors.join('\n'));
         return report;
     } finally {
