@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: done
+State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:08:10 UTC
+Updated: 2026-12-24 01:58:57 UTC
 
 Branch and revision: proto/gates at 9a66022e7
 
-Next action: Use these comparisons unchanged. Recheck them after integrating a later snapshot.
+Next action: Repeat G1 to G3 on the second snapshot.
 
 ## Gates
 

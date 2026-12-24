@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: done
+State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 00:11:09 UTC
+Updated: 2026-12-24 01:58:57 UTC
 
 Branch and revision: proto/pictures at 8d060e4e8
 
-Next action: No outstanding work on this base. Repeat checks if a later snapshot is merged.
+Next action: Repeat V1 to V3 against the second snapshot after updating the record branch.
 
 ## Gates
 

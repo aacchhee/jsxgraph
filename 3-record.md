@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:50:40 UTC
+Updated: 2026-12-24 01:58:57 UTC
 
 Branch and revision: proto/record at 10cef465d
 
-Next action: Review the first snapshot update, then compare native drawing and a dummy painter.
+Next action: Merge the new snapshot after the gate tools and repeat R1 and R4.
 
 ## Gates
 
@@ -40,6 +40,8 @@ These changes are fixed before inspecting the tests for this package. Apply one 
 | 10 | Keep the revision number fixed after changes. |
 
 ## Decisions
+
+The second snapshot was published before work on the two painters. The port was still claimed by its own session at this checkpoint. Its active branch was left untouched.
 
 The first live face triggers the polyhedron's sampling before projection. A reference through face zero still reaches the same transform stack. The solid owns it and applies it even when that face has left the view. Shared tile logic uses the mean height of the transformed corners. The face record retains the exact resolved CSS colour and a separate opacity to preserve SVG spelling and shader precision. It stores corners per face in winding order, including the homogeneous coordinate. Read-only snapshots compare actual published values and remain usable after a later update. Points and segments do not make filled faces.
 

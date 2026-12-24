@@ -30,3 +30,9 @@ A second Linux checkout on a temporary volume with 6.7 GiB available used Node 2
 [Independent checks and pixel controls](logs/port-baseline.txt) cover the initial view, three camera settings and a mouse drag for both examples. The ten pairs were identical. A deliberate opacity change after the drag affected 160,253 pixels on the saddle and 133,419 on the scene. Both were detected.
 
 All 950 Karma, 5 core Node, 212 extension unit and 161 required Chromium tests passed here too, with zero skips. Both lint checks were clean.
+
+## Second snapshot
+
+Before comparing the two drawing designs, twelve [updated heads](logs/base-2/inputs.txt) qualified. All twelve merged in the original order without conflicts. The keyboard branch was unchanged. The scene branch contained a merge and was left out. The first published snapshot remains unchanged.
+
+The new snapshot is [proto/base-2 at 99b0ef43c](https://github.com/aacchhee/jsxgraph/commit/99b0ef43c8f6b4516a45e15374504a81f351b431). Its tree is `58f7784d83cb3ea08cdb68f28f3739b67c4759a0`. The remote head matched. The [build](logs/base-2/build.txt) and [both style checks](logs/base-2-suite.txt) passed. All [976 Karma](logs/base-2/karma.txt), [5 core Node](logs/base-2/node.txt), [215 extension unit](logs/base-2/unit.txt) and [178 required browser tests](logs/base-2/browser.txt) passed.
