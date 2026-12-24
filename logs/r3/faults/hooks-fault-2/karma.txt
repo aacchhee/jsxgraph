@@ -1,0 +1,118 @@
+24 12 2026 03:01:17.260:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 03:01:17.263:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 03:01:17.265:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 03:01:17.477:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 03:01:17.477:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 03:01:17.481:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 03:01:19.882:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+................................................................................
+...................................
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+.....
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+...............................
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+....
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+..........
+LOG: 'MathJax (not yet) loaded'
+................................................................................
+................................................................................
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+................................................................................
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+...........
+LOG: 'removeEvent: no such type: contextmenu'
+.
+LOG: 'removeEvent: no such type: contextmenu'
+................................................................................
+...........................
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+................................................................................
+................................................................................
+............................................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) A view with an optional fill painter keeps ids, handlers and keyboard focus through ten acceptances and refusals FAILED
+	Expected '#228844' to be '#003388'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#dd2200'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#003388'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#dd2200'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#003388'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#dd2200'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#003388'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#dd2200'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#003388'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+	Expected '#228844' to be '#dd2200'.
+	    at <Jasmine>
+	    at cycle (test/test3DFillSwitch.js:87:45)
+	    at UserContext.<anonymous> (test/test3DFillSwitch.js:105:16)
+	    at <Jasmine>
+...................................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reuses resolved paint and advances the revision only for a changed record FAILED
+	Expected 1 to be 2.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:163:31)
+	    at <Jasmine>
+	Expected '#004488' to be '#228822'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:165:37)
+	    at <Jasmine>
+...................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	Expected '#003377' to be '#008855'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFacePainter.js:58:42)
+	    at <Jasmine>
+............................24 12 2026 03:04:36.414:WARN [web-server]: 404: /icon.png
+....................................................
+...................
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+..........................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1025 of 1025 (3 FAILED) (3 mins 21.706 secs / 3 mins 15.304 secs)

@@ -1,0 +1,8 @@
+page.evaluate: TypeError: Cannot read properties of null (reading 'live')
+    at eval (eval at evaluate (:311:30), <anonymous>:11:51)
+    at UtilityScript.evaluate (<anonymous>:313:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at compare (./out/r3/active-calls.cjs:14:35)
+    at async ./out/r3/active-calls.cjs:79:55 {
+  log: []
+}

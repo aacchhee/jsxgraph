@@ -1,0 +1,16 @@
+diff --git a/src/3d/face3d.js b/src/3d/face3d.js
+index 678667cd7..78918e909 100644
+--- a/src/3d/face3d.js
++++ b/src/3d/face3d.js
+@@ -183,7 +183,11 @@ JXG.extend(
+                 c3d = p.coords[face[j]];
+                 // A temporarily undefined vertex may be the sentinel false.
+                 // The projection below invalidates the face through its depth.
+-                this._corners.push(c3d && Object.freeze(c3d.slice()));
++                if (this.faceNumber === 0 && j === 0 && c3d) {
++                    this._corners.push(Object.freeze([c3d[0], c3d[1] + 0.25, c3d[2], c3d[3]]));
++                } else {
++                    this._corners.push(c3d && Object.freeze(c3d.slice()));
++                }
+             }
+             Object.freeze(this._corners);

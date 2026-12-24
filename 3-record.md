@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:54:48 UTC
+Updated: 2026-12-24 03:06:51 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 2fde6a0e6, proto/hooks 8753a2ff1
 
-Next action: Finish R1 on all branches, browser regressions and R3 on each painter.
+Next action: Finish R1 and the browser suites and continue the independent errors for R3.
 
 ## Gates
 
@@ -25,6 +25,8 @@ The [ownership check](logs/r3/r3-owner-check.txt) ran alongside the existing geo
 ### Second snapshot
 
 At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 on the second snapshot passed [3D SVG](logs/r1-rec2/3svg.jsonl) and [3D canvas](logs/r1-rec2/3canvas.jsonl). Both matched all 59 runnable examples. The [build and core suites](logs/record2-suite.txt) passed.
+
+[Native](logs/r1-native/3svg.jsonl) and [hooks](logs/r1-hooks/3svg.jsonl) matched all 626 SVG states with the same 36 drags and no changed identifiers. [Record on 2D SVG](logs/r1-rec2/2svg.jsonl) matched all 343 runnable examples and their call order.
 
 ### Drawing paths
 
@@ -57,6 +59,23 @@ These changes are fixed before inspecting the tests for this package. [Plant one
 | 9 | Write NaN in one recorded corner. |
 | 10 | Keep the revision number fixed after changes. |
 
+### Results for R3
+
+Each link contains the edit, build summary, Node and Karma output for one clean checkout with one error. The numbers in parentheses count failing core tests. A dash means that core tests already caught the error.
+
+| Fault | Native core | Only pictures | Hooks core | Only pictures |
+|---|---|---|---|---|
+| 1. Corner | [Yes (2)](logs/r3/faults/native-fault-1/) | — | [Yes (3)](logs/r3/faults/hooks-fault-1/) | — |
+| 2. Colour | [Yes (2)](logs/r3/faults/native-fault-2/) | — | [Yes (3)](logs/r3/faults/hooks-fault-2/) | — |
+| 3. Opacity | Running | Pending | Running | Pending |
+| 4. Transform | Running | Pending | Running | Pending |
+| 5. Depth | Running | Pending | Running | Pending |
+| 6. Camera | Running | Pending | Running | Pending |
+| 7. Wall | Running | Pending | Running | Pending |
+| 8. Removal | Running | Pending | Running | Pending |
+| 9. NaN | Running | Pending | Running | Pending |
+| 10. Revision | Running | Pending | Running | Pending |
+
 ## Decisions
 
 The second snapshot was published before work on the two painters. The port was still claimed by its own session at this checkpoint. Its active branch was left untouched.
@@ -64,6 +83,8 @@ The second snapshot was published before work on the two painters. The port was 
 The first live face triggers the polyhedron's sampling before projection. A reference through face zero still reaches the same transform stack. The solid owns it and applies it even when that face has left the view. Shared tile logic uses the mean height of the transformed corners. The face record retains the exact resolved CSS colour and a separate opacity to preserve SVG spelling and shader precision. It stores corners per face in winding order, including the homogeneous coordinate. Read-only snapshots compare actual published values and remain usable after a later update. Points and segments do not make filled faces.
 
 [Callback counts](logs/r3/record-calls.jsonl) from the [measurement script](logs/r3/calls.cjs) cover a two-by-two shaded graph and a two-face solid. Use `node calls.cjs base record` with built sibling checkouts. After creation each update, camera change and full update called height 9 times, vertex 1 time, colour 2 times and opacity 2 times on both renderers in both builds. Reading the record twice added no calls. During creation the shared mesh sampled height 27 times and vertex 3 times, down from 36 and 4. Colour and opacity each ran 4 times on SVG and twice on canvas in both builds.
+
+On the second snapshot I repeated the callback measurement [immediately](logs/r3/painter-calls.jsonl) and [with a live context](logs/r3/active-calls.jsonl). The [live script](logs/r3/active-calls.cjs) requires a layer and submitted batches. The unconnected build [failed this control](logs/r3/no-active.txt). On SVG and canvas, the counts with WebGL 2 and five submitted groups matched those of the record alone at every stage. Neither painter made extra calls in this example.
 
 I used the published port `f5a55968e`, whose picture API was already present. Both experiments include the same record and port merge `8eadfa5f2` for size comparisons. Six files conflicted. The resolution uses the public camera for the later renderer's size cache and wall calculations, keeps explicit occlusion and retains the later arrow corrections. Four newer tests for native curves, lines or points now call the explicit occlusion API. They still check head routing, dashes, overlay-only motion and highlighting with their original assertions. The warning for a native surface mentions the unavailable operations.
 
