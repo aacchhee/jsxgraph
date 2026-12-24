@@ -504,3 +504,28 @@ test('a surface is drawn on a board whose updates are suspended while the contex
     });
     near(await pixel(p, 250, 200), [255, 0, 0], 2, 'the first frame');
 });
+
+test('a pick beside a cut edge stays on the part that zClip keeps', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const [n, worst] = await p.evaluate(async () => {
+        const view = make(),
+            clip = [-0.5, 0.75];
+        view.create('glsurface3d', [(x, y) => (x * x - y * y) / 2, [-2, 2], [-2, 2]], { zClip: clip });
+        await live();
+        view.setView(0.9, 0.7);
+        board.update();
+        let n = 0,
+            worst = 0;
+        for (let x = 0.5; x < 500; x += 2)
+            for (let y = 0.5; y < 400; y += 2) {
+                const hit = view.pick([x, y]);
+                if (!hit) continue;
+                n++;
+                worst = Math.max(worst, clip[0] - hit.xyz[2], hit.xyz[2] - clip[1]);
+            }
+        return [n, worst];
+    });
+    assert.ok(n > 1000, 'picks: ' + n);
+    assert.ok(worst < 2e-3, 'outside by ' + worst);
+});
