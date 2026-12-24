@@ -27,22 +27,27 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-describe("Attribute draft", function () {
-    it("draws elements with the colors of the option draft", function () {
-        var div = document.createElement("div"), board, s, p;
 
-        div.style.cssText = "width: 300px; height: 300px;";
-        document.body.appendChild(div);
-        board = JXG.JSXGraph.initBoard(div, {renderer: "svg", showCopyright: false, showNavigation: false});
-        s = board.create("segment", [[0, 0], [1, 1]], {draft: {draft: true}});
-        p = board.create("point", [0, 0], {draft: {draft: true}});
-        expect(s.rendNode.getAttribute("stroke")).toBe("#565656");
-        expect(+s.rendNode.getAttribute("stroke-opacity")).toBe(0.8);
-        expect(p.rendNode.getAttribute("fill")).toBe("#565656");
-        p = board.create("point", [2, 1], {draft: {draft: true, fillColor: "#123456", strokeColor: "#abcdef"}});
-        expect(p.rendNode.getAttribute("fill")).toBe("#123456");
-        expect(p.rendNode.getAttribute("stroke")).toBe("#abcdef");
-        JXG.JSXGraph.freeBoard(board);
-        div.remove();
+describe("SplineTypedArrays", function () {
+
+    [false, true].forEach(function (repeat) {
+        it("handles fixed-length coordinates with repeated knots " + repeat, function () {
+            var x = new Float64Array(repeat ? [0, 1, 1, 2] : [0, 1, 2]),
+                y = new Float64Array(repeat ? [1, 3, 3, 2] : [1, 3, 2]),
+                N = JXG.Math.Numerics, F = N.splineDef(x, y);
+            expect(F.length).toBe(3);
+            expect(N.splineEval(0.5, x, y, F)).toBeCloseTo(2.28125, 10);
+            expect(N.splineEval(2, x, y, F)).toBeCloseTo(2, 10);
+        });
+    });
+
+    it("removes only repeated points from the caller's arrays", function () {
+        var N = JXG.Math.Numerics, x = [0, 1, 2, 3];
+
+        N.splineDef(x, [0, 1, 4]);
+        expect(x).toEqual([0, 1, 2, 3]);
+        x = [0, 1, 1, 2, 3];
+        N.splineDef(x, [1, 3, 3, 2]);
+        expect(x).toEqual([0, 1, 2, 3]);
     });
 });

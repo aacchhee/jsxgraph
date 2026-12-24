@@ -55,4 +55,15 @@ describe("zoomElements", function () {
         board.zoomElements([point, board.create("point", [2, 1])]);
         expect(board.getBoundingBox()).toEqual([-2, 4, 6, -2]);
     });
+
+    it("keeps a circle of radius 0 at the origin in view", function () {
+        var box;
+
+        board.zoomElements([board.create("circle", [[0, 0], 0]), board.create("point", [8, 8])]);
+        box = board.getBoundingBox();
+        expect(box[0]).toBeLessThan(0);
+        expect(box[3]).toBeLessThan(0);
+        expect(box[1]).toBeGreaterThan(8);
+        expect(box[2]).toBeGreaterThan(8);
+    });
 });

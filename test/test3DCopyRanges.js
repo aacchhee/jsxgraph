@@ -56,6 +56,16 @@ describe("Test 3D transformed copies", function () {
         expect(c.endpoints[1].Z()).toBeCloseTo(1, 10);
     });
 
+    it("extends the copy of a segment if straightFirst or straightLast is given", function () {
+        var s = view.create('line3d', [[0, 0, 0], [1, 0, 0]]),
+            t = view.create('transform3d', [0, 0, 1], { type: 'translate' }),
+            c = view.create('line3d', [s, t], { straightFirst: true, straightLast: true });
+
+        board.update();
+        expect(c.endpoints[0].X()).toBeCloseTo(-3, 8);
+        expect(c.endpoints[1].X()).toBeCloseTo(3, 8);
+    });
+
     it("inherits both finite plane ranges unless the copy overrides them", function () {
         var p = view.create('plane3d', [[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 1], [0, 2]]),
             t = view.create('transform3d', [0, 0, 1], { type: 'translate' }),

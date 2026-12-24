@@ -27,19 +27,33 @@
     and <https://opensource.org/licenses/MIT/>.
  */
 
-describe("Minor grid", function () {
-    it("draws when added to a visible board", function () {
-        var div = document.createElement("div"), board, grid, path;
 
-        div.style.cssText = "width: 400px; height: 400px;";
+describe("UnicodeFragments", function () {
+    var div, board;
+
+    function init(options, w, h) {
+        div = document.createElement("div");
+        div.style.cssText = "width:" + (w || 400) + "px;height:" + (h || 400) + "px;";
         document.body.appendChild(div);
-        board = JXG.JSXGraph.initBoard(div, {});
-        grid = board.create("grid", [], {minorElements: 1, minor: {face: "line"}});
-        path = grid.minorGrid.rendNode.getAttribute("d");
-        board.fullUpdate();
-        expect(path).toBe(grid.minorGrid.rendNode.getAttribute("d"));
-        expect(path.length).toBeGreaterThan(10);
+        board = JXG.JSXGraph.initBoard(div, Object.assign({
+            boundingbox: [-5, 5, 5, -5], resize: {enabled: false},
+            showCopyright: false, showNavigation: false
+        }, options));
+        return board;
+    }
+
+    afterEach(function () {
         JXG.JSXGraph.freeBoard(board);
         div.remove();
+    });
+
+
+    it("keeps Unicode characters in SVG marker and gradient fragments", function () {
+        var arrow, circle;
+        init();
+        arrow = board.create("arrow", [[0, 1], [1, 0]], {id: "ü中😀"});
+        circle = board.create("circle", [[0, 0], 1], {id: "grün", gradient: "linear"});
+        expect(arrow.rendNode.getAttribute("marker-end")).toContain("ü中😀");
+        expect(circle.rendNode.style.fill).toContain("grün");
     });
 });

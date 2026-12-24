@@ -302,7 +302,8 @@ JXG.extend(
             function stopColor(color, opacity) {
                 var parts;
 
-                if (opacity === 1) {
+                opacity = parseFloat(opacity);
+                if (opacity === 1 || isNaN(opacity)) {
                     return color;
                 }
                 parts = Color.rgba2rgbo(color);
@@ -329,7 +330,7 @@ JXG.extend(
             if (col !== "none" && col !== "" && col !== false) {
                 gradient.addColorStop(
                     el.evalVisProp('gradientstartoffset'),
-                    stopColor(col, el.evalVisProp('fillopacity'))
+                    col
                 );
                 gradient.addColorStop(
                     el.evalVisProp('gradientendoffset'),
@@ -391,8 +392,8 @@ JXG.extend(
                 // Trace snapshots lack geometry methods. Keep the solid
                 // fill above if the gradient has no bounding box.
                 if ((grad === "linear" || grad === 'radial') && Type.isFunction(el.getBoundingBox)) {
-                    // Each stop already carries its own opacity.
-                    this.context.globalAlpha = 1;
+                    // As in SVG, fillOpacity applies to the whole gradient.
+                    this.context.globalAlpha = oo;
                     this.context[targetType + "Style"] = this.updateGradient(el);
                     return hasColor;
                 }
@@ -515,7 +516,7 @@ JXG.extend(
                     }
 
                     context.beginPath();
-                    context.rect(scr[1] - size, scr[2] - size, 2 * size + stroke05, 2 * size + stroke05);
+                    context.rect(scr[1] - size, scr[2] - size, 2 * size, 2 * size);
                     this._fill(el);
                     this._stroke(el);
                     break;

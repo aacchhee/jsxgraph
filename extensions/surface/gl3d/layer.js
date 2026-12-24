@@ -42,6 +42,8 @@ function attachRedraw(layer) {
             own = Object.hasOwn(board, 'updateRenderer');
         views = new Set();
         function redraw(...args) {
+            // Return near walls before the core sorts this frame by depth.
+            for (const item of views) if (item._host?.parentNode) item._syncBackdrop();
             const result = original.apply(this, args);
             for (const item of views) item._update();
             return result;
@@ -76,7 +78,7 @@ function syncDprTimer() {
                 if (!layer.live) continue;
                 if (layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
                 // CSS transforms (including fullscreen) do not fire resize events.
-                else if (layer.dpr !== layer._dpr()) layer._update();
+                else if (layer.dpr !== layer._dpr(true)) layer._update();
             }
         }, 500);
     }
@@ -334,7 +336,7 @@ export class GLLayer {
         return this.drawables.filter(isOccluder);
     }
 
-    /** Marks the colour frame stale; it is redrawn on the next board 'update'. */
+    /** Marks the colour frame stale; the next updateRenderer pass redraws it. */
     invalidate() {
         this._dirty = true;
     }
@@ -378,11 +380,11 @@ export class GLLayer {
     }
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
-    setMotion(active) {
+    setMotion(active, { overlayOnly = false } = {}) {
         if (active && !this.previewDepth) {
             this._savedScales = { renderScale: this.renderScale, pickScale: this.pickScale };
         }
-        if (this.motion && !active) {
+        if (this.motion && (!active || overlayOnly)) {
             // The newest draw may not even have been submitted yet. Check a
             // draw two frames back, once, without waiting for the GL queue.
             const gl = this.gl;
@@ -390,10 +392,10 @@ export class GLLayer {
                 gl.clientWaitSync(this._fences[0], 0, 0) === gl.TIMEOUT_EXPIRED;
             this._clearFences();
         }
-        this.motion = active;
+        this.motion = active && !overlayOnly;
         this.previewDepth = active;
         if (active) {
-            this.renderScale = 0.5;
+            this.renderScale = this.motion ? 0.5 : this._savedScales.renderScale;
             this.pickScale = 0.25;
         } else if (this._savedScales) {
             Object.assign(this, this._savedScales);
@@ -413,6 +415,12 @@ export class GLLayer {
         if (!this.live || this.gl.isContextLost()) return;
         const state = this.viewState();
         this.state = state;
+        // WebKit applies zoom twice to percentage heights inside foreignObject.
+        const shown = this._presentation?.canvas || this.canvas, height = this.board.canvasHeight + 'px';
+        if (shown.style.height !== height) {
+            shown.style.height = height;
+            this._zoomSize = null;
+        }
         this.dpr = this._dpr();
         const W = this.board.canvasWidth,
             H = this.board.canvasHeight,
@@ -528,12 +536,18 @@ export class GLLayer {
         return canvas;
     }
 
-    _dpr() {
+    // The size on the page is read when the board changes its size, and by the timer: a reading in
+    // every frame would force a layout after the overlay has been written.
+    _dpr(fresh = false) {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
         const { canvasWidth: w, canvasHeight: h } = this.board,
-            rect = (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
-            zoom = w && h ? Math.max(1, rect.width / w, rect.height / h) : 1,
+            size = w + 'x' + h,
+            rect = (fresh || this._zoomSize !== size) && (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
+            // The board temporarily detaches the SVG during a minimized reflow.
+            zoom = w && h && rect?.width ? Math.max(1, rect.width / w, rect.height / h) : this._cssZoom || 1,
             ratio = Math.min(2, this.window.devicePixelRatio || 1);
+        this._cssZoom = zoom;
+        if (rect?.width) this._zoomSize = size;
         // Keep one scale for both axes, including the depth offset calculation.
         // Limit enlargement to a 4096 px edge without reducing the unscaled frame.
         return r * Math.max(ratio, Math.min(ratio * zoom, 4096 / Math.max(w, h)));
@@ -706,10 +720,16 @@ export class GLLayer {
         const active = (this.live || this.mode === 'released') &&
             this.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
         if (!active) return this._restoreBackdrop();
-        // Each rear plane is fixed at its axis minimum. Its centre is farther
-        // than the box centre when depth increases along that axis.
-        const depth = this.view.matrix3DRotShift[3];
-        const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
+        const { projection, matrix3D: [w], matrix3DRotShift: { 3: depth }, bbox3D: box, displayScale } = this.viewState();
+        // In central projection the eye is r * depth / scale² from the centre.
+        // A wall is behind the surface when the eye is inside its half-space.
+        const central = projection === 'central',
+            r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
+        const behind = ['x', 'y', 'z'].filter((_, i) => {
+            const half = (box[i][1] - box[i][0]) / 2;
+            const side = Math.sign(half) || 1;
+            return side * depth[i + 1] > (central ? -Math.abs(half) * displayScale[i] ** 2 / r : 0);
+        }).join('');
         if (this._backdrop?.behind === behind) return;
         this._restoreBackdrop();
 
@@ -882,8 +902,8 @@ export class GLLayer {
         this._firstFrame();
     }
 
-    // Let overlays read depth before queuing colour work. The board's update
-    // event draws colour last. A suspended board still needs its first frame.
+    // Let overlays read depth before queuing colour work. The board draws colour at
+    // the end of updateRenderer, before public update handlers. A suspended board still needs its first frame.
     _firstFrame() {
         this._refresh();
         if (this.live && this._dirty && !this._deferOutputDraw) this.render();
@@ -982,6 +1002,7 @@ export class GLLayer {
         }
         // A translucent surface must only be composited once, also in print.
         (this._presentation?.canvas || this.canvas).style.display = 'none';
+        this.img.style.height = this.board.canvasHeight + 'px';
         this.img.src = url;
         this.img.hidden = false;
         this.img.style.display = 'block';
