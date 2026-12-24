@@ -199,7 +199,7 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 ```
 
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
-(hollow). With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
+(hollow). For literal text in an internal point label, pass `label: {parse: false}` to the native point. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
 component curve's statistics. Points and text expose the boolean `el.occluded`.
@@ -279,8 +279,7 @@ Use a lower layer number to place an object behind the surface. The canvas passe
 pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
 On canvas boards the picture sits below the board canvas and is omitted from
 exports. The first mount warns about this limitation. Without a renderer the
-host cannot mount a picture. Native surfaces lack `setData` and `mesh`.
-Use a `glsurface3d` on an SVG board for contours and surface picks.
+host cannot mount a picture.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
 the canvas. A rear plane and its grid move behind the canvas when the camera

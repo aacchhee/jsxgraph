@@ -1,4 +1,4 @@
-import { active, isSvg, layerIndex, releaseFills, restoreBackdrop, syncBackdrop } from './port.js';
+import { arrowHeads, active, isSvg, layerIndex, releaseFills, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -89,16 +89,32 @@ function now() {
 
 // Loading the extension creates no canvas. The view owns the lifetime of
 // this host, while a view may create and release several layers in turn.
+const pictureOwners = new WeakSet();
+
 export function registerPicture(JXG) {
-    return JXG.registerView3DExtension?.('gl3d', {
+    if (pictureOwners.has(JXG)) return true;
+    const ok = JXG.registerView3DExtension?.('gl3d', {
         api: 1,
         attach(view, host) {
+            const heads = arrowHeads(view);
             return {
-                api: host,
+                api: { ...host, trackArrow: heads.track },
                 render(camera) {
-                    view._glLayer?._update(camera);
+                    heads.align();
+                    const layer = view._glLayer;
+                    if (!layer) return;
+                    layer._update(camera);
+                    // Canvas only calls updateRenderer on the projected children.
+                    // Finish the surface update here so a pick between frames
+                    // cannot consume the data key of the next board update.
+                    if (!isSvg(view.board)) {
+                        for (const d of layer.drawables) {
+                            if (d.element?.elType === 'glsurface3d') d.element.updateRenderer();
+                        }
+                    }
                 },
                 detach(reason) {
+                    heads.remove();
                     const layer = view._glLayer;
                     if (!layer) return;
                     layer.failed = reason === 'error';
@@ -113,6 +129,8 @@ export function registerPicture(JXG) {
             };
         }
     });
+    if (ok) pictureOwners.add(JXG);
+    return ok;
 }
 
 export class GLLayer {
@@ -341,7 +359,7 @@ export class GLLayer {
         const state = this.viewState();
         this.state = state;
         // WebKit applies zoom twice to percentage heights inside foreignObject.
-        const shown = this._presentation?.canvas || this.canvas, height = this.view.camera().pixels.height + 'px';
+        const shown = this._presentation?.canvas || this.canvas, height = state.H + 'px';
         if (shown.style.height !== height) {
             shown.style.height = height;
             this._zoomSize = null;
@@ -613,7 +631,15 @@ export class GLLayer {
     }
 
     _mount(canvas) {
-        const host = this.view.extension('gl3d');
+        let host = this.view.extension('gl3d');
+        // Standalone users import GLLayer without installing the element types.
+        // Register just the picture in the core that owns this view.
+        if (!host) {
+            const core = this.window.JXG;
+            if (core?.View3D && this.view instanceof core.View3D && registerPicture(core)) {
+                host = this.view.extension('gl3d');
+            }
+        }
         this._mountHandle = host?.mount(canvas, {
             layer: this.layerIndex(),
             exportNode: () => this._exportImage()
@@ -754,7 +780,7 @@ export class GLLayer {
     }
 
     // Let overlays read depth before queuing colour work. The board draws colour at
-    // the end of updateRenderer, before public update handlers. A suspended board still needs its first frame.
+    // the start of updateRenderer, before public update handlers. A suspended board still needs its first frame.
     _firstFrame() {
         this._refresh();
         if (this.live && this._dirty && !this._deferOutputDraw) this.render();

@@ -1,4 +1,4 @@
-import { projected, suspended as isSuspended, shortcuts, samplesOf, hasData, endsOf, setValue, isSvg, arrowOffsets, attachAnchors } from './port.js';
+import { isSvg, headData, projected, suspended as isSuspended, shortcuts, samplesOf, hasData, endsOf, setValue } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -10,6 +10,8 @@ import { projected, suspended as isSuspended, shortcuts, samplesOf, hasData, end
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
+// Each native creator is wrapped once. Internal point labels display literal
+// text even if the point has no occlusion settings.
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 
@@ -550,7 +552,7 @@ function anchorHead(marker, cut, start, tip = 10) {
     else marker.setAttribute('orient', 'auto');
 }
 
-function arrowShaft(curve, painter, hidden) {
+function arrowShaft(view, curve, painter, hidden) {
     const write = curve.updateDataArray;
     let first, last;
     curve.updateDataArray = function () {
@@ -558,7 +560,8 @@ function arrowShaft(curve, painter, hidden) {
         if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
         const data = painter.runs();
         if (!data.source) return write.call(this);
-        const arrow = arrowOffsets(this);
+        view.extension('gl3d')?.trackArrow(curve, align);
+        const arrow = headData(this);
         const paths = [];
         for (const run of data.source) {
             if (run.hidden !== hidden) continue;
@@ -582,10 +585,10 @@ function arrowShaft(curve, painter, hidden) {
         this.dataX = X;
         this.dataY = Y;
     };
-    attachAnchors(curve, (start, end, type) => {
-        anchorHead(start, first, true);
-        anchorHead(end, last, false, type === 3 ? 3.33 : 10);
-    });
+    function align() {
+        anchorHead(curve.rendNodeTriangleStart, first, true);
+        anchorHead(curve.rendNodeTriangleEnd, last, false, curve.visPropCalc.typeLast === 3 ? 3.33 : 10);
+    }
 }
 
 // SVG markers belong to the ends of the original path. Crossing a surface
@@ -602,7 +605,7 @@ function routeArrows(el, painter) {
         };
         curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
         curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
-        if (isSvg(curve.board)) arrowShaft(curve, painter, hidden);
+        if (isSvg(curve.board)) arrowShaft(el.view, curve, painter, hidden);
     }
 }
 
