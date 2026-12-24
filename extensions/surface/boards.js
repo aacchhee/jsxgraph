@@ -63,6 +63,8 @@ export function board(node, box, attrs = {}, JXG = namespace()) {
             alive = false;
             resize.disconnect();
             if (paper) paper.removeEventListener('change', refit);
+            // The page has freed the board itself.
+            if (JXG.boards[b.id] !== b) return;
             // freeBoard visits the baseline first. Its glider is the slider itself,
             // whose remove() would remove the same baseline while it is being freed.
             b.suspendUpdate();

@@ -103,6 +103,14 @@ describe("SurfaceScene", function () {
         expect(updates).toEqual([true, true]);
     });
 
+    it("mounts again after the page has freed the board", function () {
+        scene = mount(root, spec());
+        jxg.JSXGraph.freeBoard(scene.board);
+        scene = mount(root, spec());
+        expect(Object.keys(jxg.boards)).toEqual([scene.board.id]);
+        expect(root.querySelectorAll(".sx-view").length).toBe(1);
+    });
+
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
         scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
         expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);
