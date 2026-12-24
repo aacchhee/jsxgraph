@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 15:37:28 UTC
+Updated: 2026-12-24 16:02:56 UTC
 
 Branch and revision: proto/future-base f674ef167, proto/future-port 60a117561, proto/future-native fb66ca075, proto/future-hooks 5ad7d8f79
 
@@ -63,7 +63,7 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | port | Depth rename | b9a3b604e | 6 +16/−16 | 1 +2/−2 | OK | — | OK | 0 | — | [log](logs/future/port-4.txt) |
 | native | Cone | d3766ca58 | 1 +26/−0 | 0 | silent | existing† | OK | 3 +40/−1 at a64ba8cfc | A OK, B existing†, C OK | [log](logs/future/native-1.txt) |
 | native | Promise | 882755e5a | 3 +25/−12 | 0 | OK | existing† | OK | 0 | — | [log](logs/future/native-2.txt) |
-| native | Frame | Not run | | | | | | | | |
+| native | Frame | 73534ac6a | 1 +18/−9 | 0 | OK | existing† | OK | 0 | — | [log](logs/future/native-3.txt) |
 | native | Depth rename | Not run | | | | | | | | |
 | hooks | Cone | 9b674f1dc | 1 +26/−0 | 0 | silent | existing† | OK | 3 +40/−1 at a3a0dcc21 | A OK, B existing†, C OK | [log](logs/future/hooks-1.txt) |
 | hooks | Promise | Not run | | | | | | | | |
@@ -76,7 +76,7 @@ OK means the five foreground and colour checks passed, the export contained the 
 |---|---|---|---|
 | base | 4 | 3 | 2 |
 | port | 4 | 1 | 1 |
-| native | 2 | 1 | 1 |
+| native | 3 | 1 | 1 |
 | hooks | 1 | 1 | 1 |
 
 ## Independent trial design

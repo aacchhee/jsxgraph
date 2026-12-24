@@ -1,0 +1,13 @@
+diff --git a/src/3d/polyhedron3d.js b/src/3d/polyhedron3d.js
+index b71dc07e6..ef3277561 100644
+--- a/src/3d/polyhedron3d.js
++++ b/src/3d/polyhedron3d.js
+@@ -326,7 +326,7 @@ JXG.extend(
+
+             for (i = 0; i < this.faces.length; i++) {
+                 face = this.faces[i];
+-                if (this.board.objects[face.id] === face && face._corners &&
++                if (face._corners &&
+                     face._corners.length >= 3 && Number.isFinite(face._depth)) {
+                     rows.push(face._faceRecord());
+                 }

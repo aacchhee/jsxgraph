@@ -1,0 +1,148 @@
+24 12 2026 15:42:21.411:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 15:42:21.414:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 15:42:21.415:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 15:42:21.582:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 15:42:21.582:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 15:42:21.585:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 15:42:22.752:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+................................................................................
+..........................................
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+.....
+LOG: 'removeEvent: no such type: contextmenu'
+....
+LOG: 'removeEvent: no such type: contextmenu'
+................................................
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+...................................................................24 12 2026 15:43:09.317:WARN [web-server]: 404: /icon.png
+.............
+................................................................................
+.........................
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+.....................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps the full mesh and restores it after a camera preview FAILED
+	Expected Object({ width: 100, height: 90, scale: 0.25, W: 400, H: 360, depth: Float32Array [ Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, ... ], id: Uint8Array [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... ], u: Float32Array [ NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN ... not to be Object({ width: 100, height: 90, scale: 0.25, W: 400, H: 360, depth: Float32Array [ Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, ... ], id: Uint8Array [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... ], u: Float32Array [ NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN .... Tip: To check for deep equality, use .toEqual() instead of .toBe().
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:1197:35)
+	    at <Jasmine>
+.......
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D swaps solid and dashed halves of a line when viewed from below FAILED
+	Expected 181.12217712402344 to be less than 136.60903930664062.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:881:36)
+	    at <Jasmine>
+.....
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation FAILED
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:849:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:862:13)
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:850:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:862:13)
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:851:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:862:13)
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:852:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:862:13)
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:849:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:867:9)
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:850:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:867:9)
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:851:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:867:9)
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:852:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:867:9)
+...
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D refines an interior pick in the original parameterization of a reversed graph FAILED
+	Expected -0.2557290361304099 to be close to 0.21, 5.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:565:27)
+	    at <Jasmine>
+	Expected -0.015334742959358645 to be close to 0.1, 5.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:566:27)
+	    at <Jasmine>
+................................................................................
+.......
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+................................................................................
+....................................................................
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+.......................
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.......
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.............................................................
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+................................................................................
+................................................................................
+.............................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera is absent until the first projection and copies every row and pixel value FAILED
+	Expected 1 to be greater than 1.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:75:40)
+	    at <Jasmine>
+.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the parallel projection and increases revision only on change FAILED
+	Expected 1 to be greater than 1.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:88:32)
+	    at <Jasmine>
+	Expected 3.5011498099194243 to be close to 1.9282762034578182, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:95:33)
+	    at <Jasmine>
+	Expected -3.9214672316497428 to be close to -2.665181219937054, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:96:33)
+	    at <Jasmine>
+	Expected -1.0107410169591322 to be close to -3.8670333150534857, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:97:26)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the central projection and increases revision only on change FAILED
+	Expected 1 to be greater than 1.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:88:32)
+	    at <Jasmine>
+	Expected 3.168132985668807 to be close to 1.5917714624770292, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:95:33)
+	    at <Jasmine>
+	Expected -5.69811956711627 to be close to -2.9855944642434253, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:96:33)
+	    at <Jasmine>
+	Expected -1.0107410169591322 to be close to -3.8670333150534857, 12.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:97:26)
+	    at <Jasmine>
+...................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1028 of 1028 (7 FAILED) (3 mins 34.385 secs / 3 mins 27.107 secs)

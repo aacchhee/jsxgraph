@@ -1,0 +1,29 @@
+M01 on 2423592a5
+M01 rename the undocumented View3D field matrix3DRotShift
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 19
+ 7 files changed, 18 insertions(+), 18 deletions(-)
+d9ea64eee76a2f0eeae1e76c8b01da533a3d8b4537ee0b1653de76d5462bdd33  port-check-M01/distrib/jsxgraphcore.js
+8d180225d2d5cd15fc62ce151ddaff01fb0479418a94f4e92d97aec363ad8112  port-check-M01/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M01/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M01/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=\^createBoxAxes:\|\^glbox3d:\ the\ back\ walls lock node --test --test-concurrency=1 --test-name-pattern \^createBoxAxes:\|\^glbox3d:\ the\ back\ walls extensions/surface/test/browser/view3d.browser.js
+✖ createBoxAxes: labels sit on the front edges and move when az changes by π; texts follow bbox3D; aria-hidden; remove() (3027.108973ms)
+✖ glbox3d: the back walls switch sides with the camera; depth-tested lines, not an occluder; SVG in cpu/lost mode (1684.33869ms)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+✖ failing tests:
+test at extensions/surface/test/browser/view3d.browser.js:1067:1
+✖ createBoxAxes: labels sit on the front edges and move when az changes by π; texts follow bbox3D; aria-hidden; remove() (3027.108973ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading '3')
+test at extensions/surface/test/browser/view3d.browser.js:1131:1
+✖ glbox3d: the back walls switch sides with the camera; depth-tested lines, not an occluder; SVG in cpu/lost mode (1684.33869ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading '3')
+
+port-check-M01 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test
