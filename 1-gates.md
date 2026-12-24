@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:24:15 UTC
+Updated: 2026-12-24 07:27:04 UTC
 
 Branch and revision: proto/gates at e0d0cb477
 
-Next action: The new tool is pushed and available for P1 and P2. Both full G1 passes are scheduled. Complete controls and Karma.
+Next action: G3 passed. Check how the new removal states compare a lingering gradient URL under renumbering. Keep G1 and G2 results before and after any correction.
 
 ## Gates
 
@@ -79,3 +79,5 @@ The revised comparison at `e0d0cb477` is ready for the port and drawing branches
 In three polyhedron examples each, the previous tool missed [failed recolouring](logs/check2/old-attrface.jsonl) and [nodes left in the page](logs/check2/old-facenode.jsonl). With the new tool the [colour step](logs/check2/wide-attrface.jsonl) and [removal steps](logs/check2/wide-facenode.jsonl) each expose all three faults even without consulting the calls. The [canvas test](logs/check2/karma-clean.txt) uses two opposite views of opaque red and blue faces. The old spot must become transparent over the white page. [Wrong order](logs/check2/karma-canvasorder.txt), [no faces](logs/check2/karma-canvasfaces.txt) and [no clearing](logs/check2/karma-noclear.txt) each fail.
 
 The [table](logs/check2/command.txt) and [source locations](logs/check2/command/inventory.json) separate 56 matches for private names from 80 other instance fields. The names come from the core sources of the checkout under test. Matching names can include unrelated receivers, and values of dynamic keys are unknown. A [fixture](logs/check2/after-fields.txt) includes a tagged name, five underscored names and three unmarked camera fields. The [old list](logs/check2/before-fields.txt) found just the tagged one. The inventory includes `el._X` in occlusion. The [scene observation](logs/check2/identity.json) follows a new board from view creation to the end of mounting. The scene changes the pointer release handler. The board and renderer changes on this second board are repeats of the two already seen at first use.
+
+G3 passed with [980 Karma tests](logs/wide-clean-karma.txt) in Chromium 154. Both style checks, the [build, 5 core Node and 215 extension unit tests](logs/wide-clean-suite.txt) passed. Under Chromium 158, the [renumbering control](logs/check2/wide-number.jsonl) classified three as identifiers only and reported a spurious picture difference in one sphere example after removal. Its gradient reference still includes the old object number. This is a comparison failure at `e0d0cb477`.
