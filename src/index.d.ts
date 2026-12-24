@@ -4261,7 +4261,7 @@ declare namespace JXG {
              * Convert SVG construction to base64 encoded SVG data URL.
              * Only available on SVGRenderer.
              */
-            dumpToDataURI(): string;
+            dumpToDataURI(ignoreTexts?: boolean): Promise<string>;
         };
         /**
          * A bounding box for the selection.
