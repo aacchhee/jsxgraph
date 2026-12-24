@@ -212,11 +212,11 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
             elsSame: same(a.els, b.els),
             protosSame: same(a.protos, b.protos),
             optsSame: same(a.opts, b.opts) && a.json === b.json,
-            // wrapped exactly once
-            wrappedOnce: ['point3d', 'curve3d', 'line3d', 'text3d', 'functiongraph3d', 'parametricsurface3d'].map(
-                (n) => typeof JXG.elements[n].__gl3d === 'function' && !JXG.elements[n].__gl3d.__gl3d),
-            boxAspectOnce: ['update', 'worldToFocal', 'getCameraDistance'].map(
-                (n) => typeof P[n].__gl3dBoxAspect === 'function' && !P[n].__gl3dBoxAspect.__gl3dBoxAspect),
+            // Native creators and camera operations keep their identity.
+            nativeCreators: ['point3d', 'curve3d', 'line3d', 'text3d', 'functiongraph3d', 'parametricsurface3d'].map(
+                (n) => JXG.elements[n].__gl3d === undefined),
+            nativeCamera: ['update', 'worldToFocal', 'getCameraDistance'].map(
+                (n) => P[n].__gl3dBoxAspect === undefined),
             occlusionDefaults: ['point3d', 'curve3d', 'line3d', 'text3d'].map((n) => JXG.Options[n].occlusion),
             boxAspectDefault: JXG.Options.view3d.boxAspect,
             fns: ['install', 'createBoxAxes', 'createSurfaceView', 'toViewAngles', 'fromViewAngles', 'occlude', 'rampColor']
@@ -255,10 +255,10 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     assert.ok(r.elsSame, 'element creators unchanged');
     assert.ok(r.protosSame, 'View3D prototype unchanged');
     assert.ok(r.optsSame, 'JXG.Options unchanged');
-    assert.deepEqual(r.wrappedOnce, [true, true, true, true, true, true]);
-    assert.deepEqual(r.boxAspectOnce, [true, true, true]);
-    assert.deepEqual(r.occlusionDefaults, [false, false, false, false]);
-    assert.equal(r.boxAspectDefault, null);
+    assert.deepEqual(r.nativeCreators, [true, true, true, true, true, true]);
+    assert.deepEqual(r.nativeCamera, [true, true, true]);
+    assert.deepEqual(r.occlusionDefaults, Array(4).fill(undefined));
+    assert.equal(r.boxAspectDefault, false);
     assert.deepEqual(r.fns, Array(7).fill('function'));
     assert.deepEqual(r.modules, [true, true, true, true, true]);
     assert.deepEqual(r.classes, ['function', 'function', 6]);
@@ -275,7 +275,7 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     noErrors(p);
 });
 
-test('creator wrappers: without `occlusion` (and without renderer:"webgl") the result equals the original creator', async (t) => {
+test('native registration still produces the same objects as the core factories', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const r = await p.evaluate(() => {
@@ -304,7 +304,11 @@ test('creator wrappers: without `occlusion` (and without renderer:"webgl") the r
             return o;
         };
         return cases.map(([name, parents, attrs]) => {
-            const w = JXG.elements[name], orig = w.__gl3d,
+            const w = JXG.elements[name], orig = {
+                point3d: JXG.createPoint3D, curve3d: JXG.createCurve3D, line3d: JXG.createLine3D,
+                text3d: JXG.createText3D, functiongraph3d: JXG.createFunctiongraph3D,
+                parametricsurface3d: JXG.createParametricSurface3D
+            }[name],
                 a = w(board, parents(), { ...attrs }), b = orig(board, parents(), { ...attrs });
             return {
                 name,
@@ -705,23 +709,22 @@ test('occlusion attribute: point3d and text3d fade after one frame; curve3d, pol
         const { board, view } = T.mount();
         view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], {});
         await T.live(view);
-        const Ph = view.create('point3d', [0.3, -0.2, -0.5], { occlusion: true, size: 5, gradient: null, fillOpacity: 0.9, withLabel: false });
-        const Pv = view.create('point3d', [0.3, -0.2, 0.5], { occlusion: true, size: 5, gradient: null, fillOpacity: 0.9, withLabel: false });
-        const Pr = view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
-            strokeWidth: 2.5, withLabel: false,
-            occlusion: { hiddenFill: 'none', hiddenStroke: '#db285d', hiddenStrokeWidth: 1.5, opacity: 0.55, tag: 'P' } });
-        const Px = view.create('point3d', [-0.6, 0.6, -0.4], { size: 5, withLabel: false, occlusion: { hide: true } });
-        const Th = view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { occlusion: true, display: 'internal' });
-        const Tv = view.create('text3d', [[0.3, -0.2, 0.5], 'visible'], { occlusion: true, display: 'internal' });
+        const Ph = JXG.GL3D.occlude(view.create('point3d', [0.3, -0.2, -0.5], { size: 5, gradient: null, fillOpacity: 0.9, withLabel: false }));
+        const Pv = JXG.GL3D.occlude(view.create('point3d', [0.3, -0.2, 0.5], { size: 5, gradient: null, fillOpacity: 0.9, withLabel: false }));
+        const Pr = JXG.GL3D.occlude(view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
+            strokeWidth: 2.5, withLabel: false }), { hiddenFill: 'none', hiddenStroke: '#db285d', hiddenStrokeWidth: 1.5, opacity: 0.55, tag: 'P' });
+        const Px = JXG.GL3D.occlude(view.create('point3d', [-0.6, 0.6, -0.4], { size: 5, withLabel: false }), { hide: true });
+        const Th = JXG.GL3D.occlude(view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { display: 'internal' }));
+        const Tv = JXG.GL3D.occlude(view.create('text3d', [[0.3, -0.2, 0.5], 'visible'], { display: 'internal' }));
         const helixPts = [];
         for (let i = 0; i <= 240; i++) {
             const s = (i / 240) * 2 * Math.PI;
             helixPts.push([1.5 * Math.cos(s), 1.5 * Math.sin(s), 0.5 * Math.sin(3 * s)]);
         }
-        const C = view.create('curve3d', [(s) => 1.5 * Math.cos(s), (s) => 1.5 * Math.sin(s), (s) => 0.5 * Math.sin(3 * s), [0, 2 * Math.PI]],
-            { occlusion: true, strokeWidth: 2, strokeColor: '#ad3913' });
+        const C = JXG.GL3D.occlude(view.create('curve3d', [(s) => 1.5 * Math.cos(s), (s) => 1.5 * Math.sin(s), (s) => 0.5 * Math.sin(3 * s), [0, 2 * Math.PI]],
+            { strokeWidth: 2, strokeColor: '#ad3913' }));
         const L = view.create('polyline3d', [helixPts], { occlusion: true, strokeWidth: 2, tag: 'helix', halo: true });
-        const Ln = view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { occlusion: true, strokeWidth: 2 });
+        const Ln = JXG.GL3D.occlude(view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { strokeWidth: 2 }));
         const N = view.create('polyline3d', [helixPts], { strokeWidth: 2 });
         const Zc = view.create('polyline3d', [() => helixPts], { zClip: [-0.2, 0.2] });
         board.update();
@@ -874,7 +877,7 @@ for (const occlusion of [false, true]) {
             const sphere = view.create('glsurface3d', T.sphere(1.5), { seam: 'auto' });
             await T.live(view);
             const uv = [3.04, 1.948];
-            const point = view.create('point3d', [...sphere.F(...uv), sphere], { size: 5, occlusion });
+            const point = JXG.GL3D.occlude(view.create('point3d', [...sphere.F(...uv), sphere], { size: 5 }), occlusion);
             point.position = uv.slice();
             board.update();
             window.readGlider = () => {
@@ -1294,15 +1297,15 @@ test('arrow3d: shaft and head; the head fades when the tip is hidden; vector mod
 
 // --------------------------------------------------------------------------------- glsurface3d options
 
-test('glsurface3d: renderer:"webgl" aliases, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire', async (t) => {
+test('glsurface3d: height and parametric forms, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const r = await p.evaluate(async () => {
         const out = {};
         const { board, view } = T.mount();
-        const fg = view.create('functiongraph3d', [T.hills, [-2, 2], [-2, 2]], { renderer: 'webgl', resolution: 40 });
-        const ps = view.create('parametricsurface3d', [...T.sphere(0.5)], { renderer: 'WebGL', resolution: [30, 20] });
-        const ps3 = view.create('parametricsurface3d', [(u, v) => [u, v, u * v], [-1, 1], [-1, 1]], { renderer: 'webgl', resolution: 300, visible: false });
+        const fg = view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], { resolution: 40 });
+        const ps = view.create('glsurface3d', [...T.sphere(0.5)], { resolution: [30, 20] });
+        const ps3 = view.create('glsurface3d', [(u, v) => [u, v, u * v], [-1, 1], [-1, 1]], { parametric: true, resolution: 300, visible: false });
         const core = view.create('functiongraph3d', [T.hills, [-2, 2], [-2, 2]], { stepsU: 6, stepsV: 6, visible: false });
         out.types = [fg.elType, fg.kind, ps.elType, ps.kind, ps3.kind, core.elType];
         out.steps = [[fg.mesh().nu, fg.mesh().nv], [ps.mesh().nu, ps.mesh().nv], [ps3.mesh().nu, ps3.mesh().nv]];
@@ -1544,7 +1547,7 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
         const out = {};
         const { board, view } = T.mount();
         const S = view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], { wireframe: { strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 16 } });
-        const P = view.create('point3d', [0, 0, -0.6], { occlusion: true, withLabel: false });
+        const P = JXG.GL3D.occlude(view.create('point3d', [0, 0, -0.6], { withLabel: false }));
         const modes = [];
         board.on('glmode', (m) => modes.push(m));
         await T.live(view);

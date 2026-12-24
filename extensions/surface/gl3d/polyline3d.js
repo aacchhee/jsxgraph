@@ -1,3 +1,4 @@
+import { projected, setProjected, setValue } from './port.js';
 // polyline3d (C8): a 3D polyline drawn in SVG with depth-aware runs. Owner WP3.
 //
 //   view.create('polyline3d', [path], attrs)
@@ -134,14 +135,14 @@ export function registerPolyline(JXG) {
             }
             const keys = Object.keys(own), forwarded = Object.keys(rest).length;
             if (!keys.length && !forwarded) return this;
-            for (const key of keys) this._set(key, own[key]);
+            for (const key of keys) setValue(this, key, own[key]);
             this.pathVersion++;
             this._samples = null;
             // A clip-only change has no SVG setter to trigger a redraw. Batch style changes
             // with any helper rebuild so a mixed edit also produces a single board update.
             if (keys.length === 1 && 'zclip' in own && !forwarded) this.board.update();
             else batchCurves(this.board, () => {
-                if ('dash' in own && this.element2D) this.element2D.setAttribute({ dash: 0 });
+                if ('dash' in own && projected(this)) projected(this).setAttribute({ dash: 0 });
                 if (forwarded) JXG.GeometryElement3D.prototype.setAttribute.call(this, rest);
                 if ('occlusion' in own || 'halo' in own || 'tag' in own) {
                     const old = [this.hiddenCurve, ...this.haloCurves].filter(Boolean);
@@ -189,18 +190,18 @@ export function registerPolyline(JXG) {
                 halo: halo === true ? {} : halo && typeof halo === 'object' ? halo : null,
                 tag,
                 base,
-                visibleCurve: el.element2D
+                visibleCurve: projected(el)
             });
             // Preserve references to the visible curve and its current styles. New helpers
             // belong underneath it, in the same paint order as at creation.
-            const node = el.element2D?.rendNode;
+            const node = projected(el)?.rendNode;
             if (node?.parentNode) {
                 const [visibleHalo, hiddenHalo] = painter.halos.slice().reverse();
                 for (const c of [hiddenHalo, painter.hidden, visibleHalo]) {
                     if (c?.rendNode?.parentNode === node.parentNode) node.parentNode.insertBefore(c.rendNode, node);
                 }
             }
-            el.element2D = painter.visible;
+            setProjected(el, painter.visible);
             el.hiddenCurve = painter.hidden;
             el.haloCurves = painter.halos;
             el.runs = painter.runs;

@@ -1935,6 +1935,9 @@ JXG.extend(
                 this.highlighted = true;
                 this.board.highlightedObjects[this.id] = this;
                 this.board.renderer.highlight(this);
+                if (this.board._viewPictures && this.board.renderer.type !== 'canvas') {
+                    this.board._viewPictures.render();
+                }
             }
             return this;
         },
@@ -1951,6 +1954,9 @@ JXG.extend(
                 this.highlighted = false;
                 delete this.board.highlightedObjects[this.id];
                 this.board.renderer.noHighlight(this);
+                if (this.board._viewPictures && this.board.renderer.type !== 'canvas') {
+                    this.board._viewPictures.render();
+                }
             }
             return this;
         },

@@ -1,3 +1,4 @@
+import { setProjected } from './port.js';
 // arrow3d (C8): a polyline3d shaft and a filled 2D head at the screen position of the tip.
 // Owner WP3.
 //
@@ -249,7 +250,7 @@ export function registerArrow(JXG) {
             this.dataX = X;
             this.dataY = Y;
         };
-        el.element2D = el.head;
+        setProjected(el, el.head);
         // Keep the functions that derive the head's style when a shortcut or a
         // visibility change reaches the SVG curve.
         const derived = () => {};

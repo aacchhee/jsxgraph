@@ -110,7 +110,7 @@ test('a free point on a surface is shown and one 0.001 behind it is hidden and t
                     ['on', 0],
                     ['behind', -0.001]
                 ]) {
-                    const q = view.create('point3d', [x, y, 0.1 + dz], { withLabel: false, size: 2, occlusion: true });
+                    const q = JXG.GL3D.occlude(view.create('point3d', [x, y, 0.1 + dz], { withLabel: false, size: 2 }));
                     if (q.occluded) out[key]++;
                     if (q.occluded !== view.isOccluded([x, y, 0.1 + dz])) out.disagree++;
                     if (key === 'on') out.n++;
@@ -128,7 +128,7 @@ test('a point that is moved while the camera rests changes its hidden state at o
     const r = await p.evaluate(async () => {
         const view = make();
         view.create('glsurface3d', [(x, y) => 0, [-1, 1], [-1, 1]], {});
-        const q = view.create('point3d', [0, 0, 1], { withLabel: false, occlusion: true });
+        const q = JXG.GL3D.occlude(view.create('point3d', [0, 0, 1], { withLabel: false }));
         await live();
         view.setView(0.7, 1.2);
         board.update();
@@ -151,15 +151,13 @@ test('a hidden point stays faded while it is highlighted', async (t) => {
     const r = await p.evaluate(async () => {
         const view = make();
         view.create('glsurface3d', [(x, y) => 0, [-1, 1], [-1, 1]], {});
-        const q = view.create('point3d', [0, 0, -1], {
+        const q = JXG.GL3D.occlude(view.create('point3d', [0, 0, -1], {
             withLabel: false,
             size: 6,
             fillOpacity: 1,
             highlightFillOpacity: 1,
             strokeOpacity: 1,
-            highlightStrokeOpacity: 1,
-            occlusion: true
-        });
+            highlightStrokeOpacity: 1 }));
         await live();
         view.setView(0.7, 1.2);
         board.update();

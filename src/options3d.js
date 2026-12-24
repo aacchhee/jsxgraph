@@ -1739,6 +1739,23 @@ JXG.extend(Options, {
          * @visprop
          */
 
+        /**
+         * Relative display lengths of the three sides of the bounding box.
+         * Positive values scale the box around its centre before rotation.
+         * By default, keep the distances in world coordinates.
+         * @type Array|Boolean
+         * @default false
+         */
+        boxAspect: false,
+
+        /**
+         * Keep the width and centre of the view and fit its height to the
+         * projection. Use a square viewport for central projection.
+         * @type Boolean
+         * @default false
+         */
+        fitIsotropic: false,
+
         needsRegularUpdate: true,
 
         /**
