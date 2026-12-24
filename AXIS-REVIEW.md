@@ -1,5 +1,7 @@
 # Independent review of the axis and opaque faces
 
+**Push each useful checkpoint to GitHub immediately**, including reproductions, tests, partial fixes and results. Use the current review branch or a dedicated `proto/review-*` branch in `aacchhee/jsxgraph` for public prototype work. Keep private material in its private repository. Include the commit links in the handoff. Leave the reference builds intact and open no pull requests.
+
 [Follow-up for the current review](AXIS-CROSSING.md) compares the axis with a line that crosses an opaque sheet.
 
 ## Prompt for the reviewer
@@ -16,14 +18,15 @@ Keep the original 60 samples, default walls, visible SVG axis, live
 WebGL and per-channel limit of 16. If the constraints conflict, show
 why and prototype the smallest relaxation separately. Return a minimal
 patch, failing-before and passing-after test, screenshots, measurements
-and remaining risks. No other review, changes to remote branches or PRs.
+and remaining risks. Push useful checkpoints immediately to the review
+branch on GitHub and include commit links. Keep the original builds intact.
 ```
 
 ## Question
 
 **Try to falsify this claim.** In the current design, a single WebGL picture of the opaque fills and a separately drawn SVG x-axis cannot reproduce the native SVG at two adjacent face centres in the same frame. Is the conflict real? Is there a simpler fix than clipping marks or changing the renderer contract?
 
-Please reproduce the failure independently before reading the explanation below. Work in disposable checkouts. Return findings, a minimal reproducer and any candidate patch for review. Leave the remote branches untouched.
+Please reproduce the failure independently before reading the explanation below. Use separate checkouts for the reference builds and the candidate. Return findings, a minimal reproducer and any candidate patch for review.
 
 ## Reproduce
 

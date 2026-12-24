@@ -1,8 +1,10 @@
 # Does the axis repair also cover a crossing line?
 
+**Push each useful checkpoint to GitHub immediately**, including reproductions, tests, partial fixes and results. Use the current review branch or a dedicated `proto/review-*` branch in `aacchhee/jsxgraph` for public prototype work. Keep private material in its private repository. Include the commit links in the handoff. Leave the reference builds intact and open no pull requests.
+
 [Motion check](INTERACTION-REVIEW.md) covers the last change in height or opacity, including a resize.
 
-A follow-up for the ongoing [opaque axis review](AXIS-REVIEW.md). Keep the two original builds, default walls, SVG axis, both cameras, all 60 samples and the 16-level limit. Work in disposable checkouts. Return findings and a patch for review, with no pushes or pull requests.
+A follow-up for the ongoing [opaque axis review](AXIS-REVIEW.md). Keep the two original builds, default walls, SVG axis, both cameras, all 60 samples and the 16-level limit. Return findings and a patch for review.
 
 **Decide whether these cases share a cause, a repair, or only a symptom.** Try your current axis candidate on both before changing it. Keep the scope to opaque fills.
 

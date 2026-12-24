@@ -1,6 +1,8 @@
 # Does the line follow the surface on the first update?
 
-Follow-up to [the axis and crossing tests](AXIS-CROSSING.md). Try the current candidate before changing it. Use the same two pinned builds. Keep work local and keep the original acceptance tests.
+**Push each useful checkpoint to GitHub immediately**, including reproductions, tests, partial fixes and results. Use the current review branch or a dedicated `proto/review-*` branch in `aacchhee/jsxgraph` for public prototype work. Keep private material in its private repository. Include the commit links in the handoff. Leave the reference builds intact and open no pull requests.
+
+Follow-up to [the axis and crossing tests](AXIS-CROSSING.md). Try the current candidate before changing it. Use the same two pinned builds. Keep the original acceptance tests.
 
 **A static repair can leave a moving line wrong until the next board update.** Page B draws ordinary WebGL fills. With the diagnostic `occluder: 'auto'` applied to each new fill batch, the static crossing works. Change height or opacity once, wait two animation frames and stop. The line can still show the previous state. An extra unchanged `board.update()` corrects it. This is a hazard of that proposed repair. It does not establish a regression in the deployed Explorer or a cause for the core resize and glider bugs.
 
@@ -32,4 +34,4 @@ A was stable. B never hid the rear segment. Resize alone was stable. At 0.75 the
 
 1. Trace when the SVG curves compute visible runs relative to replacement of the fill batches. Start in `src/base/board.js` (`_updateBoard`), `extensions/surface/gl3d/occlusion.js` (`attachRuns`) and `fills.js` (`draw`). Test your own solution without injecting the diagnostic flag.
 2. Stop on the last slider change. Check the actual line, axis and exported image before any extra update. Repeat with a resize and reverse the motion. Verify pointer picking on an explicit surface behind the ordinary one.
-3. Report a short first-update versus repeat table. For any failure, give the smallest failing test and a local repair if practical. Avoid using a second full update to hide the discrepancy. Keep any independent upstream work separate.
+3. Report a short first-update versus repeat table. For any failure, give the smallest failing test and a repair if practical. Avoid using a second full update to hide the discrepancy. Keep any independent upstream work separate.

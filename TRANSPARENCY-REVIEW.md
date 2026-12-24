@@ -1,8 +1,10 @@
 # Can GL3D handle crossing surfaces more simply?
 
+**Push each useful checkpoint to GitHub immediately**, including reproductions, tests, partial fixes and results. Use the current review branch or a dedicated `proto/review-*` branch in `aacchhee/jsxgraph` for public prototype work. Keep private material in its private repository. Include the commit links in the handoff. Leave the reference builds intact and open no pull requests.
+
 [Motion check](INTERACTION-REVIEW.md) covers the last change in height or opacity, including a resize.
 
-Review the existing prototype independently before proposing a change to the current GL3D extension. The deliverable is a short decision with reproducible evidence. Work locally in disposable checkouts. Do not push or open a pull request.
+Review the existing prototype independently before proposing a change to the current GL3D extension. The deliverable is a short decision with reproducible evidence. Use separate checkouts for the reference builds and the candidate.
 
 ## Decision to make
 
