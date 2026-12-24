@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:13:25 UTC
+Updated: 2026-12-24 07:40:18 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
@@ -99,3 +99,4 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 - [Live fill colour](logs/p4c/recolor.txt) passed on e98b4eb6e. Previously the attribute changed while the pixels remained red on all four types. With the fix both the getter and centre pixel turn blue. See gl3d/README.md for examples and limits.
 
 Run these checks from extensions/surface/test/pictures with BASE pointing to the built base distrib directory and ENGINE set to chromium, firefox or webkit. Run node followed by overlap.mjs, box-lines.mjs, hires.mjs, storage.mjs, overflow.mjs or recolor.mjs. The ordinary suite uses run.mjs, colors.mjs and order.mjs. The Debian runs used Chromium 154 with software ANGLE, Firefox ESR 153.5.1 through BiDi and WebKitGTK 2.52.6 through WebDriver. The latter two used local launcher adapters and software rendering. These are browser checks, with no hardware measurements.
+- [Full suites on e98b4eb6e](logs/p4c/tests.txt) passed. Core Node [5](logs/p4c/coreunit.txt), extension unit [217](logs/p4c/unit.txt), Karma 976 and [180 browser cases](logs/p4c/browser.txt). All 26 high-density cases passed in Chromium. The other two engines and the original comparisons are running.

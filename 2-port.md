@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:13:24 UTC
+Updated: 2026-12-24 07:40:18 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Repeat P1 and refresh P2 on the revised comparison tools after the package 1 owner publishes them. The 24 December changes affect R1 and R3 too. Working on picture follow-up meanwhile.
+Next action: Repeat P1 using 1892e583f against the second snapshot. Keep both sets of scene comparisons.
 
 ## Gates
 
@@ -144,3 +144,9 @@ For M17 the [first run](logs/port/faults/M17-loaded.txt) saw only one readout ch
 ### Additional checks
 
 The preceding P1 result is for dd6eca56e. The new controls for author edits, removal and pointer input require the updated tools in package 1, currently held by the session also running R1 and R3. P1 will run again. The counts in the first inventory are for GL3D alone and exclude scene installation. They use the earlier fixed name list.
+
+### Expanded P2 passed at 85c7856a6
+
+Repeated both inventories with proto/gates 1892e583f. See [builds](logs/port/expanded/builds.txt), [base methods](logs/port/expanded/base2-methods.json) and [port methods](logs/port/expanded/port-methods.json). Loading the extension, first use, explicit point occlusion and mounting a scene gave 10/2/1/3 replacements on base-2 and 0/0/1/0 on the port. Two replacements on the separate scene board repeat those on first use. The third is view.pointerUpHandler. The port retains only the explicitly requested change on the projected point.
+
+The [new base scan](logs/port/expanded/base2-size.json) and [new port scan](logs/port/expanded/port-size.json) each find 56 distinct matches with private names and 80 with other instance fields. This is a name comparison. It includes unrelated properties and local definitions. On the port the core point coordinate access is in gl3d/port.js line 48. The other _X, _Y, _Z uses in glsurface3d.js and _fill in glbox3d.js belong to the extension. The scene reads _change3DView and _trackball in navigation.js. The earlier inventory remains above for comparison.
