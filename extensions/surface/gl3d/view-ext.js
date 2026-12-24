@@ -49,7 +49,7 @@ function dataStamp(layer) {
 /**
  * The camera and depth data for queries in the current update: projection matrices (float64
  * for exact SVG positions, float32 as the GPU uses), the board transform and, lazily, the
- * layer's DepthBuffer. Cached per camera (View3D builds new matrix arrays on each update) and
+ * layer's DepthBuffer. Cached by camera matrix values and
  * per drawable data, so per-sample queries cost no more than the depth tests themselves.
  */
 export function viewContext(view, screenOnly = false) {
@@ -162,7 +162,7 @@ function queryOf(p, opts = {}) {
 // Newton steps in screen space: the analytic surface point under the pointer (A4 refinement).
 function refinePick(ctx, el, uv, target) {
     const [[u0, u1], [v0, v1]] = el.paramRange(),
-        wrap = el.uvWrap?.(),
+        wrap = el.uvWrap?.({ pick: true }),
         // A nearest pixel can be on the other side of a seam. A Newton step across that
         // edge continues on the glued sheet (with a reflection for a flip seam).
         constrain = (u, v) => {
@@ -246,7 +246,7 @@ const methods = {
         const ctx = viewContext(this),
             buf = ctx.buf;
         if (!buf) return null;
-        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.());
+        const hit = pickAt(buf, sx, sy, (id) => layer.drawable(id)?.element?.uvWrap?.({ pick: true }));
         if (!hit || !hit.id) return null;
         const d = layer.drawable(hit.id),
             element = d && d.element;
@@ -343,7 +343,7 @@ export function setTag(el2d, tag) {
 // ------------------------------------------------------------------------------ createSurfaceView
 
 /**
- * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
+ * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the view) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
  * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'. `boxAspect` defaults

@@ -371,7 +371,6 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
             }
         }
 
-        this._draftOptions = this.visProp.draft;
         this.visProp.draft = attr.draft && attr.draft.draft;
         //this.visProp.gradientangle = '270';
         // this.visProp.gradientsecondopacity = this.evalVisProp('fillopacity');
@@ -1328,10 +1327,6 @@ JXG.extend(
                     if (key === "name" && value === null) {
                         continue;
                     }
-                    if (key === 'draft' && value && Type.isObject(value)) {
-                        Type.mergeAttr(this._draftOptions, value);
-                        value = this._draftOptions.draft;
-                    }
                     if (this.minorGrid && (key === 'major' || key === 'minor') && value && Type.isObject(value)) {
                         (key === 'major' ? this : this.minorGrid).setAttribute(value);
                         continue;
@@ -1399,8 +1394,6 @@ JXG.extend(
                             if (Type.isPoint(this)) {
                                 this.visProp.face = value;
                                 this.board.renderer.changePointStyle(this);
-                            } else if (this.type === Const.OBJECT_TYPE_GRID) {
-                                this._set(key, value);
                             }
                             break;
                         case "generatelabelvalue":
@@ -1462,7 +1455,11 @@ JXG.extend(
                         case "maxlength":
                             this._set(key, value);
                             if (Type.exists(this.rendNodeInput)) {
-                                this.rendNodeInput.maxLength = this.eval(value);
+                                if (this.eval(value) >= 1 && this.eval(value) < 2147483648) {
+                                    this.rendNodeInput.maxLength = this.eval(value);
+                                } else {
+                                    this.rendNodeInput.removeAttribute('maxlength');
+                                }
                             }
                             break;
                         case "name":
@@ -2383,7 +2380,7 @@ JXG.extend(
                 this.defaultTicks = null;
             }
 
-            if (Type.exists(this.ticks)) {
+            if (Type.exists(this.ticks) && Type.exists(tick)) {
                 for (t = this.ticks.length - 1; t >= 0; t--) {
                     if (this.ticks[t] === tick) {
                         this.board.removeObject(this.ticks[t]);
@@ -2396,7 +2393,7 @@ JXG.extend(
                             }
                         }
 
-                        this.ticks.splice(t, 1);
+                        delete this.ticks[t];
                         break;
                     }
                 }

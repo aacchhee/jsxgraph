@@ -846,7 +846,8 @@ JXG.createPoint3D = function (board, parents, attributes) {
         !Type.isTransformationOrArray(parents[parents.length - 1])
     ) {
         slide = parents.pop();
-        if (slide.type === Const.OBJECT_TYPE_CURVE3D && !Type.exists(slide.range)) {
+        if (slide.type === Const.OBJECT_TYPE_CURVE3D && !Type.exists(slide.range) &&
+            slide.projectCoords === JXG.Curve3D.prototype.projectCoords) {
             throw new Error("JSXGraph: A data curve cannot host a 3D glider.");
         }
         if (!Type.isFunction(slide.projectCoords) ||

@@ -14,6 +14,7 @@ export const suspended = (board) => board.isSuspendedUpdate;
 export const updating = (board) => board.inUpdate;
 export const active = (board) => !!board.renderer;
 export const isSvg = (board) => !!board.renderer?.svgRoot;
+export const headData = (curve) => curve.board.renderer.getArrowHeadData(curve, curve.evalVisProp('strokewidth'), '');
 export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);
 export const samplesOf = (el) => el.points || [];
 export const hasData = (el) => el.dataX || Array.isArray(el._X);
@@ -306,10 +307,16 @@ export function syncBackdrop(layer, camera) {
     const active = (layer.live || layer.mode === 'released') &&
         layer.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
     if (!active) return restoreBackdrop(layer);
-    // Each rear plane is fixed at its axis minimum. Its centre is farther
-    // than the box centre when depth increases along that axis.
-    const depth = camera.depthRow;
-    const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
+    const { projection, matrix: [w], depthRow: depth, box, boxScale } = camera;
+    // In central projection the eye is r * depth / scale² from the centre.
+    // A wall is behind the surface when the eye is inside its half-space.
+    const central = projection === 'central',
+        r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
+    const behind = ['x', 'y', 'z'].filter((_, i) => {
+        const half = (box[i][1] - box[i][0]) / 2;
+        const side = Math.sign(half) || 1;
+        return side * depth[i + 1] > (central ? -Math.abs(half) * boxScale[i] ** 2 / r : 0);
+    }).join('');
     if (layer._backdrop?.behind === behind) return;
     restoreBackdrop(layer);
 

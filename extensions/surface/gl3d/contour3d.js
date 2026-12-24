@@ -233,7 +233,7 @@ export function registerContour(JXG) {
         ensureOptions(JXG, board, 'contour3d');
         const view = parents[0],
             surface = parents[1];
-        if (!isGLSurface(surface)) throw Error('contour3d: the parent must be a glsurface3d');
+        if (!isGLSurface(surface)) throw Error('contour3d: the parent must be a glsurface3d on an SVG board');
         const attr = JXG.copyAttributes(attributes, board.options, 'contour3d'),
             el = new Contour3D(view, surface, attr);
         surface.addChild(el);

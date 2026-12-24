@@ -241,7 +241,7 @@ JXG.SVGRenderer = function (container, dim) {
      * // url("#xxx_bbbTriangleEnd")
      */
     this.toURL = function () {
-        return 'url("#' + this.toStr.apply(this, arguments) + '")';
+        return 'url("#' + this.toStr.apply(this, arguments).replace(/(%[89A-F][0-9A-F])+/g, decodeURIComponent) + '")';
     };
 
     /* Default shadow filter */
@@ -1126,78 +1126,18 @@ JXG.extend(
             }
         },
 
-        // Clip a very large ellipse before rendering it. Split at the four
-        // sides of a padded viewport. Outside pieces follow the boundary so
-        // that the fill is preserved without stroking a chord across the board.
-        _ellipsePath: function (el, x, y, rx, ry) {
-            var pad = 8 + parseFloat(el.evalVisProp('strokewidth')),
-                left = -pad, top = -pad,
-                right = el.board.canvasWidth + pad, bottom = el.board.canvasHeight + pad,
-                pi = Math.PI, angles = [0, pi / 2, pi, 1.5 * pi, 2 * pi],
-                path = [], i, a, b, t, u, v, k, px, py, lastX, lastY;
-
-            function split(value, offset) {
-                var angle;
-                if (Math.abs(value) < 1) {
-                    angle = Math.acos(value);
-                    angles.push((offset + angle) % (2 * pi), (offset - angle + 2 * pi) % (2 * pi));
-                }
-            }
-
-            split((left - x) / rx, 0);
-            split((right - x) / rx, 0);
-            split((top - y) / ry, pi / 2);
-            split((bottom - y) / ry, pi / 2);
-            angles.sort(function (s, t) { return s - t; });
-
-            for (i = 0; i < angles.length; i++) {
-                b = angles[i];
-                px = Math.max(left, Math.min(right, x + rx * Math.cos(b)));
-                py = Math.max(top, Math.min(bottom, y + ry * Math.sin(b)));
-                if (i === 0) {
-                    path.push('M', px, py);
-                } else {
-                    a = angles[i - 1];
-                    t = (a + b) / 2;
-                    u = x + rx * Math.cos(t);
-                    v = y + ry * Math.sin(t);
-                    if (u >= left && u <= right && v >= top && v <= bottom) {
-                        // Cubic with the ellipse tangents at both ends.
-                        k = 4 / 3 * Math.tan((b - a) / 4);
-                        path.push('C', lastX - k * rx * Math.sin(a), lastY + k * ry * Math.cos(a),
-                            px + k * rx * Math.sin(b), py - k * ry * Math.cos(b), px, py);
-                    } else {
-                        path.push('L', px, py);
-                    }
-                }
-                lastX = px;
-                lastY = py;
-            }
-            return path.join(' ') + ' Z';
-        },
-
         // Already documented in JXG.AbstractRenderer
-        updateEllipsePrim: function (node, x, y, rx, ry, el) {
-            var large = el && Math.max(Math.abs(x), Math.abs(y), Math.abs(rx), Math.abs(ry)) > 200000,
-                tag = large ? 'path' : 'ellipse',
-                replacement, i, attr;
+        updateEllipsePrim: function (node, x, y, rx, ry) {
+            var huge = 1000000;
 
-            if (el && node.localName !== tag) {
-                replacement = this.createPrim(tag, el.id);
-                for (i = 0; i < node.attributes.length; i++) {
-                    attr = node.attributes[i];
-                    if (!/^(cx|cy|rx|ry|d)$/.test(attr.name)) {
-                        replacement.setAttribute(attr.name, attr.value);
-                    }
-                }
-                replacement._jxgShadowFilter = node._jxgShadowFilter;
-                node.parentNode.replaceChild(replacement, node);
-                node = el.rendNode = replacement;
-            }
-            if (large) {
-                this.setAttributeIfChanged(node, 'd', this._ellipsePath(el, x, y, Math.abs(rx), Math.abs(ry)));
-                return;
-            }
+            huge = 200000; // IE
+            // webkit does not like huge values if the object is dashed
+            // iE doesn't like huge values above 216000
+            x = Math.abs(x) < huge ? x : (huge * x) / Math.abs(x);
+            y = Math.abs(y) < huge ? y : (huge * y) / Math.abs(y);
+            rx = Math.abs(rx) < huge ? rx : (huge * rx) / Math.abs(rx);
+            ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
+
             if (!isNaN(x + y)) {
                 this.setAttributeIfChanged(node, "cx", x);
                 this.setAttributeIfChanged(node, "cy", y);
@@ -1981,20 +1921,7 @@ JXG.extend(
 
             // The default shadow is an object. Its other options only matter
             // once enabled. Use the same cache key as a boolean false shadow.
-            if (ev_s && typeof ev_s === 'object') {
-                if (el.eval(ev_s.enabled)) {
-                    ev_s = {
-                        color: el.eval(ev_s.color),
-                        blur: el.eval(ev_s.blur),
-                        blend: el.eval(ev_s.blend),
-                        offset: el.eval(ev_s.offset),
-                        opacity: el.eval(ev_s.opacity)
-                    };
-                } else {
-                    ev_s = false;
-                }
-            }
-            ev_s_json = JSON.stringify(ev_s);
+            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
             if (ev_s_json === el.visPropOld.shadow) {
                 return;
             }
@@ -2007,14 +1934,18 @@ JXG.extend(
                 bl = 0.1;
                 o = [5, 5];
                 op = 1;
-            } else if (ev_s) {
-                use_board_filter = false;
-                show = true;
-                c = JXG.rgbParser(ev_s.color);
-                b = ev_s.blur;
-                bl = ev_s.blend;
-                o = ev_s.offset;
-                op = ev_s.opacity;
+            } else {
+                if (el.evalVisProp('shadow.enabled')) {
+                    use_board_filter = false;
+                    show = true;
+                    c = JXG.rgbParser(el.evalVisProp('shadow.color'));
+                    b = el.evalVisProp('shadow.blur');
+                    bl = el.evalVisProp('shadow.blend');
+                    o = el.evalVisProp('shadow.offset');
+                    op = el.evalVisProp('shadow.opacity');
+                } else {
+                    show = false;
+                }
             }
 
             if (Type.exists(el.rendNode)) {
@@ -2429,7 +2360,10 @@ JXG.extend(
                 fields = this.foreignObjLayer.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
                     input = fields[i];
-                    input.setAttribute("value", input.value);
+                    // Buttons without a value show a text of the browser. Keep it.
+                    if (input.value || input.hasAttribute("value")) {
+                        input.setAttribute("value", input.value);
+                    }
                     if (input.checked) {
                         input.setAttribute("checked", "checked");
                     } else {

@@ -1388,8 +1388,7 @@ JXG.extend(
                 collect = [],
                 offset = [],
                 haspoint,
-                objects = this.objectsList.slice(),
-                len = objects.length,
+                len = this.objectsList.length,
                 dragEl = { visProp: { layer: -10000 } };
 
             // Store status of key presses for 3D movement
@@ -1398,18 +1397,19 @@ JXG.extend(
 
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
-                    if (this.objects[pEl.id] !== pEl) {
+                    this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
                         continue;
                     }
-                    this.downObjects.push(pEl);
                 }
 
                 if (haspoint &&
@@ -1839,14 +1839,14 @@ JXG.extend(
                 pEl,
                 pId,
                 overObjects = {},
-                objects = this.objectsList.slice(),
-                len = objects.length;
+                len = this.objectsList.length;
 
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (
@@ -1875,9 +1875,10 @@ JXG.extend(
             }
 
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (pEl.mouseover) {
@@ -3349,12 +3350,8 @@ JXG.extend(
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
 
-            if (this._pressedMouse && this._pressedMouse.pointerId === evt.pointerId) {
-                this._pressedMouse = null;
-            }
-            if (pending) {
-                delete this._pendingMoves[evt.pointerId];
-            }
+            this._pressedMouse = null;
+            this._pendingMoves = null;
             // Apply the final throttled move before up handlers see the object.
             if (pending && evt.type !== 'pointercancel') {
                 this._handlePointerMove(pending);
@@ -3433,17 +3430,6 @@ JXG.extend(
             }
 
             // Another pointer may lift before the one rotating the view.
-            if (this.touches.length > 0) {
-                // Keep the document listeners and remaining drag targets active.
-                this._pointerRemoveTouches(evt);
-                this.mode = this.BOARD_MODE_DRAG;
-                if (updateNeeded) {
-                    this.update();
-                }
-                return true;
-            }
-
-            this._pendingMoves = null;
             if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
@@ -4560,7 +4546,7 @@ JXG.extend(
          * @param {Array} bbox
          * @see JXG.Board#updateContainerDims
          */
-        recomputeUnits: function (w, h, bbox) {
+        recomputeUnits: function (w, h, bbox, ratio) {
             var offX = 0,
                 offY = 0;
 
@@ -4578,12 +4564,13 @@ JXG.extend(
                      * sides defined by the bounding box and the ratio of the dimensions of the div tag
                      * which contains the board do not coincide, then the smaller side is chosen.
                      */
-                    if (Math.abs(this.unitX) < Math.abs(this.unitY)) {
-                        this.unitY = (Math.abs(this.unitX) * this.unitY) / Math.abs(this.unitY);
+                    ratio = ratio || 1;
+                    if (Math.abs(this.unitX) < Math.abs(this.unitY) * ratio) {
+                        this.unitY = Math.abs(this.unitX) * Mat.sign(this.unitY) / ratio;
                         // Add the additional units in equal portions above and below
                         offY = (h / this.unitY - (bbox[1] - bbox[3])) * 0.5;
                     } else {
-                        this.unitX = (Math.abs(this.unitY) * this.unitX) / Math.abs(this.unitX);
+                        this.unitX = Math.abs(this.unitY) * Mat.sign(this.unitX) * ratio;
                         // Add the additional units in equal portions left and right
                         offX = (w / this.unitX - (bbox[2] - bbox[0])) * 0.5;
                     }
@@ -4682,8 +4669,8 @@ JXG.extend(
                 this._resizeBox = p.bbox;
             } else if (uninitialized || changed) {
                 if (!uninitialized && this._resizeBox) {
-                    this.recomputeUnits(w, h, this._resizeBox);
-                } else if (useUnits) {
+                    this.recomputeUnits(w, h, this._resizeBox, Math.abs(this.unitX / this.unitY));
+                } else if (useUnits && uninitialized) {
                     // Use the same defaults as initBoard for omitted attributes.
                     this.unitX = Type.def(this.attr.unitx, 50) * this.zoomX;
                     this.unitY = Type.def(this.attr.unity, 50) * this.zoomY;
@@ -4693,7 +4680,7 @@ JXG.extend(
                         usrCoords: [1, 0, 0],
                         scrCoords: [1, x, y]
                     };
-                } else {
+                } else if (!useUnits) {
                     this.recomputeUnits(w, h, this.attr.boundingbox);
                 }
             }
@@ -5265,7 +5252,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to this board.
          */
         moveOrigin: function (x, y, diff, requestedBox) {
-            var ox, oy, ul, lr;
+            var ox, oy, ul, lr, box, dx, dy;
             if (Type.exists(x) && Type.exists(y)) {
                 ox = this.origin.scrCoords[1];
                 oy = this.origin.scrCoords[2];
@@ -5294,9 +5281,15 @@ JXG.extend(
                     this.origin.scrCoords[2] = oy;
                 } else if (isFinite(ul[1]) && (requestedBox !== undefined ||
                         ox !== this.origin.scrCoords[1] || oy !== this.origin.scrCoords[2])) {
-                    // A pan requests the visible box. A fit must remember the box
-                    // before aspect-ratio padding, or repeated resizes drift.
-                    this._resizeBox = requestedBox === undefined ? this.getBoundingBox() : requestedBox;
+                    if (requestedBox === undefined) {
+                        // Translate the unpadded request. The visible box may
+                        // contain extra space from keeping the aspect ratio.
+                        box = this._requestedBounds();
+                        dx = (ox - this.origin.scrCoords[1]) / this.unitX;
+                        dy = (this.origin.scrCoords[2] - oy) / this.unitY;
+                        requestedBox = box && [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy];
+                    }
+                    this._resizeBox = requestedBox;
                 }
             }
 
@@ -5539,6 +5532,23 @@ JXG.extend(
             return this;
         },
 
+        // With explicit units a resize keeps the scale and origin until
+        // the caller requests a particular bounding box.
+        _requestedBounds: function () {
+            return this._resizeBox || (this.attr.unitx || this.attr.unity ? null : this.attr.boundingbox);
+        },
+
+        // Apply the zoom about the same centre to the requested box,
+        // without incorporating padding from previous resizes.
+        _zoomedRequest: function (bb, lr, tr, sx, sy) {
+            var box = this._requestedBounds(),
+                x = bb[0] + (bb[2] - bb[0]) * lr,
+                y = bb[1] - (bb[1] - bb[3]) * tr;
+
+            return box && [x + (box[0] - x) * sx, y + (box[1] - y) * sy,
+                x + (box[2] - x) * sx, y + (box[3] - y) * sy];
+        },
+
         /**
          * Zooms into the board by the factors board.attr.zoom.factorX and board.attr.zoom.factorY and applies the zoom.
          * The zoom operation is centered at x, y.
@@ -5579,7 +5589,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', this._zoomedRequest(bb, lr, tr, 1 / zX, 1 / zY)
             );
             return this.calculateSnapSizes();
         },
@@ -5619,7 +5629,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', this._zoomedRequest(bb, lr, tr, zX, zY)
             );
 
             return this.calculateSnapSizes();
@@ -5724,7 +5734,9 @@ JXG.extend(
                     continue;
                 }
                 box = e.bounds();
-                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite)) {
+                // For texts, sliders, etc. [0, 0, 0, 0] means "no size of its own".
+                if (Type.isArray(box) && box.length === 4 && box.every(Number.isFinite) && (box.some(Boolean) ||
+                    (e.elementClass !== Const.OBJECT_CLASS_TEXT && e.elementClass !== Const.OBJECT_CLASS_OTHER))) {
                     if (box[0] < newBBox[0]) {
                         newBBox[0] = box[0];
                     }
@@ -5746,7 +5758,7 @@ JXG.extend(
                 dx = 1.5 * (newBBox[2] - newBBox[0]) * 0.5;
                 dy = 1.5 * (newBBox[1] - newBBox[3]) * 0.5;
                 d = Math.max(dx, dy);
-                if (d === 0) {
+                if (d <= 1e-12 * Math.max(Math.abs(cx), Math.abs(cy))) {
                     return this.moveOrigin(this.canvasWidth * 0.5 - cx * this.unitX,
                         this.canvasHeight * 0.5 + cy * this.unitY);
                 }
@@ -5795,7 +5807,7 @@ JXG.extend(
          * @private
          */
         _removeObj: function (object, saveMethod) {
-            var el, i, pos;
+            var el, i, pos, suspended;
 
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
@@ -5825,7 +5837,23 @@ JXG.extend(
                 return this;
             }
 
-            if (object.is3D && Type.exists(object.view.objects[object.id])) {
+            if (object.type === Const.OBJECT_TYPE_VIEW3D) {
+                // Remove view-owned objects through their view before the generic
+                // recursion below. A redraw here would see a partly removed scene.
+                suspended = this.isSuspendedUpdate;
+                this.isSuspendedUpdate = true;
+                try {
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.removeObject(object.objects[el]);
+                        }
+                    }
+                    // The controls are ordinary board elements.
+                    this._removeObj([object.az_slide, object.el_slide, object.bank_slide]);
+                } finally {
+                    this.isSuspendedUpdate = suspended;
+                }
+            } else if (object.is3D && Type.exists(object.view.objects[object.id])) {
                 JXG.warn("board.removeObject() of 3D object " + object.id + ". Use view3d.removeObject() instead.");
             }
 
@@ -5840,11 +5868,7 @@ JXG.extend(
                 // Remove all children in elements like turtle
                 for (el in object.objects) {
                     if (object.objects.hasOwnProperty(el)) {
-                        if (object.type === Const.OBJECT_TYPE_VIEW3D && object.objects[el].is3D) {
-                            object.removeObject(object.objects[el]);
-                        } else {
-                            object.objects[el].board._removeObj(object.objects[el]);
-                        }
+                        object.objects[el].board._removeObj(object.objects[el]);
                     }
                 }
 
@@ -5906,7 +5930,9 @@ JXG.extend(
                     }
                 }
                 delete this.objects[object.id];
-                delete this.elementsByName[object.name];
+                if (this.elementsByName[object.name] === object) {
+                    delete this.elementsByName[object.name];
+                }
 
                 if (object.visProp && object.evalVisProp('trace')) {
                     object.clearTrace();
@@ -6066,7 +6092,7 @@ JXG.extend(
             this.renderer.resize(this.canvasWidth, this.canvasHeight);
 
             if (!dontSetBoundingBox) {
-                this.setBoundingBox(box, this.keepaspectratio, 'keep');
+                this.setBoundingBox(box, this.keepaspectratio, 'keep', this._resizeBox || null);
             } else {
                 oX = (this.canvasWidth - oldWidth) * 0.5;
                 oY = (this.canvasHeight - oldHeight) * 0.5;
@@ -6745,7 +6771,7 @@ JXG.extend(
          * 'update' adapts these values accoring to the new bounding box and 'keep' does nothing.
          * @returns {JXG.Board} Reference to the board
          */
-        setBoundingBox: function (bbox, keepaspectratio, setZoom) {
+        setBoundingBox: function (bbox, keepaspectratio, setZoom, requestedBox) {
             var h, w, ux, uy,
                 offX = 0,
                 offY = 0,
@@ -6849,7 +6875,7 @@ JXG.extend(
             // moveOrigin redraws elements that depend on the zoom factors.
             this.moveOrigin(
                 -this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY), false,
-                setZoom === 'keep' ? this._resizeBox || null : bbox.slice()
+                requestedBox === undefined ? bbox.slice() : requestedBox
             );
 
             return this;
@@ -7423,7 +7449,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         emulateColorblindness: function (deficiency) {
-            var i, o, original, objects = this.objectsList.slice(),
+            var i, o, attr, original, objects = this.objectsList.slice(),
                 suspended = this.isSuspendedUpdate;
 
             if (!Type.exists(deficiency)) {
@@ -7459,12 +7485,14 @@ JXG.extend(
                     if (deficiency === 'none') {
                         JXG.extend(o.visProp, original);
                     } else {
-                        o.setAttribute({
-                            strokecolor: Color.rgb2cb(o.eval(original.strokecolor), deficiency),
-                            fillcolor: Color.rgb2cb(o.eval(original.fillcolor), deficiency),
-                            highlightstrokecolor: Color.rgb2cb(o.eval(original.highlightstrokecolor), deficiency),
-                            highlightfillcolor: Color.rgb2cb(o.eval(original.highlightfillcolor), deficiency)
+                        // A polyhedron has no colour of its own and would pass 'undefined' on to its faces.
+                        attr = {};
+                        Object.keys(original).forEach(function (key) {
+                            if (Type.exists(original[key])) {
+                                attr[key] = Color.rgb2cb(o.eval(original[key]), deficiency);
+                            }
                         });
+                        o.setAttribute(attr);
                     }
                 }
                 this.currentCBDef = deficiency;

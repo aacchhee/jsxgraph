@@ -55,6 +55,15 @@ export function fromGrid(grid, origin = null) {
             for (let j = 0; j < 3; j++) positions[3 * k + j] = p[j] - (origin?.[j] ?? 0);
         }
     }
+    let { lo, hi } = grid;
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+        [lo, hi] = [Infinity, -Infinity];
+        for (let k = 0; k < N; k++) {
+            const z = used[k] ? grid.vertices[k][2] : NaN;
+            if (Number.isFinite(z)) [lo, hi] = [Math.min(lo, z), Math.max(hi, z)];
+        }
+        if (lo > hi) [lo, hi] = [0, 1];
+    }
     return {
         kind: 'graph',
         nu: n,
@@ -65,7 +74,7 @@ export function fromGrid(grid, origin = null) {
         indices,
         uRange: [a, b],
         vRange: [c, d],
-        zRange: [grid.lo, grid.hi]
+        zRange: [lo, hi]
     };
 }
 

@@ -791,7 +791,7 @@ JXG.JSXGraph = {
 
         // Stop parent boards from updating the freed renderer.
         for (el in JXG.boards) {
-            if (JXG.boards.hasOwnProperty(el) && JXG.boards[el] !== board) {
+            if (JXG.boards[el] !== board && JXG.boards[el] && JXG.boards[el].removeChild) {
                 JXG.boards[el].removeChild(board);
             }
         }
