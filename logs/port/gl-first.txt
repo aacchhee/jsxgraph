@@ -1,0 +1,48 @@
+24 12 2026 01:35:11.348:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  /tmp/proto/chrome
+24 12 2026 01:35:11.352:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:35:11.473:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:35:11.473:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:35:11.477:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:35:12.370:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected on socket ENP8l2oBKCX1FzEDAAAA with id 34745417
+...............
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps point and text occlusion through visibility changes FAILED
+	Expected undefined to be true.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:748:33)
+	    at <Jasmine>
+	Expected true to be false.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:749:31)
+	    at <Jasmine>
+	Expected undefined to be true.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:752:33)
+	    at <Jasmine>
+	point3d: Expected true to be false.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:753:54)
+	    at <Jasmine>
+	Expected undefined to be true.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:748:33)
+	    at <Jasmine>
+	Expected true to be false.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:749:31)
+	    at <Jasmine>
+	Expected undefined to be true.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:752:33)
+	    at <Jasmine>
+	text3d: Expected true to be false.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:753:54)
+	    at <Jasmine>
+..............
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D includes views added by a mode listener while exporting a pending layer FAILED
+	Expected true to be false.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:368:41)
+	    at <Jasmine>
+....................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 51 of 51 (2 FAILED) (23.014 secs / 22.298 secs)

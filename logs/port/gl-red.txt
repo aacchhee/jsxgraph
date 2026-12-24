@@ -1,0 +1,81 @@
+24 12 2026 01:33:15.483:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  /tmp/proto/chrome
+24 12 2026 01:33:15.490:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:33:15.723:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:33:15.723:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:33:15.727:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:33:16.766:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected on socket fvDBC440bwa_V6HGAAAA with id 4527237
+...
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D warns once if a height function returns vectors instead of numbers FAILED
+	Expected 0 to be 1.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:137:40)
+	    at <Jasmine>
+	TypeError: Cannot read properties of undefined (reading 'args')
+	    at UserContext.<anonymous> (test/testGL3D.js:138:38)
+	    at <Jasmine>
+..
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D cleans up the old view when its board container is reused FAILED
+	Expected false to be true.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:161:35)
+	Expected [object WebGL2RenderingContext] to be null.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testGL3D.js:162:28)
+.............................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D uses the view host without replacing any registered factory or board method FAILED
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:122:76
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:123:46
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be Function.
+	    at <Jasmine>
+	    at test/testGL3D.js:124:54
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected null to be truthy.
+	    at <Jasmine>
+	    at test/testGL3D.js:125:49
+	    at withSecondCore (test/testGL3D.js:47:19)
+....
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D drops its context and shows the SVG wireframe after a drawing fault FAILED
+	Error: broken frame
+	    at layer._update (test/testGL3D.js:145:39)
+	    at jxg.A.Board.redraw [as updateRenderer] (extensions/surface/gl3d/layer.js:46:44)
+	    at jxg.A.Board._updateBoard (distrib/jsxgraphsrc.js:65083:22)
+	    at jxg.A.Board.update (distrib/jsxgraphsrc.js:65117:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:146:15)
+.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D refuses an unknown picture API before registering types FAILED
+	Expected function to throw an Error.
+	    at <Jasmine>
+	    at test/testGL3D.js:107:46
+	    at withSecondCore (test/testGL3D.js:47:19)
+	Expected Function to be undefined.
+	    at <Jasmine>
+	    at test/testGL3D.js:108:47
+	    at withSecondCore (test/testGL3D.js:47:19)
+.......
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 51 of 51 (5 FAILED) (10.967 secs / 10.428 secs)

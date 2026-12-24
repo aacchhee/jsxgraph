@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:47:44 UTC
+Updated: 2026-12-24 01:51:16 UTC
 
 Branch and revision: proto/port at f5a55968e
 
@@ -33,3 +33,9 @@ The [base inventory](logs/port-inventory-base.json) found ten replacements at lo
 | Surface compatibility | [2 failures](logs/port/surface-red.txt) | [2 passed](logs/port/surface-first.txt) |
 
 The board sends the render signal just before its renderer loop. This also reaches views skipped by canvas depth sorting. Creation and SVG highlighting signal after writing the mark. The supported API is version 1. The extension sees view, board, reuse, creation or error as the reason for detachment. Canvas export omits mounted pictures. The disabled box aspect is false because setAttribute ignores null defaults. Applying a scale to the input before projection retained exact coordinates at the centre of a displaced box. The glider changes only document and test existing behaviour.
+
+### P6 passed at f5a55968e
+
+[Size relative to gates](logs/port/size.txt) across src and test is +1102 −41 in 16 files. Box and fit account for 148 changed lines, the glider contract for 65 and the picture hooks including tests and documentation for 930. Box and hooks total 1,078.
+
+[Existing test changes](logs/port/changed-tests.md) cover the retired wrappers and explicit alternatives. No case was removed. The GL3D controls had [five failures](logs/port/gl-red.txt), then [two](logs/port/gl-first.txt), then [none](logs/port/gl-second.txt). One failure showed that the set of mounted pictures may grow during export. Capturing that new view before serialization kept it in the export. After the port cleanup [81 focused tests](logs/port/port-isolated.txt) passed. The additional rotating line test [failed alone on M05](logs/port/M05-target.txt) and [passed on the clean build](logs/port/link-good.txt).

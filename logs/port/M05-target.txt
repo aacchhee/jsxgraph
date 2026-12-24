@@ -1,0 +1,26 @@
+24 12 2026 01:45:28.148:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  /tmp/proto/chrome
+24 12 2026 01:45:28.159:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:45:28.265:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:45:28.265:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:45:28.286:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:45:30.818:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected on socket aE1CJuFVf-GiHbyCAAAA with id 45327693
+.......................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation FAILED
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:835:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:848:13)
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:836:26)
+	    at UserContext.<anonymous> (test/testGL3D.js:848:13)
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:837:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:848:13)
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+	    at <Jasmine>
+	    at check (test/testGL3D.js:838:37)
+	    at UserContext.<anonymous> (test/testGL3D.js:848:13)
+............
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 52 of 52 (1 FAILED) (52.937 secs / 48.043 secs)
