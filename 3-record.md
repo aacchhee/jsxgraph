@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 20:25:51 UTC
+Updated: 2026-12-24 21:12:38 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Finish the four R1 modes for native and hooks. The record, all core faults and the missed-fault picture runs are complete.
+Next action: Verify the last native 2D canvas run and hooks 3D SVG run. Six of eight drawing comparisons matched all controls.
 
 ## Gates
 
@@ -272,6 +272,12 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 | record | [3canvas](logs/third-record/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | record | [2svg](logs/third-record/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | record | [2canvas](logs/third-record/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+| native | [3svg](logs/third-native/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+| native | [3canvas](logs/third-native/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
+| native | [2svg](logs/third-native/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| hooks | [3canvas](logs/third-hooks/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
+| hooks | [2svg](logs/third-hooks/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| hooks | [2canvas](logs/third-hooks/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
 | Native opacity fault | [3svg](logs/third-native-third-3/3svg.jsonl) | 59/61 | 1,075 | 36 | 59 | 0 | 0 |
 | Native opacity fault | [3canvas](logs/third-native-third-3/3canvas.jsonl) | 59/61 | 957 | 36 | 59 | 0 | 0 |
 | Native opacity fault | [2svg](logs/third-native-third-3/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
