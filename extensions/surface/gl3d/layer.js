@@ -18,6 +18,7 @@ import { arrowHeads, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } 
 import { viewState, glMatrix, meshOrigin, cameraKey } from './projection.js';
 import { unpackGPU, rasterize } from './depth.js';
 import { createRenderer, isOccluder } from './renderer.js';
+import { syncCones } from './cones.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg',
     CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
@@ -273,6 +274,7 @@ export class GLLayer {
     }
 
     remove(drawable) {
+        this.detachCones?.();
         const i = this.drawables.indexOf(drawable);
         if (i < 0) return;
         this.drawables.splice(i, 1);
@@ -460,6 +462,7 @@ export class GLLayer {
     /** Releases the context and removes the canvas, the snapshot, the observers and the wrappers. */
     destroy() {
         if (this.destroyed) return;
+        this.detachCones?.();
         this.destroyed = true;
         this._mutations?.disconnect();
         if (this._observer) this._observer.disconnect();
@@ -595,6 +598,7 @@ export class GLLayer {
             this._mountHandle.setLayer(this.layerIndex());
             this._syncBackdrop(camera);
         }
+        syncCones(this);
         if (!this.live || this._deferOutputDraw) return;
         const dpr = this._dpr(),
             w = Math.round(camera.pixels.width * dpr),
