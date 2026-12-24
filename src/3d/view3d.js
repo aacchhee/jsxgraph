@@ -140,7 +140,8 @@ JXG.View3D = function (board, parents, attributes) {
      * - __World coordinates.__ The coordinates used to specify object
      * positions in a JSXGraph scene.
      * - __Box coordinates.__ The world coordinates translated to put the
-     * center of the view box at the origin.
+     * center of the view box at the origin and scaled according to
+     * {@link View3D#boxAspect}.
      * - __Camera coordinates.__ The coordinate system where the
      * `x`, `y` plane is the screen, the origin is the
      * center of the screen, and the `z` axis points out of the
@@ -719,6 +720,63 @@ JXG.extend(
     },
 
     /**
+     * Return a copy of the per-axis factors applied before rotation in the
+     * last projection. The x factor is always one. Before the first projection,
+     * or without a usable box aspect, return [1, 1, 1].
+     * @returns {Array} Three positive numbers, in x, y, z order.
+     * @see View3D#boxAspect
+     */
+    getDisplayScale: function () {
+        return this.shift ? [1, this.shift[2][2], this.shift[3][3]] : [1, 1, 1];
+    },
+
+    /**
+     * Scale about the box centre and fit the viewport before rotation.
+     * @private
+     */
+    _updateBox: function () {
+        var box = this.bbox3D,
+            dx = Math.abs(box[0][1] - box[0][0]),
+            dy = Math.abs(box[1][1] - box[1][0]),
+            a = this.evalVisProp('boxaspect'),
+            size, corner, h, dz, sy, sz;
+
+        if (this.evalVisProp('fitisotropic')) {
+            // Always fit from the original rectangle, even after a projection change.
+            if (!this._viewport) {
+                this._viewport = [this.llftCorner, this.size];
+            }
+            corner = this._viewport[0];
+            size = this._viewport[1];
+            h = this.projectionType === 'central' ? size[0] : size[0] * dy / dx;
+            if (!Number.isFinite(h) || h <= 0) {
+                h = size[1];
+            }
+            this.size = [size[0], h];
+            this.llftCorner = [corner[0], corner[1] + (size[1] - h) / 2];
+        } else if (this._viewport) {
+            this.llftCorner = this._viewport[0];
+            this.size = this._viewport[1];
+            this._viewport = null;
+        }
+
+        if (Array.isArray(a) && a.length === 3 && a.every(function (v) {
+            return Number.isFinite(v) && v > 0;
+        })) {
+            dz = Math.abs(box[2][1] - box[2][0]);
+            sy = (a[1] / a[0]) * (dx / dy);
+            sz = (a[2] / a[0]) * (dx / dz);
+            if (sy > 0 && sz > 0 && Number.isFinite(sy * dy) && Number.isFinite(sz * dz) &&
+                Number.isFinite(this.shift[2][0] * sy) && Number.isFinite(this.shift[3][0] * sz)) {
+                this.shift[2][0] *= sy;
+                this.shift[2][2] = sy;
+                this.shift[3][0] *= sz;
+                this.shift[3][3] = sz;
+            }
+        }
+    },
+
+    /**
      * Get distance from view box center to camera.
      * In other words, the radius of the sphere where the camera sits.
      * Distinguishes between projection tpye 'central' and 'parallel'.
@@ -749,8 +807,8 @@ JXG.extend(
         if (this.projectionType === 'central') {
             diam = Mat.hypot(
                 this.bbox3D[0][0] - this.bbox3D[0][1],
-                this.bbox3D[1][0] - this.bbox3D[1][1],
-                this.bbox3D[2][0] - this.bbox3D[2][1]
+                this.shift[2][2] * (this.bbox3D[1][0] - this.bbox3D[1][1]),
+                this.shift[3][3] * (this.bbox3D[2][0] - this.bbox3D[2][1])
             );
             r = diam * r;
         }
@@ -843,6 +901,9 @@ JXG.extend(
             [-0.5 * (this.bbox3D[1][0] + this.bbox3D[1][1]), 0, 1, 0],
             [-0.5 * (this.bbox3D[2][0] + this.bbox3D[2][1]), 0, 0, 1]
         ];
+        if (this.visProp.boxaspect || this.visProp.fitisotropic || this._viewport) {
+            this._updateBox();
+        }
 
         switch (this.projectionType) {
             case 'central': // Central projection
@@ -2932,14 +2993,23 @@ JXG.extend(
  *
  */
 JXG.createView3D = function (board, parents, attributes) {
-    var view, attr, attr_az, attr_el, attr_bank,
+    var view, attr, attr_az, attr_el, attr_bank, aspect, fit,
         x, y, w, h,
         p1, p2, v,
         coords = parents[0], // llft corner
         size = parents[1]; // [w, h]
 
     attr = Type.copyAttributes(attributes, board.options, 'view3d');
+
+    // These two attributes belong to the view alone. Keep them out of the
+    // attributes passed to the axes and the sliders.
+    aspect = attr.boxaspect;
+    fit = attr.fitisotropic;
+    delete attr.boxaspect;
+    delete attr.fitisotropic;
     view = new JXG.View3D(board, parents, attr);
+    view.visProp.boxaspect = aspect || false;
+    view.visProp.fitisotropic = fit || false;
     view.defaultAxes = view.create('axes3d', [], attr);
 
     x = coords[0];

@@ -1739,6 +1739,43 @@ JXG.extend(Options, {
          * @visprop
          */
 
+        /**
+         * Relative side lengths [x, y, z] of the box before rotation. For
+         * example, [1, 1, 1] displays a cube. The x scale and box centre
+         * stay fixed. World coordinates and axis values are unchanged.
+         * Use three finite positive numbers or a function returning them.
+         * False or an unusable ratio keeps the original proportions.
+         * This affects projected coordinates. The parallel outline of a
+         * sphere, for example, remains a circle.
+         *
+         * @name View3D#boxAspect
+         * @attribute
+         * @type Array|Boolean|Function
+         * @default false
+         * @see JXG.View3D#getDisplayScale
+         * @see View3D#fitIsotropic
+         */
+        boxAspect: false,
+
+        /**
+         * Keep the viewport width and centre. In parallel projection the
+         * height becomes width times the ratio of the y and x coordinate
+         * ranges. In central projection the viewport becomes square.
+         * This equalises the two scales in board units. For equal pixel
+         * scales use a board with keepAspectRatio enabled.
+         *
+         * @name View3D#fitIsotropic
+         * @attribute
+         * @type Boolean|Function
+         * @default false
+         * @example
+         * var view = board.create('view3d', [[-3, -3], [6, 6],
+         *     [[-2, 2], [-2, 2], [-10, 10]]], {
+         *     boxAspect: [1, 1, 0.5], fitIsotropic: true
+         * });
+         */
+        fitIsotropic: false,
+
         needsRegularUpdate: true,
 
         /**
