@@ -49,4 +49,52 @@ describe("View camera", function () {
         board.update();
         expect(view.worldToFocal([1, 1, 1, 2])).toEqual(focal);
     });
+
+    it("is absent until the first projection and copies every row and pixel value", function () {
+        var c = view.camera(), next;
+        expect(JXG.View3D.prototype.camera.call({})).toBeNull();
+        c.matrix[0][0] = 111;
+        c.depthRow[0] = 222;
+        c.box[1][0] = 333;
+        c.boxScale[0] = 444;
+        c.pixels.width = 555;
+        board.update();
+        next = view.camera();
+        expect(next.revision).toBe(c.revision);
+        expect(next.matrix[0][0]).toBe(1);
+        expect(next.depthRow[0]).toBe(view.matrix3DRotShift[3][0]);
+        expect(next.box).toEqual(box);
+        expect(next.boxScale).toEqual([1, 1, 1]);
+        expect(next.pixels.width).toBe(420);
+        expect(next.pixels.height).toBe(310);
+        expect(next.pixels.originX).toBe(board.origin.scrCoords[1]);
+        expect(next.pixels.originY).toBe(board.origin.scrCoords[2]);
+        expect(next.pixels.unitX).toBe(board.unitX);
+        expect(next.pixels.unitY).toBe(board.unitY);
+        board.unitX += 1;
+        expect(view.camera().revision).toBeGreaterThan(next.revision);
+    });
+
+    ["central", "parallel"].forEach(function (projection) {
+        it("tracks the " + projection + " projection and increases revision only on change", function () {
+            var c, prev, p = [1, 0.25, 3, -1], projected, q;
+            view.setAttribute({projection: projection, boxAspect: [1, 1, 1]});
+            board.update();
+            prev = view.camera();
+            board.update();
+            expect(view.camera()).toEqual(prev);
+            view.setView(2.3, 0.75);
+            c = view.camera();
+            expect(c.revision).toBeGreaterThan(prev.revision);
+            expect(c.projection).toBe(projection);
+            expect(c.boxScale).toEqual([1, 0.5, 2]);
+            expect(c.matrix.length).toBe(4);
+            expect(c.matrix[3]).toEqual(c.depthRow);
+            q = JXG.Math.matVecMult(c.matrix, p);
+            projected = view.project3DTo2D(p);
+            expect(q[1] / q[0]).toBeCloseTo(projected[1], 12);
+            expect(q[2] / q[0]).toBeCloseTo(projected[2], 12);
+            expect(q[3]).toBeCloseTo(JXG.Math.matVecMult(view.matrix3DRotShift, p)[3], 12);
+        });
+    });
 });

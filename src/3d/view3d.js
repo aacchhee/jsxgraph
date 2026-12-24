@@ -720,6 +720,50 @@ JXG.extend(
     },
 
     /**
+     * Snapshot of the most recent projection and the board's current pixel
+     * mapping. The rows map [1,x,y,z] to [w,u*w,v*w,depth], where u and v
+     * are board coordinates. Depth increases towards the viewer. Arrays can
+     * be retained and modified by the caller. The revision changes with the
+     * values, independently of which arrays the view reuses.
+     * @returns {Object|null} A camera, or null before the first projection.
+     */
+    camera: function () {
+        var b = this.board, m, values, pixels, scale, depth, last = this._cameraValues;
+
+        if (!this._hasProjection) {
+            return null;
+        }
+        m = this.matrix3D.slice(0, 3);
+        if (this.projectionType === 'central') {
+            m = Mat.matMatMult(this.viewPortTransform, m);
+        } else {
+            m = m.map(function (row) { return row.slice(); });
+        }
+        depth = this.matrix3DRotShift[3].slice();
+        m.push(depth.slice());
+        scale = this._displayScale.slice();
+        pixels = {
+            width: b.canvasWidth, height: b.canvasHeight,
+            originX: b.origin.scrCoords[1], originY: b.origin.scrCoords[2],
+            unitX: b.unitX, unitY: b.unitY
+        };
+        values = [this.projectionType, pixels.width, pixels.height, pixels.originX,
+            pixels.originY, pixels.unitX, pixels.unitY].concat(m[0], m[1], m[2],
+            depth, scale, this.bbox3D[0], this.bbox3D[1], this.bbox3D[2]);
+        if (!last || values.some(function (v, i) {
+            return v !== last[i] && !(v !== v && last[i] !== last[i]);
+        })) {
+            this._cameraValues = values;
+            this._cameraRevision = (this._cameraRevision || 0) + 1;
+        }
+        return {
+            revision: this._cameraRevision, projection: this.projectionType,
+            matrix: m, depthRow: depth, pixels: pixels, boxScale: scale,
+            box: this.bbox3D.map(function (row) { return row.slice(); })
+        };
+    },
+
+    /**
      * Display scale in world coordinates, relative to the first axis.
      * @returns {Array} Three positive scale factors.
      */
@@ -935,6 +979,8 @@ JXG.extend(
         this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
 
         scale = this.getDisplayScale();
+        this._hasProjection = true;
+        this._displayScale = scale;
         this._boxTransform = null;
         if (scale[1] !== 1 || scale[2] !== 1) {
             q = Mat.identity(4);
