@@ -727,7 +727,8 @@ JXG.extend(
      * @see View3D#boxAspect
      */
     getDisplayScale: function () {
-        return this.shift ? [1, this.shift[2][2], this.shift[3][3]] : [1, 1, 1];
+        var shift = this._projectedShift;
+        return shift ? [1, shift[2][2], shift[3][3]] : [1, 1, 1];
     },
 
     /**
@@ -952,6 +953,7 @@ JXG.extend(
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
         this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this._projectedShift = this.shift;
 
         return this;
     },

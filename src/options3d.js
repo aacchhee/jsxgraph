@@ -1745,8 +1745,9 @@ JXG.extend(Options, {
          * stay fixed. World coordinates and axis values are unchanged.
          * Use three finite positive numbers or a function returning them.
          * False or an unusable ratio keeps the original proportions.
-         * This affects projected coordinates. The parallel outline of a
-         * sphere, for example, remains a circle.
+         * This setting applies to projected coordinates. Sphere3D assumes
+         * uniform scaling and its outline can be inaccurate when the axis
+         * scales differ. In parallel projection it remains a circle.
          *
          * @name View3D#boxAspect
          * @attribute

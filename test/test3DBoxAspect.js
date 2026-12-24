@@ -67,6 +67,25 @@ describe("View3D box proportions", function () {
         });
     });
 
+    it("keeps the previous scale available while evaluating a new projection", function () {
+        var view = board.create("view3d", parents, { boxAspect: [2, 3, 4] }),
+            before = view.getDisplayScale(),
+            seen;
+
+        expect(before).toEqual([1, 0.75, 4]);
+        view.setAttribute({
+            projection: "central",
+            boxAspect: function (v) {
+                seen = v.getDisplayScale();
+                return [1, 1, 1];
+            }
+        });
+        expect(seen).toEqual(before);
+        expect(view.getDisplayScale()).toEqual([1, 0.5, 2]);
+        view.setAttribute({ boxAspect: false });
+        expect(view.getDisplayScale()).toEqual([1, 1, 1]);
+    });
+
     it("reports a copy of the last applied scale and rejects unusable ratios", function () {
         var aspect = [1, 1, 1],
             view = board.create("view3d", parents, { boxAspect: function () { return aspect; } });
