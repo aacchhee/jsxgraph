@@ -1,26 +1,40 @@
 # 1. Gates
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 00:30:27 UTC
+Updated: 2026-12-24 01:08:10 UTC
 
 Branch and revision: proto/gates at 9a66022e7
 
-Next action: Finish all canvas runs and repeat the 2D SVG and 3D call checks.
+Next action: Use these comparisons unchanged. Recheck them after integrating a later snapshot.
 
 ## Gates
 
 | Gate | State | Evidence |
 |---|---|---|
-| G1 | Running | [First SVG run](logs/g1a/3svg.jsonl) matched all 59 runnable 3D scenes, 626 states and 36 drags. Two examples need external controls. [Canvas](logs/g1a/3canvas.jsonl) also matched all 59 across 508 states and 36 drags. The [first 2D SVG run](logs/g1a/2svg.jsonl) matched all 343 runnable examples across 2,633 states. The [second 3D SVG run](logs/g1b/3svg.jsonl) matched the first. |
+| G1 | Passed | [Two comparisons per mode](#repeat-checks). No changed pictures, identifiers or calls. |
 | G2 | Passed | [Colour](logs/g2/colour.jsonl), [call](logs/g2/call.jsonl), [lost node](logs/g2/node.jsonl), [renumbering](logs/g2/number.jsonl) |
 | G3 | Passed | [953 Karma cases](logs/gates-karma.txt), [three planted failures](logs/g3-fault.txt), [clean rerun](logs/g3-fixed.txt) |
 
 The colour edit changed the two sphere scenes and left both point controls alone. Extra redraw calls changed only the call records in all four scenes. Dropping a node changed the two point pictures and prevented both spheres from being created. Moving the initial object counter changed only identifiers in all four cases. The first three commands exited with code 1 and the counter control exited with 0. After pinning the 2D rasterizer the [four repeats](logs/g2b/) produced identical rows. A fifth control dropped the circle path from the canvas point renderer. The tool reported changes at [all five drawing steps](logs/g2b/drop-circle.jsonl).
 
 The [inventory](logs/g1/identity.json) found 4 changed methods on the view prototype, 6 changed creators, then `board.updateRenderer` and `renderer.dumpToDataURI`. Three of the changed prototype methods were also visible on the existing view. These count once each. A separate explicit occlusion call guarded the projected point's attribute setter. The [source inventory](logs/g1/fields.json) identifies 38 implementation names, including the typed pixel fields and the depth row used when arranging back walls. This list is a static check of known dependencies. It can miss dynamic property names.
+
+## Repeat checks
+
+Each row gives the counts for one run. The two result files were identical, including every error. All comparisons used the same Chromium 158 binary on both sides. The 3D picture comparisons ran without tracing. The extra SVG runs recorded method and drawing order. Both 2D modes included tracing.
+
+| Mode | Ran | States | Drags | Matched errors | Tables |
+|---|---:|---:|---:|---:|---|
+| 3D SVG | 59/61 | 626 | 36 | 0 | [First](logs/g1a/3svg.jsonl) · [Second](logs/g1b/3svg.jsonl) |
+| 3D canvas | 59/61 | 508 | 36 | 0 | [First](logs/stable-a/3canvas.jsonl) · [Second](logs/stable-b/3canvas.jsonl) |
+| 2D SVG with calls | 343/350 | 2,633 | 232 | 2 | [First](logs/g1a/2svg.jsonl) · [Second](logs/g1b/2svg.jsonl) |
+| 2D canvas with calls | 342/350 | 1,941 | 231 | 2 | [First](logs/g1a/2canvas.jsonl) · [Second](logs/g1b/2canvas.jsonl) |
+| 3D SVG with calls | 59/61 | 626 | 36 | 0 | [First](logs/g1a/3calls.jsonl) · [Second](logs/g1b/3calls.jsonl) |
+
+Two 3D scripts read a missing field in the intersection of two spheres and trackball pages. In 2D, composition created no board. Four examples from `jxg.js`, one SVG form example and the monochrome theme also failed at setup. The canvas renderer leaves the render node of `ForeignObject` null, so its example at line 417 also stopped at setup. See the [2D SVG details](logs/g1a/2svg-summary.txt) and [2D canvas details](logs/g1a/2canvas-summary.txt). No unstable example was removed.
 
 ## Decisions
 
@@ -30,9 +44,9 @@ The canvas point uses a flat fill so that its centre has a known colour. The SVG
 
 ## Failures
 
-On 2D canvas, hiding elements in `src/base/board.js:7653` gave different pictures with the same calls. I stopped that pass after 15 complete pairs to isolate it. In [five repeated pairs](logs/noisy/normal.jsonl) 51,091 pixels differed every time. With accelerated 2D canvas disabled for both pages [five pairs matched exactly](logs/noisy/cpu.jsonl). See the [RGB counts](logs/noisy/measurements.txt) and [final regression check](logs/noisy/final.jsonl). The program now selects the software 2D rasterizer for all canvas comparisons. All states and exact image comparisons are retained. Both canvas dimensions are being rerun.
+On 2D canvas, hiding elements in `src/base/board.js:7653` gave different pictures with the same calls. I stopped that pass after 15 complete pairs to isolate it. In [five repeated pairs](logs/noisy/normal.jsonl) 51,091 pixels differed every time. With accelerated 2D canvas disabled for both pages [five pairs matched exactly](logs/noisy/cpu.jsonl). See the [RGB counts](logs/noisy/measurements.txt) and [final regression check](logs/noisy/final.jsonl). The program now selects the software 2D rasterizer for all canvas comparisons. All states and exact image comparisons are retained. The two new 3D runs in the table supersede the earlier [first](logs/g1a/3canvas.jsonl) and [second](logs/g1b/3canvas.jsonl) passes. The original passes also matched. Two jobs continued through a shell reconnection. Their final summaries and full row counts were verified directly.
 
-The first SVG pass recorded identical errors in `src/base/chart.js:1194` while reading visibility and `src/base/transformation.js:1329` during removal. Neither was dropped.
+Every 2D pass recorded identical errors in `src/base/chart.js:1194` while reading visibility and `src/base/transformation.js:1329` during removal. Neither was dropped.
 
 The first draft assumed a solid default point and no whitespace before the first path command. The core uses a radial gradient on a 3D point and emits a space before the move command. The three final cases detected blackening all exported colours and suppressing circles in a temporary canvas renderer.
 
