@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:48:36 UTC
+Updated: 2026-12-24 14:05:24 UTC
 
 Branch and revision: proto/port at 2423592a5
 
@@ -176,3 +176,7 @@ The [first unit invocation](logs/port-three/port-unit.txt) was interrupted after
 ## Third port checks
 
 All [1,017 Karma cases](logs/port-three/complete-karma.txt) passed. The [resource and projection probes](logs/port-three/probes.txt) match the earlier port, including zero remaining canvases and live contexts after removal. The [procedure](logs/port-three/method.txt) lists the exact migration points and isolated changes.
+
+## Third screenshot controls
+
+The [base compared with itself](logs/port-three/identity-pixels.txt) matched all ten 990,000-pixel frames. [Deliberately changing the two dragged pictures](logs/port-three/negative-pixels.txt) produced exactly two differences. The [script invocations](logs/port-three/pixels-commands.txt) include the clean comparison. The [migrated arrow check](logs/port-three/port-check-es2021-es2021.txt) caught the missing ES2021 support on the old port.

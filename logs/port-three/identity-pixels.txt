@@ -1,0 +1,22 @@
+Chromium 154.0.8037.57 --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-rasterization --disable-partial-raster
+gl3d load camera [ 3.6915926535897943, 0.52, 0, 0 ] same pixels 990000 different 0 max 0 d0cf51a4e9a456a2 d0cf51a4e9a456a2
+gl3d [ 0.2, 0.6 ] camera [ 0.19999999999999998, 0.6000000000000001, 0, 0 ] same pixels 990000 different 0 max 0 b8b13acb1f40f344 b8b13acb1f40f344
+gl3d [ 1.4, 1.2 ] camera [ 1.4, 1.2000000000000002, 0, 0 ] same pixels 990000 different 0 max 0 d5e5faecfd3f8044 d5e5faecfd3f8044
+gl3d [ 4.9, 0.3 ] camera [ 4.9, 0.30000000000000004, 0, 0 ] same pixels 990000 different 0 max 0 a9f613c096761053 a9f613c096761053
+gl3d drag camera [
+  5.40314411356782,
+  0.5081318604534086,
+  0.2566358180180215,
+  0.25663581801802104
+] same pixels 990000 different 0 max 0 0dbc569e0b8fde85 0dbc569e0b8fde85
+scene load camera [ 3.6915926535897943, 0.52, 0, 0 ] same pixels 990000 different 0 max 0 21bf1f1a27296618 21bf1f1a27296618
+scene [ 0.2, 0.6 ] camera [ 0.19999999999999998, 0.6000000000000001, 0, 0 ] same pixels 990000 different 0 max 0 7d31f4b85e9e0a84 7d31f4b85e9e0a84
+scene [ 1.4, 1.2 ] camera [ 1.4, 1.2000000000000002, 0, 0 ] same pixels 990000 different 0 max 0 048edb824d4b1c76 048edb824d4b1c76
+scene [ 4.9, 0.3 ] camera [ 4.9, 0.30000000000000004, 0, 0 ] same pixels 990000 different 0 max 0 9fef6e1982952b5d 9fef6e1982952b5d
+scene drag camera [
+  5.488308361273512,
+  0.4656659271532071,
+  0.28689011694789146,
+  0.2868901169478915
+] same pixels 990000 different 0 max 0 3a1df4d33aaa1529 3a1df4d33aaa1529
+pairs 10 mismatches 0

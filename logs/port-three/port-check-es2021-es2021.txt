@@ -1,0 +1,33 @@
+✖ the bundle loads and draws an occluded arrow without the built-ins of ES2022 (4334.661024ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4646.933818
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/bundles.browser.js:60:1
+✖ the bundle loads and draws an occluded arrow without the built-ins of ES2022 (4334.661024ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + [
+  +   'TypeError: Object.hasOwn is not a function',
+  +   "TypeError: Cannot read properties of undefined (reading 'createSurfaceView')"
+  + ]
+  - []
+
+      at TestContext.<anonymous> (file://./port-check-es2021/extensions/surface/test/browser/bundles.browser.js:72:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'TypeError: Object.hasOwn is not a function', "TypeError: Cannot read properties of undefined (reading 'createSurfaceView')" ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

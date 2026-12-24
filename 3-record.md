@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:48:36 UTC
+Updated: 2026-12-24 14:05:24 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -206,3 +206,23 @@ R4 passed. The merge keeps the migrated arrow assertions and all renderer change
 | [Hooks](logs/r4/hooks-third.json) | combined control | 3 | 106 | 0 | 1,026,723 | [total](logs/r4/hooks-third-base.json) |
 
 The local control f9ecaba5e merges the previous joint tree 50ecc3f37 with 24792d42d, using the updated port versions of layer.js and bundles.browser.js. Its source and tests are unchanged from the previous control. Its extension matches the new port. The [control build, both style checks, 5 Node and 215 unit tests](logs/joint3-suite.txt) passed. The record diff against the current tools also contains the changes in seven test and tool files absent from downstream revisions. Those files do not affect the core counts.
+
+## Third method checks
+
+The [record](logs/r4/record-methods.json) matches the base with 10 changes at load, 2 at first use, 1 on explicit point occlusion and 3 on the scene board. [Native](logs/r4/native-methods.json) and [hooks](logs/r4/hooks-methods.json) match the port with 0/0/1/0. The projected point setter changes only after the explicit request.
+
+## Third branch checks
+
+All completed builds and both style checks passed. Each row uses the tests in that branch. Separate isolated trials add the later canvas regression from the tools branch.
+
+| Build | Karma | Node | Unit | Required browser |
+|---|---:|---:|---:|---:|
+| [record](logs/record-3-suite.txt) | [985](logs/record-3-karma.txt) | [5](logs/record-3-node.txt) | [215](logs/record-3-unit.txt) | Pending |
+
+## Third fault controls
+
+A fresh build matched the tested core bundle before planting any fault. Both variants use the same expanded canvas test in this comparison.
+
+| Design | Karma | Node | Build summary |
+|---|---:|---:|---|
+| native | [1028](logs/native-third-clean-karma.txt) | [5](logs/native-third-clean-node.txt) | [Build](logs/native-third-clean-suite.txt) |

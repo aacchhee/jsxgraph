@@ -33,3 +33,7 @@ Exit 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
+
+npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+Exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 976 of 976 SUCCESS

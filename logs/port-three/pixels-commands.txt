@@ -1,0 +1,3 @@
+$ SLOT=2 ./lock node port-study/demos.mjs base-3 base-3
+$ SLOT=2 ./lock node port-study/demos.mjs base-3 base-3 plant
+$ SLOT=2 ./lock node port-study/demos.mjs base-3 port

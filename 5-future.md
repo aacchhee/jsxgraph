@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:48:36 UTC
+Updated: 2026-12-24 14:05:26 UTC
 
-Branch and revision: proto/future-base 66df39427, proto/future-port 60e43389d, proto/future-native d3766ca58, proto/future-hooks 0a70e2207
+Branch and revision: proto/future-base 66df39427, proto/future-port 00f4d3c01, proto/future-native 4938a845d, proto/future-hooks 9b674f1dc
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -47,16 +47,16 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | Design | Input | Common pages | Published branch head | Control |
 |---|---|---|---|---|
 | base | 24792d42d | 4f946e24b | proto/future-base 66df39427 | [control](logs/future/base-control.txt) |
-| port | 2423592a5 | a6139f0e9 | proto/future-port 60e43389d | [control](logs/future/port-control.txt) |
-| native | 3e7aa6720 | 259523b88 | proto/future-native d3766ca58 | [control](logs/future/native-control.txt) |
-| hooks | fd7df323e | 0a70e2207 | proto/future-hooks 0a70e2207 | [control](logs/future/hooks-control.txt) |
+| port | 2423592a5 | a6139f0e9 | proto/future-port 00f4d3c01 | [control](logs/future/port-control.txt) |
+| native | 3e7aa6720 | 259523b88 | proto/future-native fe0952680 | [control](logs/future/native-control.txt) |
+| hooks | fd7df323e | 0a70e2207 | proto/future-hooks 9b674f1dc | [control](logs/future/hooks-control.txt) |
 
 | Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
 |---|---|---|---|---|---|---|---|---|---|---|
 | base | Cone | 11ec70941 | 1 +26/−0 | 0 | silent | — | OK | 2 +58/−0 at cc11361a3 | A OK, C OK | [log](logs/future/base-1.txt) |
 | base | Promise | cf4dcdd96 | 2 +26/−11 | 0 | silent | — | silent | 1 +9/−7 at 804bddbc7 | A OK, C OK | [log](logs/future/base-2.txt) |
 | base | Frame | 8777f6765 | 1 +18/−9 | 0 | OK | — | OK | 0 | — | [log](logs/future/base-3.txt) |
-| base | Depth rename | Not run | | | | | | | | |
+| base | Depth rename | 377bcdcec | 6 +14/−14 | 0 | test fails | — | warning + test fails | pending | — | [log](logs/future/base-4.txt) |
 | port | Cone | 60e43389d | 1 +26/−0 | 0 | silent | — | OK | pending | — | [log](logs/future/port-1.txt) |
 | port | Promise | Not run | | | | | | | | |
 | port | Frame | Not run | | | | | | | | |
@@ -74,5 +74,16 @@ OK means the five foreground and colour checks passed, the export contained the 
 
 | Design | Changes run | New silent page failures | Changes with a new silent failure |
 |---|---|---|---|
-| base | 3 | 3 | 2 |
+| base | 4 | 3 | 2 |
 | port | 1 | 1 | 1 |
+
+## Independent trial design
+
+### How the changes were measured
+
+Each of the four core commits has the shared tests as its parent on that design. Each repair has just its own core change as its parent. The branch heads include merges used to retain all of those revisions. The measurement logs identify the individual commits and the hashes of all three bundles, the example and the common page files. The controls use the same browser as their paired trials.
+
+1. The new solid uses the existing polyhedron constructor, with 24 side triangles and one base. The sheet and the cone must share depth to show the crossing correctly. On A, the repair paints opaque cone triangles with the sheet and keeps the original SVG nodes available for fallback. It is an experiment for the solid and flat colours shown here. It does not implement general hidden marks, translucent solids, border or shader parity. B already offers ordinary polyhedra to the fill painter.
+2. The promise deliberately defers serialization to the next microtask. The declaration and examples follow it. On the port and its descendants the picture collector calls the synchronous serializer while its temporary image is present. On base, GL3D's wrapper had already restored the canvas when the serializer ran. Wrapping the new private serializer instead restores the PNG but ties GL3D to another internal method. The fixed pages await either type of result. Previous assertions expecting a string immediately were kept unchanged.
+3. The frame change uses the requested mutation with a bound function for the surrounding ES5 source and trailing whitespace removed. The fixed pages wait for two animation frames before comparing.
+4. The rename uses the given mutation on core and test JavaScript. The separate inventory of old private names in the gate tool is unchanged. On base the screen code and box adjustment must read the new name. The internal plain-data snapshot can retain its own field name. A threw during projection. C logged an exception, left no board and failed the page test.
