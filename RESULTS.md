@@ -8,7 +8,7 @@
 | R1, R4 shared record | Passed | proto/record 10cef465d | [Four tables and sizes](3-record.md#shared-record) |
 | V1 | Passed | proto/pictures 8d060e4e8 | [78 comparisons](logs/p4/images/index.md) |
 | V2 | Passed | proto/pictures 8d060e4e8 | [Opaque and mixed surfaces, suites](4-pictures.md#gates) |
-| V3 | Passed | proto/pictures daa53f96b | [Depth texture support](logs/p4/support.txt) |
+| V3 | Passed | proto/pictures d89152ecd | [Depth texture support](logs/p4b/support.txt) |
 
 The [baseline](base.md) passed all four suites. Repeated comparisons matched 59 examples in 3D, 343 in 2D SVG and 342 in 2D canvas. Repeated canvas reads needed a consistent software rasterizer.
 

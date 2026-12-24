@@ -4,17 +4,21 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:58:57 UTC
+Updated: 2026-12-24 02:05:40 UTC
 
-Branch and revision: proto/pictures at 8d060e4e8
+Branch and revision: proto/pictures at d89152ecd
 
-Next action: Repeat V1 to V3 against the second snapshot after updating the record branch.
+Next action: Complete V1 and V2 on the second snapshot.
 
 ## Gates
 
 - V1 passed. [All 78 comparisons and pictures](logs/p4/images/index.md) and the detailed numbers for [Chromium](logs/p4/chromium.txt), [Firefox](logs/p4/firefox.txt) and [WebKitGTK](logs/p4/webkit.txt). Each engine ran 26 cases. Where depth textures were available the eight passes brought the share of wrong overlapping interior pixels to 0% for the fixed translucent scenes and all four new fills. Both measures of edge error stayed at or below the baseline. [Face colour comparisons and pictures](logs/p4/colors/index.md) cover 12 style and opacity pairs per engine.
 - V2 passed. [Build, style and tests](logs/p4/tests.txt) passed, including all 214 unit tests and 163 browser tests in 23 files. Full [unit](logs/p4/unit.txt) and [browser](logs/p4/browser.txt) logs include every case. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The [first 2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
 - V3 passed. [The three context cases](logs/p4/support.txt) show peeling in WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox. In WebKitGTK WebGL 1 and all three forced missing-extension cases, the old picture returned with 0 changed bytes and one warning per board across repeated draws.
+
+## Second snapshot
+
+V3 passed on `d89152ecd`. The [nine context checks](logs/p4b/support.txt) retained the original pixels where the depth extension was unavailable, with a single warning in each case. The [ordering check](logs/p4b/order.txt) reproduced the first results. Build, both style checks and 217 unit tests passed.
 
 ## Decisions
 

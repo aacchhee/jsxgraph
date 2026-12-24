@@ -1,0 +1,9 @@
+azimuth triangles switches-between-surfaces changes-of-rank
+0.9 36864 18882 -
+1 36864 20480 36782
+1.1 36864 21392 36814
+case projection counts at centres and 4x4 samples (layers=rays)
+sheet central 1=30937,2=22166,3=4 1=494939,2=354723,3=46,4=3,5=4,7=1,11=1
+slab central 1=30937,2=22166,3=4 1=494939,2=354723,3=46,4=3,5=4,7=1,11=1
+sheet parallel 1=32608,2=22286,3=311,5=1 1=521820,2=356758,3=4925,5=3
+glsphere3d parallel 1=22984,2=12216,3=26212,4=311,6=1 1=367868,2=195440,3=419510,4=4925,6=3

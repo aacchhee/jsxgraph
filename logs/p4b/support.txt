@@ -1,0 +1,33 @@
+chromium 154.0.8037.57 DPR 1
+case source mode samples max-layers passes inside(count >16 % max mean) edge(count >48 % max mean) all-interior(count >16 % max mean)
+planes base webgl2 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+planes head webgl2 4 2 8 7756 0 0.0000 0.7500 0.7500 3392 0 0.0000 7.4375 0.6898 57774 0 0.0000 0.7500 0.5336
+planes changed-bytes 18595 inside-v-base(>2) 57774 3878 6.7124 44.0000 2.9534 warnings []
+gl1 base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+gl1 head webgl1 4 2 8 7756 0 0.0000 0.7500 0.7500 3392 0 0.0000 7.4375 0.6898 57774 0 0.0000 0.7500 0.5336
+gl1 changed-bytes 18595 inside-v-base(>2) 57774 3878 6.7124 44.0000 2.9534 warnings []
+nodepth base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+nodepth head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 3 0.0884 48.2344 9.6692 57774 3878 6.7124 44.7500 3.4870
+nodepth changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings ["GL3D: no depth texture. Blending translucent surfaces by centre."]
+firefox 153.5.1 DPR 1
+case source mode samples max-layers passes inside(count >16 % max mean) edge(count >48 % max mean) all-interior(count >16 % max mean)
+planes base webgl2 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+planes head webgl2 4 2 8 7756 0 0.0000 0.7500 0.7500 3392 0 0.0000 1.2500 0.6061 57774 0 0.0000 0.7500 0.5336
+planes changed-bytes 18463 inside-v-base(>2) 57774 3878 6.7124 44.0000 2.9534 warnings []
+gl1 base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+gl1 head webgl1 4 2 8 7756 0 0.0000 0.7500 0.7500 3392 0 0.0000 1.2500 0.6061 57774 0 0.0000 0.7500 0.5336
+gl1 changed-bytes 18463 inside-v-base(>2) 57774 3878 6.7124 44.0000 2.9534 warnings []
+nodepth base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+nodepth head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+nodepth changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings ["GL3D: no depth texture. Blending translucent surfaces by centre."]
+webkit 2.52.6 DPR 1
+case source mode samples max-layers passes inside(count >16 % max mean) edge(count >48 % max mean) all-interior(count >16 % max mean)
+planes base webgl2 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+planes head webgl2 4 2 8 7756 0 0.0000 0.7500 0.7500 3392 0 0.0000 1.2500 0.6613 57774 0 0.0000 0.7500 0.5336
+planes changed-bytes 18482 inside-v-base(>2) 57774 3878 6.7124 44.0000 2.9534 warnings []
+gl1 base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+gl1 head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+gl1 changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings ["GL3D: no depth texture. Blending translucent surfaces by centre."]
+nodepth base webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+nodepth head webgl1 4 2 0 7756 3878 50.0000 44.7500 22.7500 3392 4 0.1179 48.2344 9.6340 57774 3878 6.7124 44.7500 3.4870
+nodepth changed-bytes 0 inside-v-base(>2) 57774 0 0.0000 0.0000 0.0000 warnings ["GL3D: no depth texture. Blending translucent surfaces by centre."]
