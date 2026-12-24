@@ -1,0 +1,20 @@
+M10  Rename the low-level attribute setter
+
+target exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 (13 FAILED) (3 mins 5.189 secs / 3 mins 1.767 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D picks the front surface at the SVG projection and tests occlusion against it FAILED
+	Unhandled promise rejection: TypeError: Cannot read properties of undefined (reading 'split')
+	Error: Timeout - Async function did not complete within 15000ms (custom timeout)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps the first depth tie and honours polygon offset while moving FAILED
+	Error: Timeout - Async function did not complete within 5000ms (set by jasmine.DEFAULT_TIMEOUT_INTERVAL)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps the bounds, wireframe and CPU picks of a plane on a decimal clip face FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D previews callback colours in mesh order and refreshes them on replacement FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D clips a crossing polyline before splitting visible and hidden runs FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps point and text occlusion through visibility changes FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D clips explicit surface levels but preserves their independent floor projection FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps current picks through hidden edits and uses the updated surface on reveal FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D updates arrow occlusion, halos and tags like a fresh arrow FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D reads the GL attributes and applies mixed SVG and surface edits once FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D swaps solid and dashed halves of a line when viewed from below FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D reads polyline patterns and arrow settings independently of the SVG helpers FAILED
+

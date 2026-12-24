@@ -1,0 +1,10 @@
+M05  Rename the projected owner
+
+target exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 (1 FAILED) (1 min 18.125 secs / 1 min 15.966 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation FAILED
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+

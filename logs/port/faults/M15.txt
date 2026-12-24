@@ -1,0 +1,11 @@
+M15  Inline the initial element update
+
+target exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 (1 FAILED) (1 min 35.803 secs / 1 min 33.183 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D rolls back late failures without removing existing elements or their layer FAILED
+	Expected $.objects = 207 to equal 205.
+	Expected $.listed = 207 to equal 205.
+	Expected $.inView = 73 to equal 72.
+	Expected <anonymous>({ version: 1, _data: 0, _mesh: Object({ kind: 'graph', nu: 2, nv: 2, origin: null, positions: Float32Array [ -1, -1, 0, 0, -1, 0, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 1, 0, 1, 1, 0 ], 
+	Expected <anonymous>({ needsUpdate: false, isDraggable: true, isReal: false, childElements: Object({  }), hasLabel: false, highlighted: false, notExistingParents: Object({  }), traces: Object({  }), numTraces: 0, transf
+

@@ -1,0 +1,20 @@
+M11  Project with one vector-valued evaluation
+
+target exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 (4 FAILED) (1 min 16.324 secs / 1 min 14.395 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D uses ascending limits for core parameter and screen projection on a reversed surface FAILED
+	Unhandled promise rejection: TypeError: Cannot read properties of undefined (reading 'split')
+	Error: Timeout - Async function did not complete within 5000ms (set by jasmine.DEFAULT_TIMEOUT_INTERVAL)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on circle3d FAILED
+	Expected -0.28930901571892537 to be close to 0.7071067811865476, 5.
+	Expected 0 to be close to 0.7071067811865476, 5.
+	Expected undefined to be close to 0, 5.
+	Expected 0.3285931502650244 to be close to 0.7071067811865476, 5.
+	Expected 0.8209839013181364 to be close to 0.7071067811865476, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on plane3d FAILED
+	TypeError: Cannot read properties of undefined (reading 'apply')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on curve3d FAILED
+	Expected -0.8757295154440815 to be close to -0.4161468365471424, 5.
+	Expected 1.4028458029722886 to be close to 0.9092974268256817, 5.
+	Expected undefined to be close to 0.6666666666666666, 5.
+

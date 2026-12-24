@@ -1,0 +1,37 @@
+24 12 2026 02:06:13.076:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  /tmp/proto/chrome
+24 12 2026 02:06:13.112:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 02:06:14.216:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 02:06:14.226:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 02:06:14.250:INFO [launcher]: Starting browser ChromeHeadless
+..
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera fits around the same centre as the box or projection changes FAILED
+	Expected undefined to equal [ 6, 5 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:20:27)
+	    at <Jasmine>
+	Expected undefined to equal [ 6, 12 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:23:27)
+	    at <Jasmine>
+	Expected undefined to equal [ -2, -7.5 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:24:33)
+	    at <Jasmine>
+	Expected undefined to equal [ 6, 3 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:27:27)
+	    at <Jasmine>
+	Expected undefined to equal [ 6, 6 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:30:27)
+	    at <Jasmine>
+	Expected undefined to equal [ -2, -4.5 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:31:33)
+	    at <Jasmine>
+	Expected undefined to equal [ 6, 5 ].
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewCamera.js:34:27)
+	    at <Jasmine>
+...............................................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 82 of 82 (1 FAILED) (1 min 27.794 secs / 1 min 25.885 secs)

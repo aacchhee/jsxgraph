@@ -1,0 +1,26 @@
+M04  Serialize canvas exports internally
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (1 min 23.019 secs / 1 min 19.528 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 (1 FAILED) (5 mins 53.478 secs / 5 mins 42.466 secs)
+TOTAL: 1 FAILED, 1016 SUCCESS
+Chrome Headless 154.0.0.0 (Linux 0.0.0) SVG export of form elements rejects a canvas export if the SVG image fails to load FAILED
+

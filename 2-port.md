@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 04:12:31 UTC
+Updated: 2026-12-24 04:54:51 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
@@ -103,3 +103,13 @@ The final [3D SVG comparison](logs/port/final/3svg.jsonl) matched all 626 states
 The [final checks](logs/port/final/suites.txt) passed, including the builds, lint, 1,017 Karma tests, 5 core Node tests and 215 extension unit tests. In a [concurrent browser run](logs/port/final/loaded-browser.txt) 178 of 179 passed. Playback had started but the first parameter was still 1 after 500 ms. The [complete run in isolation](logs/port/final/browser.txt) passed all 179 with the same code and the same 500 ms check. Nothing was skipped. The [ten paired screenshots and cameras](logs/port/final/pixels2.txt) match exactly. Scene changes and retained private input methods are listed above.
 
 The [3D canvas run](logs/port/final/3canvas.jsonl) matched 508 states including 36 drags. The same two examples as in SVG need page inputs. The 2D comparison and isolated core changes are still in progress.
+
+### Isolated changes
+
+The [per-change logs](logs/port/faults/index.md) distinguish an assertion from a visible defect. Each change starts in a separate checkout of 85c7856a6. No planted change is published. A focused run of 84 Karma cases found M03, M05, M10, M11 and M15. M05 only failed the new rotation test. The projected end points moved away from the native line on the turn. The M10 output includes asynchronous exceptions and timeouts. M11 also broke the glider contract on planes, circles and curves. M15 failed rollback.
+
+M04 now changes both the fallback serializer and the waiting path in the shared capture function. The existing failure injection in testExportFormElements.js spies on the public serializer and no longer intercepts that path. In M16 the sampling tests read the renamed points directly.
+
+M12 first [broke a camera test](logs/port/faults/early-camera.txt) by leaving an internal name unchanged in the test. I extended the rename to testViewCamera.js only. The full core suite then passed after one disconnected run. Two extension browser tests still read size directly at view3d.browser.js lines 396 and 1017. In M01 two more read the old matrix in their depth helper at line 87. All twenty extra image checks for these two changes matched. Neither test dependency is evidence of a changed demo.
+
+The line probe uses explicit occlusion. The other probe still tries the retired option on a composite, so its negative result on the clean port is expected. The direct creator calls in M07 have no native occlusion option left to bypass.

@@ -1,0 +1,20 @@
+M03  Rename SVG layer groups
+
+target exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 (8 FAILED) (1 min 18.227 secs / 1 min 15.913 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D restores all WebGL hosts if SVG serialization fails FAILED
+	TypeError: Cannot read properties of undefined (reading '0')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D drops its context and shows the SVG wireframe after a drawing fault FAILED
+	Expected 0 to be 1.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D mounts a pointer-transparent canvas in the requested SVG layer and moves it in place FAILED
+	TypeError: Cannot read properties of undefined (reading '3')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D allows a layer selector to inspect its own layer and recover from a failed mount FAILED
+	TypeError: Cannot read properties of undefined (reading '2')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps the default behind SVG elements and bounds a dynamic layer to the board FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D recognizes layer changes on views created before installation FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D updates arrow occlusion, halos and tags like a fresh arrow FAILED
+	Expected false to be true.
+	Expected 0 to be close to 129, 5.
+	Expected $[0] = 0.8 to equal 0.2.
+	Expected $[1] = 0.8 to equal 0.2.
+

@@ -1,0 +1,40 @@
+M16  Rename 3D curve samples
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (1 min 30.242 secs / 1 min 28.34 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 (8 FAILED) (4 mins 25.4 secs / 4 mins 16.86 secs)
+TOTAL: 8 FAILED, 1009 SUCCESS
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test 3D curve sampling uses the start for a singleton and repeats the parameter for a constant interval FAILED
+	Expected undefined to equal [ [ 1, 0.1, 0, 0 ] ].
+	Expected undefined to equal [ [ 1, 0.1, 0, 0 ], [ 1, 0.1, 0, 0 ], [ 1, 0.1, 0, 0 ] ].
+	Expected undefined to equal [  ].
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test 3D curve sampling includes both endpoints with the requested number of samples FAILED
+	TypeError: Cannot read properties of undefined (reading '0')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) CopyUpdates uses the copy's own samples after clearTransforms FAILED
+	TypeError: Cannot read properties of undefined (reading 'length')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test Curve3D after removing transformations restores data points after clearTransforms on a copy of a copy FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test 3D attributes resamples a curve before drawing a change of style FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Reusing arrays in constructions keeps the coordinate array returned to curve3d FAILED
+	TypeError: Cannot read properties of undefined (reading '1')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test plane and sphere intersection circles keeps the circle in a moving plane in either parent order FAILED
+	TypeError: Cannot read properties of undefined (reading 'forEach')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test plane and sphere intersection circles keeps a finite circle when the plane turns through a right angle FAILED
+
