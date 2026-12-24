@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:52:36 UTC
+Updated: 2026-12-24 15:18:23 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -239,9 +239,9 @@ Each row compares an isolated change at the same location on both designs. Count
 | 2. Colour | Running | Pending | Running | Pending |
 | 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | [Yes (2)](logs/r3/third/hooks-third-3/) | — |
 | 4. Transform | Running | Pending | Running | Pending |
-| 5. Depth | Running | Pending | Running | Pending |
+| 5. Depth | [Yes (3)](logs/r3/third/native-third-5/) | — | [Yes (2)](logs/r3/third/hooks-third-5/) | — |
 | 6. Camera | Running | Pending | Running | Pending |
-| 7. Wall | [No](logs/r3/third/native-third-7/) | Pending | Running | Pending |
+| 7. Wall | [No](logs/r3/third/native-third-7/) | Pending | [Yes (1)](logs/r3/third/hooks-third-7/) | — |
 | 8. Removal | Running | Pending | Running | Pending |
 | 9. NaN | Running | Pending | Running | Pending |
 | 10. Revision | Running | Pending | Running | Pending |

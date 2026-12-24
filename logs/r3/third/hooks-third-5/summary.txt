@@ -1,0 +1,34 @@
+build   exit 0
+asset jsxgraphsrc.js 4.5 MiB [emitted] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 1000 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 16023 ms
+asset jsxgraphsrc.mjs 4.51 MiB [emitted] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 17672 ms
+asset jsxgraph-gl3d.js 127 KiB [compared for emit] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 4191 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 1901 ms
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 888.974066
+
+karma   exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reconstructs projected paths, paint and relative order from a record FAILED
+	Expected 0 to be truthy.
+	Expected 0 to be truthy.
+	Expected 0 to be truthy.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	Expected $[2][2] = 0 to equal 1.
+	Expected $[2][3] = 1.5 to equal 0.5.
+	Expected '#ff8833' to be '#003377'.
+	Expected '#ff8833' to be '#008855'.
+	Expected '#ff8833' to be '#003377'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1027 of 1027 (2 FAILED) (3 mins 46.439 secs / 3 mins 39.356 secs)

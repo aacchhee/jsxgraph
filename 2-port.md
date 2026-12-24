@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:52:36 UTC
+Updated: 2026-12-24 15:18:23 UTC
 
 Branch and revision: proto/port at 2423592a5
 
@@ -188,3 +188,7 @@ P4 passed. The [lifecycle checks](logs/port-three/lifecycle.txt) cover a failed 
 ## Third P5 at 2423592a5
 
 P5 passed. [All ten frames](logs/port-three/actual-pixels.txt) from gl3d.html and scene.html matched, including the three rotations and the drag on each page. Across 9,900,000 pixel comparisons the largest channel difference was zero. [Build, both style checks, 1,017 Karma, 5 Node and 215 unit cases](logs/port-three/suites.txt) passed. All [184 required browser tests](logs/port-three/complete-browser.txt) passed with no skips. The migrated arrow case failed with Object.hasOwn missing on the old port and passed here.
+
+## Isolated third port changes
+
+Nine isolated changes triggered existing core checks. The [setter rename](logs/port-three/faults/M10.txt) was confirmed directly in an existing browser test in addition to its indirect failure in Karma. The [timer cleanup](logs/port-three/faults/M14.txt) case was run alone to isolate it from later examples. The [individual logs](logs/port-three/faults/) include file counts and bundle hashes.

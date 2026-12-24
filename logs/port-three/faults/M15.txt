@@ -1,0 +1,23 @@
+M15 on 2423592a5
+M15 Board.create runs the update chain itself instead of calling el.fullUpdate
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 1
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ef452dc3f19d6d4c53aea0a56db7a9eb3ef8d0b2083a5c1de50f1edc8097e0cb  port-check-M15/distrib/jsxgraphcore.js
+7a39755bdda29a1939882c2681e3bce1f175ac394e8d22e24f694133645c74f5  port-check-M15/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M15/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M15/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=rolls\ back\ late\ failures flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D rolls back late failures without removing existing elements or their layer FAILED
+	Expected $.objects = 207 to equal 205.
+	Expected $.listed = 207 to equal 205.
+	Expected $.inView = 73 to equal 72.
+	Expected <anonymous>({ version: 1, _data: 0, _mesh: Object({ kind: 'graph', nu: 2, nv: 2, origin: null, positions: Float32Array [ -1, -1, 0, 0, -1, 0, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 1, 0, 1, 1, 0 ], params: Float32Array [ 0, 0, 0.5, 0, 1, 0, 0, 0.5, 0.5, 0.5, 1, 0.5, 0, 1, 0.5, 1, 1, 1 ], indices:
+	Expected <anonymous>({ version: 1, _data: 0, _mesh: Object({ kind: 'graph', nu: 2, nv: 2, origin: null, positions: Float32Array [ -1, -1, 0, 0, -1, 0, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 1, 0, 1, 1, 0 ], params: Float32Array [ 0, 0, 0.5, 0, 1, 0, 0, 0.5, 0.5, 0.5, 1, 0.5, 0, 1, 0.5, 1, 1, 1 ], indices:
+	Expected <anonymous>({ needsUpdate: false, isDraggable: true, isReal: false, childElements: Object({  }), hasLabel: false, highlighted: false, notExistingParents: Object({  }), traces: Object({  }), numTraces: 0, transformations: [  ], baseElement: null, descendants: Object({  }), ancestors: Object({ trial: <anonymous
+	Expected <anonymous>({ version: 1, _data: 0, _mesh: Object({ kind: 'graph', nu: 2, nv: 2, origin: null, positions: Float32Array [ -1, -1, 0, 0, -1, 0, 1, -1, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 1, 0, 1, 1, 0 ], params: Float32Array [ 0, 0, 0.5, 0, 1, 0, 0, 0.5, 0.5, 0.5, 1, 0.5, 0, 1, 0.5, 1, 1, 1 ], indices:
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (2.179 secs / 0.568 secs)
+
+port-check-M15 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

@@ -1,0 +1,17 @@
+M03 on 2423592a5
+M03 rename the undocumented SVG renderer field layer[]
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 21
+ 5 files changed, 20 insertions(+), 20 deletions(-)
+a3283ad763f5a8bd3d9b425e534ded060c381e1764c8eec25588bfeb296f4319  port-check-M03/distrib/jsxgraphcore.js
+d4add2062eeaba5c30ede430600ab3266bbae8453592f957eb907c302c00980c  port-check-M03/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M03/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M03/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=mounts\ a\ pointer-transparent\ canvas flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D mounts a pointer-transparent canvas in the requested SVG layer and moves it in place FAILED
+	TypeError: Cannot read properties of undefined (reading '3')
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (3.35 secs / 0.979 secs)
+
+port-check-M03 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

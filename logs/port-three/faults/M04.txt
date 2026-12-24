@@ -1,0 +1,16 @@
+M04 on 2423592a5
+M04 dumpToCanvas uses an internal serializer instead of this.dumpToDataURI
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 3
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+d7ebfb23220ff278e657dc3216683250d1155f674050e9fe3a6be5c795ca8556  port-check-M04/distrib/jsxgraphcore.js
+a6a80305780b4471634c573bbb0a763733db1b1a7c0333d204e3330e658bb9ef  port-check-M04/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M04/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M04/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=rejects\ a\ canvas\ export\ if\ the\ SVG\ image\ fails\ to\ load flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) SVG export of form elements rejects a canvas export if the SVG image fails to load FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (1.132 secs / 0.03 secs)
+
+port-check-M04 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

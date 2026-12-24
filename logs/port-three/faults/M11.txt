@@ -1,0 +1,17 @@
+M11 on 2423592a5
+M11 core projections to a parametric target call its method evalF once instead of X, Y and Z
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 4
+ 1 file changed, 4 insertions(+), 18 deletions(-)
+95af58458ce878cd647a6ee3abe0d2d9ae36758104c7f4833a796a4167c8a1cb  port-check-M11/distrib/jsxgraphcore.js
+cff896965eff177b5f58b2b15e8f95eed21f4b0de792278d46c4117b34c3e8db  port-check-M11/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M11/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M11/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=Glider\ host\ contract\ preserves\ an\ on-host\ point\ on\ plane3d flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on plane3d FAILED
+	TypeError: Cannot read properties of undefined (reading 'apply')
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (0.883 secs / 0.539 secs)
+
+port-check-M11 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

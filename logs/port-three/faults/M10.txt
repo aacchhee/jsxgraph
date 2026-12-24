@@ -1,0 +1,32 @@
+M10 on 2423592a5
+M10 rename the private method GeometryElement._set
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 23
+ 3 files changed, 23 insertions(+), 23 deletions(-)
+273779673668e3761981eb491f2249869ec1cd2b242d9680f45d5171f0d4cdda  port-check-M10/distrib/jsxgraphcore.js
+7a07204fa122a62b3dba354efc2c163cc0d96d54c283b857474b511fef8c7b43  port-check-M10/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M10/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M10/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=reads\ the\ GL\ attributes\ and\ applies\ mixed\ SVG flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D reads the GL attributes and applies mixed SVG and surface edits once FAILED
+	Unhandled promise rejection: TypeError: Cannot read properties of undefined (reading 'split')
+	Error: Timeout - Async function did not complete within 5000ms (set by jasmine.DEFAULT_TIMEOUT_INTERVAL)
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (7.159 secs / 5.1 secs)
+
+focus2 exit 1
+SLOT=2 ./lock node --test --test-concurrency=1 --test-name-pattern "^V3D-7:" extensions/surface/test/browser/view3d.browser.js
+✖ V3D-7: polyline and contour painter attributes update existing and new curves (3757.13283ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+✖ failing tests:
+test at extensions/surface/test/browser/view3d.browser.js:1750:1
+✖ V3D-7: polyline and contour painter attributes update existing and new curves (3757.13283ms)
+  page.evaluate: TypeError: t._set is not a function
+
+port-check-M10 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

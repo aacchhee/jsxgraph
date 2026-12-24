@@ -1,0 +1,18 @@
+M13 on 2423592a5
+M13 board event 'update' fires before the renderers run, not after
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 1
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+576a0b2fbc816983ee7a1ec99e1f3d5353a09e939d18e8800d70b2e791b2db91  port-check-M13/distrib/jsxgraphcore.js
+d58caddc42b743987e6462f1e8a8a87d578724738e14a8b233fadfd758e5f74f  port-check-M13/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M13/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M13/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=Paints\ a\ moved\ slider\ once flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Canvas point drags Paints a moved slider once and keeps the board update handler's drawing FAILED
+	Expected $[0] = 0 to equal 255.
+	Expected $[3] = 0 to equal 255.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (0.836 secs / 0.074 secs)
+
+port-check-M13 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

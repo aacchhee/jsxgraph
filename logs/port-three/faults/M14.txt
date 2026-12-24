@@ -1,0 +1,17 @@
+M14 on 2423592a5
+M14 freeBoard no longer deletes board.renderer
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 1
+ 1 file changed, 1 deletion(-)
+078f71b2b97114b0b471f03e45fd2530d5f4b8ab92b6c7fd56c701a9d9346593  port-check-M14/distrib/jsxgraphcore.js
+f7f507b80c146e3f797e2df3dc186ea683b0363bce972c20f61c1e808fa8c622  port-check-M14/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M14/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M14/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=cancels\ the\ pending\ ResizeObserver\ callback\ on\ freeBoard flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup cancels the pending ResizeObserver callback on freeBoard FAILED
+	TypeError: Cannot read properties of undefined (reading 'creator')
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (0.505 secs / 0.022 secs)
+
+port-check-M14 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

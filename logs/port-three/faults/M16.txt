@@ -1,0 +1,19 @@
+M16 on 2423592a5
+M16 rename the undocumented field points of Curve3D
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 13
+ 1 file changed, 12 insertions(+), 12 deletions(-)
+b51f777640a50ad743e7d59e3a70011e2c8ad388e9fecea79000f7626803454d  port-check-M16/distrib/jsxgraphcore.js
+bc965ee70e1f6cf124fe0fdaa5863e5f622915429d5e69242a35bf3845424505  port-check-M16/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M16/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M16/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=uses\ the\ start\ for\ a\ singleton flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Test 3D curve sampling uses the start for a singleton and repeats the parameter for a constant interval FAILED
+	Expected undefined to equal [ [ 1, 0.1, 0, 0 ] ].
+	Expected undefined to equal [ [ 1, 0.1, 0, 0 ], [ 1, 0.1, 0, 0 ], [ 1, 0.1, 0, 0 ] ].
+	Expected undefined to equal [  ].
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (2.759 secs / 1.777 secs)
+
+port-check-M16 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test
