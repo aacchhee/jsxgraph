@@ -6,7 +6,7 @@
 | G2 | First pass only | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
 | G3 | Passed | proto/gates 1892e583f | [980 cases](logs/gates-final-karma.txt) |
 | P1 | First pass only | proto/port 85c7856a6 | [5,708 states and 535 drags](2-port.md#p1-passed-at-85c7856a6) |
-| P2, P6 | First inventory and size passed | proto/port 85c7856a6 | [Method inventory and size](2-port.md#port-at-85c7856a6) |
+| P2, P6 | Passed | proto/port 85c7856a6 | [Expanded inventory](2-port.md#expanded-p2-passed-at-85c7856a6) and [size](2-port.md#port-at-85c7856a6) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
 | P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
@@ -20,18 +20,18 @@
 
 ## What changed
 
-Counts are relative to base-2. Each change cell gives files, added lines and removed lines. The [inventory](logs/port/counts/) counts matching names, including public names and recorded camera inputs. Method counts exclude the scene and separate loading, first use and explicit point occlusion. The port and painter experiments plant different faults.
+Counts relative to base-2 show files, additions and removals. [Method checks](logs/port/expanded/) cover load, first use, explicit point occlusion and a separate scene board. The scene repeats two board replacements on base-2. Names count matches with private names and other instance fields. Some have unrelated receivers. The [first inventory](logs/port/counts/) used a fixed list. Fault sets differ by experiment.
 
 | Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pictures in future trials |
 |---|---|---|---|---|---:|---:|---|---|
-| base-2 99b0ef43c | 0 | 0 | 0 | 10/2/1 | 38 | 1,016,612 | Not run | Pending |
-| port 85c7856a6 | 10 +514/−20 | 19 +692/−874 | 19 +1663/−93 | 0/0/1 | 33 | 1,023,974 | 12/17 | Pending |
-| native 162fb3e51 | 13 +933/−252 | 20 +796/−874 | 23 +2166/−93 | 0/0/1 | 33 | 1,026,818 | 8/10 | Pending |
-| hooks 44492cc8d | 13 +917/−233 | 20 +796/−874 | 23 +2176/−93 | 0/0/1 | 33 | 1,026,723 | 10/10 | Pending |
+| base-2 99b0ef43c | 0 | 0 | 0 | 10/2/1/3 | 56/80 | 1,016,612 | Not run | Pending |
+| port 85c7856a6 | 10 +514/−20 | 19 +692/−874 | 19 +1663/−93 | 0/0/1/0 | 56/80 | 1,023,974 | 12/17 | Pending |
+| native 162fb3e51 | 13 +933/−252 | 20 +796/−874 | 23 +2166/−93 | 0/0/1/0 | 60/80 | 1,026,818 | 8/10 | Pending |
+| hooks 44492cc8d | 13 +917/−233 | 20 +796/−874 | 23 +2176/−93 | 0/0/1/0 | 60/80 | 1,026,723 | 10/10 | Pending |
 
 ## Decisions
 
-The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed all twelve automatic replacements. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users.
+The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed twelve automatic replacements plus the scene’s change of pointer release handler. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users.
 
 Keep explicit surfaces and the SVG default for now. Decide whether to promise picture export on canvas and whether to support the projected point setter used by explicit occlusion. I would not make either fill path the default while the axis can disappear.
 
