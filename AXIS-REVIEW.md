@@ -1,5 +1,7 @@
 # Independent review of the axis and opaque faces
 
+[Follow-up for the current review](AXIS-CROSSING.md) compares the axis with a line that crosses an opaque sheet.
+
 ## Prompt for the reviewer
 
 ```text
