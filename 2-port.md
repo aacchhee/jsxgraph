@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 03:37:22 UTC
+Updated: 2026-12-24 04:12:31 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Complete scene comparisons, fault trials and full tests. Both painters can use 85c7856a6.
+Next action: Finish and verify both 2D comparisons and all 17 fault checks. P2, P4, P5 and P6 passed.
 
 ## Gates
 
@@ -97,3 +97,9 @@ P6 passed. The [size check](logs/port/final/size3.txt) gives 959 lines of pictur
 [All 1,017 Karma tests and lifecycle browser checks](logs/port/final/lifecycle.txt) passed. The dummy in testViewPicture.js covers a throwing render, a failed creation, reuse before clearing, removal and canvas placement. The real layer in testGL3D.js exercises a throwing draw with one warning and wireframe recovery, container reuse and rollback. The browser cases include twenty context loss cycles, two removal orders, freed boards and direct container replacement. [Resource probes](logs/port/final/probes.txt) found no context or canvas after view removal, with or without a surface.
 
 The final [3D SVG comparison](logs/port/final/3svg.jsonl) matched all 626 states. One [chart timed out](logs/port/final/first-chart.jsonl) under load on both sides of the preceding comparison. Running [all six chart examples on both renderers](logs/port/final/isolated-charts.jsonl) by themselves succeeded at the original limit. The fourth example has the same event error in each build.
+
+### P5 passed at 85c7856a6
+
+The [final checks](logs/port/final/suites.txt) passed, including the builds, lint, 1,017 Karma tests, 5 core Node tests and 215 extension unit tests. In a [concurrent browser run](logs/port/final/loaded-browser.txt) 178 of 179 passed. Playback had started but the first parameter was still 1 after 500 ms. The [complete run in isolation](logs/port/final/browser.txt) passed all 179 with the same code and the same 500 ms check. Nothing was skipped. The [ten paired screenshots and cameras](logs/port/final/pixels2.txt) match exactly. Scene changes and retained private input methods are listed above.
+
+The [3D canvas run](logs/port/final/3canvas.jsonl) matched 508 states including 36 drags. The same two examples as in SVG need page inputs. The 2D comparison and isolated core changes are still in progress.

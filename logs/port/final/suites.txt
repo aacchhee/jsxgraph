@@ -1,0 +1,56 @@
+base2 99b0ef43c8f6b4516a45e15374504a81f351b431
+build exit 0
+corelint exit 0
+lint exit 0
+karma1 exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 976 of 976 SUCCESS (5 mins 5.59 secs / 4 mins 56.533 secs)
+TOTAL: 976 SUCCESS
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+browser exit 0
+ℹ tests 178
+ℹ pass 178
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+port 85c7856a618a14d16954c1eed7baa47ee5708bb3
+build exit 0
+corelint exit 0
+lint exit 0
+karma1 exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (4 mins 32.741 secs / 4 mins 24.531 secs)
+TOTAL: 1017 SUCCESS
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+browser exit 0
+ℹ tests 179
+ℹ pass 179
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
