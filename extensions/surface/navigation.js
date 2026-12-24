@@ -71,6 +71,8 @@ export function touchOrbit(el, view, signal, cancelTap) {
         if (!e.isPrimary) {
             start = null;
             cancelTap?.();
+            // View3D also follows the first finger outside `el`, where the filter below does not see it.
+            if (view.board._change3DView) view.pointerUpHandler();
             e.stopImmediatePropagation();
             return;
         }
