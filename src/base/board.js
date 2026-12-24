@@ -6267,6 +6267,11 @@ JXG.extend(
             });
             */
 
+            // All coordinates are ready. Canvas can skip some views in the
+            // depth sort, so ask each attached picture here on both paths.
+            if (this._viewPictures) {
+                this._viewPictures.render();
+            }
             if (this.renderer.type === 'canvas') {
                 this.updateRendererCanvas();
             } else {
@@ -6610,7 +6615,8 @@ JXG.extend(
          * two or more elements.
          */
         create: function (elementType, parents, attributes) {
-            var el, i;
+            var el, i, pictures = this._viewPictures,
+                previous = pictures && pictures.entries.slice();
 
             elementType = elementType.toLowerCase();
 
@@ -6648,19 +6654,36 @@ JXG.extend(
                 }
             }
 
-            if (Type.isFunction(JXG.elements[elementType])) {
-                el = JXG.elements[elementType](this, parents, attributes);
-            } else {
-                throw new Error('JSXGraph: create: Unknown element type given: ' + elementType);
+            if (pictures) {
+                pictures.creating++;
             }
+            try {
+                if (Type.isFunction(JXG.elements[elementType])) {
+                    el = JXG.elements[elementType](this, parents, attributes);
+                } else {
+                    throw new Error('JSXGraph: create: Unknown element type given: ' + elementType);
+                }
 
-            if (!Type.exists(el)) {
-                JXG.debug('JSXGraph: create: failure creating ' + elementType);
-                return el;
+                if (!Type.exists(el)) {
+                    JXG.debug('JSXGraph: create: failure creating ' + elementType);
+                    return el;
+                }
+
+                if (el.prepareUpdate && el.update && el.updateRenderer) {
+                    el.fullUpdate();
+                }
+            } catch (err) {
+                if (this._viewPictures) {
+                    this._viewPictures.end('creation', null, previous);
+                }
+                throw err;
+            } finally {
+                if (pictures) {
+                    pictures.creating--;
+                }
             }
-
-            if (el.prepareUpdate && el.update && el.updateRenderer) {
-                el.fullUpdate();
+            if (this._viewPictures && !this._viewPictures.creating && !this.isSuspendedUpdate) {
+                this._viewPictures.render();
             }
             return el;
         },
