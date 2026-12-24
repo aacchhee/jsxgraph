@@ -115,7 +115,7 @@ JXG.View3D = function (board, parents, attributes) {
     ];
 
     // Used for z-index computation
-    this.matrix3DRotShift = [
+    this.depthMatrix = [
         [1, 0, 0, 0],
         [0, 1, 0, 0],
         [0, 0, 1, 0],
@@ -890,7 +890,7 @@ JXG.extend(
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this.depthMatrix = Mat.matMatMult(this.matrix3DRot, this.shift);
 
         return this;
     },
