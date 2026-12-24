@@ -502,3 +502,68 @@ test('a surface is drawn on a board whose updates are suspended while the contex
     });
     near(await pixel(p, 250, 200), [255, 0, 0], 2, 'the first frame');
 });
+
+test('a pick beside a cut edge stays on the part that zClip keeps', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const [n, worst] = await p.evaluate(async () => {
+        const view = make(),
+            clip = [-0.5, 0.75];
+        view.create('glsurface3d', [(x, y) => (x * x - y * y) / 2, [-2, 2], [-2, 2]], { zClip: clip });
+        await live();
+        view.setView(0.9, 0.7);
+        board.update();
+        let n = 0,
+            worst = 0;
+        for (let x = 0.5; x < 500; x += 2)
+            for (let y = 0.5; y < 400; y += 2) {
+                const hit = view.pick([x, y]);
+                if (!hit) continue;
+                n++;
+                worst = Math.max(worst, clip[0] - hit.xyz[2], hit.xyz[2] - clip[1]);
+            }
+        return [n, worst];
+    });
+    assert.ok(n > 1000, 'picks: ' + n);
+    assert.ok(worst < 2e-3, 'outside by ' + worst);
+});
+
+test('picks and hidden points survive a browser that answers readPixels with noise', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const read = WebGL2RenderingContext.prototype.readPixels;
+        WebGL2RenderingContext.prototype.readPixels = function (...args) {
+            read.apply(this, args);
+            for (let i = 0; i < args[6].length; i++) args[6][i] = (i * 1103515245 + 12345) >>> 16;
+        };
+        const view = make(),
+            s = view.create('glsurface3d', [(x, y) => (x * x - y * y) / 4, [-2, 2], [-2, 2]]);
+        await live();
+        const seen = (z) => view.isOccluded([0, 0, z]);
+        return [view.pick([250, 200])?.element === s, seen(0.5), seen(-0.5), view.glLayer().mode];
+    });
+    assert.deepEqual(r, [true, false, true, 'webgl2']);
+});
+
+test('an export right after a context loss contains the wireframe', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const view = make(),
+            s = view.create('glsurface3d', [(x, y) => (x * x - y * y) / 4, [-2, 2], [-2, 2]]),
+            layer = view.glLayer(),
+            events = [];
+        await live();
+        for (const name of ['glmode', 'glcontextlost']) board.on(name, (mode) => events.push(name === 'glmode' ? mode : name));
+        const extension = layer.gl.getExtension('WEBGL_lose_context');
+        extension.loseContext();
+        const svg = atob(board.renderer.dumpToDataURI(false).split(',')[1]);
+        const drawn = svg.includes(s.element2D.rendNode.getAttribute('d')) && s.element2D.dataX.length > 1000;
+        while (!events.includes('glcontextlost')) await frame();
+        extension.restoreContext();
+        while (!layer.live) await frame();
+        return { drawn, events, wireframe: s.element2D.dataX.length };
+    });
+    assert.deepEqual(r, { drawn: true, events: ['lost', 'glcontextlost', 'webgl2'], wireframe: 0 });
+});

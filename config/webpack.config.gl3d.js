@@ -7,7 +7,8 @@ const TerserPlugin = require("terser-webpack-plugin");
 
 module.exports = {
     mode: "production",
-    target: ["web", "es2022"],
+    // The syntax of the sources. From es2022 on, webpack's own helper needs Object.hasOwn.
+    target: ["web", "es2021"],
     context: path.resolve(__dirname, ".."),
     entry: {
         "jsxgraph-gl3d": "./extensions/surface/index-gl3d.js"
