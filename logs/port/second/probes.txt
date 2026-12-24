@@ -1,0 +1,4 @@
+distance between the drawn run curve and core's own line, both ends: before 0.000 and 0.000, during the camera move 0.000 and 0.000, after a full update 0.000 and 0.000
+view removed, one surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+view removed, layer without a surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+line3d from coordinates, point1: {occlusion: true}: end point carries the occlusion test: no, attribute ignored

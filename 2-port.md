@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 02:26:30 UTC
+Updated: 2026-12-24 02:44:57 UTC
 
 Branch and revision: proto/port at cca297204
 
@@ -67,3 +67,9 @@ The [size](logs/port/second/size2.txt) relative to dd6eca56e is +1116 −41 acro
 The [first browser suite](logs/port/second/first-browser.txt) had 26 failures on the first snapshot. 24 were direct layer mounts, one was a stale canvas pick and one was a literal point label. New cases also [exercised the retired native options](logs/port/second/tests-new-before.txt). All [14 targeted checks](logs/port/second/tests-new-after.txt) passed with explicit labels, occlusion and restored arrow positioning. The [migration list](logs/port/changed-tests.md) includes the additional tests.
 
 The second snapshot's [first self-comparison](logs/port/second/identity2-first.txt) differed at four pixels on the initial saddle. With a shared seed and partial tile redraws disabled, [ten pairs matched exactly](logs/port/second/identity2.txt) and the [negative control](logs/port/second/negative2.txt) only differed on the two deliberately changed drag states.
+
+### Integrated comparisons at cca297204
+
+The built core, distributed source and stylesheet agree byte for byte with the frozen comparison inputs. Both [SVG](logs/port/second/3svg.jsonl) and [canvas](logs/port/second/3canvas.jsonl) matched across all 59 runnable 3D scenes and 36 drags per renderer. The SVG run compared 626 states and the canvas run compared 508. No ids changed and no steps failed. The two pages that require external inputs failed identically before the first step. The 2D comparisons use the same tool in four disjoint sets of source files.
+
+[All ten demo pairs](logs/port/second/pixels.txt) have equal cameras and zero different pixels. The [two probes](logs/port/second/probes.txt) show that the line ends agree through a turn and that removing even an empty layer drops its context. The old point option in a composite is ignored on both builds of the port. [Build, lint, 1,016 Karma, 5 Node and 215 unit cases](logs/port/second/suites.txt) passed.
