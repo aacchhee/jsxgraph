@@ -1,5 +1,24 @@
 # Independent review of the axis and opaque faces
 
+## Prompt for the reviewer
+
+```text
+Audit only the x-axis visibility failure in the opaque JSXGraph WebGL
+comparison. Read AXIS-REVIEW.md on aacchhee/jsxgraph branch proto/status.
+Reproduce both pinned builds in fresh local checkouts. Try to disprove
+the proposed explanation. Measure both layer orders, including the
+opposite placement that has only been predicted. Seek the smallest
+correct fix and try to break it with another camera and crossing line.
+
+Keep the original 60 samples, default walls, visible SVG axis, live
+WebGL and per-channel limit of 16. If the constraints conflict, show
+why and prototype the smallest relaxation separately. Return a minimal
+patch, failing-before and passing-after test, screenshots, measurements
+and remaining risks. No other review, changes to remote branches or PRs.
+```
+
+## Question
+
 **Try to falsify this claim.** In the current design, a single WebGL picture of the opaque fills and a separately drawn SVG x-axis cannot reproduce the native SVG at two adjacent face centres in the same frame. Is the conflict real? Is there a simpler fix than clipping marks or changing the renderer contract?
 
 Please reproduce the failure independently before reading the explanation below. Work in disposable checkouts. Return findings, a minimal reproducer and any candidate patch for review. Leave the remote branches untouched.
@@ -35,7 +54,7 @@ Retain the three scenes, three default back walls, two cameras and first ten fac
 2. **Test the claimed obstruction.** In one frame, do faces 6 and 7 need opposite orders relative to the same axis? Can a different existing layer, a change to the order of operations, or a correction to the handoff resolve both? Test the claim that moving the whole picture would simply transfer the error. The opposing placement below is a prediction. Measure it in an isolated control if possible.
 3. **Separate two goals.** The graph and axis coincide along the sampled line. Native depth order uses representative depths. Explain whether matching that SVG order is the right product goal, and how a geometric visibility rule would differ. Add cases with the line strictly above, strictly below and crossing a face. Try a reverse camera, a near tie, pan, zoom and high pixel density. Keep the original cases unchanged.
 4. **Seek the smallest valid repair.** The current contract uses one picture for a view, first in layer 12 or lower to protect marks. The painter draws all eligible fills, including walls. The axes, points, labels and other marks remain SVG. Keep active WebGL, SVG defaults and the existing interaction and export behaviour. Changing the graph, hiding the axes, drawing duplicate native faces, switching back to SVG during the comparison or moving sample points invalidates a pass.
-5. **If a constraint must change, name it.** Compare at least two alternatives, including one that avoids general per-pixel visibility work. Consider SVG clipping from projected opaque geometry, splitting the picture at a mark, or declining the handoff in a clearly defined class of scenes. Explain which need a new contract, which affect picking, and which would change native pictures. Keep these trials separate from the original pass count. For translucent layers see the [separate review](TRANSPARENCY-REVIEW.md).
+5. **If a constraint must change, name it.** Compare at least two alternatives, including one that avoids general per-pixel visibility work. Consider SVG clipping from projected opaque geometry, splitting the picture at a mark, or declining the handoff in a clearly defined class of scenes. Explain which need a new contract, which affect picking, and which would change native pictures. Keep these trials separate from the original pass count.
 
 ## Reference measurements
 
