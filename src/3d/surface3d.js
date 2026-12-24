@@ -506,6 +506,10 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
     if (parents.length === 3) {
         // [view, base_el, transform]
         base = parents[1];
+        if (!(base instanceof JXG.Surface3D)) {
+            throw new Error("JSXGraph: Cannot transform " + base.elType +
+                " as a native surface. Transform the parameter functions instead.");
+        }
         transform = parents[2];
         range_u = base.range_u;
         range_v = base.range_v;
@@ -536,6 +540,11 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
     }
 
     attr = Type.copyAttributes(attributes, board.options, 'surface3d');
+    if (typeof attr.renderer === 'string' && attr.renderer.toLowerCase() === 'webgl' &&
+            !board._warnedSurfaceRenderer) {
+        board._warnedSurfaceRenderer = true;
+        JXG.warn("Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.");
+    }
     el = new JXG.Surface3D(view, F, X, Y, Z, range_u, range_v, attr);
 
     tiling = el.evalVisProp('tiling');
