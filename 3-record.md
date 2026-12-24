@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 19:31:03 UTC
+Updated: 2026-12-24 20:25:51 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Complete R1 and the picture comparison for ignored opacity. The missing wall was undetected in all four modes.
+Next action: Finish the four R1 modes for native and hooks. The record, all core faults and the missed-fault picture runs are complete.
 
 ## Gates
 
@@ -238,7 +238,7 @@ Each row compares an isolated change at the same location on both designs. Count
 |---|---|---|---|---|
 | 1. Corner | [Yes (2)](logs/r3/third/native-third-1/) | — | [Yes (3)](logs/r3/third/hooks-third-1/) | — |
 | 2. Colour | [Yes (2)](logs/r3/third/native-third-2/) | — | [Yes (3)](logs/r3/third/hooks-third-2/) | — |
-| 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | [Yes (2)](logs/r3/third/hooks-third-3/) | — |
+| 3. Opacity | [No](logs/r3/third/native-third-3/) | [Yes](logs/third-native-third-3/) | [Yes (2)](logs/r3/third/hooks-third-3/) | — |
 | 4. Transform | [Yes (2)](logs/r3/third/native-third-4/) | — | [Yes (3)](logs/r3/third/hooks-third-4/) | — |
 | 5. Depth | [Yes (3)](logs/r3/third/native-third-5/) | — | [Yes (2)](logs/r3/third/hooks-third-5/) | — |
 | 6. Camera | [Yes (7)](logs/r3/third/native-third-6/) | — | [Yes (7)](logs/r3/third/hooks-third-6/) | — |
@@ -268,6 +268,13 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 
 | Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
 |---|---|---:|---:|---:|---:|---:|---:|
+| record | [3svg](logs/third-record/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+| record | [3canvas](logs/third-record/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
+| record | [2svg](logs/third-record/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| record | [2canvas](logs/third-record/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+| Native opacity fault | [3svg](logs/third-native-third-3/3svg.jsonl) | 59/61 | 1,075 | 36 | 59 | 0 | 0 |
+| Native opacity fault | [3canvas](logs/third-native-third-3/3canvas.jsonl) | 59/61 | 957 | 36 | 59 | 0 | 0 |
+| Native opacity fault | [2svg](logs/third-native-third-3/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | Native opacity fault | [2canvas](logs/third-native-third-3/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
 | Native wall fault | [3svg](logs/third-native-third-7/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
 | Native wall fault | [3canvas](logs/third-native-third-7/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
@@ -277,3 +284,7 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 ## Missing wall in the third comparison
 
 The missing-wall change passed all core checks on native and produced no picture or 2D call differences across 8,439 states. The external painter receives an incomplete list, while the gate examples use native drawing. The dummy painter in the hooks design caught it in a core test.
+
+## Third R3 picture result
+
+Ignoring opacity changed all 59 runnable 3D examples in SVG and canvas, although none of the native core tests failed. Neither 2D comparison changed. Omitting an external wall escaped both native core tests and the full picture comparison. Hooks caught both changes. Core detection favours hooks by two of ten. R3 passed as a measurement on both designs.
