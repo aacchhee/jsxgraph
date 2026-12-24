@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 11:22:06 UTC
+Updated: 2026-12-24 11:54:28 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: R1 passed all 8,439 states on both record and native. Check hooks and the two native faults.
+Next action: Both 3D pictures match on hooks. Opacity changes 59 examples on each renderer. Finish the 2D comparisons and missing-wall trials.
 
 ## Gates
 
@@ -108,8 +108,12 @@ Each table comes from the same comparison tool at `1892e583f` in Chromium 158 ag
 |---|---|---:|---:|---:|---:|---:|
 | record | [3svg](logs/wide-record/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
 | native | [3svg](logs/wide-native/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
+| hooks | [3svg](logs/wide-hooks/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
+| Native, opacity ignored | [3svg](logs/r3-native-repeat-3/3svg.jsonl) | 59 | 1,075 | 59 | 0 | 0 |
 | record | [3canvas](logs/wide-record/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
 | native | [3canvas](logs/wide-native/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
+| hooks | [3canvas](logs/wide-hooks/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
+| Native, opacity ignored | [3canvas](logs/r3-native-repeat-3/3canvas.jsonl) | 59 | 957 | 59 | 0 | 0 |
 | record | [2svg](logs/wide-record/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
 | native | [2svg](logs/wide-native/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
 | record | [2canvas](logs/wide-record/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
