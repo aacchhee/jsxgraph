@@ -382,8 +382,10 @@ describe("View picture", function () {
             }
         });
         view.extension(name);
+        spyOn(JXG, "debug");
         board.removeObject(view);
         expect(board.renderer).toBeUndefined();
+        expect(JXG.debug).not.toHaveBeenCalledWith(jasmine.stringMatching(/Could not be removed/));
     });
 
     it("rejects first use of an old view after the container is reused", function () {
@@ -468,5 +470,28 @@ describe("View picture", function () {
             expect(container.firstChild).toBeNull();
             done();
         });
+    });
+
+    it("checks for pictures once per redraw even with SVG reflow", function () {
+        var renderer = board.renderer, reads = 0;
+        board.attr.minimizereflow = "svg";
+        Object.defineProperty(renderer, "_viewPictures", {
+            configurable: true,
+            get: function () { reads++; }
+        });
+        try {
+            board.update();
+            expect(reads).toBe(1);
+        } finally {
+            delete renderer._viewPictures;
+        }
+        JXG.registerView3DExtension(name, factory);
+        view.extension(name);
+        spyOn(renderer, "removeToInsertLater").and.callThrough();
+        board.update();
+        expect(renderer.removeToInsertLater).not.toHaveBeenCalled();
+        host.release();
+        board.update();
+        expect(renderer.removeToInsertLater).toHaveBeenCalledWith(renderer.svgRoot);
     });
 });

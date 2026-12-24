@@ -1076,7 +1076,8 @@ JXG.extend(
         this.stopAzimuth();
         this.pointerUpHandler();
         Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
-        return GeometryElement.prototype.remove.call(this);
+        // A picture may already have freed its board in detach.
+        return this.board.renderer ? GeometryElement.prototype.remove.call(this) : this;
     },
 
     removeObject: function (object, saveMethod) {

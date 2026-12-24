@@ -124,6 +124,9 @@ function release(entry, reason) {
             if (list.positioned) {
                 renderer.canvasRoot.style.position = "";
             }
+            if (renderer.type === "svg") {
+                renderer._canDetachSVG = true;
+            }
             delete renderer._viewPictures;
         }
     }
@@ -195,6 +198,11 @@ function pictures(board) {
             });
         });
         list.observer.observe(container, {childList: true});
+    }
+    // Mounted widgets can replace their container during redraw. Keep
+    // the SVG attached until the last picture has been released.
+    if (board.renderer.type === "svg") {
+        board.renderer._canDetachSVG = false;
     }
     board.renderer._viewPictures = list;
     return list;
