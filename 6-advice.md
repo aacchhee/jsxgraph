@@ -1,14 +1,14 @@
 # 6. Advice
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232334-24594
 
-Updated: 2026-12-23 23:34:51 UTC
+Updated: 2026-12-24 13:15:10 UTC
 
-Branch and revision: proto/advice
+Branch and revision: proto/advice from proto/port
 
-Next action: Classify the examples after the drawing experiments.
+Next action: After the snapshot check, implement and verify read-only suggestions. Automatic selection is excluded by R2.
 
 ## Gates
 
