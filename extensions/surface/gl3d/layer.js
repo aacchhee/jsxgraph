@@ -39,7 +39,7 @@ function attachRedraw(layer) {
     let views = renderHooks.get(board);
     if (!views) {
         const original = board.updateRenderer,
-            own = Object.hasOwn(board, 'updateRenderer');
+            own = Object.prototype.hasOwnProperty.call(board, 'updateRenderer');
         views = new Set();
         function redraw(...args) {
             // Return near walls before the core sorts this frame by depth.

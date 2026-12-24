@@ -349,4 +349,4 @@ readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 `programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
 namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
 
-Use a modern browser with ES2022 support. WebGL is optional.
+Use a browser with ES2021 support. WebGL is optional.
