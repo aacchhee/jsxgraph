@@ -1,0 +1,45 @@
+24 12 2026 02:05:43.362:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 02:05:43.366:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 02:05:43.367:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 02:05:43.498:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 02:05:43.500:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 02:05:43.505:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 02:05:45.284:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing native fills from a face record draws the supplied corners, depth and paint on canvas FAILED
+	Expected 0 to be 1.3328288905778183.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:36:36)
+	    at <Jasmine>
+	Expected 0 to be 2.126170423627933.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:37:36)
+	    at <Jasmine>
+	Expected 0.22528025234809626 to be 1.5.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:38:33)
+	    at <Jasmine>
+	Expected $[0] = 0 to equal 34.
+	Expected $[1] = 114 to equal 85.
+	Expected $[2] = 178 to equal 204.
+	    at <Jasmine>
+	    at test/test3DRecordDrawing.js:47:52
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing native fills from a face record draws the supplied corners, depth and paint on svg FAILED
+	Expected 0 to be 1.3328288905778183.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:36:36)
+	    at <Jasmine>
+	Expected 0 to be 2.126170423627933.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:37:36)
+	    at <Jasmine>
+	Expected 0.22528025234809626 to be 1.5.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DRecordDrawing.js:38:33)
+	    at <Jasmine>
+	Expected 'white' to be '#2255cc'.
+	    at <Jasmine>
+	    at test/test3DRecordDrawing.js:42:65
+	Expected '0.3' to be '1'.
+	    at <Jasmine>
+	    at test/test3DRecordDrawing.js:43:73
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 2 of 2 (2 FAILED) (3.81 secs / 2.472 secs)

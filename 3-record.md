@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:02:16 UTC
+Updated: 2026-12-24 02:18:52 UTC
 
-Branch and revision: proto/record at f1c06c3de
+Branch and revision: proto/record f1c06c3de, proto/native 27485b266, proto/hooks 6f7406054
 
-Next action: Recheck the shared record on proto/base-2 and fork the two drawing paths from this revision.
+Next action: Compare the WebGL fill painter with native pixels and check the combined renderer tests.
 
 ## Gates
 
@@ -25,6 +25,12 @@ The [ownership check](logs/r3/r3-owner-check.txt) ran alongside the existing geo
 ### Second snapshot
 
 At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 is running again.
+
+### Drawing paths
+
+The updated record [passed 985 cases](logs/r3/record2-karma.txt). At `2189fe5e1` the native renderer reads the record in two phases. Positions and depth are available before calculating shader ranges. The completed paint follows. The control supplies a different face to both renderers. [Both failed](logs/r3/native-original-render.txt) with the old paths. [All 37 focused checks passed](logs/r3/native-draw-test.txt) after connecting them. The alternative at `c05684562` keeps native drawing separate. Its dummy consumer [failed without one back wall](logs/r3/hooks-fault-wall.txt), then [passed all seven checks](logs/r3/hooks-wall-ok.txt).
+
+R2 switching passed. [Before connecting the handoff](logs/r3/switch-before.txt) both tests failed. [Native](logs/r3/n-switch-test.txt) and [hooks](logs/r3/h-switch-test.txt) each retained keyboard focus, references, ids and events through ten acceptances and refusals. Both restored exactly the SVG text of the native control. The unsupported fill cases handed the view back with a single warning. Pixel checks are separate.
 
 ### Fault plan for R3
 
@@ -50,6 +56,8 @@ The second snapshot was published before work on the two painters. The port was 
 The first live face triggers the polyhedron's sampling before projection. A reference through face zero still reaches the same transform stack. The solid owns it and applies it even when that face has left the view. Shared tile logic uses the mean height of the transformed corners. The face record retains the exact resolved CSS colour and a separate opacity to preserve SVG spelling and shader precision. It stores corners per face in winding order, including the homogeneous coordinate. Read-only snapshots compare actual published values and remain usable after a later update. Points and segments do not make filled faces.
 
 [Callback counts](logs/r3/record-calls.jsonl) from the [measurement script](logs/r3/calls.cjs) cover a two-by-two shaded graph and a two-face solid. Use `node calls.cjs base record` with built sibling checkouts. After creation each update, camera change and full update called height 9 times, vertex 1 time, colour 2 times and opacity 2 times on both renderers in both builds. Reading the record twice added no calls. During creation the shared mesh sampled height 27 times and vertex 3 times, down from 36 and 4. Colour and opacity each ran 4 times on SVG and twice on canvas in both builds.
+
+I used the published port `f5a55968e`, whose picture API was already present. Both experiments include the same record and port merge `8eadfa5f2` for size comparisons. Six files conflicted. The resolution uses the public camera for the later renderer's size cache and wall calculations, keeps explicit occlusion and retains the later arrow corrections. Four newer tests for native curves, lines or points now call the explicit occlusion API. They still check head routing, dashes, overlay-only motion and highlighting with their original assertions. The warning for a native surface mentions the unavailable operations.
 
 ## Failures
 

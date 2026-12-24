@@ -1,0 +1,14 @@
+24 12 2026 02:05:51.791:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 02:05:51.794:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 02:05:51.795:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 02:05:51.892:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 02:05:51.893:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 02:05:51.897:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 02:05:53.695:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	TypeError: Cannot read properties of undefined (reading 'length')
+	    at test/test3DFacePainter.js:49:35
+	    at Array.forEach (<anonymous>)
+	    at UserContext.<anonymous> (test/test3DFacePainter.js:47:25)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1 (1 FAILED) (2.042 secs / 2.022 secs)
