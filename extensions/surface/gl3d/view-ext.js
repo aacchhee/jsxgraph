@@ -29,126 +29,6 @@ export function fromViewAngles({ az, el }) {
     return { azimuth: wrapAngle(Math.PI - az, -Math.PI, Math.PI), elevation: el };
 }
 
-// ------------------------------------------------------------------------------ boxAspect
-
-function aspectOf(view) {
-    let a;
-    try {
-        a = view.evalVisProp ? view.evalVisProp('boxaspect') : undefined;
-    } catch (e) {
-        a = undefined;
-    }
-    // A4: undefined (a board created before install) counts as null.
-    if (!a || a.length !== 3) return null;
-    const v = Array.from(a, Number);
-    return v.every((x) => Number.isFinite(x) && x > 0) ? v : null;
-}
-
-/**
- * Display scale [sx, sy, sz] of a view: sx = 1, sy = (ay/ax)(dx/dy), sz = (az/ax)(dx/dz) from
- * boxAspect [ax, ay, az] and the current bbox3D; [1, 1, 1] without boxAspect.
- */
-export function displayScale(view) {
-    const a = aspectOf(view),
-        b = view.bbox3D;
-    if (!a || !b) return [1, 1, 1];
-    const d = b.map((r) => Math.abs(r[1] - r[0]));
-    if (!d.every((x) => Number.isFinite(x) && x > 0)) return [1, 1, 1];
-    return [1, (a[1] / a[0]) * (d[0] / d[1]), (a[2] / a[0]) * (d[0] / d[2])];
-}
-
-const isIdentity = (S) => S[0] === 1 && S[1] === 1 && S[2] === 1;
-
-// Q = [[1,0,0,0],[cx(1−sx),sx,0,0],[cy(1−sy),0,sy,0],[cz(1−sz),0,0,sz]]: p ↦ c + S⊙(p − c).
-function aspectMatrix(view, S) {
-    const c = view.bbox3D.map((r) => (r[0] + r[1]) / 2);
-    return [
-        [1, 0, 0, 0],
-        [c[0] * (1 - S[0]), S[0], 0, 0],
-        [c[1] * (1 - S[1]), 0, S[1], 0],
-        [c[2] * (1 - S[2]), 0, 0, S[2]]
-    ];
-}
-
-function mul(A, B) {
-    return A.map((row) => B[0].map((_, j) => row.reduce((s, a, k) => s + a * B[k][j], 0)));
-}
-const mulVec = (A, v) => A.map((row) => row.reduce((s, a, k) => s + a * v[k], 0));
-
-// Views of createSurfaceView keep an isotropic screen scale. Parallel projection scales the
-// rotated box by size/extent (mat2D[1][1] = size[0]/dx, mat2D[2][2] = size[1]/dy), so the size
-// is [S, S·dy/dx]; central projection scales the normalised focal coordinates by size/0.8, so
-// the size is [S, S]. Recomputed before every matrix update: the projection type and bbox3D
-// may change at run time. The view stays centred on (cx, cy).
-function fitIsotropic(view) {
-    const f = view.__gl3dIsotropic;
-    if (!f) return;
-    const b = view.bbox3D,
-        dx = b[0][1] - b[0][0],
-        dy = b[1][1] - b[1][0],
-        central = String(view.evalVisProp('projection')).toLowerCase() === 'central',
-        h = central || !(dx > 0 && dy > 0) ? f.S : (f.S * dy) / dx;
-    if (view.size[0] === f.S && view.size[1] === h) return;
-    view.size = [f.S, h];
-    view.llftCorner = [f.cx - f.S / 2, f.cy - h / 2];
-}
-
-function installBoxAspect(JXG) {
-    const P = JXG.View3D.prototype;
-    if (!P.update.__gl3dBoxAspect) {
-        const update = P.update;
-        const wrapped = function () {
-            // The original recomputes the matrices only under this condition (VM §2, probe2).
-            const run = this.needsUpdate && this.az_slide && this.el_slide && this.bank_slide;
-            if (run) fitIsotropic(this);
-            const out = update.apply(this, arguments);
-            if (run) {
-                const S = displayScale(this);
-                if (isIdentity(S)) this._gl3dQ = null;
-                else {
-                    const Q = aspectMatrix(this, S);
-                    this.matrix3D = mul(this.matrix3D, Q);
-                    this.matrix3DRotShift = mul(this.matrix3DRotShift, Q);
-                    this._gl3dQ = Q;
-                }
-            }
-            return out;
-        };
-        wrapped.__gl3dBoxAspect = update;
-        P.update = wrapped;
-    }
-    if (P.worldToFocal && !P.worldToFocal.__gl3dBoxAspect) {
-        const worldToFocal = P.worldToFocal;
-        const wrapped = function (pWorld, homog) {
-            const Q = this._gl3dQ;
-            const args = Array.from(arguments);
-            if (Q && pWorld && pWorld.length === 4) args[0] = mulVec(Q, pWorld);
-            return worldToFocal.apply(this, args);
-        };
-        wrapped.__gl3dBoxAspect = worldToFocal;
-        P.worldToFocal = wrapped;
-    }
-    if (P.getCameraDistance && !P.getCameraDistance.__gl3dBoxAspect) {
-        const distance = P.getCameraDistance;
-        const wrapped = function () {
-            const S = displayScale(this);
-            if (isIdentity(S)) return distance.apply(this, arguments);
-            // The displayed diagonal (F4): call the original with the displayed box.
-            const real = this.bbox3D,
-                c = real.map((r) => (r[0] + r[1]) / 2),
-                d = real.map((r) => Math.abs(r[1] - r[0]));
-            this.bbox3D = real.map((r, k) => [c[k] - (S[k] * d[k]) / 2, c[k] + (S[k] * d[k]) / 2]);
-            try {
-                return distance.apply(this, arguments);
-            } finally {
-                this.bbox3D = real;
-            }
-        };
-        wrapped.__gl3dBoxAspect = distance;
-        P.getCameraDistance = wrapped;
-    }
-}
-
 // ------------------------------------------------------------------------------ query context
 
 /** The live (not destroyed) layer of a view, or null; never creates one. */
@@ -385,11 +265,6 @@ const methods = {
         return GLLayer.of(this, { create });
     },
 
-    /** [sx, sy, sz] from boxAspect; [1, 1, 1] without it. */
-    getDisplayScale() {
-        return displayScale(this);
-    },
-
     /**
      * The frontmost occluding surface at CSS px (relative to the container) or a PointerEvent:
      * {element, uv, xyz, screen, depth} or null, where uv are world params and xyz is
@@ -449,9 +324,8 @@ const methods = {
     }
 };
 
-/** Installs boxAspect and the view methods on JXG.View3D.prototype (idempotent). */
+/** Installs additional view methods on JXG.View3D.prototype (idempotent). */
 export function installViewExtensions(JXG) {
-    installBoxAspect(JXG);
     const P = JXG.View3D.prototype;
     for (const name of Object.keys(methods)) P[name] ??= methods[name];
     // Removing a view releases its GL context with it.
@@ -727,7 +601,8 @@ export function createSurfaceView(board, opts = {}) {
         });
     const attrs = {
         projection: opts.projection || 'parallel',
-        boxAspect: aspect,
+        boxAspect: aspect ?? false,
+        fitIsotropic: true,
         ...(opts.webglLayer === undefined ? {} : { webglLayer: opts.webglLayer }),
         axesPosition: 'none',
         xPlaneRear: plane,
@@ -760,7 +635,6 @@ export function createSurfaceView(board, opts = {}) {
     };
     const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
     if (own) configurePageKeys(view, opts.attributes);
-    view.__gl3dIsotropic = { S, cx: 0, cy: 0 };
     const a = toViewAngles(opts.camera || {});
     view.setView(a.az, a.el);
     return view;
