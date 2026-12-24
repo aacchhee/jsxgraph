@@ -1,0 +1,3 @@
+03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee  frozen-3/distrib/jsxgraph.css
+a38b1edc14f6624ddf261490421ad185ebff18559bb6d8788e22dca838ce3473  frozen-3/distrib/jsxgraphcore.js
+6720e87a3376d13061dad3cfe0ee46fa741cde69d70fdad83e87d1cbbf4948d7  frozen-3/distrib/jsxgraphsrc.js

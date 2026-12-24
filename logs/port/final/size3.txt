@@ -1,0 +1,10 @@
+Revision 85c7856a618a14d16954c1eed7baa47ee5708bb3
+ 16 files changed, 1131 insertions(+), 41 deletions(-)
+f9fefc2a8 Fit the viewport and scale the displayed box in View3D
+
+ 3 files changed, 141 insertions(+), 7 deletions(-)
+a99868cb7 Document and check ten glider host cases without changing projections
+
+ 2 files changed, 65 insertions(+)
+Remaining changes (hooks) +925 -34
+Hooks plus box and fit = 959 + 148 = 1107

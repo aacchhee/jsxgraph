@@ -1,0 +1,11 @@
+✔ clearing a container without freeing its board releases the picture (5498.837983ms)
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (6092.285588ms)
+✔ non-SVG boards use native surfaces and warn only once per board (8408.252046ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21809.770141

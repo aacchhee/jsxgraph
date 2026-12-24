@@ -1,0 +1,76 @@
+✖ clearing a container without freeing its board releases the picture (7286.698003ms)
+✖ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (5792.272111ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14054.412029
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/fallbacks.browser.js:639:1
+✖ clearing a container without freeing its board releases the picture (7286.698003ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   destroyed: false,
+  +   intervals: 1,
+  +   listeners: [
+  +     'afterprint',
+  +     'beforeprint',
+  +     'change',
+  +     'webglcontextlost',
+  +     'webglcontextrestored'
+  +   ],
+  +   lost: false,
+  +   observers: 1,
+  -   destroyed: true,
+  -   intervals: 0,
+  -   listeners: [],
+  -   lost: true,
+  -   observers: 0,
+      retained: true
+    }
+  
+      at TestContext.<anonymous> (file:///tmp/proto/stage/extensions/surface/test/browser/fallbacks.browser.js:658:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { retained: true, destroyed: false, lost: false, listeners: [ 'afterprint', 'beforeprint', 'change', 'webglcontextlost', 'webglcontextrestored' ], observers: 1, intervals: 1 },
+    expected: { retained: true, destroyed: true, lost: true, listeners: [], observers: 0, intervals: 0 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/fallbacks.browser.js:664:1
+✖ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (5792.272111ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      intervals: 1,
+      listeners: [
+        'afterprint',
+        'beforeprint',
+  ...
+      ],
+  +   observers: 1
+  -   observers: 2
+    }
+  
+      at TestContext.<anonymous> (file:///tmp/proto/stage/extensions/surface/test/browser/fallbacks.browser.js:692:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { listeners: [ 'afterprint', 'beforeprint', 'change', 'webglcontextlost', 'webglcontextrestored' ], observers: 1, intervals: 1 },
+    expected: { listeners: [ 'afterprint', 'beforeprint', 'change', 'webglcontextlost', 'webglcontextrestored' ], observers: 2, intervals: 1 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

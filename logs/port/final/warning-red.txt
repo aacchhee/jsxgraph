@@ -1,0 +1,28 @@
+24 12 2026 03:13:43.526:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  /tmp/proto/chrome
+24 12 2026 03:13:43.531:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 03:13:43.740:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 03:13:43.741:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 03:13:43.745:INFO [launcher]: Starting browser ChromeHeadless
+..
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Native surface wishes identifies the explicit surface for the requested drawing operations FAILED
+	Expected 'Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.' to contain 'glsurface3d'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewSurface.js:39:25)
+	    at <Jasmine>
+	Expected 'Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.' to contain 'contour3d'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewSurface.js:40:25)
+	    at <Jasmine>
+	Expected 'Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.' to contain 'setData'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewSurface.js:41:25)
+	    at <Jasmine>
+	Expected 'Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.' to contain 'mesh'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewSurface.js:42:25)
+	    at <Jasmine>
+	Expected 'Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.' to contain 'view.pick'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testViewSurface.js:43:25)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 3 of 3 (1 FAILED) (3.67 secs / 3.568 secs)

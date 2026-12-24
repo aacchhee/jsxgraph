@@ -1,0 +1,248 @@
+✔ the standalone example uses stock core, one renderer and a live slider (8782.693367ms)
+✔ the saddle example gives keyboard access to the slider, point and camera (8443.49149ms)
+✔ webgl2 unavailable: mode webgl1 renders and reads back (9100.366372ms)
+ℹ WebGL1 two-pass readback vs CPU: same id 99.99 %, max |Δuv| 1.14e-3
+✔ webgl1 without OES_standard_derivatives: NO_DERIVATIVES path renders (4137.145687ms)
+✔ no WebGL at all: mode cpu, no throw, no export image, CPU depth (3931.202189ms)
+✔ a shader that fails to compile degrades to cpu without throwing (3302.668433ms)
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered (5369.90959ms)
+✔ highp missing: drawing stays on GL, depth() uses the CPU raster (6898.837898ms)
+✔ lazy: a view 3000 px below the fold stays pending until scrolled into view (7058.223492ms)
+✔ budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscreen ones show snapshots (18142.325487ms)
+ℹ modes per step (p pending, w webgl2, r released): wwwppppp wwwwpppp wwwwwppp wwwwwwpp rwwwwwwp rrwwwwww rrwwwwww rrwwwwww
+✔ GLRT-3: 12 visible surfaces respect the budget, show wireframes and regain freed slots (17388.908438ms)
+✔ GLRT-7: device scale changes resize a live canvas without a board update (3005.922158ms)
+✔ offscreen timeout: a view offscreen for GLBudget.offscreenMs is released (2950.793243ms)
+✔ GLRT-8: export and print redraw a released surface and return their contexts (5888.503916ms)
+✔ print refreshes the snapshot when paper changes the board aspect ratio (5298.832881ms)
+✔ print: beforeprint shows a fresh snapshot, afterprint hides it (4359.451571ms)
+✔ freeBoard: removing the board lets the layer release its context (3178.739882ms)
+✖ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (5870.646799ms)
+✔ TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL (14827.789909ms)
+✔ WebGL 1 context loss and restore: back to webgl1 with the derivatives (4047.694978ms)
+✔ a lost context that is never restored recovers after the view goes offscreen and back (9369.312449ms)
+✔ decimal z clipping agrees in colour, GPU picking and motion depth (14565.883123ms)
+✔ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (14442.866562ms)
+✔ chromium webgl2 paints View3D layers in SVG order on screen, export and print (11347.764684ms)
+✔ chromium webgl1 paints View3D layers in SVG order on screen, export and print (9126.646616ms)
+✔ chromium webgl2 via 2D canvas paints View3D layers in SVG order on screen, export and print (12358.13098ms)
+✔ default View3D walls and axes paint behind WebGL while foreground lines stay above (17977.171359ms)
+✔ only unassigned View3D decorations move, only while the view has a GL surface (9903.386203ms)
+✔ SVG export follows two GL views on one board through either removal order (21694.086691ms)
+✔ webgl2 colour, picks and overlays agree in both draw orders through motion (19093.812013ms)
+✔ webgl1 colour, picks and overlays agree in both draw orders through motion (19911.170596ms)
+✔ native drags in the standalone example avoid synchronous reads and restore the selected scales (17092.562994ms)
+✔ the near side of the saddle follows a right drag even after a long vertical drag (17648.934355ms)
+▶ GL3D applies style changes on the first board update
+  ✔ replacing a callback updates only the colour buffer (4.228161ms)
+  ✔ only filled walls draw triangles and only restoration uploads indices (1.676168ms)
+✔ GL3D applies style changes on the first board update (6228.904837ms)
+✔ hidden edits leave the GL frame alone, then reveal current data and respect occluder changes (5751.385996ms)
+✔ alignment: GL point sprites vs SVG point3d (experiment port, 7 cameras, parallel + central, dpr 1 and 2) (19961.892605ms)
+ℹ dpr 1 parallel: max |GL − SVG| = 0.205 px (webgl2)
+ℹ dpr 1 central: max |GL − SVG| = 0.204 px (webgl2)
+ℹ dpr 2 parallel: max |GL − SVG| = 0.104 px (webgl2)
+ℹ dpr 2 central: max |GL − SVG| = 0.103 px (webgl2)
+✔ readback alignment: the uv pass under each SVG point3d on the surface is that point (parallel + central, dpr 1 and 2) (19043.841769ms)
+ℹ dpr 1 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 1 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+ℹ dpr 2 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 2 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+✔ high-DPI picks and overlays follow the nearer of two differently sampled sloping planes (15225.135432ms)
+✔ WebGL 2 draws and picks the final triangle of a 65536-vertex grid (3358.469338ms)
+✔ GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh (5253.757701ms)
+ℹ parallel: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.91 %, worst |Δdepth|/slope 0.1170 px, sheet changes 0.015 %, max |Δuv| 4.43e-4
+ℹ central: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.96 %, worst |Δdepth|/slope 0.0806 px, sheet changes 0.019 %, max |Δuv| 1.80e-3
+✔ canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on board update (17048.832819ms)
+✔ program cache: getUniformLocation is never called after the first draw (18551.599681ms)
+✔ export: dumpToDataURI contains the GL frame as an <image> PNG with an opaque centre (9205.67542ms)
+✔ renderer: opaque/translucent passes, z clip, occluder rule, lines with fill, events and destroy (4284.22477ms)
+✔ a free point on a surface is shown and one 0.001 behind it is hidden and the attribute agrees with view.isOccluded (7975.265837ms)
+✔ a point that is moved while the camera rests changes its hidden state at once (4995.750835ms)
+✔ a hidden point stays faded while it is highlighted (3802.876833ms)
+✔ a new fillOpacity is drawn (4267.257012ms)
+✔ contour colours follow a new colorRange of the surface (4017.99179ms)
+✔ the SVG wireframe follows a new zClip of a surface that hides nothing (2281.576335ms)
+✔ a refined pick stays on the visible sheet and within 0.75 px of the pointer, or keeps the buffer value (5639.711308ms)
+✔ translucent surfaces: the near one is blended over the far one, in both creation orders (5881.95605ms)
+✔ a translucent closed surface: its near side is blended over its far side (4129.983435ms)
+✔ the depth range covers a surface again after its zClip was removed (1852.521508ms)
+✔ removing coloured surfaces gives their GPU buffers back (5634.938485ms)
+✔ createBoxAxes().remove() takes its update listener with it (6475.658299ms)
+✔ a full budget takes the context of the view that was seen longest ago (11230.248962ms)
+✔ a lost context keeps its slot in the budget (10490.795656ms)
+✔ a surface is lit alike on both sides (17696.50869ms)
+✔ a surface is drawn on a board whose updates are suspended while the context arrives (8759.868259ms)
+✔ V3D-5: setAttribute keeps the occlusion fade of points, the line3d runs and the arrow head (17727.073634ms)
+✔ GLRT-4: a second jsxgraphcore.js loaded after the mount leaves the GL layer alive (14900.786238ms)
+✔ GLRT-6: WebGL 1 without OES_element_index_uint draws glbox3d and keeps GPU readback (7502.820469ms)
+✔ V3D-4: setAttribute with glsurface3d and glbox3d keys warns nothing and applies them (4572.795334ms)
+✔ scene script requires GL3D, reuses its namespace and owns only its own mounts (9487.551866ms)
+✔ a scene host has one owner across source, compiled scripts and a second core (13738.419875ms)
+✔ the scene script rejects incompatible GL3D exports before board allocation (7735.716993ms)
+✔ the example moves the level set to the other axis (12163.521919ms)
+✔ a scene glider is a tab stop; the arrow keys move it and change the answer (16596.904521ms)
+✔ a parameter edit and an empty click stay silent, a glider drag reports one answer (8669.044994ms)
+✔ shareState carries the trackball bank; the shared view draws the box where it was (15596.617436ms)
+✔ applying a shared state keeps each surface’s own resolution (3962.205133ms)
+✔ during Play the readout changes at most 4 times a second and intersections run at the play resolution (16643.957497ms)
+✔ with trackball:false a drag keeps rotating after a pause and during Play (18343.995878ms)
+✔ Ctrl/Cmd/Alt keys on the view are left to the browser (5969.397507ms)
+✔ a mount that throws in its build phase frees the board and shows the error (2623.568727ms)
+✔ a second finger during a one-finger rotation does not leave the GL layer at low resolution (4697.762087ms)
+✔ two intersecting graphs: pick returns the front-most surface from two cameras; hidden parts of each fade (9887.547036ms)
+✔ intersection curves: every vertex lies on both surfaces within 1e-6 (graph–graph, graph–plane, plane–plane) (13181.533698ms)
+✔ planes and lines: polygon area, a plane outside the box is empty, a size square, the line cut to the box (7737.151783ms)
+✔ coordinate graphs: cylindrical, spherical, x = f(y, z) and y = f(x, z) lie in their analytic extent and the box; distinct colours (5201.432481ms)
+✔ Möbius strip: back colour drawn on the far side of each patch; edge classification equal for t and t + 2π with v → −v (21755.443688ms)
+✔ vectors: gradient and normal match the analytic values to 1e-6, follow the glider, occluded heads fade (≤ 0.35), labels (12485.225817ms)
+✔ frame on a helix: κ and τ readout, orthonormal frame, osculating circle; degenerate on a line (3461.550154ms)
+✔ sliders: DOM, a slider moves z and inspect().params, gliders follow, no onChange (14175.244059ms)
+✔ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (15362.506618ms)
+✔ a slider edit during playback restores full resolution at exactly 150 ms idle (12644.669205ms)
+✔ autoplay runs without reduced motion and is blocked by prefers-reduced-motion (22751.56546ms)
+✔ a 'once' animation stops at max; a parameter error is non-fatal and clears on the next success (7587.142834ms)
+✔ the auto box covers every parameter value (min, value, max), so it does not jump while playing (4084.626355ms)
+✔ a parameter change recompiles the objects that refer to a parametrised surface (curve on S, normal, intersection) (8532.49059ms)
+✔ playing never increases auto resolution, even for four surfaces (6186.856688ms)
+✔ an invalid spec translates its errors only with labels that are an object of strings (8163.934888ms)
+✔ reserved ids are spec errors; answer, share state and inspect maps have no prototype (6188.817748ms)
+✔ a locale that Intl rejects is a spec error, not an exception (8529.786727ms)
+✔ a shared state and the scene controls update the board once, not once per element (8183.087985ms)
+✔ a mixed scene renders with keyboard navigation and releases board and GL resources (11750.595273ms)
+✔ scene keys and pointer move the near point together (trackball false, bank 0) (11740.408283ms)
+✔ scene keys and pointer move the near point together (trackball true, bank 0) (13974.802126ms)
+✔ scene keys and pointer move the near point together (trackball true, bank 2.1) (8480.26273ms)
+✔ scene keys and pointer move the near point together (trackball true, bank -3.0915926535897933) (13306.561475ms)
+✔ the resolution control changes the vertex count (11528.379619ms)
+✔ z clip: a pick above the clip returns null; the control sets the clip (7166.901385ms)
+✔ the opacity control makes surfaces translucent (no longer occluders); setVisible (6288.892382ms)
+✔ floor levels fade under the surface; surface levels stay on it (7078.938807ms)
+✔ answer, restore and onChange; projection control and setCamera (9448.614199ms)
+✔ a bad spec shows its errors in role=alert and creates no board (1710.186028ms)
+✔ phone width: tick labels stay inside the view and do not overlap (label pad, label stride) (9138.524653ms)
+✔ nice ticks: inspect().ticks, the axis labels (nb decimal comma) and the auto box (5534.846622ms)
+✔ drags lower the GL render and pick scales; a glider dragged at low scales ends on the surface (10281.906344ms)
+✔ scene axes preserve fractional steps at large offsets (5146.816106ms)
+✔ scene sliders expose clip height, off state and opacity percentage (3578.567524ms)
+✔ CPU motion bounds wireframe samples and restores the full path (4806.922061ms)
+✔ scene sliders distinguish every year, including the spoken value (2742.592392ms)
+✔ turning a view brings each near wall back in front of the surface (4895.197789ms)
+✖ non-SVG boards use native surfaces and warn only once per board (3927.015218ms)
+✔ a transformed copy of a GL surface is rejected before registration (7061.116463ms)
+✔ redraw survives removed or throwing public update handlers (14039.099341ms)
+✔ translucent spheres blend the near side last for both windings (8577.806271ms)
+✔ mesh and camera stay aligned with SVG in distant boxes (2846.739216ms)
+✔ descending pairs preserve graph winding, clipping, colours and display scale (4204.922062ms)
+✔ graph gliders start vertically on a GL graph and at the nearest point on a native graph (2981.2895ms)
+✔ browser CSS colours extend the core parser without accepting invalid values (1005.112688ms)
+✔ occluded arrows have one head on the run containing the tip (3003.839511ms)
+✔ explicit occlusion supports all four native types and allows opt-out (4213.534741ms)
+✔ hidden-line work stops when no drawable can hide a curve (2032.271774ms)
+✔ an unrelated point leaves hidden-line work cached until the camera moves (3992.308506ms)
+✔ CSS enlargement increases the colour buffer without changing board coordinates (6458.066242ms)
+✔ CPU wireframes follow webglLayer unless given a layer of their own (9423.998784ms)
+✔ an oversized box warns once on WebGL 1 and leaves board updates working (9061.999047ms)
+✔ SVG names for arrows, axes and points are literal text (3394.403965ms)
+✔ motion restores the page scales even after repeated start and stop calls (6139.242146ms)
+✔ missing sampled grid fields are named before a surface is registered (3131.008921ms)
+✔ a filled box stays below the CPU wireframe in either creation order (4687.598487ms)
+✔ the central eye sees the surface in front of a nearly edge-on rear wall (5941.627936ms)
+✔ a descending box range puts the rear plane on the opposite side (4271.004294ms)
+✔ the first redraw after a turn sorts returning walls with the other faces and lines (5481.323952ms)
+✔ minimizing reflow keeps the scaled colour buffer stable during rotation (18978.742826ms)
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize (4778.616446ms)
+✔ unchanged sampled paths reuse hidden lines across unrelated point moves (4283.140274ms)
+✔ changing arrow attributes keeps a single head on each end of an occluded curve (4794.224655ms)
+✔ literal point labels honour inherited internal text display (2778.165851ms)
+✔ sampled grid colour limits default to finite heights of used vertices (4732.824026ms)
+✔ a torus pick detects both seams without wrapping contours or hidden lines (7012.34073ms)
+✔ a shifted colour ramp reuses preview colours across camera frames (8430.485896ms)
+✔ occluded arrow shafts stop at the head while dashed tips reach their targets (8547.025676ms)
+✔ an overlay-only drag keeps the full colour frame while previewing depth (9690.787483ms)
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head (6153.288225ms)
+✔ camera frames do not read the size of the canvas on the page (13532.887098ms)
+✔ the picture for print has the height of a zoomed board (12022.082538ms)
+✔ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (11136.311365ms)
+✔ native registration still produces the same objects as the core factories (5080.25584ms)
+✔ view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers (8583.990804ms)
+✔ createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections (5581.068296ms)
+✔ lifecycle: glsurface3d create/update/remove cleans view and board, removes the drawable, the last removal destroys the layer (14011.162577ms)
+✔ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (12755.979722ms)
+ℹ parallel: 50 picks, worst |Δxyz| 2.04e-7, SVG vs GL 4.16e-6 px; A4 raw normalised uv 2.56e-4 (100 picks), refined 5.67e-13
+ℹ central: 50 picks, worst |Δxyz| 8.36e-8, SVG vs GL 9.76e-6 px; A4 raw normalised uv 3.26e-4 (100 picks), refined 2.06e-7
+✔ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (10945.347938ms)
+✔ occlusion attribute: point3d and text3d fade after one frame; curve3d, polyline3d and line3d split into visible and hidden paths (5191.354862ms)
+✔ occlusion dashes: the dash phase is continuous across visible/hidden transitions (polyline dash and hidden-only dash) (3680.228308ms)
+✔ a 5 px drag stays on the back sheet with occlusion false (7473.787193ms)
+✔ a 5 px drag stays on the back sheet with occlusion true (4512.796987ms)
+✔ glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet (8578.06792ms)
+✔ boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme scales keep NDC z in [−1, 1] and GL aligned with SVG (13786.304936ms)
+✔ createBoxAxes: labels sit on the front edges and move when az changes by π; texts follow bbox3D; aria-hidden; remove() (3737.511424ms)
+✔ glbox3d: the back walls switch sides with the camera; depth-tested lines, not an occluder; SVG in cpu/lost mode (4602.453297ms)
+✔ contour3d: levels on surface and floor; floor curves fade under the surface; levels follow the data (13411.052714ms)
+✔ arrow3d: shaft and head; the head fades when the tip is hidden; vector mode and point3d ends (5288.424435ms)
+✔ glsurface3d: height and parametric forms, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire (4379.417903ms)
+✔ glsurface3d: backColor (front = side of F_u × F_v, from above and below), seam/uvWrap, colorRange in the ramp (5918.396092ms)
+✔ glider and polyline3d on a Möbius strip: seam-aware uv test, the same class for (u, v) and (u + 2π, −v) (4386.400059ms)
+✔ arrow3d name: a label beyond the tip that fades with the head (3058.254727ms)
+✔ context loss → SVG hidden-line wireframe (mode lost), restore → GL; no WebGL → cpu wireframe, picks and occlusion still answer (6240.015582ms)
+✔ A3.2: picks cross both sides of periodic and flipped seams, including the CPU twin (10659.564986ms)
+✔ GEO-4: the front torus contour stays visible across its parameter seam (3585.839131ms)
+✔ V3D-6: automatic resolution tracks live surfaces, including additions and removals (2767.447275ms)
+✔ V3D-7: polyline and contour painter attributes update existing and new curves (3538.180309ms)
+ℹ tests 178
+ℹ suites 0
+ℹ pass 176
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1515383.652272
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/fallbacks.browser.js:639:1
+✖ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (5870.646799ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      intervals: 1,
+      listeners: [
+        'afterprint',
+        'beforeprint',
+  ...
+      ],
+  +   observers: 1
+  -   observers: 2
+    }
+  
+      at TestContext.<anonymous> (file:///tmp/proto/port/extensions/surface/test/browser/fallbacks.browser.js:667:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { listeners: [ 'afterprint', 'beforeprint', 'change', 'webglcontextlost', 'webglcontextrestored' ], observers: 1, intervals: 1 },
+    expected: { listeners: [ 'afterprint', 'beforeprint', 'change', 'webglcontextlost', 'webglcontextrestored' ], observers: 2, intervals: 1 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/surface.browser.js:60:1
+✖ non-SVG boards use native surfaces and warn only once per board (3927.015218ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(result.warnings[0].includes(part))
+  
+      at TestContext.<anonymous> (file:///tmp/proto/port/extensions/surface/test/browser/surface.browser.js:83:77)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 03:19:26 UTC
+Updated: 2026-12-24 03:24:54 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Integrate the lifecycle and warning commits into the painter experiments. Final suite and fault checks in progress.
+Next action: Complete scene comparisons, fault trials and full tests. Both painters can use 85c7856a6.
 
 ## Gates
 
@@ -73,3 +73,11 @@ The second snapshot's [first self-comparison](logs/port/second/identity2-first.t
 The built core, distributed source and stylesheet agree byte for byte with the frozen comparison inputs. Both [SVG](logs/port/second/3svg.jsonl) and [canvas](logs/port/second/3canvas.jsonl) matched across all 59 runnable 3D scenes and 36 drags per renderer. The SVG run compared 626 states and the canvas run compared 508. No ids changed and no steps failed. The two pages that require external inputs failed identically before the first step. The 2D comparisons use the same tool in four disjoint sets of source files.
 
 [All ten demo pairs](logs/port/second/pixels.txt) have equal cameras and zero different pixels. The [two probes](logs/port/second/probes.txt) show that the line ends agree through a turn and that removing even an empty layer drops its context. The old point option in a composite is ignored on both builds of the port. [Build, lint, 1,016 Karma, 5 Node and 215 unit cases](logs/port/second/suites.txt) passed.
+
+### Port at 85c7856a6
+
+The [previous suite](logs/port/final/prior-suite.txt) exposed two problems. Clearing a container before freeing its board left GL resources allocated. A [new removal case and the resource check](logs/port/final/mount-before.txt) failed. The board now watches the lifetime of the mounted picture even when the caller removes it directly. [Five lifecycle cases](logs/port/final/mount-after.txt) passed after cbde9aaea. A warning for a native surface also lost the migration instructions. The new [message check](logs/port/final/warning-red.txt) failed and [all three checks](logs/port/final/warning-clean.txt) passed with the explicit type and operations named. [Three browser cases](logs/port/final/both-after.txt) passed together.
+
+P2 passed. The [live inventory](logs/port/final/replaced.json) found no methods replaced on load or use. Only explicitly opting into point occlusion changes the projected point setter. See [source locations and totals](logs/port/final/metrics.json). The [two example pages](logs/port/final/pixels2.txt) still match the second baseline at all ten positions, including the cameras. The [comparison inputs](logs/port/final/sha.txt) match an independent build.
+
+P6 passed. The [size check](logs/port/final/size3.txt) gives 959 lines of picture hooks including tests and documentation, 148 of box and fit, and 65 of glider contracts. Hooks and fit total 1,107.

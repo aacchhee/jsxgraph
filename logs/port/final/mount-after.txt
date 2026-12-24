@@ -1,0 +1,13 @@
+✔ clearing a container without freeing its board releases the picture (8121.626432ms)
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (5337.629794ms)
+✔ SVG export follows two GL views on one board through either removal order (6959.631233ms)
+✔ minimizing reflow keeps the scaled colour buffer stable during rotation (25025.044966ms)
+✔ the picture for print has the height of a zoomed board (11500.356246ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58275.28758
