@@ -593,6 +593,44 @@ test('fix f: map drag lowers the 3D pick scale, pointerup restores it and P is o
     noErrors(p);
 });
 
+test('a drag in the view or on the map ends when a dialog takes the release', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const state = () => p.evaluate(() => [fig.camera(), fig.answer().point]);
+    for (const [target, moved, next] of [
+        ['.sx-view', 20, 'move'], ['.sx-view', 0, 'move'], ['.sx-view', 20, 'click'],
+        ['.sx-map', 20, 'move'], ['.sx-map', 0, 'move'],
+        ['.sx-view', 20, 'click elsewhere'], ['.sx-map', 20, 'click elsewhere']
+    ]) {
+        const name = `${target}, ${moved} px, then ${next}`;
+        await p.locator(target).scrollIntoViewIfNeeded();
+        const b = await p.locator(target).boundingBox(), x = b.x + 0.4 * b.width, y = b.y + 0.4 * b.height;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        if (moved) await p.mouse.move(x + moved, y);
+        await settle(p);
+        const pressed = await state();
+        if (moved) assert.ok((await inspect(p)).gl.pickScale < 1, 'preview quality: ' + name);
+        const opened = p.waitForEvent('dialog');
+        await p.evaluate(() => { setTimeout(() => alert('The time is up.')); });
+        const dialog = await opened, released = p.mouse.up();
+        await dialog.accept();
+        await released;
+        if (next.startsWith('click')) {
+            if (next !== 'click') await p.mouse.move(2, 2);
+            await p.mouse.down();
+            await p.mouse.up();
+        } else {
+            await p.mouse.move(x + 60, y + 20);
+            await p.mouse.move(x + 90, y + 20);
+        }
+        await settle(p);
+        if (next !== 'click') assert.deepEqual(await state(), pressed, 'does not follow the mouse: ' + name);
+        assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 }, 'full quality: ' + name);
+    }
+    noErrors(p);
+});
+
 test('A11Y-6: scene orbit keys reach the underside and stop at the poles', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'mobius' });

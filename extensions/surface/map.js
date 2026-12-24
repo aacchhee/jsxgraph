@@ -469,7 +469,7 @@ export function createContourMap(
             const nearHandle = hp && model.p && Math.hypot((x - hp[0]) * B.unitX, (y - hp[1]) * B.unitY) < 23;
             if (!nearHandle && !(movable && x >= a && x <= b && y >= c && y <= d)) return;
             pointer = {
-                id: e.pointerId, x: e.clientX, y: e.clientY, touch,
+                id: e.pointerId, x: e.clientX, y: e.clientY, touch, buttons: e.buttons,
                 control: nearHandle ? 'handle' : 'P', side: place.side,
                 onPoint: e.target === P.rendNode || e.target === handle.rendNode
             };
@@ -495,6 +495,8 @@ export function createContourMap(
         'pointermove',
         (e) => {
             if (!pointer || pointer.id !== e.pointerId || pointer.ignore) return;
+            // A dialog can take the release. The next move then comes without a button.
+            if (pointer.buttons && !e.buttons) return release(e);
             if (!pointer.drag) {
                 const dx = Math.abs(e.clientX - pointer.x), dy = Math.abs(e.clientY - pointer.y);
                 if (Math.hypot(dx, dy) <= TAP) return;
@@ -527,6 +529,8 @@ export function createContourMap(
         pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
+    // The next press, wherever it lands, ends a drag whose release never came.
+    doc.addEventListener('pointerdown', release, { capture: true, signal: ctrl.signal });
     doc.addEventListener('pointercancel', release, { signal: ctrl.signal });
 
     const contours = [], labels = [];

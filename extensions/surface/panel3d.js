@@ -447,18 +447,26 @@ export function createSurfacePanel(
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
     // Mouse, touch and pen may each have a primary pointer at the same time.
     const ownsPointer = (e) => start && start.id === e.pointerId;
+    // The next press, wherever it lands, ends a rotation whose release never came.
+    el.ownerDocument.addEventListener('pointerdown', (e) => { if (ownsPointer(e)) end(); }, { capture: true, signal });
     listen('pointerdown', (e) => {
         // touchOrbit ends one-finger rotation on a pinch, restoring its scales (EXPL-6).
         if (!e.isPrimary || (start && !ownsPointer(e))) return;
-        if (e.button !== 0) {
-            if (start) end();
-            return;
-        }
+        if (e.button !== 0) return;
         if (own) el.setPointerCapture?.(e.pointerId);
-        start = { id: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, ...current() };
+        start = {
+            id: e.pointerId, touch: e.pointerType === 'touch', buttons: e.buttons,
+            x: e.clientX, y: e.clientY, ...current()
+        };
     });
     listen('pointermove', (e) => {
         if (!ownsPointer(e) || !e.isPrimary) return;
+        // A dialog can take the release. The next move then comes without a button.
+        if (start.buttons && !e.buttons) {
+            end();
+            onCamera?.(current());
+            return;
+        }
         const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
         if (Math.hypot(dx, dy) > TAP && !start.drag) {
