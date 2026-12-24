@@ -89,6 +89,10 @@ vec4 jxgReadback(vec2 param, float z) {
 
 const SURFACE_VS = `
 ${VS_CLIP}
+#ifdef JXG_PEEL
+uniform float uRank;
+uniform float uSpacing;
+#endif
 attribute vec3 aPosition;
 attribute vec2 aParam;
 attribute vec3 aNormal;
@@ -109,6 +113,15 @@ void main() {
     vNormal = aNormal / uDisplay;
     vColor = aColor;
     gl_Position = uMatrix * vec4(aPosition, 1.0);
+#ifdef JXG_PEEL
+    // Resolve depth ties in creation order, even without fragment depth
+    // writes. Separate coincident turns of the same parametric surface
+    // within its slot. The picking and opaque passes keep the true depth.
+    if (uRank > 0.0) {
+        float rank = uRank + dot(clamp(aParam, 0.0, 1.0), vec2(0.5, 0.25));
+        gl_Position.z -= uSpacing * rank * gl_Position.w;
+    }
+#endif
     vClipXY = gl_Position.xy;
 }
 `;

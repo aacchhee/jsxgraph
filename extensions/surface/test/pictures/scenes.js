@@ -92,6 +92,7 @@ window.mk = function (o) {
             surf((x, y) => 0.25 * y, 'ramp', b);
         }
     };
+    if (o.scene === 'empty') return;
     if (!o.shape) return S[o.scene]();
     surf((x, y) => (x * x - y * y) / 3, R, a);
     const centre = view.create('point3d', [0, 0, 0], off);

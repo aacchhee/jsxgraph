@@ -103,7 +103,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             const define = '#define JXG_PEEL 1\n';
             for (const name of ['surface', 'lines']) {
                 const { vs, fs } = SHADERS[name];
-                programs[name] = link(gl, vs, define + fs, opts);
+                programs[name] = link(gl, define + vs, define + fs, opts);
             }
             programs.copy = link(gl, COPY_VS, COPY_FS, opts);
             quad = buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]));
@@ -132,7 +132,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         gl.enable(gl.DEPTH_TEST);
     }
 
-    function draw(layer, list, matrix, display, dpr, w, h) {
+    function draw(layer, opaque, list, matrix, display, dpr, w, h) {
         gl.activeTexture(gl.TEXTURE0);
         // Bound the storage of the three targets together, including on
         // high-DPI displays. Use four bilinear fetches for the 4 by 4 mean.
@@ -156,20 +156,48 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         gl.viewport(0, 0, width, height);
         gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        for (let i = 0; i < PASSES; i++) {
+        const paint = (d) => drawOne(d, matrix, display, dpr * scale, false, programs.surface, programs.lines);
+        const start = (first) => {
+            for (const p of [programs.surface, programs.lines]) {
+                gl.useProgram(p.program);
+                gl.uniform1i(p.u.uFirst, first ? 1 : 0);
+            }
+        };
+        for (const p of [programs.surface, programs.lines]) {
+            gl.useProgram(p.program);
+            gl.uniform1i(p.u.uPrev, 0);
+            gl.uniform2f(p.u.uSize, width, height);
+            // Without fragment depth writes the depth varies with raster
+            // snapping. Reserve a fraction of a sample for those drivers.
+            if (p.u.uSpacing) gl.uniform1f(p.u.uSpacing, opts.fragDepth ? 8e-6 : 0.25 / Math.max(width, height));
+            if (p.u.uFine) gl.uniform1f(p.u.uFine, scale);
+            if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, height / 2);
+        }
+        // The opaque backdrop is a depth stop for each pass. Composite its
+        // colour once, on the same sample grid, outside the translucent budget.
+        const passes = PASSES + (opaque.length ? 1 : 0);
+        for (let i = 0; i < passes; i++) {
             const to = targets[i % 2], from = targets[1 - i % 2];
             gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
             gl.bindTexture(gl.TEXTURE_2D, from.depth);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-            for (const p of [programs.surface, programs.lines]) {
-                gl.useProgram(p.program);
-                gl.uniform1i(p.u.uPrev, 0);
-                gl.uniform1i(p.u.uFirst, i === 0 ? 1 : 0);
-                gl.uniform2f(p.u.uSize, width, height);
-                if (p.u.uFine) gl.uniform1f(p.u.uFine, scale);
-                if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, height / 2);
+            if (opaque.length) {
+                start(true);
+                gl.useProgram(programs.surface.program);
+                gl.uniform1f(programs.surface.u.uRank, 0);
+                const color = i === PASSES;
+                gl.colorMask(color, color, color, color);
+                for (const d of opaque) paint(d);
+                gl.colorMask(true, true, true, true);
             }
-            for (const d of list) drawOne(d, matrix, display, dpr * scale, false, programs.surface, programs.lines);
+            if (i < PASSES) {
+                start(i === 0);
+                for (let k = 0; k < list.length; k++) {
+                    gl.useProgram(programs.surface.program);
+                    gl.uniform1f(programs.surface.u.uRank, k + 1);
+                    paint(list[k]);
+                }
+            }
             // Detect a full ray even if all layers are folds of a single surface.
             // Never wait on an occlusion query or read back a motion preview.
             if (i === PASSES - 1 && !layer.motion && layer.board && !full.has(layer.board)) {

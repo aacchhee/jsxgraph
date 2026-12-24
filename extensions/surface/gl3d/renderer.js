@@ -422,15 +422,15 @@ export function createRenderer(gl, caps = {}) {
             else if (a > 0) translucent.push(d);
         }
         peeler.info.passes = 0;
-        if (translucent.some((d) => d.kind !== 'lines') &&
-            peeler.draw(layer, opaque.concat(translucent), matrix, ds, dpr, w, h)) {
-            offset(0);
-            return;
-        }
         const surface = layer.motion && surfaces <= 1 && programs.preview ? programs.preview : programs.surface;
         if (surface.u.uHalfViewport) {
             gl.useProgram(surface.program);
             gl.uniform2f(surface.u.uHalfViewport, w / 2, h / 2);
+        }
+        if (translucent.some((d) => d.kind !== 'lines') &&
+            peeler.draw(layer, opaque, translucent, matrix, ds, dpr, w, h)) {
+            offset(0);
+            return;
         }
         for (const d of opaque) drawOne(d, matrix, ds, dpr, false, surface);
         if (translucent.length) {
