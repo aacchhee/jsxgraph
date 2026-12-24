@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 11:37:27 UTC
+Updated: 2026-12-24 11:45:50 UTC
 
-Branch and revision: proto/explorer at e073398d9
+Branch and revision: proto/explorer at ddf0ca5c2
 
-Next action: Verify the complete suite and compare the application with the pinned demo on WebGL and CPU.
+Next action: Check the updated lessons, direct and shared camera changes, browser compatibility and site integration.
 
 ## Scope
 
