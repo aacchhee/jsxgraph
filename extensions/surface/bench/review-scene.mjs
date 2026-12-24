@@ -62,7 +62,7 @@ async function diagnose(p, mode) {
         const normal = { id: 'N', type: 'normal', of: 'S', at: 'P' };
 
         const folded = await mount([
-            { id: 'S', type: 'parametric', x: 'u^2', y: 'v', z: 'u/10', u: [-1, 1], v: [-1, 1] },
+            { id: 'S', type: 'parametric', x: 'u^2', y: 'v', z: 'u*(u^2-0.49)/2', u: [-1, 1], v: [-1, 1] },
             point([-0.7, 0.3]),
             normal
         ]);
@@ -72,10 +72,11 @@ async function diagnose(p, mode) {
             normalZ: folded.inspect().objects.N.normal?.[2]
         });
         const setFoldedU = (u) => folded.applyShareState({ k: 'scene', v: 1, pts: { P: [u, 0.3] } });
+        // The two sheets meet at u = ±0.7, so only the parameters tell them apart.
         const expectedFolded = (u) => ({
-            xyz: [u ** 2, 0.3, u / 10],
+            xyz: [u ** 2, 0.3, u * (u ** 2 - 0.49) / 2],
             uv: [u, 0.3],
-            normalZ: 2 * u / Math.hypot(0.1, 2 * u)
+            normalZ: 2 * u / Math.hypot((3 * u ** 2 - 0.49) / 2, 2 * u)
         });
         record('S1 folded glider creation', expectedFolded(-0.7), foldedState());
         setFoldedU(-0.7);
@@ -107,7 +108,7 @@ async function diagnose(p, mode) {
             return actual;
         }
         const noIntersection = { vertices: 0, pieces: 0, visiblePixels: 0, hiddenPixels: 0, residual: null };
-        const oneVerticalLine = { pieces: 1, residual: 0, maxLineError: 0, yExtent: [-1, 1], yTraversal: 2 };
+        const oneVerticalLine = { pieces: 1, hiddenPixels: 0, residual: 0, maxLineError: 0, yExtent: [-1, 1], yTraversal: 2 };
         for (const order of [['A', 'B'], ['B', 'A']]) {
             const direction = order.join(', ');
             record(`S2 disjoint step (${direction})`, noIntersection,
@@ -160,9 +161,10 @@ async function diagnose(p, mode) {
         const cameraScene = await mount([graph('S', 'x*y')], {
             camera: { azimuth: 1.1, elevation: -0.45, trackball: false }
         });
-        record('Signed elevation on mount', { elevation: -0.45 }, { elevation: cameraScene.camera().elevation });
+        const pose = () => (({ azimuth, elevation }) => ({ azimuth, elevation }))(cameraScene.camera());
+        record('Signed elevation on mount', { azimuth: 1.1, elevation: -0.45 }, pose());
         cameraScene.setCamera({ elevation: -0.3 });
-        record('Signed elevation via setCamera', { elevation: -0.3 }, { elevation: cameraScene.camera().elevation });
+        record('Signed elevation via setCamera', { azimuth: 1.1, elevation: -0.3 }, pose());
         cameraScene.destroy();
 
         return [{ name: 'Renderer mode', expected: [mode], actual: [...modes] }, ...results];

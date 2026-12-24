@@ -57,9 +57,9 @@ try {
             if (!gl || layer.depth().source !== "gpu") {
                 throw Error(`GPU depth readback is required (GL3D mode: ${mode})`);
             }
-            const pixel = () => {
+            const pixel = (x = 160, y = 160) => {
                 const rgba = new Uint8Array(4);
-                gl.readPixels(...center, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+                gl.readPixels(Math.floor(x), 319 - Math.floor(y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
                 return [...rgba];
             };
             const pixelIs = (rgba, rgb) =>
@@ -76,7 +76,43 @@ try {
                 { before, after, forcedRender: pixel() },
                 pixelIs(before, [255, 0, 0]) && pixelIs(after, [0, 0, 255])
             );
-            red.setAttribute({ colorMap: "#ff0000" });
+            // Away from the centre and on a slope: place and values of a pick, size and light.
+            red.setData([(x, y) => 0.3 * x + 0.2 * y, [-1, 1], [-1, 1]]);
+            red.setAttribute({ colorMap: "#808080", lighting: true });
+            board.update();
+            layer.render();
+            const screen = (x, y) => {
+                const [, u, v] = view.project3DTo2D(red.F(x, y));
+                return new JXG.Coords(JXG.COORDS_BY_USER, [u, v], board).scrCoords.slice(1);
+            };
+            const pointer = [210, 130];
+            const miss = (pick) => pick ? JXG.Math.Geometry.distance(screen(...pick.uv), pointer, 2) : null;
+            const hit = view.pick(pointer);
+            const tilted = {
+                // The refinement finds the pointer on a plane from any start, so look at both.
+                rawError: miss(view.pick(pointer, { refine: false })),
+                pickError: miss(hit),
+                pointError: hit ? Math.hypot(...red.F(...hit.uv).map((c, i) => c - hit.xyz[i])) : null,
+                inside: pixel(...screen(0.95, -0.95))[3],
+                outside: pixel(...screen(1.05, -1.05))[3],
+                grey: pixel()[0]
+            };
+            // 0.80 + 0.26 |n · L| for the normal (-0.3, -0.2, 1) and the light (-0.5, -0.32, 1)
+            const grey = 128 * (0.8 + (0.26 * 1.214) / Math.hypot(0.3, 0.2, 1) / Math.hypot(0.5, 0.32, 1));
+            report(
+                "R7 Slope away from the centre",
+                `Pick within 0.1 CSS px of the pointer (1 px unrefined), painted to its edge, grey ${grey.toFixed(0)}`,
+                tilted,
+                hit !== null &&
+                    tilted.rawError < 1 &&
+                    tilted.pickError < 0.1 &&
+                    tilted.pointError < 1e-9 &&
+                    tilted.inside === 255 &&
+                    tilted.outside === 0 &&
+                    Math.abs(tilted.grey - grey) <= 2
+            );
+            red.setData(plane(0));
+            red.setAttribute({ colorMap: "#ff0000", lighting: false });
 
             const point = view.create("point3d", [[0, 0, -0.2]], {
                 name: "",
@@ -188,6 +224,7 @@ try {
                 motion,
                 settled
             ];
+            const fromGPU = ({ stationary }) => stationary.source === "gpu";
             const foreground = (state, colour) =>
                 state.covered && state.picked === colour && !state[`${colour}Hidden`];
             for (const [label, projection, redZ, greenZ, radius, offset] of [
@@ -215,6 +252,7 @@ try {
                     measured,
                     painted !== null &&
                         (coplanar || painted === "green") &&
+                        fromGPU(measured) &&
                         depthStates(measured).every((state) => foreground(state, painted))
                 );
             }
@@ -235,6 +273,7 @@ try {
                     measured,
                     measured.bounds !== null &&
                         pixelIs(measured.rgba, [255, 0, 0]) &&
+                        fromGPU(measured) &&
                         depthStates(measured).every(clippedPlaneVisible)
                 );
             }
