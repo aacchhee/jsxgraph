@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 04:50:17 UTC
+Updated: 2026-12-24 05:29:51 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Complete the browser suites and remaining picture checks for R1 and R3.
+Next action: Finish the 2D controls for the two native faults that escaped core tests.
 
 ## Gates
 
@@ -50,7 +50,7 @@ R4 on [native](logs/r3/native-final-size.json) and [hooks](logs/r3/hooks-final-s
 
 The [native build and tests](logs/native-final-suite.txt) passed all 1,027 Karma cases. The [hooks build and tests](logs/hooks-final-suite.txt) passed 1,026. Both passed lint, five Node tests and 215 extension unit tests. [Native](logs/r1-native/2svg.jsonl) and [hooks](logs/r1-hooks/2svg.jsonl) matched 2,633 SVG states and call order in 2D. R2 on [native](logs/r3/native-final-pixels.txt) and [hooks](logs/r3/hooks-final-pixels.txt) repeated every original channel value and both failures.
 
-R1 passed in [all four modes on native](logs/r1-native/), with no identifier, call or picture changes.
+R1 passed in all four modes on [native](logs/r1-native/) and [hooks](logs/r1-hooks/). The four result tables were identical to their corresponding base runs, with no identifier or picture changes and no 2D call changes. [Native](logs/r3/native-final-browser.txt) and [hooks](logs/r3/hooks-final-browser.txt) passed all 179 required browser tests each without skips. Both point label assertions passed.
 
 ### Fault plan for R3
 
@@ -104,7 +104,7 @@ The core suites found **8 of 10** errors on native and **10 of 10** on hooks. Th
 
 The opacity fault passed all core tests on native, yet changed [every runnable 3D SVG example](logs/r3-native-fault-3/3svg.jsonl). The same error changed all 59 [3D canvas pictures](logs/r3-native-fault-3/3canvas.jsonl) too. Both the independent painter and the SVG reconstruction caught it on hooks.
 
-The original depth fault exchanged the first two depths even when one was invalid. Native caught that through missing-data tests for NaN and Infinity. As a separate diagnostic I [restricted the exchange](logs/r3/finite/native-diff.txt) to two finite depths. [Native](logs/r3/finite/native-karma.txt) missed it. [Hooks](logs/r3/finite/hooks-karma.txt) still caught it twice. The table preserves the original trial. The diagnostic changed [all 59 SVG pictures](logs/r3-native-finite-depth/3svg.jsonl). The dummy painter also caught a missing tiled wall, which passed the native tests and [matched all 59 native SVG pictures](logs/r3-native-fault-7/3svg.jsonl). The wall list is handed to the external painter. The native renderer reads its face records directly.
+The original depth fault exchanged the first two depths even when one was invalid. Native caught that through missing-data tests for NaN and Infinity. As a separate diagnostic I [restricted the exchange](logs/r3/finite/native-diff.txt) to two finite depths. [Native](logs/r3/finite/native-karma.txt) missed it. [Hooks](logs/r3/finite/hooks-karma.txt) still caught it twice. The table preserves the original trial. The diagnostic changed all 59 [SVG](logs/r3-native-finite-depth/3svg.jsonl) and [canvas](logs/r3-native-finite-depth/3canvas.jsonl) pictures. The dummy painter also caught a missing tiled wall, which passed the native tests and matched all 59 [SVG](logs/r3-native-fault-7/3svg.jsonl) and [canvas](logs/r3-native-fault-7/3canvas.jsonl) pictures. The wall list is handed to the external painter. The native renderer reads its face records directly.
 
 ## Failures
 

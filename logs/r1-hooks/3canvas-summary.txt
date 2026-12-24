@@ -1,0 +1,4 @@
+59 ran. 2 did not run. 0 changed. 0 differed in method calls. 0 changed only in object identifiers.
+508 states, 36 drags, 0 entries in the error lists.
+{"id": "examples/intersection_sphere_sphere.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+{"id": "examples/trackball.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}

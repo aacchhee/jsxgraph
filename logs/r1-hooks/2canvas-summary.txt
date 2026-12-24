@@ -1,0 +1,12 @@
+342 ran. 8 did not run. 0 changed. 0 differed in method calls. 0 changed only in object identifiers.
+1941 states, 231 drags, 2 entries in the error lists.
+{"id": "src/base/chart.js:1194", "dim": 2, "changed": [], "idsOnly": 0, "states": 5, "distinct": 4, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+{"id": "src/base/foreignobject.js:417", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes')"]}
+{"id": "src/base/transformation.js:1329", "dim": 2, "changed": [], "idsOnly": 0, "states": 6, "distinct": 6, "errors": ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"], "drag": true, "net": 0}
+{"id": "src/element/composition.js:1458", "dim": 2, "fail": ["no board", "no board"]}
+{"id": "src/jxg.js:458", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:508", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:590", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:736", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]}
+{"id": "src/renderer/svg.js:2314", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')"]}
+{"id": "src/themes/mono_thin.js:65", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
