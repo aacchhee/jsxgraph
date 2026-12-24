@@ -208,3 +208,26 @@ test('host ownership leaves an unrelated explorer field intact', async (t) => {
     assert.deepEqual(result, [true, 0, 2, 0]);
     assert.deepEqual(p.errors, []);
 });
+
+test('lesson teardown never reads a host application getter', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { expression: 'x+y' });
+    const result = await p.evaluate(async () => {
+        fig.destroy();
+        const host = document.getElementById('figure');
+        const { mountTimeLesson } = await import('/extensions/surface/time.js');
+        const get = () => { throw Error('Host property is private'); };
+        Object.defineProperty(host, 'explorer', { get });
+        const states = [];
+        for (const mount of [() => SurfaceExplorer.mount(host), () => mountTimeLesson(host, 'clock')]) {
+            const handle = mount();
+            let error;
+            try { handle.destroy(); } catch (e) { error = e.message; }
+            states.push([error || '', Object.keys(window.JXG.boards).length, host.childElementCount,
+                Object.getOwnPropertyDescriptor(host, 'explorer')?.get === get]);
+        }
+        return states;
+    });
+    assert.deepEqual(result, [['', 0, 0, true], ['', 0, 0, true]]);
+    assert.deepEqual(p.errors, []);
+});

@@ -159,7 +159,7 @@ export function mountTimeLesson(root, name, attrs = {}) {
         destroy() {
             if (root[OWNER] !== handle) return;
             delete root[OWNER];
-            if (root.explorer === handle) delete root.explorer;
+            if (Object.getOwnPropertyDescriptor(root, 'explorer')?.value === handle) delete root.explorer;
             plots.forEach((g) => g.destroy());
             root.replaceChildren();
         }

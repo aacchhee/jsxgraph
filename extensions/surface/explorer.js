@@ -795,7 +795,7 @@ export function mount(root, options = {}) {
             if (root[OWNER] !== api) return;
             root.replaceChildren();
             delete root[OWNER];
-            if (root.explorer === api) delete root.explorer;
+            if (Object.getOwnPropertyDescriptor(root, 'explorer')?.value === api) delete root.explorer;
         }
     };
     if (!('explorer' in root)) root.explorer = api;
