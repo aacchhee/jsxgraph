@@ -500,8 +500,11 @@ export function createSurfacePanel(
         // Before View3D's document listener clears the flag: a full update for the selection (A3.2).
         board._change3DView = false;
         if (!tap || !movable || !grid || !surface) return;
-        const r = el.getBoundingClientRect(),
-            hit = view.pick([e.clientX - r.left, e.clientY - r.top], { element: surface });
+        // The page may scale the figure (a slide, CSS zoom), but pick() counts the board's own pixels.
+        const r = (board.renderer.svgRoot ?? el).getBoundingClientRect(),
+            sx = ((e.clientX - r.left) / r.width) * board.canvasWidth,
+            sy = ((e.clientY - r.top) / r.height) * board.canvasHeight,
+            hit = view.pick([sx, sy], { element: surface });
         if (hit?.uv) select?.([hit.uv[0], hit.uv[1]]);
     });
 

@@ -293,6 +293,42 @@ test('tap pick selects the surface point under the pointer (within 1e-3); inspec
     noErrors(p);
 });
 
+test('a tap selects the point under the pointer on a scaled page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const f = (x, y) => (7 * x * y) / Math.exp(x * x + y * y);
+    for (const [outer, inner, x, y] of [
+        ['', '', 1, 0.5],
+        ['', 'transform: scale(0.6)', 0.5, 0.9],
+        ['', 'transform: scale(1.5); transform-origin: 0 0', 1, 0.5],
+        ['zoom: 1.5', '', 0.5, 0.9],
+        ['position: absolute; left: 50%; transform: translate(-50%, 20px) scale(0.8)', 'transform: scale(1.3, 0.9)', 1, 0.5]
+    ]) {
+        await p.evaluate(([outer, inner]) => {
+            const figure = document.querySelector('#figure');
+            figure.parentElement.style.cssText = outer;
+            figure.style.cssText = inner;
+            figure.querySelector('.sx-view').scrollIntoView({ block: 'center' });
+        }, [outer, inner]);
+        await settle(p);
+        // The browser itself tells where a pixel of the view is on the screen.
+        const at = await p.evaluate((q) => {
+            const mark = document.createElement('i'), [left, top] = fig.inspect().project(q);
+            mark.style.cssText = `position: absolute; left: ${left - 1}px; top: ${top - 1}px; width: 2px; height: 2px`;
+            document.querySelector('.sx-view').append(mark);
+            const r = mark.getBoundingClientRect();
+            mark.remove();
+            return [r.left + r.width / 2, r.top + r.height / 2];
+        }, [x, y, f(x, y)]);
+        await p.mouse.click(...at);
+        await settle(p);
+        const { point } = await p.evaluate(() => fig.answer()), name = `${outer} ${inner}`;
+        close(point[0], x, 0.01, 'x with ' + name);
+        close(point[1], y, 0.01, 'y with ' + name);
+    }
+    noErrors(p);
+});
+
 // On the bowl x² + y² at c = 1 the far arc of the level circle is visible at the default camera
 // and the left part is hidden by the near wall, until the view is raised (ArrowUp×6). The world
 // points are checked against a ray cast through the displayed box (z is squashed by boxAspect):
