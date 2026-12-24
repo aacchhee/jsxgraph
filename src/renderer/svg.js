@@ -1126,78 +1126,18 @@ JXG.extend(
             }
         },
 
-        // Clip a very large ellipse before rendering it. Split at the four
-        // sides of a padded viewport. Outside pieces follow the boundary so
-        // that the fill is preserved without stroking a chord across the board.
-        _ellipsePath: function (el, x, y, rx, ry) {
-            var pad = 8 + parseFloat(el.evalVisProp('strokewidth')),
-                left = -pad, top = -pad,
-                right = el.board.canvasWidth + pad, bottom = el.board.canvasHeight + pad,
-                pi = Math.PI, angles = [0, pi / 2, pi, 1.5 * pi, 2 * pi],
-                path = [], i, a, b, t, u, v, k, px, py, lastX, lastY;
-
-            function split(value, offset) {
-                var angle;
-                if (Math.abs(value) < 1) {
-                    angle = Math.acos(value);
-                    angles.push((offset + angle) % (2 * pi), (offset - angle + 2 * pi) % (2 * pi));
-                }
-            }
-
-            split((left - x) / rx, 0);
-            split((right - x) / rx, 0);
-            split((top - y) / ry, pi / 2);
-            split((bottom - y) / ry, pi / 2);
-            angles.sort(function (s, t) { return s - t; });
-
-            for (i = 0; i < angles.length; i++) {
-                b = angles[i];
-                px = Math.max(left, Math.min(right, x + rx * Math.cos(b)));
-                py = Math.max(top, Math.min(bottom, y + ry * Math.sin(b)));
-                if (i === 0) {
-                    path.push('M', px, py);
-                } else {
-                    a = angles[i - 1];
-                    t = (a + b) / 2;
-                    u = x + rx * Math.cos(t);
-                    v = y + ry * Math.sin(t);
-                    if (u >= left && u <= right && v >= top && v <= bottom) {
-                        // Cubic with the ellipse tangents at both ends.
-                        k = 4 / 3 * Math.tan((b - a) / 4);
-                        path.push('C', lastX - k * rx * Math.sin(a), lastY + k * ry * Math.cos(a),
-                            px + k * rx * Math.sin(b), py - k * ry * Math.cos(b), px, py);
-                    } else {
-                        path.push('L', px, py);
-                    }
-                }
-                lastX = px;
-                lastY = py;
-            }
-            return path.join(' ') + ' Z';
-        },
-
         // Already documented in JXG.AbstractRenderer
-        updateEllipsePrim: function (node, x, y, rx, ry, el) {
-            var large = el && Math.max(Math.abs(x), Math.abs(y), Math.abs(rx), Math.abs(ry)) > 200000,
-                tag = large ? 'path' : 'ellipse',
-                replacement, i, attr;
+        updateEllipsePrim: function (node, x, y, rx, ry) {
+            var huge = 1000000;
 
-            if (el && node.localName !== tag) {
-                replacement = this.createPrim(tag, el.id);
-                for (i = 0; i < node.attributes.length; i++) {
-                    attr = node.attributes[i];
-                    if (!/^(cx|cy|rx|ry|d)$/.test(attr.name)) {
-                        replacement.setAttribute(attr.name, attr.value);
-                    }
-                }
-                replacement._jxgShadowFilter = node._jxgShadowFilter;
-                node.parentNode.replaceChild(replacement, node);
-                node = el.rendNode = replacement;
-            }
-            if (large) {
-                this.setAttributeIfChanged(node, 'd', this._ellipsePath(el, x, y, Math.abs(rx), Math.abs(ry)));
-                return;
-            }
+            huge = 200000; // IE
+            // webkit does not like huge values if the object is dashed
+            // iE doesn't like huge values above 216000
+            x = Math.abs(x) < huge ? x : (huge * x) / Math.abs(x);
+            y = Math.abs(y) < huge ? y : (huge * y) / Math.abs(y);
+            rx = Math.abs(rx) < huge ? rx : (huge * rx) / Math.abs(rx);
+            ry = Math.abs(ry) < huge ? ry : (huge * ry) / Math.abs(ry);
+
             if (!isNaN(x + y)) {
                 this.setAttributeIfChanged(node, "cx", x);
                 this.setAttributeIfChanged(node, "cy", y);
