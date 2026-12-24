@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 02:18:57 UTC
+Updated: 2026-12-24 02:23:48 UTC
 
-Branch and revision: proto/port at 26ea8165f
+Branch and revision: proto/port at cca297204
 
-Next action: Both standalone GL and the slider passed focused checks. The merge with the second snapshot and native arrow checks are next.
+Next action: Second snapshot integrated. Use cca297204 or newer for both painters. Repeat full comparisons and mutation checks.
 
 ## Gates
 
