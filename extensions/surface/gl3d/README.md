@@ -190,6 +190,9 @@ explicit form. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expo
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
 component curve's statistics. Points and text expose the boolean `el.occluded`.
+Faded lines are faint on purpose: their contrast with the height colours stays below 3:1, mostly
+at 2:1 or less. Where a hidden line matters, use dashes with a higher opacity, for example
+`occlusion: {dash: [6, 4], opacity: 0.8}`.
 For the four native types the option is resolved at creation, including board
 defaults. An explicit `occlusion: false` overrides a default.
 For `line3d` and `curve3d`, each arrowhead follows the run containing its endpoint.
