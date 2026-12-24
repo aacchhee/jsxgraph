@@ -2289,25 +2289,27 @@ JXG.extend(
 
         /**
          * Return a data URI of the SVG code representing the construction.
-         * The SVG code of the construction is base64 encoded. The return string starts
+         * The SVG code of the construction is base64 encoded. The resolved string starts
          * with "data:image/svg+xml;base64,...".
          *
          * @param {Boolean} ignoreTexts If true, the foreignObject tag is set to display=none.
          * This is necessary for older versions of Safari. Default: false
-         * @returns {String}  data URI string
+         * @returns {Promise<String>} Promise for a data URI string
          *
          * @example
          * var A = board.create('point', [2, 2]);
          *
-         * var txt = board.renderer.dumpToDataURI(false);
+         * var uri = board.renderer.dumpToDataURI(false);
          * // txt consists of a string of the form
          * // data:image/svg+xml;base64,PHN2Zy. base64 encoded SVG..+PC9zdmc+
          * // Behind the comma, there is the base64 encoded SVG code
          * // which is decoded with atob().
          * // The call of decodeURIComponent(escape(...)) is necessary
          * // to handle unicode strings correctly.
-         * var ar = txt.split(',');
-         * document.getElementById('output').value = decodeURIComponent(escape(atob(ar[1])));
+         * uri.then(function (txt) {
+         *     var ar = txt.split(',');
+         *     document.getElementById('output').value = decodeURIComponent(escape(atob(ar[1])));
+         * });
          *
          * </pre><div id="JXG1bad4bec-6d08-4ce0-9b7f-d817e8dd762d" class="jxgbox" style="width: 300px; height: 300px;"></div>
          * <textarea id="output2023" rows="5" cols="50"></textarea>
@@ -2317,15 +2319,17 @@ JXG.extend(
          *             {boundingbox: [-8, 8, 8,-8], axis: true, showcopyright: false, shownavigation: false});
          *     var A = board.create('point', [2, 2]);
          *
-         *     var txt = board.renderer.dumpToDataURI(false);
+         *     var uri = board.renderer.dumpToDataURI(false);
          *     // txt consists of a string of the form
          *     // data:image/svg+xml;base64,PHN2Zy. base64 encoded SVG..+PC9zdmc+
          *     // Behind the comma, there is the base64 encoded SVG code
          *     // which is decoded with atob().
          *     // The call of decodeURIComponent(escape(...)) is necessary
          *     // to handle unicode strings correctly.
-         *     var ar = txt.split(',');
-         *     document.getElementById('output2023').value = decodeURIComponent(escape(atob(ar[1])));
+         *     uri.then(function (txt) {
+         *         var ar = txt.split(',');
+         *         document.getElementById('output2023').value = decodeURIComponent(escape(atob(ar[1])));
+         *     });
          *
          *     })();
          *
@@ -2333,6 +2337,15 @@ JXG.extend(
          *
          */
         dumpToDataURI: function (ignoreTexts) {
+            var renderer = this;
+
+            return Promise.resolve().then(function () {
+                return renderer._serializeSvg(ignoreTexts);
+            });
+        },
+
+        /** @private */
+        _serializeSvg: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
                 btoa = window.btoa || Base64.encode,
                 svg, str, node, copies, fields, input, i;
@@ -2466,7 +2479,7 @@ JXG.extend(
              * @ignore
              */
             tmpImg = new Image();
-            svg = this.dumpToDataURI(ignoreTexts);
+            svg = "Promise" in window ? this.dumpToDataURI(ignoreTexts) : this._serializeSvg(ignoreTexts);
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2501,7 +2514,9 @@ JXG.extend(
                         reject(e);
                     }
                 };
-                tmpImg.src = svg;
+                Promise.resolve(svg).then(function (uri) {
+                    tmpImg.src = uri;
+                }, reject);
             });
         },
 
