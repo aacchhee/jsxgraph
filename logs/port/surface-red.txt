@@ -1,0 +1,5 @@
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Native surface wishes refuses a non-native transform source before allocating the copy FAILED
+	Expected function to throw an exception with a message matching /transform.*external3d/i, but it threw an exception with message 'Cannot read properties of undefined (reading 'length')'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Native surface wishes keeps the native type and warns once for an unsupported renderer FAILED
+	Expected 0 to be 1.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 2 of 2 (2 FAILED) (1.822 secs / 1.782 secs)

@@ -1,0 +1,11 @@
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the central projection and increases revision only on change FAILED
+	TypeError: view.camera is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the parallel projection and increases revision only on change FAILED
+	TypeError: view.camera is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera scales projection and focal coordinates around an off-centre box FAILED
+	Expected $[1] = 3.5244129544236893 to equal 2.2622064772118446.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera is absent until the first projection and copies every row and pixel value FAILED
+	TypeError: view.camera is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera fits around the same centre as the box or projection changes FAILED
+	Expected $[1] = 5 to equal 12.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 5 of 5 (5 FAILED) (6.598 secs / 6.508 secs)

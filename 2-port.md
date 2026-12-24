@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:29:44 UTC
+Updated: 2026-12-24 01:32:48 UTC
 
-Branch and revision: proto/port at 0ac7bce2d
+Branch and revision: proto/port at a39dbb628
 
-Next action: Migrate the extension to the tested host API and add the glider protocol tests.
+Next action: Replace extension interception with explicit calls, check the two example pages and run all gates.
 
 ## Gates
 
@@ -21,3 +21,15 @@ The [base inventory](logs/port-inventory-base.json) found ten replacements at lo
 ## Failures
 
 ## What works and how to try it
+
+## Core checkpoint at a39dbb628
+
+| Focus | Before | After |
+|---|---|---|
+| Camera and box | [5 failures](logs/port/camera-red.txt) | [5 passed](logs/port/camera-fit.txt) |
+| Picture lifecycle | [9 failures](logs/port/picture-red.txt) | [14 passed including camera](logs/port/picture-first.txt) |
+| Export | [4 failures](logs/port/export-red.txt) | [13 passed including lifecycle](logs/port/export-first.txt) |
+| Glider protocol | [10 failures with wrong projections and messages](logs/port/glider-red.txt) | [10 passed](logs/port/glider-first.txt) |
+| Surface compatibility | [2 failures](logs/port/surface-red.txt) | [2 passed](logs/port/surface-first.txt) |
+
+The board sends the render signal just before its renderer loop. This also reaches views skipped by canvas depth sorting. Creation and SVG highlighting signal after writing the mark. The supported API is version 1. The extension sees view, board, reuse, creation or error as the reason for detachment. Canvas export omits mounted pictures. The disabled box aspect is false because setAttribute ignores null defaults. Applying a scale to the input before projection retained exact coordinates at the centre of a displaced box. The glider changes only document and test existing behaviour.

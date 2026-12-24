@@ -1,0 +1,21 @@
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on plane3d FAILED
+	Expected 8 to be close to 0.5, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on a shaded graph FAILED
+	Expected 8 to be close to 1, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on line3d FAILED
+	Expected 8 to be close to 0.5, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract reports that polygon3d has no projection FAILED
+	Expected function to throw an exception with message 'JSXGraph: polygon3d cannot host a 3D glider.', but it threw an exception with message 'JSXGraph: polygon3d missing projection.'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract reports that polyhedron3d has no projection FAILED
+	Expected function to throw an exception with message 'JSXGraph: polyhedron3d cannot host a 3D glider.', but it threw an exception with message 'JSXGraph: polyhedron3d missing projection.'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on curve3d FAILED
+	Expected 8 to be close to -0.4161468365471424, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on sphere3d FAILED
+	Expected 8 to be close to 0.7071067811865476, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on circle3d FAILED
+	Expected 8 to be close to 0.7071067811865476, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on a wireframe FAILED
+	Expected 8 to be close to 1, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-host point on a translated sphere FAILED
+	Expected 8 to be close to 1.7071067811865475, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 10 of 10 (10 FAILED) (6.958 secs / 6.848 secs)

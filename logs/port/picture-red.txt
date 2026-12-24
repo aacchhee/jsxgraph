@@ -1,0 +1,19 @@
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture releases a failed creation and keeps an earlier picture FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture checks versions and names and attaches lazily once FAILED
+	TypeError: view.extension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture discards a throwing picture once and keeps updating SVG FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture coalesces render requests and ignores a released host FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture ends each mounted view once before the container is reused FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture renders both views below a canvas board and warns once about export FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture does not mount without a renderer FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture places a node under its peers and changes layers FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View picture renders once before updated marks and after creation and highlight FAILED
+	TypeError: JXG.registerView3DExtension is not a function
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 9 of 9 (9 FAILED) (7.149 secs / 7.002 secs)
