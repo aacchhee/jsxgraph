@@ -350,7 +350,9 @@ export function createRenderer(gl, caps = {}) {
         );
         gl.uniform4f(u.uLight, LIGHT[0], LIGHT[1], LIGHT[2], style.lighting !== false && rec.lit ? 1 : 0);
         gl.uniform1f(u.uOpacity, opacity);
-        offset(style.polygonOffset || 0, dpr);
+        // Give a crease at the bottom of a fold room for a pixel of
+        // coverage. This is a colour-only offset, never a depth query bias.
+        offset(rec.edgeCount ? 1 : style.polygonOffset || 0, dpr);
         attributes(p, [
             ['aPosition', rec.position, 3],
             ['aParam', rec.param, 2],
