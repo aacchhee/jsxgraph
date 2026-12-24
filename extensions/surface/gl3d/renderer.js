@@ -233,6 +233,10 @@ export function createRenderer(gl, caps = {}) {
         }
         rec.lit = true;
         if (mesh.corners) {
+            if (rec.color && !drawable.style().colors) {
+                gl.deleteBuffer(rec.color);
+                rec.color = rec.colorsRef = null;
+            }
             rec.corners = true;
             rec.count = rec.vertices;
             rec.normal = buffer(gl.ARRAY_BUFFER, mesh.normals, rec.normal);
