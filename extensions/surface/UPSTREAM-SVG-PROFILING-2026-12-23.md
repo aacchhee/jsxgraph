@@ -39,6 +39,8 @@ For the opacity change, all 11 comparisons matched in SVG, computed styles, seco
 
 To repeat the board workloads, build each checkout with `make core` and supply the two local bundles to the benchmark. Use `orbit depth` for the opacity change and `moving points` for the shadow change. The benchmark reports synchronous time. For the separate callback measurement, bracket each batch and a 35 ms drain with Chromium DevTools `Performance.getMetrics` using thread ticks and divide the script-time delta by six updates.
 
+The script prints its 12 pairs in measured order and how many of them the second build won. It measures neither script time nor thread CPU time, and the samples behind the table are not stored here. The script times and the counts out of 24 and 16 pairs above can therefore not be checked with it.
+
 ```sh
 node extensions/surface/bench/svg-board.mjs /path/to/main/jsxgraphcore.js /path/to/branch/jsxgraphcore.js orbit depth
 ```

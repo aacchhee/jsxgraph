@@ -91,8 +91,8 @@ function setup(task) {
 }
 
 function median(a) {
-    a.sort((x, y) => x - y);
-    return (a[5] + a[6]) / 2;
+    const b = a.slice().sort((x, y) => x - y);
+    return (b[5] + b[6]) / 2;
 }
 
 async function compare(browser, paths, task) {
@@ -112,18 +112,25 @@ async function compare(browser, paths, task) {
             await pages[j].waitForTimeout(25);
         }
     }
+    const [before, after] = samples.map(median), wins = samples[1].filter((ms, i) => ms < samples[0][i]).length;
+    console.log(task, before.toFixed(3), after.toFixed(3), `ms per update, second build faster in ${wins} of 12 pairs`);
+    console.log('  pairs in measured order', samples[0].map((ms, i) => ms.toFixed(2) + '/' + samples[1][i].toFixed(2)).join(' '));
+
     // Compare final rendered boards after outstanding timers and paint have settled.
+    // Repaint them completely: partial repaints of one build can differ in a few pixels.
     const images = [];
     for (const p of pages) {
         await nextFrame(p);
         await p.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)));
+        for (const display of ['none', 'block']) {
+            await p.evaluate(value => { document.getElementById('box').style.display = value; }, display);
+            await nextFrame(p);
+        }
         images.push(await p.locator('#box').screenshot());
         assert.deepEqual(p.errors, []);
         await p.context().close();
     }
     assert.ok(images[0].equals(images[1]), task + ' produced different final pixels');
-    const [before, after] = samples.map(median);
-    console.log(task, before.toFixed(3), after.toFixed(3), 'ms per update, identical final pixels');
 }
 
 const [before, after, ...tasks] = process.argv.slice(2);

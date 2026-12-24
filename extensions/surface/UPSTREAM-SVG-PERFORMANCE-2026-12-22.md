@@ -61,7 +61,7 @@ Build both cores with the same Node version and lockfile, using `npm ci` and `np
 node extensions/surface/bench/svg-board.mjs /path/to/main/distrib/jsxgraphcore.js /path/to/patched/distrib/jsxgraphcore.js
 ```
 
-Pass workload names such as `traces vary` or `cloud turn` after the two paths for a shorter comparison. The script checks final pixels and page errors. The timings are diagnostics. Existing browser timing thresholds remain unchanged.
+Pass workload names such as `traces vary` or `cloud turn` after the two paths for a shorter comparison. The script prints the times and the 12 pairs in measured order, then checks final pixels and page errors. It does not measure thread CPU time, so the 17 of 18 pairs above cannot be checked with it. The timings are diagnostics. Existing browser timing thresholds remain unchanged.
 
 ### Playback in the teaching examples
 
