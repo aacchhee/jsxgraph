@@ -1,0 +1,32 @@
+✖ a gradient URL can outlive its definition after removal (26.703126ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1874.552243
+
+✖ failing tests:
+
+test at gates/test/gates/ids.test.cjs:15:1
+✖ a gradient URL can outlive its definition after removal (26.703126ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + '<svg><ellipse id="id0" stroke="red" fill="url(#boardP848_gradient)"/><ellipse id="id1"/></svg>'
+  - '<svg><ellipse id="id0" stroke="red" fill="url(#boardP849_gradient)"/><ellipse id="id1"/></svg>'
+
+      at TestContext.<anonymous> (./gates/test/gates/ids.test.cjs:21:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '<svg><ellipse id="id0" stroke="red" fill="url(#boardP848_gradient)"/><ellipse id="id1"/></svg>',
+    expected: '<svg><ellipse id="id0" stroke="red" fill="url(#boardP849_gradient)"/><ellipse id="id1"/></svg>',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

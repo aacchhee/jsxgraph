@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:27:04 UTC
+Updated: 2026-12-24 07:31:11 UTC
 
-Branch and revision: proto/gates at e0d0cb477
+Branch and revision: proto/gates at 1892e583f
 
-Next action: G3 passed. Check how the new removal states compare a lingering gradient URL under renumbering. Keep G1 and G2 results before and after any correction.
+Next action: Use 1892e583f for P1, P2, R1 and R3. Check the repeat runs in every mode, including the triangulation, and finish all six controls.
 
 ## Gates
 
@@ -81,3 +81,7 @@ In three polyhedron examples each, the previous tool missed [failed recolouring]
 The [table](logs/check2/command.txt) and [source locations](logs/check2/command/inventory.json) separate 56 matches for private names from 80 other instance fields. The names come from the core sources of the checkout under test. Matching names can include unrelated receivers, and values of dynamic keys are unknown. A [fixture](logs/check2/after-fields.txt) includes a tagged name, five underscored names and three unmarked camera fields. The [old list](logs/check2/before-fields.txt) found just the tagged one. The inventory includes `el._X` in occlusion. The [scene observation](logs/check2/identity.json) follows a new board from view creation to the end of mounting. The scene changes the pointer release handler. The board and renderer changes on this second board are repeats of the two already seen at first use.
 
 G3 passed with [980 Karma tests](logs/wide-clean-karma.txt) in Chromium 154. Both style checks, the [build, 5 core Node and 215 extension unit tests](logs/wide-clean-suite.txt) passed. Under Chromium 158, the [renumbering control](logs/check2/wide-number.jsonl) classified three as identifiers only and reported a spurious picture difference in one sphere example after removal. Its gradient reference still includes the old object number. This is a comparison failure at `e0d0cb477`.
+
+At `1892e583f`, a URL ending in `_gradient` follows the identifier of the surviving shape if the definition has disappeared. The [single-scene reproduction](logs/check2/gradient.jsonl) has a gradient URL on an ellipse with the same identifier stem. The new test [failed before](logs/check2/ids-before.txt) and [passes now](logs/check2/ids-after.txt). A colour edit, another target, a missing definition on only one side and unknown targets remain distinct. All [four numbering controls](logs/check2/checked-number.jsonl) now differ only in identifiers. No core changes. The first expanded SVG pass reached the 300-second watchdog on both sides of the large triangulation. I extended the external watchdog to 1,200 seconds and restarted the whole mode. Simulated time, inputs and comparison criteria stay the same.
+
+The earlier interactive controls also caught a changed [hover colour](logs/check2/wide-hover.jsonl), disabled [mouse](logs/check2/wide-rotate.jsonl) and [keyboard](logs/check2/wide-keys.jsonl) rotation, [warnings](logs/check2/wide-warn.jsonl) and [uncaught exceptions](logs/check2/wide-handler.jsonl). A [new listener](logs/check2/wide-listener.jsonl) appeared in the call trace only.
