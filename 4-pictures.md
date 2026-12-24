@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:05:40 UTC
+Updated: 2026-12-24 02:22:56 UTC
 
 Branch and revision: proto/pictures at d89152ecd
 
-Next action: Complete V1 and V2 on the second snapshot.
+Next action: Complete the extension browser suite for V2.
 
 ## Gates
 
@@ -17,6 +17,10 @@ Next action: Complete V1 and V2 on the second snapshot.
 - V3 passed. [The three context cases](logs/p4/support.txt) show peeling in WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox. In WebKitGTK WebGL 1 and all three forced missing-extension cases, the old picture returned with 0 changed bytes and one warning per board across repeated draws.
 
 ## Second snapshot
+
+V1 passed. [All 78 comparisons and pictures](logs/p4b/images/index.md) and the detailed numbers for [Chromium](logs/p4b/chromium.txt), [Firefox](logs/p4b/firefox.txt) and [WebKitGTK](logs/p4b/webkit.txt) cover 26 cases in each engine. With depth textures, eight passes brought the share of wrong overlapping interior pixels to 0% for the fixed translucent scenes and all four new fills. Both edge error measures stayed at or below the baseline. The [face colour comparisons](logs/p4b/colors/index.md) cover 12 style and opacity pairs per engine.
+
+Six wave reference pictures changed between snapshots after the correction to triangle winding. In parallel projection on Chromium the fraction of wrong interior wave pixels changed from 50.57% to 49.20% before peeling. Peeling reduced it to zero on both snapshots.
 
 V3 passed on `d89152ecd`. The [nine context checks](logs/p4b/support.txt) retained the original pixels where the depth extension was unavailable, with a single warning in each case. The [ordering check](logs/p4b/order.txt) reproduced the first results. Build, both style checks and 217 unit tests passed.
 

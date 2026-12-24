@@ -1,0 +1,25 @@
+PNG file comparison
+First run      proto/base f633cbd58 and proto/pictures 8d060e4e8
+Second run     proto/base-2 99b0ef43c and proto/pictures d89152ecd
+
+chromium images    2 of 104 files changed
+  chromium-wave-base.png
+  chromium-wave-central-base.png
+chromium colors    0 of 36 files changed
+firefox images    2 of 104 files changed
+  firefox-wave-base.png
+  firefox-wave-central-base.png
+firefox colors    0 of 36 files changed
+webkit images    2 of 104 files changed
+  webkit-wave-base.png
+  webkit-wave-central-base.png
+webkit colors    0 of 36 files changed
+
+Share above 16 on overlapping interiors (%)
+engine case first-base first-peeled second-base second-peeled
+chromium wave 50.5699 0.0000 49.2034 0.0000
+chromium wave-central 60.4191 0.0000 52.7083 0.0000
+firefox wave 50.5570 0.0000 49.2908 0.0000
+firefox wave-central 60.4191 0.0000 52.7892 0.0000
+webkit wave 50.5570 0.0000 49.2908 0.0000
+webkit wave-central 60.4191 0.0000 52.7892 0.0000
