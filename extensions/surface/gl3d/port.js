@@ -388,3 +388,25 @@ export function restoreBackdrop(layer) {
     group.remove();
     layer._backdrop = null;
 }
+
+// Use the already projected vertices. Reading a finished scene must never
+// resample a height function, rebuild a mesh or ask for another frame.
+export function adviceGeometry(view) {
+    const [left, bottom] = view.llftCorner;
+    const [width, height] = view.size;
+    const camera = view.camera();
+    const row = camera.projection === 'central' ? camera.matrix[0] : null;
+    function point(x, y) {
+        return [(x - left) / width, (y - bottom) / height];
+    }
+    function corners(face) {
+        const data = face.polyhedron;
+        return data.faces[face.faceNumber].map(i => {
+            const p = data.coords2D[i];
+            if (!p) return null;
+            const w = row ? row.reduce((sum, a, j) => sum + a * data.coords[i][j], 0) : 1;
+            return [...point(p[1], p[2]), data.zIndex[i] / w, 1 / w];
+        });
+    }
+    return { elements: Object.values(view.objects), corners, point };
+}

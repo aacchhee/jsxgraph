@@ -7,6 +7,7 @@ import * as projection from './projection.js';
 import * as depth from './depth.js';
 import * as runs from './runs.js';
 import { installViewExtensions, createSurfaceView, toViewAngles, fromViewAngles } from './view-ext.js';
+import { suggestRenderer } from './advice.js';
 import { occlude } from './occlusion.js';
 import { registerGLSurface, GLSURFACE_DEFAULTS } from './glsurface3d.js';
 import { registerGLBox, GLBOX_DEFAULTS } from './glbox3d.js';
@@ -63,6 +64,7 @@ export function install(JXG) {
         toViewAngles,
         fromViewAngles,
         occlude,
+        suggestRenderer,
         ramp: RAMP,
         rampColor,
         mesh,
