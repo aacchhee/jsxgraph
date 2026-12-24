@@ -1,19 +1,19 @@
 # 4. Pictures
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-23 23:59:47 UTC
+Updated: 2026-12-24 00:11:09 UTC
 
 Branch and revision: proto/pictures at 8d060e4e8
 
-Next action: Finish the complete extension browser suite and check the final tree.
+Next action: No outstanding work on this base. Repeat checks if a later snapshot is merged.
 
 ## Gates
 
 - V1 passed. [All 78 comparisons and pictures](logs/p4/images/index.md) and the detailed numbers for [Chromium](logs/p4/chromium.txt), [Firefox](logs/p4/firefox.txt) and [WebKitGTK](logs/p4/webkit.txt). Each engine ran 26 cases. Where depth textures were available the eight passes brought the share of wrong overlapping interior pixels to 0% for the fixed translucent scenes and all four new fills. Both measures of edge error stayed at or below the baseline. [Face colour comparisons and pictures](logs/p4/colors/index.md) cover 12 style and opacity pairs per engine.
-- V2 in progress. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The [first 2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
+- V2 passed. [Build, style and tests](logs/p4/tests.txt) passed, including all 214 unit tests and 163 browser tests in 23 files. Full [unit](logs/p4/unit.txt) and [browser](logs/p4/browser.txt) logs include every case. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The [first 2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
 - V3 passed. [The three context cases](logs/p4/support.txt) show peeling in WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox. In WebKitGTK WebGL 1 and all three forced missing-extension cases, the old picture returned with 0 changed bytes and one warning per board across repeated draws.
 
 ## Decisions
