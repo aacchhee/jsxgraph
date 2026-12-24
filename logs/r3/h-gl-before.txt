@@ -1,0 +1,29 @@
+✖ WebGL matches the centres of opaque native faces at both cameras (8056.124269ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8272.001542
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/face-fills.browser.js:94:1
+✖ WebGL matches the centres of opaque native faces at both cameras (8056.124269ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at picture (file://./hooks/extensions/surface/test/browser/face-fills.browser.js:48:16)
+      at async TestContext.<anonymous> (file://./hooks/extensions/surface/test/browser/face-fills.browser.js:101:24)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

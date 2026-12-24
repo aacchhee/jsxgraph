@@ -1,0 +1,97 @@
+✔ turning a view brings each near wall back in front of the surface (3196.010045ms)
+✔ non-SVG boards use native surfaces and warn only once per board (3710.189872ms)
+✔ a transformed copy of a GL surface is rejected before registration (1063.656082ms)
+✔ redraw survives removed or throwing public update handlers (3833.91311ms)
+✔ translucent spheres blend the near side last for both windings (1780.415753ms)
+✔ mesh and camera stay aligned with SVG in distant boxes (1071.103514ms)
+✔ descending pairs preserve graph winding, clipping, colours and display scale (2238.156404ms)
+✔ graph gliders start vertically on a GL graph and at the nearest point on a native graph (1443.886498ms)
+✔ browser CSS colours extend the core parser without accepting invalid values (738.660531ms)
+✔ occluded arrows have one head on the run containing the tip (1220.427754ms)
+✔ explicit occlusion supports all four native types and allows opt-out (2327.826808ms)
+✔ hidden-line work stops when no drawable can hide a curve (1236.313081ms)
+✔ an unrelated point leaves hidden-line work cached until the camera moves (1367.037793ms)
+✔ CSS enlargement increases the colour buffer without changing board coordinates (3813.027068ms)
+✔ CPU wireframes follow webglLayer unless given a layer of their own (1990.594356ms)
+✔ an oversized box warns once on WebGL 1 and leaves board updates working (2311.732926ms)
+✖ SVG names for arrows, axes and points are literal text (3382.674772ms)
+✔ motion restores the page scales even after repeated start and stop calls (3116.470312ms)
+✔ missing sampled grid fields are named before a surface is registered (1528.636472ms)
+✔ a filled box stays below the CPU wireframe in either creation order (2948.586632ms)
+✔ the central eye sees the surface in front of a nearly edge-on rear wall (2721.181787ms)
+✔ a descending box range puts the rear plane on the opposite side (2622.430506ms)
+✔ the first redraw after a turn sorts returning walls with the other faces and lines (1856.412465ms)
+✔ minimizing reflow keeps the scaled colour buffer stable during rotation (27015.341039ms)
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize (3049.780082ms)
+✔ unchanged sampled paths reuse hidden lines across unrelated point moves (2054.656815ms)
+✔ changing arrow attributes keeps a single head on each end of an occluded curve (2319.606475ms)
+✖ point labels honour inherited internal text display (1351.131578ms)
+✔ sampled grid colour limits default to finite heights of used vertices (1029.852649ms)
+✔ a torus pick detects both seams without wrapping contours or hidden lines (2180.994689ms)
+✔ a shifted colour ramp reuses preview colours across camera frames (2345.573212ms)
+✔ occluded arrow shafts stop at the head while dashed tips reach their targets (1877.160523ms)
+✔ an overlay-only drag keeps the full colour frame while previewing depth (2702.270314ms)
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head (1925.196358ms)
+✔ camera frames do not read the size of the canvas on the page (2191.619012ms)
+✔ the picture for print has the height of a zoomed board (2368.300276ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 34
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104241.646966
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/surface.browser.js:398:1
+✖ SVG names for arrows, axes and points are literal text (3382.674772ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      'r_u',
+      'x^2',
+      '<value>',
+      'r_u',
+      'x^2',
+      '<value>',
+  +   'P<sub>0</sub>'
+  -   'P_0'
+    ]
+
+      at TestContext.<anonymous> (file://./joint/extensions/surface/test/browser/surface.browser.js:411:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'r_u', 'x^2', '<value>', 'r_u', 'x^2', '<value>', 'P<sub>0</sub>' ],
+    expected: [
+      'r_u',     'x^2',
+      '<value>', 'r_u',
+      'x^2',     '<value>',
+      'P_0'
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/surface.browser.js:637:1
+✖ point labels honour inherited internal text display (1351.131578ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'P<sub>1</sub>'
+  - 'P_1'
+
+      at TestContext.<anonymous> (file://./joint/extensions/surface/test/browser/surface.browser.js:647:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'P<sub>1</sub>',
+    expected: 'P_1',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

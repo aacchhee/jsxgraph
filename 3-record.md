@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:18:52 UTC
+Updated: 2026-12-24 02:27:56 UTC
 
-Branch and revision: proto/record f1c06c3de, proto/native 27485b266, proto/hooks 6f7406054
+Branch and revision: proto/record f1c06c3de, proto/native c3f3ef94e, proto/hooks 707e2376e
 
-Next action: Compare the WebGL fill painter with native pixels and check the combined renderer tests.
+Next action: Complete both pixel checks, compare the three branches and run isolated faults after the clean core suites.
 
 ## Gates
 
@@ -32,9 +32,11 @@ The updated record [passed 985 cases](logs/r3/record2-karma.txt). At `2189fe5e1`
 
 R2 switching passed. [Before connecting the handoff](logs/r3/switch-before.txt) both tests failed. [Native](logs/r3/n-switch-test.txt) and [hooks](logs/r3/h-switch-test.txt) each retained keyboard focus, references, ids and events through ten acceptances and refusals. Both restored exactly the SVG text of the native control. The unsupported fill cases handed the view back with a single warning. Pixel checks are separate.
 
+R4 passed. The common merge is now `073378507` with port `cca297204`. [Native](logs/r3/native-size.json) changes four files in src (+130/−27) and adds 182 lines in two core tests. [Hooks](logs/r3/hooks-size.json) changes three files in src (+106/−0) and adds 192 lines in two core tests. Each adds the same extension changes in four files (+106/−2) and a separate 121-line pixel test. [Native against the second snapshot](logs/r3/native-base-size.json) and [hooks against it](logs/r3/hooks-base-size.json) include the port and record.
+
 ### Fault plan for R3
 
-These changes are fixed before inspecting the tests for this package. Apply one at a time to the same producer in both variants and rebuild. Count a failure of the core suites separately from a change visible only to the scene comparisons.
+These changes are fixed before inspecting the tests for this package. [Plant one at a time](logs/r3/plant.py) to the same producer in both variants and rebuild. Count a failure of the core suites separately from a change visible only to the scene comparisons.
 
 | Case | Single fault |
 |---|---|
@@ -59,7 +61,13 @@ The first live face triggers the polyhedron's sampling before projection. A refe
 
 I used the published port `f5a55968e`, whose picture API was already present. Both experiments include the same record and port merge `8eadfa5f2` for size comparisons. Six files conflicted. The resolution uses the public camera for the later renderer's size cache and wall calculations, keeps explicit occlusion and retains the later arrow corrections. Four newer tests for native curves, lines or points now call the explicit occlusion API. They still check head routing, dashes, overlay-only motion and highlighting with their original assertions. The warning for a native surface mentions the unavailable operations.
 
+The [updated common build](logs/joint2-suite.txt) passed both style checks, Node and unit tests. Four overlapping renderer edits in the second merge use the port version throughout. The two painter branches combine its arrow placement with their own handoff in the layer imports. The WebGL canvas starts before native faces in layer 12, moving down for lower visible point or text layers. Convex faces use a triangle fan. Equal opacity within one set shares a draw batch. Refusal removes the batches. No step to clip marks is included.
+
 ## Failures
+
+In the [first integration](logs/r3/joint-surface.txt) two of 36 checks failed because removing the point creator wrapper restored the core subscript parser. The updated port requests literal labels explicitly in both cases with `parse: false`. Both expected strings are unchanged. The default parsing behaviour has changed for a page that depended on this wrapper.
+
+[Without a painter](logs/r3/h-gl-before.txt) the centre test failed on activation. With it, [the first comparison](logs/r3/n-gl-pixels.txt) exceeded the 16-unit limit at two of 60 samples. In the [paint order trace](logs/r3/r2-probe.txt) the x-axis occurred before face 7 of the graph. Its stroke stays above the whole WebGL layer. Screenshots at the first camera show [SVG](logs/r3/trace-native-0.72.png) and [WebGL](logs/r3/trace-webgl-0.72.png). The second shows [SVG](logs/r3/trace-native-1.21.png) and [WebGL](logs/r3/trace-webgl-1.21.png).
 
 At `0ee0f1770` a [full run](logs/r3/r3-rows-karma.txt) passed 957 of 958 cases. A function may return false for a missing vertex. The record tried to copy that value as an array. I interrupted the two incomplete comparisons at 14 and 15 pairs to keep builds separate. The existing test and a new recovery test [both reproduced it](logs/r3/r3-gap-before.txt). The repair keeps the missing value for the projection's existing depth check and leaves out the invalid face. [Focused rerun](logs/r3/r3-gap-ok.txt). No original expectation changed.
 

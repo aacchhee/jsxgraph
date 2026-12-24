@@ -1,0 +1,37 @@
+build   exit 0
+asset jsxgraphsrc.js 4.5 MiB [compared for emit] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 999 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 30001 ms
+asset jsxgraphsrc.mjs 4.5 MiB [compared for emit] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 27865 ms
+asset jsxgraph-gl3d.js 124 KiB [emitted] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 5993 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 6415 ms
+
+lint   exit 0
+
+
+extlint   exit 0
+
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2394.997409
+
+unit   exit 0
+ℹ tests 215
+ℹ suites 0
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41666.433675
