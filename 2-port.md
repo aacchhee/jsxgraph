@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 08:19:49 UTC
+Updated: 2026-12-24 08:45:50 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Expanded P1 in progress with 1892e583f. Check ordinary 3D scenes and the 2D call traces separately.
+Next action: Complete the expanded 2D scene and method-call comparisons on SVG and canvas. The six chart examples matched in both modes.
 
 ## Gates
 
@@ -150,3 +150,7 @@ The preceding P1 result is for dd6eca56e. The new controls for author edits, rem
 Repeated both inventories with proto/gates 1892e583f. See [builds](logs/port/expanded/builds.txt), [base methods](logs/port/expanded/base2-methods.json) and [port methods](logs/port/expanded/port-methods.json). Loading the extension, first use, explicit point occlusion and mounting a scene gave 10/2/1/3 replacements on base-2 and 0/0/1/0 on the port. Two replacements on the separate scene board repeat those on first use. The third is view.pointerUpHandler. The port retains only the explicitly requested change on the projected point.
 
 The [new base scan](logs/port/expanded/base2-size.json) and [new port scan](logs/port/expanded/port-size.json) each find 56 distinct matches with private names and 80 with other instance fields. This is a name comparison. It includes unrelated properties and local definitions. On the port the core point coordinate access is in gl3d/port.js line 48. The other _X, _Y, _Z uses in glsurface3d.js and _fill in glbox3d.js belong to the extension. The scene reads _change3DView and _trackball in navigation.js. The earlier inventory remains above for comparison.
+
+### Expanded P1 at 85c7856a6
+
+With proto/gates 1892e583f the 3D pictures matched at every compared state. [SVG](logs/port/expanded/3svg.jsonl) compared 1,075 states and [canvas](logs/port/expanded/3canvas.jsonl) compared 957. Both had 59 equal scenes, 36 drags, zero identifier-only differences and zero errors in the compared states. The same two examples as before needed HTML inputs absent from the script extraction on both sides, intersection_sphere_sphere.html and trackball.html. The expanded steps cover changes to the author's objects, input in progress, view motion, export, removal and board teardown.
