@@ -142,6 +142,40 @@ describe("SurfaceScene", function () {
         expect(layer.motion).toBe(false);
     });
 
+    it("stops turning when a second finger lands, wherever the first one goes", function () {
+        for (const trackball of [false, true]) {
+            scene = mount(root, { ...spec(), camera: { trackball } });
+            const el = scene.board.containerObj,
+                pose = () => JSON.stringify(scene.view.matrix3DRot),
+                touch = (target, type, x, id = 1) => target.dispatchEvent(new win.PointerEvent("pointer" + type, {
+                    pointerId: id, pointerType: "touch", isPrimary: id === 1, button: type === "move" ? -1 : 0,
+                    buttons: type === "up" ? 0 : 1, screenX: x, screenY: 130, clientX: x, clientY: 130,
+                    bubbles: true, cancelable: true
+                }));
+            const start = pose();
+            touch(el, "down", 100);
+            touch(el, "move", 120);
+            touch(el, "move", 140);
+            const turned = pose();
+            expect(turned).not.toEqual(start);
+            touch(el, "down", 200, 2);
+            touch(el, "move", 160);
+            touch(win.document.body, "move", 180);
+            touch(win.document.body, "move", 200);
+            expect(pose()).toEqual(turned);
+            touch(win.document.body, "up", 200);
+            touch(el, "up", 200, 2);
+            // The next finger turns the scene again.
+            touch(el, "down", 100);
+            touch(el, "move", 120);
+            touch(el, "move", 140);
+            expect(pose()).not.toEqual(turned);
+            touch(el, "up", 140);
+            scene.destroy();
+        }
+        scene = null;
+    });
+
     it("shares unused playback parameters without lowering or repainting the scene", function () {
         const config = spec();
         config.params.push({ name: "b", min: 0, max: 1, step: 0.1, value: 0 });
