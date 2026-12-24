@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:28:58 UTC
+Updated: 2026-12-24 13:36:25 UTC
 
-Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
+Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Integrate the third snapshot and repeat R1 to R4. Prior results are retained below.
+Next action: Measure both drawing variants from the joint baseline and repeat R1 to R4 on the third snapshot.
 
 ## Gates
 

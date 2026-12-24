@@ -1,0 +1,32 @@
+Byte comparison of P1 inputs across the second and third snapshots
+$ sha256sum {base-2,base-3,port}/distrib/{jsxgraphcore.js,jsxgraphsrc.js,jsxgraph.css}
+7a53f6e98a42aeda3373a364b61530fb37587bae1c6ffa7a02ae1d03894dcb57  base-2/distrib/jsxgraphcore.js
+8ea3198142eefa277cc8d032076a1c02a7680364aed58fd6e423d925ff50c800  base-2/distrib/jsxgraphsrc.js
+03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee  base-2/distrib/jsxgraph.css
+7a53f6e98a42aeda3373a364b61530fb37587bae1c6ffa7a02ae1d03894dcb57  base-3/distrib/jsxgraphcore.js
+8ea3198142eefa277cc8d032076a1c02a7680364aed58fd6e423d925ff50c800  base-3/distrib/jsxgraphsrc.js
+03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee  base-3/distrib/jsxgraph.css
+a38b1edc14f6624ddf261490421ad185ebff18559bb6d8788e22dca838ce3473  port/distrib/jsxgraphcore.js
+6720e87a3376d13061dad3cfe0ee46fa741cde69d70fdad83e87d1cbbf4948d7  port/distrib/jsxgraphsrc.js
+03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee  port/distrib/jsxgraph.css
+$ cmp base-2/distrib/jsxgraphcore.js base-3/distrib/jsxgraphcore.js
+$ cmp base-2/distrib/jsxgraphsrc.js base-3/distrib/jsxgraphsrc.js
+$ cmp base-2/distrib/jsxgraph.css base-3/distrib/jsxgraph.css
+Checking hashes retained at 85c7856a6
+port/distrib/jsxgraph.css: OK
+port/distrib/jsxgraphcore.js: OK
+port/distrib/jsxgraphsrc.js: OK
+$ git diff --exit-code 99b0ef43c 24792d42d -- src examples
+99b0ef43c src 9d639516bfe715e5d220185d3dda58e268b604b2
+99b0ef43c examples c58d159d18860e0a1456cdf778a1f9146db923b2
+24792d42d src 9d639516bfe715e5d220185d3dda58e268b604b2
+24792d42d examples c58d159d18860e0a1456cdf778a1f9146db923b2
+$ git diff --exit-code 85c7856a6 2423592a5 -- src examples
+85c7856a6 src 21cb569f79714ea2e6b25c49d0e85d32225c73f8
+85c7856a6 examples c58d159d18860e0a1456cdf778a1f9146db923b2
+2423592a5 src 21cb569f79714ea2e6b25c49d0e85d32225c73f8
+2423592a5 examples c58d159d18860e0a1456cdf778a1f9146db923b2
+$ git diff --exit-code 1892e583f 08bc9bf44 -- test/gates
+1892e583f test/gates fee3eb1f352e58f3509814b7216fd2553738b880
+08bc9bf44 test/gates fee3eb1f352e58f3509814b7216fd2553738b880
+No differences.

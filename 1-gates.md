@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:28:58 UTC
+Updated: 2026-12-24 13:36:25 UTC
 
-Branch and revision: proto/gates at 1892e583f
+Branch and revision: proto/gates at 08bc9bf44
 
-Next action: Integrate the third snapshot and repeat G1 to G3. Prior results are retained below.
+Next action: Repeat G1 twice in all five modes and record G2 and G3 on the third snapshot.
 
 ## Gates
 

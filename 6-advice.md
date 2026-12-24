@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:28:58 UTC
+Updated: 2026-12-24 13:36:25 UTC
 
-Branch and revision: proto/advice from the updated port
+Branch and revision: proto/advice from proto/port 2423592a5
 
-Next action: Wait for the updated port head while designing and testing the suggestion rules.
+Next action: Check all rules and a deliberate rule swap in Chromium, then compare each scene before and after calling the function.
 
 ## Gates
 
@@ -21,3 +21,7 @@ The renderer choice is advice only. Both ordinary fill variants failed the axis 
 ## Failures
 
 ## What works and how to try it
+
+## Third snapshot at 2423592a5
+
+Both [browser regressions](logs/advice/negative.txt) failed on the merged port before the function existed. The second fixture distinguishes crossings from three translucent sheets and checks paint, projection, visibility and curves.

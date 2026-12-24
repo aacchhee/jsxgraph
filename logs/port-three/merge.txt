@@ -1,0 +1,8 @@
+Auto-merging extensions/surface/gl3d/README.md
+Auto-merging extensions/surface/gl3d/layer.js
+CONFLICT (content): Merge conflict in extensions/surface/gl3d/layer.js
+Auto-merging extensions/surface/gl3d/occlusion.js
+Auto-merging extensions/surface/gl3d/view-ext.js
+Auto-merging extensions/surface/test/browser/regressions.browser.js
+Auto-merging extensions/surface/test/browser/surface.browser.js
+Automatic merge failed; fix conflicts and then commit the result.

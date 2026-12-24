@@ -1,0 +1,32 @@
+✖ renderer advice follows the first applicable rule at three camera positions (17302.447844ms)
+✖ renderer advice reads visible paint, projection and actual overlaps (12725.043314ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31070.293324
+
+✖ failing tests:
+
+test at advice/extensions/surface/test/browser/advice.browser.js:7:1
+✖ renderer advice follows the first applicable rule at three camera positions (17302.447844ms)
+  page.evaluate: TypeError: JXG.GL3D.suggestRenderer is not a function
+      at eval (eval at evaluate (:311:30), <anonymous>:15:45)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (./advice/extensions/surface/test/browser/advice.browser.js:17:26) {
+    log: []
+  }
+
+test at advice/extensions/surface/test/browser/advice.browser.js:50:1
+✖ renderer advice reads visible paint, projection and actual overlaps (12725.043314ms)
+  page.evaluate: TypeError: JXG.GL3D.suggestRenderer is not a function
+      at eval (eval at evaluate (:311:30), <anonymous>:4:36)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (./advice/extensions/surface/test/browser/advice.browser.js:65:32) {
+    log: []
+  }

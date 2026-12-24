@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:28:58 UTC
+Updated: 2026-12-24 13:36:25 UTC
 
-Branch and revision: proto/port at 85c7856a6
+Branch and revision: proto/port at 2423592a5
 
-Next action: Integrate the third snapshot and repeat P1 to P6. Prior results are retained below.
+Next action: Repeat the picture comparisons, inventory, isolated breakages, lifecycle checks and suites on the third snapshot.
 
 ## Gates
 
@@ -160,3 +160,15 @@ The [expanded SVG 2D run](logs/port/expanded/2svg.jsonl) matched 343 runnable ex
 The [expanded canvas 2D run](logs/port/expanded/2canvas.jsonl) matched 342 runnable examples at 2,856 states with 231 drags and the same calls in the same order. Eight scripts failed to initialise on both builds, including the SVG foreign object case on canvas. Five recorded errors matched here too.
 
 P1 passed. [All four modes and every exception](logs/port/expanded/modes.txt) give 803 matching runs out of 822 inputs, 19 identical setup failures, 8,439 compared states, 535 drags, no changed scenes and no identifier-only differences. The 2D comparisons traced calls and page writes. The 3D comparisons checked pictures and errors. All four lists of input paths match the first pass exactly, including scripts that did not initialise. All twelve comparison jobs returned zero. The earlier 5,708-state run remains above.
+
+## Third snapshot at 2423592a5
+
+P6 passed. The [raw difference](logs/port-three/size.txt) from 08bc9bf44 is 23 files (+1,185/−298), including seven subsequent tool and test changes that did not enter this branch. From the shared tool revision the port changes 16 files (+1,131/−41). The hooks account for 959 lines, box fitting for 148 and glider checks for 65. Hooks and fitting together account for 1,107.
+
+The [merge](logs/port-three/merge.txt) keeps the old board wrapper retired. Both marks in the new arrow test request occlusion explicitly. All original assertions remain.
+
+## Third inventory at 2423592a5
+
+P2 passed. At load, first use, explicit occlusion and scene creation the [inventory](logs/port-three/inventories.txt) measured 10/2/1/3 on the base and 0/0/1/0 on the port. The sole remaining method change is the projected point setter on explicit request. Both sets contain 56 private name matches and 80 other field matches. See the [base inventory](logs/port-three/base-3-size.json), [port inventory](logs/port-three/port-size.json), [base methods](logs/port-three/base-3-methods.json) and [port methods](logs/port-three/port-methods.json).
+
+The [first unit invocation](logs/port-three/port-unit.txt) was interrupted after reporting files as tests. The unrestricted reruns counted [215 unit](logs/port-three/complete-unit.txt) and [5 Node tests](logs/port-three/complete-node.txt), all passed. [Input checks](logs/port-three/inputs.txt) compare both snapshots before the independent P1 repeat.

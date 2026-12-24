@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:29:08 UTC
+Updated: 2026-12-24 13:36:25 UTC
 
-Branch and revision: proto/future-base 4f946e24b on base-3. Other starting revisions follow the renderer merge.
+Branch and revision: proto/future-base eaa3bfc92, proto/future-port a6139f0e9
 
-Next action: Run isolated changes against the shared pages on the third base and three designs.
+Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
 ## Gates
 
@@ -39,3 +39,36 @@ Open the built checkout's `test/future/surface.html?page=B` to repeat this examp
 ## What works and how to try it
 
 A [separate diagnostic](logs/future/line-diagnosis.txt) on the two original drawing branches changed only the current page's ordinary fill batches. After setting each batch's `occluder` field to `'auto'` and updating the board, the hidden length rose from zero to 218.292 pixels. Sample 4 changed from green to blue. Removing the field brought the wrong pixel back. This held for both line APIs. The measured trials leave that pre-existing behavior unchanged.
+
+## F1 measurements
+
+Each trial starts at the common page commit. The experiment branch collects those commits and any separate repairs by merging them. The controls and the four individual trial commits determine the measurements. Files and added/removed lines come from each commit alone. Source and tests are counted separately.
+
+| Design | Input | Common pages | Published branch head | Control |
+|---|---|---|---|---|
+| base | 24792d42d | 4f946e24b | proto/future-base eaa3bfc92 | [control](logs/future/base-control.txt) |
+
+| Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
+|---|---|---|---|---|---|---|---|---|---|---|
+| base | Cone | 11ec70941 | 1 +26/−0 | 0 | silent | — | OK | 2 +58/−0 at cc11361a3 | A OK, C OK | [log](logs/future/base-1.txt) |
+| base | Promise | cf4dcdd96 | 2 +26/−11 | 0 | silent | — | silent | 0 | — | [log](logs/future/base-2.txt) |
+| base | Frame | Not run | | | | | | | | |
+| base | Depth rename | Not run | | | | | | | | |
+| port | Cone | Not run | | | | | | | | |
+| port | Promise | Not run | | | | | | | | |
+| port | Frame | Not run | | | | | | | | |
+| port | Depth rename | Not run | | | | | | | | |
+| native | Cone | Not run | | | | | | | | |
+| native | Promise | Not run | | | | | | | | |
+| native | Frame | Not run | | | | | | | | |
+| native | Depth rename | Not run | | | | | | | | |
+| hooks | Cone | Not run | | | | | | | | |
+| hooks | Promise | Not run | | | | | | | | |
+| hooks | Frame | Not run | | | | | | | | |
+| hooks | Depth rename | Not run | | | | | | | | |
+
+OK means the five foreground and colour checks passed, the export contained the surface and there was no warning. Silent means a new wrong picture or missing surface without a message. Existing† means B still has its pre-existing hidden-line error, which fails the page check even if the trial introduces no new error. A dash in B means this design has no ordinary fill painter.
+
+| Design | Changes run | New silent page failures | Changes with a new silent failure |
+|---|---|---|---|
+| base | 2 | 3 | 2 |

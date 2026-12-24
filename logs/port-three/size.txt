@@ -1,0 +1,53 @@
+Base, current gates, original gates, old port, new port
+24792d42db662a8be723eb1d433f1ed8a035ed2d
+08bc9bf44fa455c617c2f94bec1975d302fb62c1
+dd6eca56e23302c927b7a575c0f6a0c799183b25
+85c7856a618a14d16954c1eed7baa47ee5708bb3
+2423592a524091f1956e123a88bdb9a291c63d78
+$ git diff --shortstat origin/proto/gates..proto/port -- src test
+ 23 files changed, 1185 insertions(+), 298 deletions(-)
+7	0	src/3d/point3d.js
+10	0	src/3d/surface3d.js
+122	7	src/3d/view3d.js
+300	0	src/3d/viewextension.js
+34	11	src/base/board.js
+6	0	src/base/element.js
+1	0	src/index.js
+6	0	src/jsxgraph.js
+17	0	src/options3d.js
+11	2	src/renderer/svg.js
+0	16	test/gates/build.cjs
+0	22	test/gates/ids.test.cjs
+47	58	test/gates/metrics.cjs
+0	32	test/gates/replaced.cjs
+2	5	test/gates/run.cjs
+5	82	test/gates/scenes.cjs
+123	21	test/testGL3D.js
+0	42	test/testView3DOutput.js
+100	0	test/testViewCamera.js
+96	0	test/testViewExport.js
+58	0	test/testViewGlider.js
+185	0	test/testViewPicture.js
+55	0	test/testViewSurface.js
+$ git diff --shortstat dd6eca56e..origin/proto/gates -- src test
+ 7 files changed, 257 insertions(+), 54 deletions(-)
+These later changes to the gates have no counterpart on the port branch.
+16	0	test/gates/build.cjs
+22	0	test/gates/ids.test.cjs
+58	47	test/gates/metrics.cjs
+32	0	test/gates/replaced.cjs
+5	2	test/gates/run.cjs
+82	5	test/gates/scenes.cjs
+42	0	test/testView3DOutput.js
+$ git diff --shortstat dd6eca56e..proto/port -- src test
+ 16 files changed, 1131 insertions(+), 41 deletions(-)
+$ git show --shortstat --oneline f9fefc2a8 -- src test
+f9fefc2a8 Fit the viewport and scale the displayed box in View3D
+ 3 files changed, 141 insertions(+), 7 deletions(-)
+$ git show --shortstat --oneline a99868cb7 -- src test
+a99868cb7 Document and check ten glider host cases without changing projections
+ 2 files changed, 65 insertions(+)
+Hooks +925 -34 = 959, box and fit +141 -7 = 148, glider +65 -0 = 65
+Hooks with box and fit 959 + 148 = 1107
+$ git diff --exit-code 85c7856a6..proto/port -- src test
+Identical core and tests

@@ -1,0 +1,40 @@
+$ node gates/test/gates/metrics.cjs base-3 port
+$ node gates/test/gates/metrics.cjs base-3 port
+$ SLOT=2 ./lock node gates/test/gates/replaced.cjs port
+load 0 []
+run 0 []
+explicit 1 [ 'point3d.element2D.setAttribute' ]
+scene 0 []
+Names 56 Other instance fields 80 Bytes [ 1016612, 1023974 ] Files {
+  core: { files: 10, added: 514, removed: 20 },
+  extension: { files: 19, added: 692, removed: 874 },
+  tests: { files: 20, added: 1668, removed: 96 },
+  other: { files: 1, added: 1, removed: 0 }
+}
+$ node gates/test/gates/metrics.cjs base-3 base-3
+$ SLOT=2 ./lock node gates/test/gates/replaced.cjs base-3
+load 10 [
+  'View3D.prototype.getCameraDistance',
+  'View3D.prototype.remove',
+  'View3D.prototype.update',
+  'View3D.prototype.worldToFocal',
+  'elements.curve3d',
+  'elements.functiongraph3d',
+  'elements.line3d',
+  'elements.parametricsurface3d',
+  'elements.point3d',
+  'elements.text3d'
+]
+run 2 [ 'board.updateRenderer', 'renderer.dumpToDataURI' ]
+explicit 1 [ 'point3d.element2D.setAttribute' ]
+scene 3 [
+  'sceneBoard.updateRenderer',
+  'sceneRenderer.dumpToDataURI',
+  'sceneView.pointerUpHandler'
+]
+Names 56 Other instance fields 80 Bytes [ 1016612, 1016612 ] Files {
+  core: { files: 0, added: 0, removed: 0 },
+  extension: { files: 0, added: 0, removed: 0 },
+  tests: { files: 0, added: 0, removed: 0 },
+  other: { files: 0, added: 0, removed: 0 }
+}

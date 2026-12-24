@@ -1,0 +1,69 @@
+✔ extensions/surface/test/bundles.test.js (6006.132005ms)
+✔ extensions/surface/test/contour.test.js (1167.106401ms)
+✔ extensions/surface/test/contour3d.test.js (1802.05502ms)
+✔ extensions/surface/test/curves.test.js (471.448119ms)
+
+Interrupted while running:
+
+⚠ extensions/surface/test/depth.test.js (extensions/surface/test/depth.test.js:1:1)
+⚠ extensions/surface/test/derivative-scale.test.js (extensions/surface/test/derivative-scale.test.js:1:1)
+⚠ extensions/surface/test/documentation.test.js (extensions/surface/test/documentation.test.js:1:1)
+⚠ extensions/surface/test/geom3d.test.js (extensions/surface/test/geom3d.test.js:1:1)
+⚠ extensions/surface/test/intersection.test.js (extensions/surface/test/intersection.test.js:1:1)
+⚠ extensions/surface/test/level-clip.test.js (extensions/surface/test/level-clip.test.js:1:1)
+⚠ extensions/surface/test/math.test.js (extensions/surface/test/math.test.js:1:1)
+⚠ extensions/surface/test/mesh.test.js (extensions/surface/test/mesh.test.js:1:1)
+⚠ extensions/surface/test/motion-sparse.test.js (extensions/surface/test/motion-sparse.test.js:1:1)
+⚠ extensions/surface/test/motion.test.js (extensions/surface/test/motion.test.js:1:1)
+⚠ extensions/surface/test/occlusion-motion.test.js (extensions/surface/test/occlusion-motion.test.js:1:1)
+⚠ extensions/surface/test/params.test.js (extensions/surface/test/params.test.js:1:1)
+⚠ extensions/surface/test/projection.test.js (extensions/surface/test/projection.test.js:1:1)
+⚠ extensions/surface/test/rasterize.test.js (extensions/surface/test/rasterize.test.js:1:1)
+⚠ extensions/surface/test/review-g0-gl3d.test.js (extensions/surface/test/review-g0-gl3d.test.js:1:1)
+⚠ extensions/surface/test/review-g1-require-browser.test.js (extensions/surface/test/review-g1-require-browser.test.js:1:1)
+⚠ extensions/surface/test/review2-gl.test.js (extensions/surface/test/review2-gl.test.js:1:1)
+⚠ extensions/surface/test/runs.test.js (extensions/surface/test/runs.test.js:1:1)
+⚠ extensions/surface/test/scene-objects.test.js (extensions/surface/test/scene-objects.test.js:1:1)
+⚠ extensions/surface/test/scene-spec.test.js (extensions/surface/test/scene-spec.test.js:1:1)
+⚠ extensions/surface/test/ticks.test.js (extensions/surface/test/ticks.test.js:1:1)
+⚠ extensions/surface/test/uv-identity.test.js (extensions/surface/test/uv-identity.test.js:1:1)
+✖ extensions/surface/test/depth.test.js (33776.58664ms)
+✔ extensions/surface/test/derivative-scale.test.js (440.662833ms)
+✔ extensions/surface/test/documentation.test.js (614.486995ms)
+✔ extensions/surface/test/geom3d.test.js (738.527142ms)
+✔ extensions/surface/test/intersection.test.js (766.91204ms)
+✔ extensions/surface/test/level-clip.test.js (625.19066ms)
+✔ extensions/surface/test/math.test.js (609.739ms)
+✔ extensions/surface/test/mesh.test.js (2352.535004ms)
+✔ extensions/surface/test/motion-sparse.test.js (2408.008746ms)
+✔ extensions/surface/test/motion.test.js (608.970197ms)
+✔ extensions/surface/test/occlusion-motion.test.js (2803.06572ms)
+✔ extensions/surface/test/params.test.js (2188.505221ms)
+✔ extensions/surface/test/projection.test.js (946.367764ms)
+✔ extensions/surface/test/rasterize.test.js (974.718317ms)
+✔ extensions/surface/test/review-g0-gl3d.test.js (895.149967ms)
+✖ extensions/surface/test/review-g1-require-browser.test.js (2925.953596ms)
+✔ extensions/surface/test/review2-gl.test.js (1864.939332ms)
+✔ extensions/surface/test/runs.test.js (1051.691909ms)
+✔ extensions/surface/test/scene-objects.test.js (1786.314631ms)
+✔ extensions/surface/test/scene-spec.test.js (1403.540946ms)
+✔ extensions/surface/test/ticks.test.js (2863.845202ms)
+✔ extensions/surface/test/uv-identity.test.js (432.416863ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 24
+ℹ fail 1
+ℹ cancelled 1
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35544.933877
+
+✖ failing tests:
+
+test at extensions/surface/test/depth.test.js:1:1
+✖ extensions/surface/test/depth.test.js (33776.58664ms)
+  'Promise resolution is still pending but the event loop has already resolved'
+
+test at extensions/surface/test/review-g1-require-browser.test.js:1:1
+✖ extensions/surface/test/review-g1-require-browser.test.js (2925.953596ms)
+  'test failed'
