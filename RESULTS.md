@@ -32,7 +32,7 @@ Counts relative to base-2 show files, additions and removals. [Method checks](lo
 
 ## Decisions
 
-The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed twelve automatic replacements plus the scene’s change of pointer release handler. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users.
+The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed twelve automatic replacements plus the scene’s change of pointer release handler. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users. The [Surface Explorer candidate](explorer.md) keeps the port and restores the lessons. All 20 linked hosts worked in both rendering modes. The labs and comparison need [demo changes](explorer-release.md) before deployment.
 
 Keep explicit surfaces and the SVG default for now. Decide whether to promise picture export on canvas and whether to support the projected point setter used by explicit occlusion. I would not make either fill path the default while the axis can disappear.
 
