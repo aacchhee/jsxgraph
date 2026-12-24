@@ -1,0 +1,224 @@
+✔ the WebGL entry builds solely from the GL3D source tree
+✔ the scene entry resolves only its own modules and the required GL3D helpers
+✔ the scene source exposes only the math and board helpers it uses
+✔ single and batched contours include a circle lying along a torus seam
+✔ bowl x²+y² at level 1 is exactly one closed loop (through grid vertices on the level)
+✔ saddle x²−y²: level 0 and level 0.3 give open chains that end on the boundary
+✔ every per-triangle crossing is used exactly once
+✔ chains stop at missing (invalid) triangles
+✔ floor copies: z option, parameters unchanged
+✔ batched contours preserve level order and skip triangles with non-finite heights
+✔ parametric meshes: de-normalised (u, v) and loops joined across the parameter seam
+✔ toNaNSeparated: legacy format with one null per line
+✔ niceStep and levelsFor reproduce EM §4.7
+✔ TEST-9: join contours meeting end to end
+✔ TEST-9: join contours meeting start to start
+✔ automatic contours span the clip range even with extreme heights
+✔ clipping preserves explicit level indices and floor paths
+✔ wave playback reads the triangle indices once per mesh for all seven levels
+✔ plot3d follows the displayed mesh during an orbit and restores the full paths at release
+✔ derivatives of a cubic are exact up to rounding
+✔ helix: κ = 0.6 within 1e-6 and τ = 0.2 within 1e-4 at t ∈ {0, 1, 5, 20}
+✔ moving the parameter origin preserves curvature and torsion
+✔ the frame is orthonormal within 1e-9 and right-handed
+✔ N points to the centre of curvature (helix: towards the axis)
+✔ degenerate frames: straight line and constant curve
+✔ roundoff on an affine line produces neither a normal nor torsion
+✔ osculating circle of the helix: radius 1/κ, starts at p, lies in the T–N plane
+✔ a circle of radius 2 has κ = 0.5 and τ = 0; its osculating circle is itself
+✔ packDepth / unpackGPU round trip within 1 LSB, rows flipped
+✔ the CPU twin is bit-compatible with the GPU format
+✔ rasterize: the nearer of two overlapping triangles wins, whatever the order
+✔ rasterize: depth ties and polygon offsets respect the depth range
+✔ rasterize: top-left rule, no double coverage on shared edges and no cracks
+✔ rasterize: perspective-correct uv in central projection
+✔ rasterize: the z-clip discards pixels outside [zlo, zhi] (twin of clipZ)
+✔ rasterize and clipZ include decimal faces exactly at Float32 precision
+✔ rasterize: triangles crossing the near plane are clipped, no NaN
+✔ occludedAt: the 3×3 max keeps points on a steep slope visible
+✔ onSurfaceAt: Hills section samples agree with ray-cast visibility (parallel and central)
+✔ onSurfaceAt: back-sheet samples of a folded parametric surface are hidden
+✔ onSurfaceAt: no depth tolerance, points off the mesh by any epsilon keep their class
+✔ onSurfaceAt: null outside the buffer, without params or with nothing drawn
+✔ reduceUV and uvCopies: periodic and flipped identifications
+✔ onSurfaceAt with wrap: points on a periodic seam agree with the truth, copies beyond the range too
+✔ onSurfaceAt with a flip seam: the Möbius strip classifies (u, v) and (u + 1, 1 − v) alike
+✔ onSurfaceAt with a flip seam: points right at the seam on the front are visible
+✔ onSurfaceAt at a rim: a curve along a grazing silhouette stays visible, other sheets stay hidden
+✔ pickAt: the pixel itself, else the nearest non-empty pixel of the 3×3
+✔ pickAt: bilinear sub-pixel picks on a plane are exact to 1e-4 (A4)
+✔ pickAt: no interpolation across a fold or another surface
+✔ pickAt avoids averaging across both periodic seams
+✔ finite differences use each domain span independently
+✔ the critical lesson has an exactly horizontal plane at (1, 1)
+✔ box line width documentation states the portable WebGL limit
+✔ triangle grids keep a closed sphere, a disc rim, the box cuts and a concave notch
+✔ vector helpers
+✔ planeBasis is orthonormal, right-handed and deterministic
+✔ clipLineToBox: through, along an axis, through a corner region, and misses
+✔ clipPlaneToBox: horizontal, oblique, through a corner, edge-touching and missing planes
+✔ clipPolygonToBox and planeSquare
+✔ fanMap covers the polygon: centroid at u = 0, the boundary at u = 1, area by sampling
+✔ cylindrical and spherical coordinates
+✔ a sign change across a jump or pole gives no intersection in either order
+✔ a jump along the cut breaks the path even when its implicit residual is zero
+✔ coarse smooth cuts retain a connected parabola and closed circle
+✔ a flat cubic crossing still converges, and an invalid midpoint breaks a grid edge
+✔ two crossing zero axes have no diagonal shortcuts through the central cells
+✔ a failed crossing breaks a curve without erasing its valid ends
+✔ smooth crossing traverses the whole zero line once in either order
+✔ interior tangency traverses the whole zero line once in either order
+✔ boundary cut traverses the whole zero line once in either order
+✔ the saddle section stays on both graphs through its four boundary endpoints
+✔ bracket a cut on a box face while accepting only points inside the plane patch
+✔ scaling or reversing the normal of a coincident plane never defines a line
+✔ clip the line to both finite plane squares before sampling it
+✔ nearly parallel planes intersect on the given line for every pivot axis
+✔ saddle retains the same visible contours when clipped
+✔ 1/x retains the same visible contours when clipped
+✔ exp(x+y) retains the same visible contours when clipped
+✔ restricted grammar, implicit factors and right-associated powers
+✔ parse takes a variable list and rejects other letters
+✔ parameters are live getters and `uses` lists the ones that occur
+✔ pi, function names and asin win over parameter letters
+✔ zero variables compile constants; Greek variables and their aliases
+✔ error strings with parameters and with zero variables
+✔ the parser reports only the declared parameters used in an expression
+✔ default behaviour is unchanged without parameters
+✔ parse accepts up to 256 characters, nested or not, and rejects 257
+✔ gradients agree with analytic derivatives on smooth surfaces
+✔ no invented derivative at a cusp or a boundary
+✔ fromGrid: indices are grid.triangles, params normalised, unused vertices NaN
+✔ fromGrid accepts the full Uint16 lattice and rejects mismatched dimensions
+✔ fromGrid round trip with sampled data
+✔ midpoint refinement keeps smooth graphs intact and cuts steps and poles
+✔ a large height change can conceal a step or pole at an apparently linear midpoint
+✔ sampleGraph uses the math.sample layout and drops jumps
+✔ sampleParametric: Uint16 index bound at 250, params, cap
+✔ autoSteps clamps to [32, 160]
+✔ vertexNormals: unit length, upward for graphs, display scale
+✔ clipZ keeps exactly the part with z ∈ [lo, hi]
+✔ detectWrap: torus, Möbius strip, sphere, cylinder, graphs and broken samples (FEATURES §5.3)
+✔ all reduced meshes map positions and UVs back to the original vertex numbers
+✔ an isolated missing vertex preserves the hole and the signed area at 250 steps
+✔ corner, horizontal edge and diagonal holes retain the exact missing half-cells
+✔ sparse previews leave custom topology, grids and parametric holes untouched
+✔ a supplied grid with custom winding keeps its front and back during motion
+✔ the motion preview is used up to 16 missing triangles and not beyond
+✔ a preview keeps reversed parametric edges together on both odd and even grids
+✔ motion meshes keep the sampled coordinates, UVs, winding and boundaries without closing holes
+✔ motion preserves the corners of a thin parametric fan within the preview budget
+✔ projecting the box axes reuses the camera without inspecting surface bounds at each label
+✔ motion probes follow screen distance across dense vertices and restore all runs at the same camera
+✔ motion simplifies the interior of a dash while preserving corners, breaks and dash phase
+✔ motion reads surface parameters once per path and refreshes them on the next pass
+✔ custom hidden tests can query the current depth pass without importing renderer internals
+✔ defaults: value = min, step = (max − min)/100, label = name, no animation
+✔ constant expressions, value clamped and snapped to the step grid from min
+✔ animate: true, objects, modes and periods
+✔ every error message with its path
+✔ createParams: get, set (clamp, snap, snap: false), values, getters, one notification per setValues
+✔ advance: bounce, loop and once (exact values after dt steps)
+✔ a shared diagonal contributes once, with both winding orders and both surface orders
+✔ fixture: 14 View3D states plus 2 boxAspect states
+✔ glMatrix reproduces the SVG positions of point3d elements (≤ 1e-3 px)
+✔ NDC z of every displayed-box corner lies in [−1, 1], also for z display scales 40 and 0.02
+✔ depth radius uses the displayed box (F4)
+✔ a display-scaled state projects (x, y) like the unscaled state projects the displayed point
+✔ NDC-z order is the reverse of the zIndex order (nearer = smaller depth)
+✔ the recorded zIndex is the depth row of matrix3DRotShift
+✔ applyMat and toScreen conventions
+✔ viewState reads a View3D and glMatrixFromView = glMatrix(viewState(view))
+✔ cameraKey changes iff an input changes
+✔ rampColor is identical to the legacy SurfaceView.color
+✔ RAMP and rampFloat32
+✔ the depth range covers drawn data outside the box, up to a cap
+✔ viewState reads the data bounds of the view’s GL layer
+✔ an in-bounds indexed surface snaps each shared vertex to subpixels only once
+✔ shared vertices keep exact depth and UV across a clipped and an intact triangle
+✔ reusing clipping records preserves consecutive cuts at the near and far planes
+✔ V3D-1: the floor is z0 from above and the ceiling z1 from below
+✔ without JXG_REQUIRE_BROWSER a missing Playwright skips the test
+✔ JXG_REQUIRE_BROWSER=1 makes a missing Playwright fail instead of skip
+✔ JXG_REQUIRE_BROWSER=true makes a missing Playwright fail instead of skip
+✔ JXG_REQUIRE_BROWSER=0 or empty keeps the skip
+✔ GLRT-6: glbox3d emits 16-bit line and wall indices when the vertices fit
+✔ GLRT-6: WebGL 1 without OES_element_index_uint uploads a small Uint32Array as Uint16
+✔ GLRT-4: namespace() keeps the bound JSXGraph after another core replaced globalThis.JXG
+✔ V3D-4: own keys stay on the 3D element, one board update, no warnings
+✔ a translucent travelling wave keeps its winding through all frames
+✔ box line width respects the portable one device pixel limit
+✔ bodies with an opening keep the drawing order of closed bodies
+✔ transitions lie within ¼ px of the true boundary after refine = 2
+✔ hidden(sample) sees interpolated p, uv and t; custom lerp and step
+✔ sub-samples are capped at 4·(W+H) per segment (or maxSteps)
+✔ slab crossings interpolate position and parameters in path order
+✔ slab clipping preserves breaks and separates excursions outside the slab
+✔ null breaks the path and resets the arc length
+✔ dashify keeps the phase continuous across a hidden span
+✔ toNaN separates the runs of one kind with NaN
+✔ arrowHead: nearest-to-P origin, ≥ 15 px, tip toward +t
+✔ arrowHead: −t fallback at a boundary or gap
+✔ arrowHead: a hidden sample never replaces a visible head; faint when only hidden
+✔ arrowHead agrees with the legacy directionArrow on random sections
+✔ dashify: non-dyadic patterns dash every segment to its end (no early stop)
+✔ dashify: non-dyadic patterns follow random polylines (no chords, full dashed length)
+✔ GEO-5: central projection samples equal screen distances and keeps dash phase
+✔ the registry lists the new types once, in order, with their phases
+✔ kinds: graph axis z is a surface and a field; other axes, cylindrical, spherical are surfaces; plane is a plane
+✔ graph axes: compiled under the value axis, default domain ranges, map and implicit
+✔ default surface colours by surface index; an explicit colour wins; non-surfaces do not count
+✔ surface keys: backColor, colorRange, seam and their messages
+✔ cylindrical and spherical: Greek variables, default ranges, maps and seams
+✔ parametric: seam auto detects the Möbius flip and the torus
+✔ curve forms: x/y/z or on/u/v, exactly one
+✔ plane: defaults, size, non-zero normal, polygon in the box, implicit and auto-box contribution
+✔ a plane mesh covers every corner and the area of its cut polygon within its vertex budget
+✔ line: direction, range, box cut
+✔ intersection: two different surfaces; the pair needs a graph or a plane; resolution
+✔ intersection uses the view when an older GL3D bundle calls the two-argument hidden test
+✔ gradient: of a field, at a point or [x, y], scale, position, name
+✔ normal: of a surface, at [u, v] or a point on it
+✔ surface normals require a regular differentiable parametrisation
+✔ vector: name
+✔ frame: of a curve, at, show, length, colours and the readout text
+✔ splitMap shares one evaluation per (u, v)
+✔ normalizeSpec needs the injected parser
+✔ defaults: box auto, boxAspect box = [1, 1, 0.74], camera, resolution auto, no z clip, no controls
+✔ every object type compiles with its variables and defaults; ids default to type + position
+✔ range ends and numbers accept constant expressions such as '2pi'
+✔ resolution: auto, numbers rounded and capped at 250, pairs for surfaces
+✔ boxAspect, box and camera forms
+✔ unknown type, bad reference and other errors carry paths
+✔ a spec that is not an object, or has no objects, is an error
+✔ a graph with level curves and a helix compiles with controls
+✔ params are validated first and returned as ParamDefs; the scope is not enumerable
+✔ expressions read parameters live; constants evaluate at the current values; uses and refs
+✔ normalizeObject compiles one object again at new parameter values
+✔ the expression validator accepts Greek variables and prints them in its message
+✔ a default id that collides with an explicit id is an error
+✔ box ranges: bounded magnitude and a width the ticks can split
+✔ dash: true, false, 0 or two finite positive lengths in px
+✔ invalid mesh and contour costs cannot evade the scene budget
+✔ the cost of level curves includes each displayed position
+✔ surfaces count at full resolution, planes at their own, against BUDGET.vertices
+✔ level curves and intersections count against BUDGET.contour
+✔ ids start with a letter and are not __proto__, constructor or prototype
+✔ locale: a language tag that Intl accepts
+✔ a number in an expression field is its value, also in exponent notation
+✔ an expression longer than 256 characters is reported at its path
+✔ expressions may reference parameters but style values stay numeric
+✔ the FEATURES §7a table
+✔ degenerate and non-finite ranges
+✔ grid lines: half tick steps, ends always, none hugging an end
+✔ large offsets: ticks and grid lines end, ranges never collapse
+✔ GEO-6: documented tick examples include the 2.5 step at both scales
+✔ clear UV matches and misses need only one pass over a full patch
+✔ UV visibility matches the median rule at both tolerance boundaries, including nearly collapsed parameters
+ℹ tests 217
+ℹ suites 0
+ℹ pass 217
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

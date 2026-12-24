@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:22:56 UTC
+Updated: 2026-12-24 02:35:43 UTC
 
 Branch and revision: proto/pictures at d89152ecd
 
-Next action: Complete the extension browser suite for V2.
+Next action: No further checks on this snapshot.
 
 ## Gates
 
@@ -22,7 +22,11 @@ V1 passed. [All 78 comparisons and pictures](logs/p4b/images/index.md) and the d
 
 Six wave reference pictures changed between snapshots after the correction to triangle winding. In parallel projection on Chromium the fraction of wrong interior wave pixels changed from 50.57% to 49.20% before peeling. Peeling reduced it to zero on both snapshots.
 
+V2 passed. The [build and both style checks](logs/p4b/tests.txt), all [217 extension unit tests](logs/p4b/unit.txt) and all [180 browser tests in 23 files](logs/p4b/browser.txt) passed. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The original [2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
+
 V3 passed on `d89152ecd`. The [nine context checks](logs/p4b/support.txt) retained the original pixels where the depth extension was unavailable, with a single warning in each case. The [ordering check](logs/p4b/order.txt) reproduced the first results. Build, both style checks and 217 unit tests passed.
+
+The [change inventory](logs/p4b/changes.txt) records the second snapshot sizes. The core stayed at 1,016,612 bytes. The extension grew from 132,604 to 142,358 bytes.
 
 ## Decisions
 

@@ -1,0 +1,36 @@
+proto/base-2 99b0ef43c8f6b4516a45e15374504a81f351b431
+proto/pictures d89152ecdf72c2526b1c2c1061f0a26f4de5c3b0
+
+make core gl3d scene
+Exit 0
+1016612 distrib/jsxgraphcore.js
+ 142358 distrib/jsxgraph-gl3d.js
+  80849 distrib/jsxgraph-scene.js
+1239819 total
+
+make eslint
+Exit 0
+
+npx eslint extensions/surface --ignore-pattern '**/test/**'
+Exit 0
+
+node --test 'extensions/surface/test/*.test.js'
+ℹ tests 217
+ℹ suites 0
+ℹ pass 217
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+23 browser files
+✔ each filled element follows a parent point, rejects crossings and leaves the view on removal
+✔ peeled layers survive resize, export and context restoration, including a translucent wall
+ℹ tests 180
+ℹ suites 0
+ℹ pass 180
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
