@@ -47,3 +47,16 @@ scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 46312d19705f 46312d19
 scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 633dc08208d2 633dc08208d2
 scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3e7ffa98afdc 3e7ffa98afdc
 scene drag same camera true changed pixels 133419 max 36 c7d1e3c23507 9579a24be53e
+
+browser exit 0
+ℹ tests 161
+ℹ pass 161
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+view removed, one surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+view removed, layer without a surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+line3d from coordinates, point1: {occlusion: true}: end point carries the occlusion test: yes, occluded = false
+distance between the drawn run curve and core's own line, both ends: before 0.000 and 0.000, during the camera move 0.000 and 0.000, after a full update 0.000 and 0.000
