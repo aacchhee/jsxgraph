@@ -4,7 +4,7 @@ State: done
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 13:17:28 UTC
+Updated: 2026-12-24 13:52:08 UTC
 
 Branch and revision: proto/explorer at 93382fe84
 
@@ -120,3 +120,17 @@ One local playback test used real animation frames while expecting uninterrupted
 [93382fe84](https://github.com/aacchhee/jsxgraph/tree/93382fe843fffeb2e0d86f2dc55c21daed961925) differs from 425ad1e89 only in the motion test. The [final GitHub run](https://github.com/aacchhee/jsxgraph/actions/runs/51584259912) passed reproducibility, lint, 375 unit tests and 314 browser tests, with zero skips. The [16 focused scene checks](logs/explorer/validation/scene-green.txt) also passed locally. Rebuilding from the retained branch produced the same five hashes as the clean checkout. The original Explorer, lesson and deployment branches are unchanged.
 
 The [local Chromium rerun](logs/explorer/validation/browser.txt) on the same retained commit passed all 314 tests with zero failures, cancellations or skips.
+
+### Interaction counts
+
+Compare the demo bundle at 1f187ac6c and the retained branch at 93382fe84. [Both traces](logs/explorer/validation/interactions.jsonl) agree at all 12 steps on the camera, parameters, mesh index counts and the measured calls. Chromium used WebGL 2 with SwiftShader, one device pixel per CSS pixel and the same candidate stylesheet. At each 16 ms step of a controlled clock, move the pointer 12 px to the right over the Explorer starting at (40,45), or set the Explorer zoom to 1 + step/20, or let the wave preset play. Each case starts from a fresh page.
+
+| Interaction on a 500 × 432 board | Board renderer updates | WebGL draw calls | Pixel reads during motion |
+|---|---:|---:|---:|
+| Rotate the Explorer | 12 | 24 | 0 |
+| Change the zoom | 12 | 36 | 24 |
+| Play the wave | 11 | 33 | 0 |
+
+Releasing the pointer added two reads. Zoom took two full RGBA buffers per step for depth, object IDs and surface coordinates. That is 20,736,000 bytes over the 12 zoom steps. Check whether repeated zoom can defer these reads while keeping picking and occlusion correct. The experiment counts operations only.
+
+The port subsequently incorporated snapshot 3 at 2423592a5. This comparison and the application tests above remain pinned to the retained branch, which uses the preceding port. Recheck browser compatibility, clipped picks and context loss when integrating those changes.
