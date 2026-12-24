@@ -6437,9 +6437,7 @@ JXG.extend(
                 ) {
                     storeActiveEl = this.document.activeElement;
                     insert = this.renderer.removeToInsertLater(this.containerObj);
-                } else if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg' &&
-                        !this.renderer._viewPictures) {
-                    // A mounted picture can replace or empty its container during redraw.
+                } else if (this.attr.minimizereflow === 'svg' && this.renderer._canDetachSVG) {
                     storeActiveEl = this.document.activeElement;
                     insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
                 }

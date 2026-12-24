@@ -58,6 +58,7 @@ JXG.SVGRenderer = function (container, dim) {
 
     // docstring in AbstractRenderer
     this.type = 'svg';
+    this._canDetachSVG = true;
 
     this.isIE =
         typeof navigator !== 'undefined' &&
