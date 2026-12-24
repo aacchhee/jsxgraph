@@ -142,13 +142,16 @@ element samples functions and point references when created or given
 colour arrays as a whole. A rejected replacement leaves the current model
 in place. Use `view.removeObject(model)` to remove it.
 
-A face has at least three corners. Adjacent coincident corners of a polygon
+The mesh skips faces with fewer than three corners, including points and
+edges from `toSTL()`. Face numbers and colours still refer to the original
+rows. Adjacent coincident corners of a polygon
 are joined before splitting, including a repeated closing corner. Simple planar polygons, including
 concave ones, are split by ear clipping. Use triangles for large faces.
-Holes in a polygon, self-intersections, lower-dimensional faces and individual
+Holes in a polygon, self-intersections and individual
 face attribute objects are unsupported. A missing, non-finite or
 out-of-range coordinate or index is an error. Faces without area are
-skipped for drawing. At least one triangle must have area. Open shapes are allowed.
+skipped for drawing. If any polygons are present, at least one triangle
+must have area. Open shapes are allowed.
 The mesh is clipped to the six box planes without adding caps.
 
 | Attribute | Default | Meaning |

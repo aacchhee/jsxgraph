@@ -35,7 +35,7 @@ function place(vertices, box, { fit, up, scale, shift }) {
     }
     const span = ([a, b]) => b - a,
         mid = ([a, b]) => a + (b - a) / 2;
-    const factor = fit ? Math.min(...range.map((r, k) => span(box[k]) / span(r))) : 1;
+    const factor = fit && range.some((r) => span(r)) ? Math.min(...range.map((r, k) => span(box[k]) / span(r))) : 1;
     if (!Number.isFinite(factor) || factor <= 0) throw Error('glmesh3d: cannot fit vertex range');
     const after = box.map((r) => (fit ? mid(r) : 0)),
         tolerance = box.map((r) => r.map((wall) => 1e-12 * Math.max(span(r), Math.abs(wall))));
@@ -112,11 +112,11 @@ function triangulate(p, faces, links) {
     const flat = typeof faces[0] === 'number',
         count = flat ? faces.length / 3 : faces.length;
     if (!Number.isInteger(count)) throw Error('glmesh3d: incomplete index triple');
-    let capacity = count;
+    let capacity = flat ? count : 0;
     if (!flat)
         for (const row of faces) {
-            if (!list(row) || row.length < 3) throw Error('glmesh3d: expected at least three indices per face');
-            capacity += row.length - 3;
+            if (!list(row)) throw Error('glmesh3d: expected a row of indices per face');
+            capacity += Math.max(0, row.length - 2);
         }
     const index = new Uint32Array(3 * capacity),
         source = new Uint32Array(capacity),
@@ -170,6 +170,7 @@ function triangulate(p, faces, links) {
             if (!Number.isInteger(id) || id < 0 || id >= p.length / 3)
                 throw Error('glmesh3d: bad index in face ' + face);
         }
+        if (len < 3) continue;
         if (len === 3) emit(row[start], row[start + 1], row[start + 2]);
         else polygon(p, row, emit, face);
     }
@@ -378,7 +379,7 @@ export function buildTriangles(vertices, faces, bbox, options) {
             }
         }
     }
-    if (!valid) throw Error('glmesh3d: no triangle has area');
+    if (!valid && index.length) throw Error('glmesh3d: no triangle has area');
     const params = new Float32Array(used * 6),
         indices = new Uint32Array(used * 3);
     for (let i = 0; i < used * 3; i++) {

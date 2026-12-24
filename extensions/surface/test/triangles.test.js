@@ -34,6 +34,18 @@ test('typed triangles retain source numbering across clipping and degeneracy', (
     assert.throws(() => build(p, []), /faces/);
 });
 
+test('skip point and edge faces without changing polygon face numbers', () => {
+    const p = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+    const m = build(p, [[0], [1, 2], [0, 1, 2], [2]], { edges: true, shading: 'smooth' });
+    assert.equal(m.count, 4);
+    assert.deepEqual([...m.face], [2]);
+    assert.deepEqual([...m.triangle], [0]);
+    assert.equal(m.edges.length, 18);
+    assert.equal(build(p, [[0, 1], [2]]).bounds, null);
+    assert.equal(build([p[0]], [[0]], { fit: true }).triangle.length, 0);
+    assert.throws(() => build(p, [[3]]), /index/);
+});
+
 test('clipping at a corner produces no extra faces and a touch has no area', () => {
     const m = build(
         [
