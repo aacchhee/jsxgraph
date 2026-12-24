@@ -38,3 +38,27 @@ unit   exit 0
 
 karma   exit 0
 Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1026 of 1026 SUCCESS (2 mins 54.025 secs / 2 mins 48.74 secs)
+
+browser   exit 0
+ℹ WebGL1 two-pass readback vs CPU: same id 99.99 %, max |Δuv| 1.14e-3
+ℹ modes per step (p pending, w webgl2, r released): wwwppppp wwwwpppp wwwwwppp wwwwwwpp rwwwwwwp rrwwwwww rrwwwwww rrwwwwww
+ℹ dpr 1 parallel: max |GL − SVG| = 0.205 px (webgl2)
+ℹ dpr 1 central: max |GL − SVG| = 0.204 px (webgl2)
+ℹ dpr 2 parallel: max |GL − SVG| = 0.104 px (webgl2)
+ℹ dpr 2 central: max |GL − SVG| = 0.103 px (webgl2)
+ℹ dpr 1 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 1 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+ℹ dpr 2 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 2 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+ℹ parallel: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.91 %, worst |Δdepth|/slope 0.1170 px, sheet changes 0.015 %, max |Δuv| 4.43e-4
+ℹ central: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.96 %, worst |Δdepth|/slope 0.0806 px, sheet changes 0.019 %, max |Δuv| 1.80e-3
+ℹ parallel: 50 picks, worst |Δxyz| 2.04e-7, SVG vs GL 4.16e-6 px; A4 raw normalised uv 2.56e-4 (100 picks), refined 5.67e-13
+ℹ central: 50 picks, worst |Δxyz| 8.36e-8, SVG vs GL 9.76e-6 px; A4 raw normalised uv 3.26e-4 (100 picks), refined 2.06e-7
+ℹ tests 184
+ℹ suites 0
+ℹ pass 184
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 636378.665257

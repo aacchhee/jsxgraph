@@ -1,0 +1,35 @@
+M09 on 2423592a5
+M09 rename the private method getCameraDistance
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 8
+ 4 files changed, 8 insertions(+), 8 deletions(-)
+8be927b3ad48f7e024f63462710a9d4ea05af8a340294d3edcc081d508a22d9c  port-check-M09/distrib/jsxgraphcore.js
+22311ae70052dfe070ef449ff84e72b0ad079ea6521d4ceea0029e97be928bdf  port-check-M09/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M09/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M09/distrib/jsxgraph-scene.js
+
+focus2 exit 1
+SLOT=2 PORT_CASE=\^install:\ JXG.GL3D\ API\|\^pick:\ 50\ visible\|\^isOccluded:\ points\ in\ front lock node --test --test-concurrency=1 --test-name-pattern \^install:\ JXG.GL3D\ API\|\^pick:\ 50\ visible\|\^isOccluded:\ points\ in\ front extensions/surface/test/browser/view3d.browser.js
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (3082.570105ms)
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (2051.142766ms)
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (3561.285959ms)
+ℹ tests 3
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+✖ failing tests:
+test at extensions/surface/test/browser/view3d.browser.js:190:1
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (3082.570105ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading '__gl3dBoxAspect')
+test at extensions/surface/test/browser/view3d.browser.js:530:1
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (2051.142766ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+test at extensions/surface/test/browser/view3d.browser.js:617:1
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (3561.285959ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+
+The first run reported the same three failures. Its launcher failed before recording the exit status. The complete repeat above includes it.
+
+port-check-M09 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

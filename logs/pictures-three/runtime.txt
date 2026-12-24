@@ -17,3 +17,6 @@ The WebGL readbacks run inside the original page scripts. Only the launcher is a
 
 The first Firefox storage run exited at the WebSocket connection before the driver logged its listening port.
 The launcher now waits for the Firefox BiDi readiness line before connecting. The storage test was left unchanged.
+
+For the DPR 2 checks Chromium used the Playwright device scale factor, Firefox used layout.css.devPixelsPerPx 2.0 and WebKitGTK used GDK_SCALE=2.
+Each run asserted that devicePixelRatio was 2 and that WebGL had 1000 by 1000 or 1450 by 1450 drawing buffer pixels.

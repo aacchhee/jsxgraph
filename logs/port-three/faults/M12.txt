@@ -1,0 +1,29 @@
+M12 on 2423592a5
+M12 rename the private View3D fields size and llftCorner
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 28
+ 3 files changed, 24 insertions(+), 24 deletions(-)
+8cb011e747e3df8859ff5ce916e965ff12c6aa7f576b7e695bfe1311706be5d0  port-check-M12/distrib/jsxgraphcore.js
+3abb42874d30ca5d7ec44a5fffe88ae4389b2ef241854bddd1a1fd9a7d118531  port-check-M12/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M12/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M12/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=\^createSurfaceView:\ explorer\ layout\|\^boxAspect:\  lock node --test --test-concurrency=1 --test-name-pattern \^createSurfaceView:\ explorer\ layout\|\^boxAspect:\  extensions/surface/test/browser/view3d.browser.js
+✖ createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections (3969.308474ms)
+✖ boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme scales keep NDC z in [−1, 1] and GL aligned with SVG (2303.985281ms)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+✖ failing tests:
+test at extensions/surface/test/browser/view3d.browser.js:370:1
+✖ createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections (3969.308474ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading 'slice')
+test at extensions/surface/test/browser/view3d.browser.js:962:1
+✖ boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme scales keep NDC z in [−1, 1] and GL aligned with SVG (2303.985281ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading 'slice')
+
+port-check-M12 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

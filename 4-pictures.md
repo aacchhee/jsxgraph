@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:48:28 UTC
+Updated: 2026-12-24 17:20:05 UTC
 
 Branch and revision: proto/pictures at cd8216036
 
-Next action: Repeat all picture, opacity, support and suite checks against the third snapshot.
+Next action: Finish the browser suite. The high-density and standard cases, colour checks and support checks passed.
 
 ## Final gates at e98b4eb6e
 
@@ -132,3 +132,7 @@ The [126 overlap cases](logs/pictures-three/checks.txt) include 98 drawing cases
 ## Third V1 at cd8216036
 
 V1 passed. All [78 comparisons](logs/pictures-three/images/index.md) and [312 PNGs](logs/pictures-three/comparison.txt) reproduce the previous measurements on the same engines. The 53 cases using depth peeling covered 1,088,210 overlapping interior pixels. None differed from the reference by more than 16 in a channel. The opaque buffers and mixed interiors remained unchanged.
+
+## Third high-density repeat
+
+All [78 cases at device scale 2](logs/pictures-three/high.txt) passed at the two CSS sizes of 500 and 725. Across 808,971 edge samples, 24,437 exceeded the 48-unit threshold on the base. None did on the pictures branch. The highest new scene mean was 0.81685.

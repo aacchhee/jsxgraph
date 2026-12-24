@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:48:28 UTC
+Updated: 2026-12-24 17:20:05 UTC
 
 Branch and revision: proto/advice 74e74a765
 
-Next action: Complete the script and page census at four viewpoints including the initial view. Run the full suites and report changes and all setup failures.
+Next action: Verify the remaining 2D canvas inventory. All renderer rule, control and suite checks passed after the exact API expectation was extended.
 
 ## Gates
 
@@ -51,6 +51,7 @@ The 3D sets include the initial view and each of three fixed cameras. The rule c
 | [svg3](logs/advice/list/svg3.jsonl) | 61 | 59 | 2 | 236 | 2 × 128, 3 × 56, 4 × 32, 5 × 6, 10 × 14 | 0 |
 | [canvas3](logs/advice/list/canvas3.jsonl) | 61 | 59 | 2 | 236 | 0 × 236 | 0 |
 | [html2](logs/advice/list/html2.jsonl) | 184 | 0 | 32 | 0 | — | 0 |
+| [svg2](logs/advice/list/svg2.jsonl) | 350 | 0 | 7 | 0 | — | 0 |
 
 ## Advice branch checks
 
