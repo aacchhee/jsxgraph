@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 08:54:01 UTC
+Updated: 2026-12-24 09:20:54 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Keep R2 failed. The axis review brief and numerical evidence are available. Finish the fault series and expanded R1 and R3 comparisons.
+Next action: Eight fault types repeated. Check invalid coordinates and revision edits and run all comparisons with the new tool.
 
 ## Gates
 
@@ -109,9 +109,9 @@ The number in parentheses counts failing core tests. Picture comparisons cover t
 | 3. Opacity | [No](logs/r3/repeat/native-repeat-3/) | Pending | [Yes (2)](logs/r3/repeat/hooks-repeat-3/) | — |
 | 4. Transform | [Yes (2)](logs/r3/repeat/native-repeat-4/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-4/) | — |
 | 5. Depth | [Yes (3)](logs/r3/repeat/native-repeat-5/) | — | [Yes (2)](logs/r3/repeat/hooks-repeat-5/) | — |
-| 6. Camera | Running | Pending | Running | Pending |
+| 6. Camera | [Yes (7)](logs/r3/repeat/native-repeat-6/) | — | [Yes (7)](logs/r3/repeat/hooks-repeat-6/) | — |
 | 7. Wall | [No](logs/r3/repeat/native-repeat-7/) | Pending | [Yes (1)](logs/r3/repeat/hooks-repeat-7/) | — |
-| 8. Removal | Running | Pending | Running | Pending |
+| 8. Removal | [Yes (1)](logs/r3/repeat/native-repeat-8/) | — | [Yes (1)](logs/r3/repeat/hooks-repeat-8/) | — |
 | 9. NaN | Running | Pending | Running | Pending |
 | 10. Revision | Running | Pending | Running | Pending |
 

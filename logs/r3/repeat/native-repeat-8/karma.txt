@@ -1,0 +1,64 @@
+24 12 2026 09:08:54.955:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 09:08:54.961:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 09:08:54.964:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 09:08:55.129:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 09:08:55.129:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 09:08:55.132:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 09:08:57.459:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+........................................................................
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+......
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+................................................................................
+.........................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records removes a missing face without losing the other faces or sampling stale vertices FAILED
+	Expected $.length = 2 to equal 1.
+	Expected $[0] = 'jxgBoard4074714face3d845' to equal 'jxgBoard4074714face3d847'.
+	Unexpected $[1] = 'jxgBoard4074714face3d847' in array.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:176:68)
+	    at <Jasmine>
+	Expected $[2] = -1 to equal 0.5.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:177:43)
+	    at <Jasmine>
+................................................................................
+................................................................................
+...........
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+...................................................................
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+..............
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+................................................................................
+........................................24 12 2026 09:12:30.250:WARN [web-server]: 404: /icon.png
+..........
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+................................................................................
+................................................................................
+................................................................................
+.........................
+LOG: 'removeEvent: no such type: contextmenu'
+.....
+LOG: 'removeEvent: no such type: contextmenu'
+....................................
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+................................................................................
+..
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+.....................................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1028 of 1028 (1 FAILED) (5 mins 11.292 secs / 5 mins 2.992 secs)

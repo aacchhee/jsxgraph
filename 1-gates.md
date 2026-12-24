@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 08:54:01 UTC
+Updated: 2026-12-24 09:20:53 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: First 2D runs passed. Finish repeats, additional 3D call traces and the final lost node control.
+Next action: G2 and G3 passed. G1 has four matching pairs of tables. Verify both additional 3D SVG traces.
 
 ## Gates
 
@@ -93,3 +93,9 @@ The first complete [3D SVG comparison](logs/wide-a-fixed/3svg.jsonl) matched 1,0
 Both 3D [SVG](logs/wide-b/3svg.jsonl) and [canvas](logs/wide-a/3canvas.jsonl) repeats match their respective first runs row for row. No changed identifiers and no errors in the states. The [sphere colour control](logs/check2/checked-colour.jsonl) still changes the two spheres only.
 
 In 2D the first [SVG](logs/wide-a/2svg.jsonl) and [canvas](logs/wide-b/2canvas.jsonl) comparisons matched pictures and call order across 343 and 342 examples respectively. Both have five identical event or removal errors on the two sides. The chart examples at lines 1194 and 1549 try to read visibility. The transformation at 1329 reads a missing Y during removal. Both turtle examples at 90 and 966 read X on a null value. The latter three errors surfaced in the expanded tests. The [extra redraw](logs/check2/checked-call.jsonl) control changed only calls in all four examples.
+
+### Six controls at 1892e583f
+
+G2 passed. The [lost node](logs/check2/checked-node.jsonl) changed both points and prevented construction of both spheres. [Sphere colour](logs/check2/checked-colour.jsonl) changed only the two spheres. [Redraw](logs/check2/checked-call.jsonl) changed four call traces without changing any pictures. [Renumbering](logs/check2/checked-number.jsonl) produced four identifier differences only. [Parent colour](logs/check2/checked-attrface.jsonl) and [orphaned faces](logs/check2/checked-facenode.jsonl) each changed all three polyhedron examples. Every fault command exited with 1 except renumbering, which exited with 0.
+
+The [second SVG](logs/wide-b/2svg.jsonl) and [second canvas](logs/wide-a/2canvas.jsonl) runs in 2D match the first runs row for row, including calls, the five error entries and the scripts that could not run.
