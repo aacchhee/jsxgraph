@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:44:28 UTC
+Updated: 2026-12-24 01:47:44 UTC
 
-Branch and revision: proto/port at 3026a4261
+Branch and revision: proto/port at f5a55968e
 
-Next action: Complete the corpus comparison, run M01 to M17 and check the final builds and pages.
+Next action: Finish the picture comparisons and mutation matrix. The line control failed on M05 and passed on the clean build.
 
 ## Gates
 
