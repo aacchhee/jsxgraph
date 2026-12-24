@@ -1,0 +1,25 @@
+Port 2423592a5. The build, two lint commands, 1017 Karma, 5 Node, 215 unit and 184 browser cases passed.
+The controls for the ES2021 API and screenshot differences failed as intended.
+All ten camera pairs on gl3d.html and scene.html matched. All 9,900,000 pixels had zero channel differences.
+Method replacements under loading, first use, opt-in and scene installation totalled 10/2/1/3 on the third snapshot and 0/0/1/0 on the port.
+
+Each row has its own detached checkout, install and build. Each pair of extension bundles matches that of the unchanged port.
+Known detections are tried first. A test failure ends a row. M10 has an additional browser check for the setter.
+M01 Browser test reads a renamed field or method. 2 failed cases.
+M02 1421 tests passed. Both probes and all ten picture and camera comparisons matched.
+M03 Karma, GL3D in View3D mounts a pointer-transparent canvas in the requested SVG layer and moves it in place
+M04 Karma, SVG export of form elements rejects a canvas export if the SVG image fails to load
+M05 Karma, GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation
+M06 1421 tests passed. Both probes and all ten picture and camera comparisons matched.
+M07 1421 tests passed. Both probes and all ten picture and camera comparisons matched.
+M08 1421 tests passed. Both probes and all ten picture and camera comparisons matched.
+M09 Browser test reads a renamed field or method. 3 failed cases.
+M10 Karma, GL3D in View3D reads the GL attributes and applies mixed SVG and surface edits once
+M11 Karma, Glider host contract preserves an on-host point on plane3d
+M12 Browser test reads a renamed field or method. 2 failed cases.
+M13 Karma, Canvas point drags Paints a moved slider once and keeps the board update handler's drawing
+M14 Karma, Board timer cleanup cancels the pending ResizeObserver callback on freeBoard
+M15 Karma, GL3D in View3D rolls back late failures without removing existing elements or their layer
+M16 Karma, Test 3D curve sampling uses the start for a singleton and repeats the parameter for a constant interval
+M17 1421 tests passed. Both probes and all ten picture and camera comparisons matched.
+All 17 changes were undone and the clean detached worktrees removed.

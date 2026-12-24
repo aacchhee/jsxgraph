@@ -7,7 +7,7 @@
 | G3 | Passed | proto/gates 08bc9bf44 | [980 cases](logs/gates-3-karma.txt) |
 | P1 | Passed | proto/port 2423592a5 | [8,439 states and 535 drags](2-port.md#third-p1-comparisons) |
 | P2, P6 | Passed | proto/port 2423592a5 | [Inventory](logs/port-three/inventories.txt) and [size](logs/port-three/size.txt) |
-| P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
+| P3 | Passed | proto/port 2423592a5 | [17 changes](logs/port-three/faults/index.md) |
 | P4 | Passed | proto/port 2423592a5 | [Lifetime and recovery](logs/port-three/lifecycle.txt) |
 | P5 | Passed | proto/port 2423592a5 | [Suites](logs/port-three/suites.txt) and [ten frames](logs/port-three/actual-pixels.txt) |
 | R1 shared record | Passed | proto/record f1c06c3de | [Four repeats](3-record.md#expanded-r1-and-r3-comparisons) and [sizes](3-record.md#second-snapshot) |
@@ -28,7 +28,7 @@ The counts show files and added/removed lines relative to base-3. [Methods](logs
 | Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pages |
 |---|---|---|---|---|---|---:|---|---:|
 | base-3 24792d42d | 0 | 0 | 0 | 10/2/1/3 | 56/80 | 1,016,612 | Not run | 3 |
-| port 2423592a5 | 10 +514/−20 | 19 +692/−874 | 20 +1668/−96 | 0/0/1/0 | 56/80 | 1,023,974 | 12/17 prior | 1 |
+| port 2423592a5 | 10 +514/−20 | 19 +692/−874 | 20 +1668/−96 | 0/0/1/0 | 56/80 | 1,023,974 | 12/17 | 1 |
 | native 3e7aa6720 | 13 +933/−252 | 20 +796/−874 | 24 +2171/−96 | 0/0/1/0 | 60/80 | 1,026,818 | 8/10 | 1 |
 | hooks fd7df323e | 13 +917/−233 | 20 +796/−874 | 24 +2181/−96 | 0/0/1/0 | 60/80 | 1,026,723 | 10/10 | 1 |
 

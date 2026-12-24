@@ -1,14 +1,14 @@
 # 2. Port
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 19:19:56 UTC
+Updated: 2026-12-24 19:31:04 UTC
 
-Branch and revision: proto/port at 2423592a5
+Branch and revision: proto/port 2423592a5
 
-Next action: Finish the two probes and image checks on M17. P1 and all other port gates passed.
+Next action: None. P1 through P6 passed and all temporary changes were restored.
 
 ## Gates
 
@@ -203,3 +203,9 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 | port | [3canvas](logs/third-port/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | port | [2svg](logs/third-port/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | port | [2canvas](logs/third-port/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+
+## Third P3 at 2423592a5
+
+P3 passed. [Nine isolated changes](logs/port-three/faults/index.md) were detected in Karma and three more in the browser suite. The three browser failures involved the test code reading renamed internals. All five other changes passed 1,421 tests each, both probes, and ten exact camera and image pairs. [Results by change](logs/port-three/result.txt). All the isolated changes were undone.
+
+All six gates passed on this branch. In P1 the 2D call sequences were identical. The two 3D picture comparisons ran without tracing calls, as required for a design that changes how these views draw.

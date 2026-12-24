@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 19:19:56 UTC
+Updated: 2026-12-24 19:31:03 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -268,6 +268,7 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 
 | Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
 |---|---|---:|---:|---:|---:|---:|---:|
+| Native opacity fault | [2canvas](logs/third-native-third-3/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
 | Native wall fault | [3svg](logs/third-native-third-7/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
 | Native wall fault | [3canvas](logs/third-native-third-7/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | Native wall fault | [2svg](logs/third-native-third-7/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
