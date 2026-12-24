@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 11:54:28 UTC
+Updated: 2026-12-24 12:37:38 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Both 3D pictures match on hooks. Opacity changes 59 examples on each renderer. Finish the 2D comparisons and missing-wall trials.
+Next action: Expanded R1 passed on all three branches. Finish the four comparison modes for the missing wall. R2 remains failed.
 
 ## Gates
 
@@ -100,6 +100,8 @@ The finite-depth diagnostic now fails on both branches. The new [native canvas c
 
 All 20 repeated core trials finished. The ten faults were detected in 8 of 10 cases on native and 10 of 10 on hooks. The 5 Node cases always passed. The extra canvas test now catches the depth error on native even when all coordinates remain finite. After restoring both checkouts [all six rebuilt bundles](logs/r3/expanded/restored.txt) matched the original builds. Only native opacity and wall removal need further picture comparisons.
 
+Expanded R1 passed on record, native and hooks. All twelve tables are byte-for-byte identical to their baseline tables, including all setup failures and matching error entries. Each branch covered 8,439 states and 535 drags. On native, ignoring opacity changed every runnable 3D example in both modes and left both sets of 2D calls and pictures intact.
+
 ### Expanded R1 and R3 comparisons
 
 Each table comes from the same comparison tool at `1892e583f` in Chromium 158 against base-2. Only the two fault copies introduce deliberate changes. Both 2D modes include the order of calls. The error column counts individual entries that agree on both sides. Each link includes every example, including setup failures.
@@ -116,8 +118,12 @@ Each table comes from the same comparison tool at `1892e583f` in Chromium 158 ag
 | Native, opacity ignored | [3canvas](logs/r3-native-repeat-3/3canvas.jsonl) | 59 | 957 | 59 | 0 | 0 |
 | record | [2svg](logs/wide-record/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
 | native | [2svg](logs/wide-native/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
+| hooks | [2svg](logs/wide-hooks/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
+| Native, opacity ignored | [2svg](logs/r3-native-repeat-3/2svg.jsonl) | 343 | 3,551 | 0 | 0 | 5 |
 | record | [2canvas](logs/wide-record/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
 | native | [2canvas](logs/wide-native/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
+| hooks | [2canvas](logs/wide-hooks/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
+| Native, opacity ignored | [2canvas](logs/r3-native-repeat-3/2canvas.jsonl) | 342 | 2,856 | 0 | 0 | 5 |
 
 ### Expanded R3 counts
 
@@ -127,7 +133,7 @@ The number in parentheses counts failing core tests. Picture comparisons cover t
 |---|---|---|---|---|
 | 1. Corner | [Yes (2)](logs/r3/repeat/native-repeat-1/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-1/) | — |
 | 2. Colour | [Yes (2)](logs/r3/repeat/native-repeat-2/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-2/) | — |
-| 3. Opacity | [No](logs/r3/repeat/native-repeat-3/) | Pending | [Yes (2)](logs/r3/repeat/hooks-repeat-3/) | — |
+| 3. Opacity | [No](logs/r3/repeat/native-repeat-3/) | [Yes](logs/r3-native-repeat-3/) | [Yes (2)](logs/r3/repeat/hooks-repeat-3/) | — |
 | 4. Transform | [Yes (2)](logs/r3/repeat/native-repeat-4/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-4/) | — |
 | 5. Depth | [Yes (3)](logs/r3/repeat/native-repeat-5/) | — | [Yes (2)](logs/r3/repeat/hooks-repeat-5/) | — |
 | 6. Camera | [Yes (7)](logs/r3/repeat/native-repeat-6/) | — | [Yes (7)](logs/r3/repeat/hooks-repeat-6/) | — |
