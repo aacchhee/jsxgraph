@@ -1034,6 +1034,12 @@ export class GLLayer {
                 this._deferOutputDraw = false;
             }
         }
+        // The browser reports a lost context in a later task. Show the wireframe already now.
+        if (this.live && this.gl.isContextLost()) {
+            this._stopPresentation();
+            this._setMode('lost');
+            this._refresh();
+        }
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
         return this.snapshot();
     }

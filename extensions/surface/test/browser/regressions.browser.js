@@ -547,3 +547,25 @@ test('picks and hidden points survive a browser that answers readPixels with noi
     });
     assert.deepEqual(r, [true, false, true, 'webgl2']);
 });
+
+test('an export right after a context loss contains the wireframe', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const view = make(),
+            s = view.create('glsurface3d', [(x, y) => (x * x - y * y) / 4, [-2, 2], [-2, 2]]),
+            layer = view.glLayer(),
+            events = [];
+        await live();
+        for (const name of ['glmode', 'glcontextlost']) board.on(name, (mode) => events.push(name === 'glmode' ? mode : name));
+        const extension = layer.gl.getExtension('WEBGL_lose_context');
+        extension.loseContext();
+        const svg = atob(board.renderer.dumpToDataURI(false).split(',')[1]);
+        const drawn = svg.includes(s.element2D.rendNode.getAttribute('d')) && s.element2D.dataX.length > 1000;
+        while (!events.includes('glcontextlost')) await frame();
+        extension.restoreContext();
+        while (!layer.live) await frame();
+        return { drawn, events, wireframe: s.element2D.dataX.length };
+    });
+    assert.deepEqual(r, { drawn: true, events: ['lost', 'glcontextlost', 'webgl2'], wireframe: 0 });
+});
