@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 02:15:17 UTC
+Updated: 2026-12-24 02:18:57 UTC
 
-Branch and revision: proto/port at f5a55968e
+Branch and revision: proto/port at 26ea8165f
 
-Next action: Integrate proto/base-2 and repeat all gates. Please use the port after this merge for the painter experiments.
+Next action: Both standalone GL and the slider passed focused checks. The merge with the second snapshot and native arrow checks are next.
 
 ## Gates
 
