@@ -16,6 +16,20 @@ If WebGL is unavailable the same construction uses an
 SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
 the API, the limits of picking near folds, and context management.
 
+## Triangle meshes
+
+Open the [STL viewer](stl.html) for a generated gear, a movable reference plane
+and a line with hidden segments. Drag to rotate and click to inspect a triangle.
+The file input reads local data in the browser. The [mesh API](gl3d/README.md#glmesh3d)
+covers placement, shading, edges, colours and picking.
+
+The extension can display numeric models with the existing core. For binary
+STL and full text validation, build the core with the reader from
+`pr/stl-reader`. With a separate reader checkout, copy its built
+`distrib/jsxgraphcore.js` into the extension checkout's `distrib` directory
+after building both. The older text reader accepts a narrower syntax and
+can be slow on large files.
+
 ## Tests
 
 `npm run test` builds core and runs the normal Jasmine suite through Karma. The

@@ -114,6 +114,82 @@ Near silhouettes and folds, neighbouring pixels can belong to different sheets. 
 about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
 At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` it spans four.
 
+### glmesh3d
+
+```js
+const pair = JXG.Parse3D.STL(bytes)[0];
+const model = view.create('glmesh3d', pair, {
+    fit: true, up: 'y', shading: 'smooth', angle: 35, edges: true
+});
+model.setData([vertices, faces]);
+board.update();
+```
+
+Supply the vertex and face arrays of one solid. Use xyz rows and zero-based
+index rows, or flat arrays of xyz and index triples. Typed arrays work in
+either position. A dictionary of vertices takes face rows of keys. The
+element samples functions and point references when created or given
+`setData([vertices, faces])`. Change data through that method and replace
+colour arrays as a whole. A rejected replacement leaves the current model
+in place. Use `view.removeObject(model)` to remove it.
+
+A face has at least three corners. Simple planar polygons, including
+concave ones, are split by ear clipping. Use triangles for large faces.
+Holes in a polygon, self-intersections, lower-dimensional faces and individual
+face attribute objects are unsupported. A missing, non-finite or
+out-of-range coordinate or index is an error. Zero-area triangles are
+skipped. At least one triangle must have area. Open shapes are allowed.
+The mesh is clipped to the six box planes without adding caps.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `up` | `'z'` | Input axis pointing along world +z. Use `'y'` for (x, −z, y) or `'x'` for (y, z, x). |
+| `fit` | `false` | Keep input units. When true, centre the rotated vertex bounds in the view box and use the largest uniform scale that fits. |
+| `scale` | `1` | Nonzero uniform multiplier about the world origin, or about the centre of the view box when fitted. |
+| `shift` | `[0,0,0]` | Translation in world units after rotation and scaling. |
+| `fillColor` | `'#4385ad'` | One CSS colour for both sides. Alpha is ignored. |
+| `fillColorArray` | `[]` | When nonempty, one CSS colour per input face, shared by all its triangles. Clear before changing the face count. |
+| `fillOpacity` | `1` | Always opaque. A value below one warns once per element. |
+| `lighting` | `true` | Two-sided lighting. Back faces are always drawn. |
+| `shading` | `'flat'` | One normal per triangle. Use `'smooth'` to average normals across shared edges within the angle. |
+| `angle` | `40` | Crease threshold in degrees from 0 to 180. Larger changes of direction remain sharp. |
+| `edges` | `false` | Draw boundary edges and creases above the threshold. Width is one device pixel. |
+| `strokeColor` | `'#183448'` | Edge colour and fallback box colour. |
+| `visible` | `true` | A hidden mesh neither draws nor occludes. |
+
+Placement precedes clipping. Use the resulting **world coordinates** for
+other elements, including the plane and line in the [example](../stl.html).
+The default placement is the identity. View aspect and camera projection
+still apply. For large or small units use `fit: true`. The renderer stores
+Float32 positions relative to the usual layer origin. Coordinates farther
+than 10¹² box widths from the lower bound on any axis are rejected because
+clipping can lose the location of the box at that scale.
+
+The result of `view.pick(event)` has `element`, `xyz` in world coordinates,
+`triangle` (zero-based after splitting, before clipping), `face` (zero-based
+input row), `screen`, `depth` and `uv: null`. Near an edge the selected
+pixel or a neighbouring pixel may decide the triangle. Gliders are
+unsupported. Set `occlusion` on lines, curves and points as for a surface.
+
+Normals follow the local winding across shared indices. Use shared vertices
+at seams. Edges with more than two incident triangles are paired in input
+order. Crease lines use a small colour offset, so nearly coincident surfaces
+can disagree with picks there. No clipping contours are drawn.
+
+Camera changes reuse the buffers. On WebGL 1 without 32-bit indices the
+renderer splits draws into batches of up to 65,535 corners. The mesh uses
+GPU depth even in motion when available. Reading it back for occluded
+marks can wait for rendering. Without usable readback, CPU depth work grows
+with the number of triangles. PNG, SVG export and print use the same layer
+as `glsurface3d`.
+
+Without WebGL or during context loss, up to 300 visible triangles after
+clipping use an ordinary SVG `polyhedron3d` with opaque face colours.
+Creation is deferred until the current board update has finished. Native
+face ordering applies, without smooth lighting or crease lines. Larger
+models show their clipped bounds and warn once. The outline neither hides
+marks nor answers picks. Restoring the context draws the full mesh again.
+
 ### glbox3d
 
 `view.create('glbox3d', [], {walls: 'auto', floor: true, grid: 8, fillColor, fillOpacity, strokeColor})`
@@ -360,7 +436,7 @@ hole boundaries. Graphs with more missing triangles and parametric meshes with a
 triangles keep the full mesh. Narrow parametric meshes of at most 32² cells also keep all their
 corners, even when one axis exceeds 32 steps.
 
-During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks
+During motion WebGL 2 retains fences for the last three colour draws. For a view without a visible free mesh, on release the layer checks
 the oldest of those three once with a zero timeout. If it is still pending, the CPU rasterises the
 full mesh at full pick resolution for this pose. Subsequent camera or geometry changes can use GPU
 readback again. WebGL 1 uses the ordinary full-resolution readback on release.

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; form-action 'none'">
+<title>STL viewer · JSXGraph</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f4f5f3; color: #143436; font: 16px/1.45 system-ui,sans-serif }
+    main { width: min(94%, 980px); margin: 4vh auto }
+    header, section, footer, .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem }
+    h1 { margin: 0; font-size: 2rem; letter-spacing: -.04em }
+    header { padding: 0 0 1.3rem }
+    header span, h2 { font: 600 .78rem/1.5 ui-monospace,monospace; letter-spacing: .1em; text-transform: uppercase }
+    section { background: white; border: 1px solid #d0dbd8; border-radius: 14px; gap: 0; overflow: hidden }
+    #board { position: relative; width: 66%; aspect-ratio: 1; border: 0; background:
+        radial-gradient(circle, #d6e1df .8px, transparent .9px) 0 0 / 20px 20px; touch-action: none }
+    aside { width: 34%; padding: 1.6rem; border-left: 1px solid #dce5e3 }
+    h2 { color: #537272; margin: 0 0 .45rem }
+    h3 { margin: 0; font-size: 1.3rem; overflow-wrap: anywhere }
+    p, footer { color: #506969; font-size: .88rem }
+    p { margin: .45rem 0 1rem }
+    button, select, .open { padding: .55rem .75rem; font: inherit; font-size: .92rem; border: 1px solid #adc3bf;
+        border-radius: 7px; background: white; cursor: pointer; color: inherit }
+    .open { position: relative; background: #125657; color: white; font-weight: 600; border-color: #125657 }
+    .open:focus-within { outline: 3px solid #1b9baf }
+    #file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer }
+    .row { margin: .85rem 0 }
+    hr { border: 0; border-top: 1px solid #dce5e3; margin: 1.5rem 0 }
+    input { accent-color: #125657 }
+    input[type=checkbox] { width: 1.15rem; height: 1.15rem }
+    input[type=range] { width: 100%; margin: 0 }
+    footer { padding: 1rem .3rem }
+    #pick { font: .82rem ui-monospace,monospace; color: #125657 }
+    #error { color: #9a3720 }
+    @media (max-width: 700px) {
+        section,footer { display: block }
+        aside, #board { width: 100% }
+        aside { border: 0; border-top: 1px solid #dce5e3 }
+    }
+</style>
+<main>
+    <header><h1>STL viewer</h1><span>JSXGraph / View3D</span></header>
+    <section>
+        <div id="board" aria-label="Drag to rotate the model. Click to pick a triangle."></div>
+        <aside>
+            <h2>Model</h2>
+            <h3 id="name">Spur gear</h3>
+            <p id="count" aria-live="polite"></p>
+            <div class="row">
+                <label class="open">Open STL<input type="file" accept=".stl" id="file"></label>
+                <button id="reset">Show gear</button>
+            </div>
+            <p>Files stay on this device.</p>
+            <div id="error" role="alert"></div>
+            <hr>
+            <h2>Appearance</h2>
+            <label class="row">Up axis<select id="up"><option>Z</option><option>Y</option><option>X</option></select></label>
+            <label class="row">Smooth shading<input id="smooth" type="checkbox" checked></label>
+            <label class="row">Sharp edges<input id="edges" type="checkbox" checked></label>
+            <hr>
+            <label class="row">Cutting plane<input id="plane" type="checkbox" checked></label>
+            <input type="range" id="height" aria-label="Plane height" min="-1" max="1" step="0.01" value="-0.05">
+            <p>Move the plane through the part. Dashes mark the hidden line.</p>
+        </aside>
+    </section>
+    <footer><span>Drag to rotate. Click to inspect.</span><output id="pick"></output></footer>
+</main>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="../../distrib/jsxgraph-gl3d.js"></script>
+<script>
+    const field = id => document.getElementById(id);
+    const board = JXG.JSXGraph.initBoard('board', {
+        boundingbox: [-1.36,1.36,1.36,-1.36], axis: false, showNavigation: false, showCopyright: false,
+        pan: {enabled:false}, zoom: {enabled:false}
+    });
+    const view = JXG.GL3D.createSurfaceView(board, {
+        camera: {azimuth: 0.75, elevation: 0.69}, navigation: 'view3d', trackball: true, webglLayer: 2
+    });
+    function gear() {
+        const vertices = [], faces = [], teeth = 16;
+        // Each radial section runs around the rim, across the end faces
+        // and back through the bore. The sloping bands bevel the rim.
+        const tooth = [0.83,0.83,0.86,1,1,0.86];
+        const n = teeth * tooth.length;
+        for (let i=0; i<n; i++) {
+            const a = i*2*Math.PI/n, r = tooth[i%tooth.length];
+            const section = [[0.31,-0.21],[r-0.025,-0.21],[r,-0.185],[r,0.185],[r-0.025,0.21],[0.31,0.21]];
+            const k = section.length;
+            for (let j=0; j<k; j++) {
+                const [radius,z] = section[j];
+                vertices.push([radius*Math.cos(a),radius*Math.sin(a),z]);
+                const s = i*k, t = (i+1)%n*k, h = (j+1)%k;
+                faces.push([s+j,t+j,t+h,s+h]);
+            }
+        }
+        return [vertices,faces];
+    }
+    const mesh = view.create('glmesh3d',gear(),{
+        fit:true, scale:0.94, fillColor:'#278e91', strokeColor:'#10454b', edges:true, shading:'smooth', angle:36
+    });
+    const plane = view.create('plane3d',[[0,0,()=>Number(field('height').value)],[1,0,0],[0,1,0],[-0.94,0.94],[-0.94,0.94]],{
+        type:'wireframe', mesh3d:{visible:false}, point:{visible:false}, fillColor:'#e7ab49',
+        fillOpacity:0.12, strokeColor:'#c07f18', strokeWidth:1.4, layer:4, highlight:false
+    });
+    view.create('line3d',[[-1,0,-0.32],[1,0,-0.32]],{
+        straightFirst:false, straightLast:false, strokeColor:'#d44429', strokeWidth:3,
+        occlusion:{dash:[5,4],opacity:0.6,width:0.8}
+    });
+    function describe(name) {
+        field('name').textContent = name;
+        field('count').textContent = mesh.mesh().triangle.length.toLocaleString()+' triangles';
+        field('pick').textContent = '';
+        field('error').textContent = '';
+        board.update();
+    }
+    describe('Spur gear');
+    field('height').oninput = () => board.update();
+    field('plane').onchange = e => plane.setAttribute({visible:e.target.checked});
+    field('edges').onchange = e => mesh.setAttribute({edges:e.target.checked});
+    field('smooth').onchange = e => mesh.setAttribute({shading:e.target.checked?'smooth':'flat'});
+    field('up').onchange = e => mesh.setAttribute({up:e.target.value.toLowerCase()});
+    let request = 0;
+    field('reset').onclick = () => {
+        request++;
+        field('up').value = 'Z';
+        mesh.setAttribute({up:'z'});
+        mesh.setData(gear());
+        describe('Spur gear');
+    };
+    field('file').onchange = async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        const current = ++request;
+        event.target.value = '';
+        try {
+            const bytes = await file.arrayBuffer();
+            if (current !== request) return;
+            let parts;
+            try {
+                parts = JXG.Parse3D.STL(bytes);
+            } catch (error) {
+                // Older cores have a text-only reader.
+                if (!(error instanceof TypeError)) throw error;
+                if (new Uint8Array(bytes).includes(0)) throw Error('Binary STL needs a core with the byte reader.');
+                parts = JXG.Parse3D.STL(new TextDecoder().decode(bytes));
+            }
+            const vertices = [], faces = [];
+            for (const [points,triangles] of parts) {
+                const offset = vertices.length;
+                for (const point of points) vertices.push(point);
+                for (const triangle of triangles) faces.push(triangle.map(i=>i+offset));
+            }
+            mesh.setData([vertices,faces]);
+            describe(file.name);
+        } catch (error) {
+            field('error').textContent = error.message;
+        }
+    };
+    field('board').addEventListener('click',event => {
+        const hit = view.pick(event);
+        field('pick').textContent = hit ? 'Triangle '+hit.triangle+'  ·  ('+hit.xyz.map(x=>x.toFixed(3)).join(', ')+')' : '';
+    });
+</script>
+</html>
