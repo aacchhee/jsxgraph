@@ -1,0 +1,15 @@
+{
+  dependencies: [Object: null prototype] {
+    _navigationListeners: [Object: null prototype] { 'fields.js': [Array] },
+    _lastPos: [Object: null prototype] { 'fields.js': [Array] },
+    _view3DPointer: [Object: null prototype] { 'fields.js': [Array] },
+    _w0: [Object: null prototype] { 'fields.js': [Array] },
+    _X: [Object: null prototype] { 'fields.js': [Array] },
+    llftCorner: [Object: null prototype] { 'fields.js': [Array] }
+  },
+  instanceFields: [Object: null prototype] {
+    shift: [Object: null prototype] { 'fields.js': [Array] },
+    boxToCam: [Object: null prototype] { 'fields.js': [Array] },
+    focalDist: [Object: null prototype] { 'fields.js': [Array] }
+  }
+}

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:14:41 UTC
+Updated: 2026-12-24 07:24:15 UTC
 
-Branch and revision: proto/gates at dd6eca56e
+Branch and revision: proto/gates at e0d0cb477
 
-Next action: Expand coverage of scene interactions, build freshness, canvas faces and extension dependencies. Repeat G1 to G3.
+Next action: The new tool is pushed and available for P1 and P2. Both full G1 passes are scheduled. Complete controls and Karma.
 
 ## Gates
 
@@ -71,3 +71,11 @@ done
 The [command check](logs/g1/command.txt) used one point example in SVG and canvas before committing the runner. The full comparisons use the same scene program in separate jobs. Each row with different content gives the first difference. For 2D, a call change alone also fails. To list 3D call changes separately, use the second command.
 
 Run `make core gl3d scene` and `npx karma start karma/karma.conf.js --single-run`. The three new cases exercise a circle exported with its attributes, a curve exported after rotation and a point that moves and hides on canvas.
+
+## Expanded checks on the second base
+
+The revised comparison at `e0d0cb477` is ready for the port and drawing branches. Run the tools from this revision with both paths pointing to fresh builds. The tool now exercises author objects late in creation order, pointer and keyboard turns, hover, colour through a parent, removal of elements and views, disposal of the board, console output and page errors. The hide step keeps the view on screen. Tracing includes event listeners. Both [entry points](logs/check2/stale.txt) [reject](logs/check2/stale-command.txt) a newer source file before opening the browser.
+
+In three polyhedron examples each, the previous tool missed [failed recolouring](logs/check2/old-attrface.jsonl) and [nodes left in the page](logs/check2/old-facenode.jsonl). With the new tool the [colour step](logs/check2/wide-attrface.jsonl) and [removal steps](logs/check2/wide-facenode.jsonl) each expose all three faults even without consulting the calls. The [canvas test](logs/check2/karma-clean.txt) uses two opposite views of opaque red and blue faces. The old spot must become transparent over the white page. [Wrong order](logs/check2/karma-canvasorder.txt), [no faces](logs/check2/karma-canvasfaces.txt) and [no clearing](logs/check2/karma-noclear.txt) each fail.
+
+The [table](logs/check2/command.txt) and [source locations](logs/check2/command/inventory.json) separate 56 matches for private names from 80 other instance fields. The names come from the core sources of the checkout under test. Matching names can include unrelated receivers, and values of dynamic keys are unknown. A [fixture](logs/check2/after-fields.txt) includes a tagged name, five underscored names and three unmarked camera fields. The [old list](logs/check2/before-fields.txt) found just the tagged one. The inventory includes `el._X` in occlusion. The [scene observation](logs/check2/identity.json) follows a new board from view creation to the end of mounting. The scene changes the pointer release handler. The board and renderer changes on this second board are repeats of the two already seen at first use.

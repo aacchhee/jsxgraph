@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:14:41 UTC
+Updated: 2026-12-24 07:24:15 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Keep the first pass. Repeat R1 and R3 with the updated gates once available.
+Next action: Repeat the same ten core fault trials with the expanded canvas test, then compare each missed fault. Run R1 after G1.
 
 ## Gates
 

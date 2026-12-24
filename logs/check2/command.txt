@@ -1,0 +1,21 @@
+> jsxgraph@1.14.4 gates
+> node test/gates/run.cjs --base ../base-2 --head ../base-2 --dim 3 --renderer svg --only 3d/point3d.js:523 --out ../out/check2/command
+
+Check	Result	Details
+core files	0	+0 -0
+extension files	0	+0 -0
+tests files	0	+0 -0
+other files	0	+0 -0
+Core bytes	1016612	base 1016612
+Private core names	56	F, Options, _X, _Y, _Z, _change3DView, _fill, _set, _trackball, apply, bbox, board, canvasHeight, canvasWidth, coords, copyPrototypeMethods, cx, cy, depth, disable, element2D, elementsByName, enable, endpoints, fullUpdate, getArrowHeadData, getCameraDistance, getPointCoords, highlight, is3D, labels, line, llftCorner, matrix3D, mesh3d, normal, normalize, objects, origin, pointerUpHandler, polyhedron, position, projectCoords, remove, renderer, resolveShortcuts, setLayer, size, slide, ticks, unitX, unitY, update, updateDataArray, updateRenderer, view
+Other instance fields	80	H, W, X, Y, Z, angles, bbox3D, center, childElements, circle, containerObj, curve, data, dataX, dataY, def, defaultAxes, defs, dir, direction, document, done, dump, elType, element, elementClass, elements, f, faces, format, hi, i, id, inUpdate, inherits, intersection, isSuspendedUpdate, label, layer, len, lines, lo, match, matches, matrix, matrix3DRot, matrix3DRotShift, mode, name, needsRegularUpdate, needsUpdate, next, node, objectsList, offset, options, parents, parse, point, points, projectionType, r, radius, range, range_u, range_v, rendNode, resolution, scope, scrCoords, shift, start, style, svgRoot, type, value, vertices, viewPortTransform, visProp, visPropCalc
+Replaced at load	10	View3D.prototype.getCameraDistance, View3D.prototype.remove, View3D.prototype.update, View3D.prototype.worldToFocal, elements.curve3d, elements.functiongraph3d, elements.line3d, elements.parametricsurface3d, elements.point3d, elements.text3d
+Replaced at run	2	board.updateRenderer, renderer.dumpToDataURI
+Replaced at explicit	1	point3d.element2D.setAttribute
+Replaced at scene	3	sceneBoard.updateRenderer, sceneRenderer.dumpToDataURI, sceneView.pointerUpHandler
+3D svg compared	1	1 examples
+3D svg not run	0
+3D svg pictures changed	0
+3D svg other ids only	0
+3D svg call changes	0
+Details in ../out/check2/command

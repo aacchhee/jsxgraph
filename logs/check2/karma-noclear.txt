@@ -1,0 +1,31 @@
+24 12 2026 07:18:02.056:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 07:18:02.063:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 07:18:02.067:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 07:18:02.222:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 07:18:02.223:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 07:18:02.253:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 07:18:03.530:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+...
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view shows the nearer opaque face on canvas and clears the old position FAILED
+	Expected $[0] = 198 to equal 0.
+	Expected $[1] = 198 to equal 0.
+	Expected $[2] = 198 to equal 0.
+	Expected $[3] = 233 to equal 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:128:22)
+	    at <Jasmine>
+	Expected $[0] = 192 to equal 0.
+	Expected $[1] = 192 to equal 0.
+	Expected $[2] = 192 to equal 0.
+	Expected $[3] = 233 to equal 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:129:23)
+	    at <Jasmine>
+	Expected $[0] = 192 to equal 198.
+	Expected $[1] = 35 to equal 198.
+	Expected $[2] = 36 to equal 198.
+	Expected $[3] = 255 to equal 233.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:143:33)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 4 of 4 (1 FAILED) (2.734 secs / 2.68 secs)
