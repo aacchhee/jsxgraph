@@ -1,0 +1,99 @@
+# Build uncompressed AND minified files
+#   jsxgraphsrc.js, jsxgraphsrc.mjs, jsxgraphcore.js, jsxgraphcore.mjs and
+# copy them to the distrib directory.
+./node_modules/.bin/webpack --config config/webpack.config.js
+asset jsxgraphsrc.js 4.5 MiB [compared for emit] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 1000 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+orphan modules 2.82 MiB [orphan] 74 modules
+runtime modules 846 bytes 4 modules
+cacheable modules 4.34 MiB
+  modules by path ./src/utils/*.js 158 KiB 5 modules
+  modules by path ./src/base/*.js 301 KiB 5 modules
+  modules by path ./src/math/*.js 487 KiB
+    ./src/math/math.js 40.5 KiB [built] [code generated]
+    + 4 modules
+  modules by path ./src/*.js 3.23 MiB
+    ./src/index.js + 74 modules 2.83 MiB [built] [code generated]
+    + 2 modules
+  modules by path ./src/parser/*.js 191 KiB
+    ./src/parser/geonext.js 18.7 KiB [built] [code generated]
+    ./src/parser/jessiecode.js 172 KiB [built] [code generated]
+
+WARNING in asset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
+This can impact web performance.
+Assets:
+  jsxgraphsrc.js (4.5 MiB)
+    Largest modules: ./src/index.js + 74 modules (2.83 MiB), ./src/options.js (374 KiB), ./src/math/geometry.js (178 KiB)
+  jsxgraphcore.js (1000 KiB)
+    Largest modules: ./src/index.js + 74 modules (2.83 MiB), ./src/options.js (374 KiB), ./src/math/geometry.js (178 KiB)
+
+WARNING in entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
+Entrypoints:
+  jsxgraphsrc (4.5 MiB)
+      jsxgraphsrc.js
+  jsxgraphcore (1000 KiB)
+      jsxgraphcore.js
+
+WARNING in webpack performance recommendations:
+You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
+For more info visit https://webpack.js.org/guides/code-splitting/
+
+webpack 5.114.1 compiled with 3 warnings in 25696 ms
+
+asset jsxgraphsrc.mjs 4.51 MiB [compared for emit] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+orphan modules 2.82 MiB [orphan] 74 modules
+runtime modules 1.48 KiB 4 modules
+cacheable modules 4.34 MiB
+  modules by path ./src/utils/*.js 158 KiB 5 modules
+  modules by path ./src/base/*.js 301 KiB 5 modules
+  modules by path ./src/math/*.js 487 KiB
+    ./src/math/math.js 40.5 KiB [built] [code generated]
+    + 4 modules
+  modules by path ./src/*.js 3.23 MiB
+    ./src/index.js + 74 modules 2.83 MiB [built] [code generated]
+    + 2 modules
+  modules by path ./src/parser/*.js 191 KiB
+    ./src/parser/geonext.js 18.7 KiB [built] [code generated]
+    ./src/parser/jessiecode.js 172 KiB [built] [code generated]
+
+WARNING in asset size limit: The following asset(s) exceed the recommended size limit (244 KiB).
+This can impact web performance.
+Assets:
+  jsxgraphsrc.mjs (4.51 MiB)
+    Largest modules: ./src/index.js + 74 modules (2.83 MiB), ./src/options.js (374 KiB), ./src/math/geometry.js (178 KiB)
+  jsxgraphcore.mjs (1.01 MiB)
+    Largest modules: ./src/index.js + 74 modules (2.83 MiB), ./src/options.js (374 KiB), ./src/math/geometry.js (178 KiB)
+
+WARNING in entrypoint size limit: The following entrypoint(s) combined asset size exceeds the recommended limit (244 KiB). This can impact web performance.
+Entrypoints:
+  jsxgraphsrc (4.51 MiB)
+      jsxgraphsrc.mjs
+  jsxgraphcore (1.01 MiB)
+      jsxgraphcore.mjs
+
+WARNING in webpack performance recommendations:
+You can limit the size of your bundles by using import() or require.ensure to lazy load some parts of your application.
+For more info visit https://webpack.js.org/guides/code-splitting/
+
+webpack 5.114.1 compiled with 3 warnings in 35940 ms
+# Update version number in line 2 of file COPYRIGHT
+sed '2s/.*/    JSXGraph 1.14.4/' COPYRIGHT > COPYRIGHT.tmp
+mv COPYRIGHT.tmp COPYRIGHT
+# Update version number in line 2 of file jsxgraph.css
+sed '2s/.*/    JSXGraph 1.14.4/' distrib/jsxgraph.css > distrib/jsxgraph.css.tmp
+mv distrib/jsxgraph.css.tmp distrib/jsxgraph.css
+# Prepend file to the jsxgraphcore.* files
+cat COPYRIGHT distrib/jsxgraphcore.js >distrib/tmp.file; mv distrib/tmp.file distrib/jsxgraphcore.js
+cat COPYRIGHT distrib/jsxgraphcore.mjs >distrib/tmp.file; mv distrib/tmp.file distrib/jsxgraphcore.mjs
+./node_modules/.bin/webpack --config config/webpack.config.gl3d.js
+asset jsxgraph-gl3d.js 127 KiB [emitted] [minimized] (name: jsxgraph-gl3d)
+orphan modules 319 KiB [orphan] 21 modules
+runtime modules 583 bytes 3 modules
+./extensions/surface/index-gl3d.js + 21 modules 319 KiB [built] [code generated]
+webpack 5.114.1 compiled successfully in 9180 ms
+./node_modules/.bin/webpack --config config/webpack.config.scene.js
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+orphan modules 210 KiB [orphan] 31 modules
+./extensions/surface/index-scene.js + 31 modules 211 KiB [not cacheable] [built] [code generated]
+webpack 5.114.1 compiled successfully in 7532 ms

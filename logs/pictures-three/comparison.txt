@@ -1,0 +1,12 @@
+Previous images on proto/pictures e98b4eb6e against proto/base-2 99b0ef43c
+Current images on proto/pictures cd8216036 against proto/base-3 24792d42d
+The separate colour checks are in colour-comparison.txt.
+
+images chromium 104 of 104 identical PNG files
+chromium.txt 104 of 104 identical measurement lines
+
+images firefox 104 of 104 identical PNG files
+firefox.txt 104 of 104 identical measurement lines
+
+images webkit 104 of 104 identical PNG files
+webkit.txt 104 of 104 identical measurement lines

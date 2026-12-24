@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:27:54 UTC
+Updated: 2026-12-24 16:48:28 UTC
 
 Branch and revision: proto/pictures at cd8216036
 
@@ -128,3 +128,7 @@ V3 passed [all nine support cases](logs/pictures-three/support.txt). In WebGL 2 
 ## Third colour and overlap checks
 
 The [126 overlap cases](logs/pictures-three/checks.txt) include 98 drawing cases and 28 warnings with fallback. The drawing cases gave zero errors above 16 across 830,844 interior samples. The maximum was 6.099. All 36 [colour measurements on base](logs/pictures-three/colors/index.md) and all 36 [on this branch](logs/pictures-three/colors-head/index.md) agreed to one channel unit or better. Both sets of 108 screenshots reproduced their earlier decoded pixels. The [comparison](logs/pictures-three/colour-comparison.txt) isolates the edge differences between bundles to the 0.8-opacity grids.
+
+## Third V1 at cd8216036
+
+V1 passed. All [78 comparisons](logs/pictures-three/images/index.md) and [312 PNGs](logs/pictures-three/comparison.txt) reproduce the previous measurements on the same engines. The 53 cases using depth peeling covered 1,088,210 overlapping interior pixels. None differed from the reference by more than 16 in a channel. The opaque buffers and mixed interiors remained unchanged.

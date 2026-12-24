@@ -15,7 +15,7 @@
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis and adjacent faces](AXIS-REVIEW.md) |
 | R3 | Passed, hooks 10/10 and native 8/10 | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
 | R4 all three | Passed | proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e | [Sizes](3-record.md#third-r4-at-111698e17-3e7aa6720-and-fd7df323e) |
-| V1 | Passed | proto/pictures e98b4eb6e | [Pictures](logs/p4c/images/index.md) and [colours](logs/p4c/colors/index.md) |
+| V1 | Passed | proto/pictures cd8216036 | [78 comparisons](logs/pictures-three/images/index.md) and [finished colours](logs/pictures-three/colors-head/index.md) |
 | V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |
 | V3 | Passed | proto/pictures cd8216036 | [Nine support cases](logs/pictures-three/support.txt) |
 | F1 | Passed | proto/future-base f674ef167, port 60a117561, native fb66ca075, hooks 5ad7d8f79 | [16 trials](5-future.md#f1-measurements) and [40 comparisons](logs/future/verification.txt) |

@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:27:54 UTC
+Updated: 2026-12-24 16:48:28 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -219,6 +219,7 @@ All completed builds and both style checks passed. Each row uses the tests in th
 |---|---:|---:|---:|---:|
 | [record](logs/record-3-suite.txt) | [985](logs/record-3-karma.txt) | [5](logs/record-3-node.txt) | [215](logs/record-3-unit.txt) | [183](logs/record-3-browser.txt) |
 | [native](logs/native-3-suite.txt) | [1027](logs/native-3-karma.txt) | [5](logs/native-3-node.txt) | [215](logs/native-3-unit.txt) | [184](logs/native-3-browser.txt) |
+| [hooks](logs/hooks-3-suite.txt) | [1026](logs/hooks-3-karma.txt) | [5](logs/hooks-3-node.txt) | [215](logs/hooks-3-unit.txt) | Pending |
 
 ## Third fault controls
 

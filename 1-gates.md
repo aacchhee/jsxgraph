@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:27:54 UTC
+Updated: 2026-12-24 16:48:28 UTC
 
 Branch and revision: proto/gates at 08bc9bf44
 
@@ -131,3 +131,4 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 | First | [2svg](logs/third-self-a/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | First | [2canvas](logs/third-self-a/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
 | First | [3calls](logs/third-self-a/3calls.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+| Second | [3svg](logs/third-self-b/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
