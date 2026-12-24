@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 10:05:43 UTC
+Updated: 2026-12-24 10:36:38 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Compare all three branches and the two missed faults with the verified gates. Keep the axis failure separate.
+Next action: Both 3D modes match exactly on record and native. Check the 2D traces and then hooks and the two controls.
 
 ## Gates
 
@@ -99,6 +99,17 @@ The [updated inventory](logs/r3/expanded/) finds 58 private names in record and 
 The finite-depth diagnostic now fails on both branches. The new [native canvas check](logs/r3/expanded/native-repeat-finite-karma.txt) identifies the reversed colour at both cameras after [exchanging two finite depths](logs/r3/expanded/native-repeat-finite-diff.txt). It is the only failure among 1,028 tests. On hooks the [same edit](logs/r3/expanded/hooks-repeat-finite-diff.txt) still [fails two record checks](logs/r3/expanded/hooks-repeat-finite-karma.txt). Both Node suites passed. After restoring the edits each build matched its original core byte for byte. The ten selected changes below remain unchanged.
 
 All 20 repeated core trials finished. The ten faults were detected in 8 of 10 cases on native and 10 of 10 on hooks. The 5 Node cases always passed. The extra canvas test now catches the depth error on native even when all coordinates remain finite. After restoring both checkouts [all six rebuilt bundles](logs/r3/expanded/restored.txt) matched the original builds. Only native opacity and wall removal need further picture comparisons.
+
+### Expanded R1 and R3 comparisons
+
+Each table comes from the same comparison tool at `1892e583f` in Chromium 158 against base-2. Only the two fault copies introduce deliberate changes. Both 2D modes include the order of calls. The error column counts individual entries that agree on both sides. Each link includes every example, including setup failures.
+
+| Branch or fault | Mode | Ran | States | Changed | Only ids | Errors |
+|---|---|---:|---:|---:|---:|---:|
+| record | [3svg](logs/wide-record/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
+| native | [3svg](logs/wide-native/3svg.jsonl) | 59 | 1,075 | 0 | 0 | 0 |
+| record | [3canvas](logs/wide-record/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
+| native | [3canvas](logs/wide-native/3canvas.jsonl) | 59 | 957 | 0 | 0 | 0 |
 
 ### Expanded R3 counts
 
