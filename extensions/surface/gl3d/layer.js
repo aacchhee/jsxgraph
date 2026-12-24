@@ -89,8 +89,11 @@ function now() {
 
 // Loading the extension creates no canvas. The view owns the lifetime of
 // this host, while a view may create and release several layers in turn.
+const pictureOwners = new WeakSet();
+
 export function registerPicture(JXG) {
-    return JXG.registerView3DExtension?.('gl3d', {
+    if (pictureOwners.has(JXG)) return true;
+    const ok = JXG.registerView3DExtension?.('gl3d', {
         api: 1,
         attach(view, host) {
             return {
@@ -113,6 +116,8 @@ export function registerPicture(JXG) {
             };
         }
     });
+    if (ok) pictureOwners.add(JXG);
+    return ok;
 }
 
 export class GLLayer {
@@ -600,7 +605,15 @@ export class GLLayer {
     }
 
     _mount(canvas) {
-        const host = this.view.extension('gl3d');
+        let host = this.view.extension('gl3d');
+        // Standalone users import GLLayer without installing the element types.
+        // Register just the picture in the core that owns this view.
+        if (!host) {
+            const core = this.window.JXG;
+            if (core?.View3D && this.view instanceof core.View3D && registerPicture(core)) {
+                host = this.view.extension('gl3d');
+            }
+        }
         this._mountHandle = host?.mount(canvas, {
             layer: this.layerIndex(),
             exportNode: () => this._exportImage()
