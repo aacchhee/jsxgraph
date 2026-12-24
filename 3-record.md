@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:27:56 UTC
+Updated: 2026-12-24 02:45:48 UTC
 
-Branch and revision: proto/record f1c06c3de, proto/native c3f3ef94e, proto/hooks 707e2376e
+Branch and revision: proto/record f1c06c3de, proto/native 2fde6a0e6, proto/hooks 8753a2ff1
 
-Next action: Complete both pixel checks, compare the three branches and run isolated faults after the clean core suites.
+Next action: Finish the centre checks, R1 comparisons, browser suites and ten isolated faults on both builds.
 
 ## Gates
 
@@ -24,7 +24,7 @@ The [ownership check](logs/r3/r3-owner-check.txt) ran alongside the existing geo
 
 ### Second snapshot
 
-At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 is running again.
+At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 on the second snapshot passed [3D SVG](logs/r1-rec2/3svg.jsonl) and [3D canvas](logs/r1-rec2/3canvas.jsonl). Both matched all 59 runnable examples. The [build and core suites](logs/record2-suite.txt) passed.
 
 ### Drawing paths
 
@@ -32,7 +32,11 @@ The updated record [passed 985 cases](logs/r3/record2-karma.txt). At `2189fe5e1`
 
 R2 switching passed. [Before connecting the handoff](logs/r3/switch-before.txt) both tests failed. [Native](logs/r3/n-switch-test.txt) and [hooks](logs/r3/h-switch-test.txt) each retained keyboard focus, references, ids and events through ten acceptances and refusals. Both restored exactly the SVG text of the native control. The unsupported fill cases handed the view back with a single warning. Pixel checks are separate.
 
-R4 passed. The common merge is now `073378507` with port `cca297204`. [Native](logs/r3/native-size.json) changes four files in src (+130/−27) and adds 182 lines in two core tests. [Hooks](logs/r3/hooks-size.json) changes three files in src (+106/−0) and adds 192 lines in two core tests. Each adds the same extension changes in four files (+106/−2) and a separate 121-line pixel test. [Native against the second snapshot](logs/r3/native-base-size.json) and [hooks against it](logs/r3/hooks-base-size.json) include the port and record.
+R4 passed. The common merge is now `073378507` with port `cca297204`. [Native](logs/r3/native-size.json) changes four files in src (+130/−27) and adds 183 lines in two core tests. [Hooks](logs/r3/hooks-size.json) changes three files in src (+106/−0) and adds 193 lines in two core tests. Each adds the same extension changes in four files (+106/−2) and a separate 121-line pixel test. [Native against the second snapshot](logs/r3/native-base-size.json) and [hooks against it](logs/r3/hooks-base-size.json) include the port and record.
+
+[Native](logs/native-v2-suite.txt) and [hooks](logs/hooks-v2-suite.txt) each passed build, both linters, all five Node tests and all 215 unit tests. After giving both boards the same explicit id, [native passed 1,026 Karma cases](logs/r3/native-id-karma.txt) and [hooks passed 1,025](logs/r3/hooks-id-karma.txt). [Native rebuild](logs/native-id-suite.txt) and [hooks rebuild](logs/hooks-id-suite.txt) each reproduced all three bundles byte for byte.
+
+The unconnected build [failed both pixel tests](logs/r3/no-fill.txt). On [native](logs/r3/n-gl-gate.txt) 58 of 60 points were within 16. The maximum was 136. The diagnostic removing only the axes matched all 60 exactly. It is separate from the gate.
 
 ### Fault plan for R3
 
@@ -64,6 +68,8 @@ I used the published port `f5a55968e`, whose picture API was already present. Bo
 The [updated common build](logs/joint2-suite.txt) passed both style checks, Node and unit tests. Four overlapping renderer edits in the second merge use the port version throughout. The two painter branches combine its arrow placement with their own handoff in the layer imports. The WebGL canvas starts before native faces in layer 12, moving down for lower visible point or text layers. Convex faces use a triangle fan. Equal opacity within one set shares a draw batch. Refusal removes the batches. No step to clip marks is included.
 
 ## Failures
+
+The first full run on each painter failed only in the new SVG equivalence test. When an earlier test left the first board id in use, the two runs received [different random identifiers on native](logs/r3/native-v2-karma.txt) and [on hooks](logs/r3/hooks-v2-karma.txt). The isolated checks had both received the first free id. Commits `2fde6a0e6` and `8753a2ff1` give the two runs the same input id. The assertion still compares the entire SVG as text, without replacing any identifiers.
 
 In the [first integration](logs/r3/joint-surface.txt) two of 36 checks failed because removing the point creator wrapper restored the core subscript parser. The updated port requests literal labels explicitly in both cases with `parse: false`. Both expected strings are unchanged. The default parsing behaviour has changed for a page that depended on this wrapper.
 

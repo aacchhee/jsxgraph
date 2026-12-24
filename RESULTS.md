@@ -6,7 +6,7 @@
 | G2 | Passed | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
 | G3 | Passed | proto/gates dd6eca56e | [979 cases](logs/gates2-karma.txt) |
 | R1, R4 shared record | Passed | proto/record 10cef465d | [Four tables and sizes](3-record.md#shared-record) |
-| R4 variants | Passed | proto/native c3f3ef94e, proto/hooks 707e2376e | [Sizes](3-record.md#drawing-paths) |
+| R4 variants | Passed | proto/native 2fde6a0e6, proto/hooks 8753a2ff1 | [Sizes](3-record.md#drawing-paths) |
 | V1 | Passed | proto/pictures d89152ecd | [78 comparisons](logs/p4b/images/index.md) |
 | V2 | Passed | proto/pictures d89152ecd | [Opaque and mixed surfaces, suites](4-pictures.md#second-snapshot) |
 | V3 | Passed | proto/pictures d89152ecd | [Depth texture support](logs/p4b/support.txt) |

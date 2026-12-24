@@ -1,6 +1,6 @@
 {
   "base": "07337850715f69c2b705ba5ca29fbdc1cc8bdc45",
-  "head": "c3f3ef94ea56c5fea301e53d290639edf06c4df4",
+  "head": "2fde6a0e6c45c93eddd7087a87bdb072389e0017",
   "totals": {
     "core": {
       "files": 4,
@@ -14,7 +14,7 @@
     },
     "tests": {
       "files": 3,
-      "added": 303,
+      "added": 304,
       "removed": 0
     },
     "other": {

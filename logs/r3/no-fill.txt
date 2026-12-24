@@ -1,0 +1,48 @@
+✖ WebGL matches the centres of opaque native faces at both cameras (6407.062023ms)
+✖ Diagnostic with only the axes removed at the same centres (5447.534171ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12031.047422
+
+✖ failing tests:
+
+test at tmp/no-fill.mjs:117:1
+✖ WebGL matches the centres of opaque native faces at both cameras (6407.062023ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at picture (file://./tmp/no-fill.mjs:48:16)
+      at async compare (file://./tmp/no-fill.mjs:101:24)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tmp/no-fill.mjs:121:1
+✖ Diagnostic with only the axes removed at the same centres (5447.534171ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at picture (file://./tmp/no-fill.mjs:48:16)
+      at async compare (file://./tmp/no-fill.mjs:101:24)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
