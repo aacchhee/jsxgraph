@@ -4,7 +4,7 @@ import { GLLayer } from './layer.js';
 import { rgb01 } from './glsurface3d.js';
 import { faceLayer, releaseFills } from './port.js';
 
-function batches(JXG, set) {
+export function batches(JXG, set) {
     const groups = new Map();
     for (const face of set.faces) {
         if (!face.visible || !(face.opacity > 0) || !face.color || face.color === 'none') continue;
