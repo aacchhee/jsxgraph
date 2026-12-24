@@ -13,6 +13,7 @@
 | R1, R4 shared record | First pass | proto/record f1c06c3de | [Four tables and sizes](3-record.md#second-snapshot) |
 | R1 variants | First pass only | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis and adjacent faces](AXIS-REVIEW.md) |
+| R3 | Core trials complete, pictures pending | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
 | R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |
 | V1 | Passed | proto/pictures e98b4eb6e | [Pictures](logs/p4c/images/index.md) and [colours](logs/p4c/colors/index.md) |
 | V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 09:20:54 UTC
+Updated: 2026-12-24 09:41:13 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Eight fault types repeated. Check invalid coordinates and revision edits and run all comparisons with the new tool.
+Next action: All twenty repeated core trials are complete. Run R1 on all three branches and R3 on the two missed native edits.
 
 ## Gates
 
@@ -98,6 +98,8 @@ The [updated inventory](logs/r3/expanded/) finds 58 private names in record and 
 
 The finite-depth diagnostic now fails on both branches. The new [native canvas check](logs/r3/expanded/native-repeat-finite-karma.txt) identifies the reversed colour at both cameras after [exchanging two finite depths](logs/r3/expanded/native-repeat-finite-diff.txt). It is the only failure among 1,028 tests. On hooks the [same edit](logs/r3/expanded/hooks-repeat-finite-diff.txt) still [fails two record checks](logs/r3/expanded/hooks-repeat-finite-karma.txt). Both Node suites passed. After restoring the edits each build matched its original core byte for byte. The ten selected changes below remain unchanged.
 
+All 20 repeated core trials finished. The ten faults were detected in 8 of 10 cases on native and 10 of 10 on hooks. The 5 Node cases always passed. The extra canvas test now catches the depth error on native even when all coordinates remain finite. After restoring both checkouts [all six rebuilt bundles](logs/r3/expanded/restored.txt) matched the original builds. Only native opacity and wall removal need further picture comparisons.
+
 ### Expanded R3 counts
 
 The number in parentheses counts failing core tests. Picture comparisons cover the errors the core tests missed. A dash means the core tests already caught the error.
@@ -112,8 +114,8 @@ The number in parentheses counts failing core tests. Picture comparisons cover t
 | 6. Camera | [Yes (7)](logs/r3/repeat/native-repeat-6/) | — | [Yes (7)](logs/r3/repeat/hooks-repeat-6/) | — |
 | 7. Wall | [No](logs/r3/repeat/native-repeat-7/) | Pending | [Yes (1)](logs/r3/repeat/hooks-repeat-7/) | — |
 | 8. Removal | [Yes (1)](logs/r3/repeat/native-repeat-8/) | — | [Yes (1)](logs/r3/repeat/hooks-repeat-8/) | — |
-| 9. NaN | Running | Pending | Running | Pending |
-| 10. Revision | Running | Pending | Running | Pending |
+| 9. NaN | [Yes (4)](logs/r3/repeat/native-repeat-9/) | — | [Yes (4)](logs/r3/repeat/hooks-repeat-9/) | — |
+| 10. Revision | [Yes (1)](logs/r3/repeat/native-repeat-10/) | — | [Yes (1)](logs/r3/repeat/hooks-repeat-10/) | — |
 
 ## Decisions
 

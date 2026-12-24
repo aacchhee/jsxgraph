@@ -1,0 +1,104 @@
+24 12 2026 09:20:51.371:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 09:20:51.374:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 09:20:51.375:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 09:20:51.600:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 09:20:51.600:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 09:20:51.605:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 09:20:53.911:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+.............
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view shows the nearer opaque face on canvas and clears the old position FAILED
+	Expected $[0] = 26 to equal 192.
+	Expected $[1] = 111 to equal 35.
+	Expected $[2] = 219 to equal 36.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:138:33)
+	    at <Jasmine>
+.....................24 12 2026 09:21:12.998:WARN [web-server]: 404: /icon.png
+...........................................................
+.
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+................................................................................
+................................................................................
+................................................
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+................................................................................
+..........
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+.....................
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.....
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+....
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.......................................................
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+................................................................................
+................................................................................
+....................................
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+.......................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reuses resolved paint and advances the revision only for a changed record FAILED
+	Expected Object({ id: 'jxgBoard583976polyhedron3d849', revision: 2, faces: [ Object({ id: 'jxgBoard583976face3d845', number: 0, corners: [ [ 1, NaN, -1, 0 ], [ 1, 1, -1, 0 ], [ 1, 1, 1, 0 ] ], depth: 0.09590580945763467, visible: true, color: '#004488', opacity: 0.7 }), Object({ id: 'jxgBoard583976face3d847', number: 1, corners: [ [ 1, -1, -1, 0 ], [ 1, 1, 1, 0 ], [ 1, -1, 1, 1 ] ], depth: 0.0026009260961451877, visible: true, color: '#efabdc', opacity: 0.7 }) ] }) to be Object({ id: 'jxgBoard583976polyhedron3d849', revision: 1, faces: [ Object({ id: 'jxgBoard583976face3d845', number: 0, corners: [ [ 1, NaN, -1, 0 ], [ 1, 1, -1, 0 ], [ 1, 1, 1, 0 ] ], depth: 0.09590580945763467, visible: true, color: '#004488', opacity: 0.7 }), Object({ id: 'jxgBoard583976face3d847', number: 1, corners: [ [ 1, -1, -1, 0 ], [ 1, 1, 1, 0 ], [ 1, -1, 1, 1 ] ], depth: 0.0026009260961451877, visible: true, color: '#efabdc', opacity: 0.7 }) ] }). Tip: To check for deep equality, use .toEqual() instead of .toBe().
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:156:33)
+	    at <Jasmine>
+	Expected 3 to be 1.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:159:42)
+	    at <Jasmine>
+	Expected 4 to be 2.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:163:31)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reconstructs projected paths, paint and relative order from a record FAILED
+	Expected ' M 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229' to be ' M NaN NaN L 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229 L NaN NaN'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:141:13
+	Expected ' M 256.6536966049086 278.8475828919229 L 339.02392696062014 188.12499306689534' to be ' M 243.3463033950914 221.1524171080771 L 256.6536966049086 278.8475828919229 L 339.02392696062014 188.12499306689534 L 243.3463033950914 221.1524171080771'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:141:13
+	Expected ' M 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765' to be ' M NaN NaN L 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765 L NaN NaN'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:142:13
+	Expected ' M 339.02392696062014 307.5628389373542 L 297.83881178276437 263.3457494470238 L 250 250 M 339.02392696062014 307.5628389373542' to be ' M 339.02392696062014 307.5628389373542 L 297.83881178276437 263.3457494470238 L 250 250 L 291.1851151778558 234.4981665551009 L 339.02392696062014 307.5628389373542'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:142:13
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records leaves out a face while its vertex is missing and restores the same face FAILED
+	Expected $[1] = NaN to equal 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:197:52)
+	    at <Jasmine>
+................................................................................
+..................................................
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+................................................................................
+........................................
+LOG: 'removeEvent: no such type: contextmenu'
+.
+LOG: 'removeEvent: no such type: contextmenu'
+.........................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1028 of 1028 (4 FAILED) (3 mins 56.307 secs / 3 mins 48.469 secs)

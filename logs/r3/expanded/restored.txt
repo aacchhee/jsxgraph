@@ -1,0 +1,7 @@
+Restored builds and original builds after the ten separate trials. SHA-256 per matching pair.
+native jsxgraphcore.js  ed6adfe1ff8ba2af4348d2a61fb9f37e255ba303edbc58c36006a37ab741c88c  identical
+native jsxgraph-gl3d.js  e86eda7bc06cd335c4692faadf9ba61c1eeac808ef0d4b1d71e836061123d468  identical
+native jsxgraph-scene.js  f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  identical
+hooks jsxgraphcore.js  ec8abbe305279c405d7d29f040edf11200db7b8c56bffedf7c26b28dda1721a6  identical
+hooks jsxgraph-gl3d.js  e86eda7bc06cd335c4692faadf9ba61c1eeac808ef0d4b1d71e836061123d468  identical
+hooks jsxgraph-scene.js  f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  identical
