@@ -247,6 +247,71 @@ JXG.extend(
         },
 
         /**
+         * If the view has different scales in x- and y-direction, the outline is stretched. Then, the images of the
+         * front and back points of the sphere are not the foci of the ellipse.
+         *
+         * A plane p = (d, n) is tangent to the sphere with center c and radius r if (d + n * c)^2 - r^2 * n * n = 0.
+         * The projection P maps this quadratic form Q to the form C = P * Q * P^T for the tangents of the outline.
+         * The outline with midpoint m is the set m + S^(1/2) * u for all unit vectors u, where
+         * C is a multiple of [[1, m^T], [m, m * m^T - S]].
+         *
+         * @returns {Array|null} 2D coordinates of the two foci and of a vertex. null, if x and y have the same scale or
+         * if the outline is not an ellipse.
+         * @private
+         */
+        _stretchedOutline: function () {
+            var view = this.view,
+                isCentral = view.projectionType === 'central',
+                sx = view.size[0],
+                sy = view.size[1],
+                r, P, C, m, xx, xy, yy, phi, c, s, mean, diff, f, b;
+
+            if (!isCentral) {
+                sx /= view.bbox3D[0][1] - view.bbox3D[0][0];
+                sy /= view.bbox3D[1][1] - view.bbox3D[1][0];
+            }
+            if (Math.abs(Math.abs(sx) - Math.abs(sy)) <= Mat.eps * Math.abs(sx)) {
+                return null;
+            }
+
+            r = this.Radius();
+            P = isCentral ? Mat.matMatMult(view.viewPortTransform, view.matrix3D.slice(0, 3)) : view.matrix3D;
+            C = function (i, j) {
+                return Mat.innerProduct(P[i], this.center.coords, 4) * Mat.innerProduct(P[j], this.center.coords, 4) -
+                    r * r * Mat.innerProduct(P[i].slice(1), P[j].slice(1), 3);
+            }.bind(this);
+            b = C(0, 0);
+            if (!(b > 0) || Mat.innerProduct(P[0], this.center.coords, 4) < 0) {
+                // The sphere is not completely in front of the camera
+                return null;
+            }
+
+            m = [C(0, 1) / b, C(0, 2) / b];
+            xx = m[0] * m[0] - C(1, 1) / b;
+            xy = m[0] * m[1] - C(1, 2) / b;
+            yy = m[1] * m[1] - C(2, 2) / b;
+
+            // Direction (c, s) of the major axis. It is chosen such that the foci do not change places if xy changes its sign.
+            // The squares of the semi-axes are mean + diff and mean - diff.
+            phi = 0.5 * Math.atan2(2 * xy, Math.abs(xx - yy));
+            if (xx < yy) {
+                phi = 0.5 * Math.PI - phi;
+            }
+            c = Math.cos(phi);
+            s = Math.sin(phi);
+            mean = 0.5 * (xx + yy);
+            diff = 0.5 * Mat.hypot(xx - yy, 2 * xy);
+            f = Math.sqrt(2 * diff);
+            b = Math.sqrt(Math.max(mean - diff, 0));
+
+            return [
+                [m[0] - f * c, m[1] - f * s],
+                [m[0] + f * c, m[1] + f * s],
+                [m[0] - b * s, m[1] + b * c]
+            ];
+        },
+
+        /**
          * The central projection of a sphere is an ellipse. The front and back
          * points of the sphere -- that is, the points closest to and furthest
          * from the screen -- project to the foci of the ellipse.
@@ -275,7 +340,12 @@ JXG.extend(
             return function () {
                 var camDir,
                     v = (that.view.projectionType === 'central') ? 1 : 0,
-                    r = that.Radius();
+                    r = that.Radius(),
+                    outline = that._stretchedOutline();
+
+                if (outline) {
+                    return outline[sgn < 0 ? 0 : 1];
+                }
 
                 // Parallel projection: v === 0, the two focii coincide with the center
                 // Central projection: v === 1
@@ -308,7 +378,12 @@ JXG.extend(
                     lean = angleOffAxis + steepness,
                     cos_lean = Math.cos(lean),
                     sin_lean = Math.sin(lean),
+                    outline = that._stretchedOutline(),
                     inward;
+
+                if (outline) {
+                    return outline[2];
+                }
 
                 // Do parallel projection
                 if (that.view.projectionType !== 'central') {
