@@ -196,8 +196,8 @@ JXG.extend(
                     c3d = p.coords[face[j]];
                     c2d = this.view.project3DTo2D(c3d);
                     p.coords2D[face[j]] = c2d;
-                    // p.zIndex[face[j]] = Mat.matVecMult(this.view.matrix3DRotShift, c3d)[3];
-                    p.zIndex[face[j]] = Mat.innerProduct(this.view.matrix3DRotShift[3], c3d);
+                    // p.zIndex[face[j]] = Mat.matVecMult(this.view.depthMatrix, c3d)[3];
+                    p.zIndex[face[j]] = Mat.innerProduct(this.view.depthMatrix[3], c3d);
                 }
                 x.push(c2d[1]);
                 y.push(c2d[2]);
@@ -393,11 +393,11 @@ JXG.extend(
                             abs = lightObj.dir;
                             break;
                         default: // Fixed: angle(lighting, camera) = 0
-                            sun = this.view.matrix3DRotShift[3];
+                            sun = this.view.depthMatrix[3];
                             abs = lightObj.dir;
                     }
 
-                    // angle = Mat.innerProduct(this.view.matrix3DRotShift[3], this.normal);
+                    // angle = Mat.innerProduct(this.view.depthMatrix[3], this.normal);
                     angle = Mat.innerProduct(sun, this.normal);
                     angle = (abs === 0) ? Math.abs(angle) : ((abs < 0) ? -angle : angle);
                     light = minLight + (maxLight - minLight) * angle;
