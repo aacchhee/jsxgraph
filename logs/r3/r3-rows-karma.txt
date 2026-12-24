@@ -1,0 +1,67 @@
+24 12 2026 01:16:59.236:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:16:59.252:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:16:59.254:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:16:59.400:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:16:59.400:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:16:59.404:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:17:00.692:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+................................................................................
+................................................................................
+............................
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+...
+LOG: 'MathJax (not yet) loaded'
+........
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+....
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+..
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Reusing arrays in constructions updates a polyhedron through a temporarily missing vertex FAILED
+	TypeError: p.coords[face[j]].slice is not a function
+	    at jxg.A.Face3D.updateDataArray2D (distrib/jsxgraphsrc.js:121379:68)
+	    at el.element2D.updateDataArray (distrib/jsxgraphsrc.js:121658:22)
+	    at jxg.A.Curve.updateCurve (distrib/jsxgraphsrc.js:84717:18)
+	    at jxg.A.Curve.update (distrib/jsxgraphsrc.js:84395:22)
+	    at jxg.A.Board.updateElements (distrib/jsxgraphsrc.js:64804:21)
+	    at jxg.A.Board._updateBoard (distrib/jsxgraphsrc.js:65068:38)
+	    at jxg.A.Board.update (distrib/jsxgraphsrc.js:65106:26)
+	    at UserContext.<anonymous> (test/test3DInputArrays.js:74:15)
+	    at <Jasmine>
+......................................24 12 2026 01:17:49.856:WARN [web-server]: 404: /icon.png
+.......................................
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+..............................................................
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+................................................................................
+................................................................................
+...............................
+LOG: 'removeEvent: no such type: contextmenu'
+.......
+LOG: 'removeEvent: no such type: contextmenu'
+..................................................................
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+...............................
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+................................................................................
+....................................................
+WARN: 'WARNING:', 'attribute 'strokecolor' does not accept type 'string' of value #FFFFFF.'
+WARN: 'WARNING:', 'attribute 'fillcolor' does not accept type 'string' of value #FFFFFF.'
+WARN: 'WARNING:', 'attribute 'highlightstrokecolor' does not accept type 'string' of value #FFFFFF.'
+WARN: 'WARNING:', 'attribute 'highlightfillcolor' does not accept type 'string' of value #FFFFFF.'
+...........................
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+.................
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+................................................................................
+............................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 958 of 958 (1 FAILED) (2 mins 3.1 secs / 1 min 59.551 secs)

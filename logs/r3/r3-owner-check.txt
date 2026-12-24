@@ -1,0 +1,9 @@
+24 12 2026 01:11:02.487:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:11:02.491:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:11:02.492:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:11:02.565:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:11:02.565:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:11:02.568:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:11:03.179:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+..............................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 30 of 30 SUCCESS (11.506 secs / 11.247 secs)

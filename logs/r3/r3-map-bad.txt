@@ -1,0 +1,26 @@
+24 12 2026 01:13:18.027:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:13:18.030:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 01:13:18.031:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 01:13:18.077:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 01:13:18.077:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 01:13:18.081:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 01:13:18.840:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records keeps the transform stack on the solid and shares it with the first face FAILED
+	Expected [  ] to be [  ]. Tip: To check for deep equality, use .toEqual() instead of .toBe().
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:74:47)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records maps plane and surface heights through the same changing colour range FAILED
+	Expected 'hsl(120 100% 50%)' to be 'hsl(60 100% 50%)'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:92:85
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:91:28)
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:99:9)
+	Expected 'hsl(120 100% 50%)' to be 'hsl(60 100% 50%)'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:92:85
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:91:28)
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:99:9)
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 2 of 2 (2 FAILED) (0.855 secs / 0.839 secs)
