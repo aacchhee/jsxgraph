@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 08:00:37 UTC
+Updated: 2026-12-24 08:15:51 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
@@ -101,3 +101,13 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 Run these checks from extensions/surface/test/pictures with BASE pointing to the built base distrib directory and ENGINE set to chromium, firefox or webkit. Run node followed by overlap.mjs, box-lines.mjs, hires.mjs, storage.mjs, overflow.mjs or recolor.mjs. The ordinary suite uses run.mjs, colors.mjs and order.mjs. The Debian runs used Chromium 154 with software ANGLE, Firefox ESR 153.5.1 through BiDi and WebKitGTK 2.52.6 through WebDriver. The latter two used local launcher adapters and software rendering. These are browser checks, with no hardware measurements.
 - [Full suites on e98b4eb6e](logs/p4c/tests.txt) passed. Core Node [5](logs/p4c/coreunit.txt), extension unit [217](logs/p4c/unit.txt), Karma 976 and [180 browser cases](logs/p4c/browser.txt). All 26 high-density cases passed in Chromium. The other two engines and the original comparisons are running.
 - [High-density edges](logs/p4c/high.txt) passed at e98b4eb6e on all three engines. Each ran 26 pairs at DPR 2, with 500 and 725 CSS pixels. The sum over comparisons was 808,971 covered edge pixels. Of those, 24,437 had channel error above 48 on base-2 and none did after the change. The mean error stayed below base-2 in each comparison. The largest of the new means was 0.81685. The measured bundle matched the full build byte for byte.
+
+## Independent review before integration
+
+Can the transparency problem be solved with less code and less GPU storage on the existing GL3D API? Try to disprove the need for this implementation. A smaller approach that fails a case is useful if the loss is measured.
+
+1. Compare [base-2](https://github.com/aacchhee/jsxgraph/tree/99b0ef43c8f6b4516a45e15374504a81f351b431) with [the picture prototype](https://github.com/aacchhee/jsxgraph/tree/e98b4eb6e6249c054f31349dcbe93e08562b3912) in extensions/surface/gl3d. Inspect peel.js, programs.js and renderer.js. Exclude the four new element types from the implementation cost. Target offer/gl3d-view3d at 5ab121943. Its line drawing differs from the prototype base. Leave core and the application layers unchanged.
+2. Construct an independent reference for a crossing of two planes. Check both cameras, swapped creation order, opposite winding, nearly coincident sheets, a fold within one mesh, an opaque backdrop behind eight layers, and a ninth translucent layer. Vary near and far depth, opacity, clipping, resize and device pixel ratio. Look for incorrect ordering due to tie offsets, sample seams between bands, missing strokes, and preview versus settled frames. Test with and without writable fragment depth and depth textures.
+3. Try one simpler solution. For example, split triangles only at actual intersections or use two passes for a scene proven to have at most two layers. Check the saddle with a single coarse sheet before accepting triangle ordering. Weighted blends can be useful approximations. Measure their colour error against actual ordered composition. Count GPU bytes, allocations, render passes, readbacks and changed lines. Include combinations of two boards, hidden surfaces and context loss. State any cases the proposed method cannot recognise or handle.
+4. Repeat the tests in extensions/surface/test/pictures with unchanged criteria. Check byte equality for opaque scenes, mixed interior error at most 2, both edge measures no worse than base at both densities, and at most 0.1% wrong interiors for the overlap cases. For the eighth-layer check, vary the camera without changing the data. Check the benefit and limits of the warning policy. Include a deliberately broken control. Verify that the CPU reference itself is sensitive to the defect.
+5. Give the smallest reproducible counterexample for each finding, expected and observed values, severity, browser and WebGL mode. Recommend one of keeping current blending, offering an explicit quality option, or enabling a new implementation on supported views. State the minimum independent change and open questions. No changes to shared branches.
