@@ -787,6 +787,10 @@ JXG.JSXGraph = {
 
         if (board.renderer && board.renderer._viewPictures) {
             board.renderer._viewPictures.end("board");
+            if (!board.renderer) {
+                // A detach callback has already freed the board.
+                return;
+            }
         }
         this._removeARIANodes(board);
         board.removeEventHandlers();
@@ -808,8 +812,10 @@ JXG.JSXGraph = {
         }
 
         // Remove all the other things, left on the board, XHTML save
-        while (board.containerObj.firstChild) {
-            board.containerObj.removeChild(board.containerObj.firstChild);
+        if (board.renderer._picturesEnded !== "reuse" && board.renderer._picturesEnded !== "container") {
+            while (board.containerObj.firstChild) {
+                board.containerObj.removeChild(board.containerObj.firstChild);
+            }
         }
 
         // Tell the browser the objects aren't needed anymore

@@ -72,7 +72,9 @@ function mount(entry, node, options) {
     }
     // Inserting a custom element can synchronously call host.release().
     if (!entry.live) {
-        root.remove();
+        if (root.parentNode) {
+            root.parentNode.removeChild(root);
+        }
         return null;
     }
     handle = {
@@ -80,9 +82,12 @@ function mount(entry, node, options) {
         setLayer: setLayer,
         remove: function () {
             if (root) {
-                root.remove();
-                entry.mounts.splice(entry.mounts.indexOf(handle), 1);
+                var node = root;
                 root = null;
+                entry.mounts.splice(entry.mounts.indexOf(handle), 1);
+                if (node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
             }
         }
     };
@@ -165,7 +170,7 @@ function pictures(board) {
             },
             end: function (reason, view, start) {
                 if (reason === "board" || reason === "reuse" || reason === "container") {
-                    board.renderer._picturesEnded = true;
+                    board.renderer._picturesEnded = reason;
                 }
                 list.entries.slice().forEach(function (entry) {
                     if ((!view || view === entry.view) && entry.id >= (start || 0)) {

@@ -6437,7 +6437,9 @@ JXG.extend(
                 ) {
                     storeActiveEl = this.document.activeElement;
                     insert = this.renderer.removeToInsertLater(this.containerObj);
-                } else if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg') {
+                } else if (this.attr.minimizereflow === 'svg' && this.renderer.type === 'svg' &&
+                        !this.renderer._viewPictures) {
+                    // A mounted picture can replace or empty its container during redraw.
                     storeActiveEl = this.document.activeElement;
                     insert = this.renderer.removeToInsertLater(this.renderer.svgRoot);
                 }
@@ -6445,7 +6447,7 @@ JXG.extend(
                 try {
                     this._updateBoard(this, drag);
                 } finally {
-                    if (insert && (this.renderer || this.attr.minimizereflow === 'all')) {
+                    if (insert) {
                         insert();
                         if (storeActiveEl) {
                             storeActiveEl.focus();

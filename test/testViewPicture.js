@@ -394,4 +394,79 @@ describe("View picture", function () {
         expect(container.querySelector("canvas")).toBeNull();
         JXG.JSXGraph.freeBoard(old);
     });
+
+    it("frees the board only once when detach also frees it", function () {
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function () {
+                return {detach: function (reason) {
+                    ends.push(reason);
+                    JXG.JSXGraph.freeBoard(board);
+                }};
+            }
+        });
+        view.extension(name);
+        JXG.JSXGraph.freeBoard(board);
+        expect(ends).toEqual(["board"]);
+        expect(board.renderer).toBeUndefined();
+    });
+
+    it("isolates a failing picture even if its widget overrides remove", function () {
+        var widget = document.createElement("div");
+        JXG.JSXGraph.freeBoard(board);
+        init("canvas");
+        widget.remove = function () { throw new Error("widget removal"); };
+        JXG.registerView3DExtension(name + "widget", {
+            api: 1,
+            attach: function (v, h) {
+                h.mount(widget);
+                return {render: function () { throw new Error("widget failed"); }};
+            }
+        });
+        view.extension(name + "widget");
+        JXG.registerView3DExtension(name, factory);
+        view.extension(name);
+        board.update();
+        expect(calls.length).toBe(1);
+        expect(widget.parentNode).toBeNull();
+    });
+
+    it("keeps a replacement board intact during an SVG redraw", function () {
+        var old = board;
+        board.attr.minimizereflow = "svg";
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function () {
+                return {render: function () { init("svg"); }};
+            }
+        });
+        view.extension(name);
+        try {
+            old.update();
+        } finally {
+            JXG.JSXGraph.freeBoard(old);
+        }
+        expect(container.querySelector("svg")).toBe(board.renderer.svgRoot);
+        expect(container.querySelectorAll("svg").length).toBe(1);
+    });
+
+    it("leaves the container empty when cleared during an SVG redraw", function (done) {
+        board.attr.minimizereflow = "svg";
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function () {
+                return {
+                    render: function () { container.textContent = ""; },
+                    detach: function (why) { ends.push(why); }
+                };
+            }
+        });
+        view.extension(name);
+        board.update();
+        window.requestAnimationFrame(function () {
+            expect(ends).toEqual(["container"]);
+            expect(container.firstChild).toBeNull();
+            done();
+        });
+    });
 });
