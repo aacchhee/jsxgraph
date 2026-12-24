@@ -1,14 +1,14 @@
 # 3. Record
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 21:12:38 UTC
+Updated: 2026-12-24 21:26:08 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Verify the last native 2D canvas run and hooks 3D SVG run. Six of eight drawing comparisons matched all controls.
+Next action: None. All comparisons completed. R2 failed the 16-level limit on two axis samples, leaving automatic selection excluded.
 
 ## Gates
 
@@ -275,6 +275,8 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 | native | [3svg](logs/third-native/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
 | native | [3canvas](logs/third-native/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | native | [2svg](logs/third-native/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| native | [2canvas](logs/third-native/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+| hooks | [3svg](logs/third-hooks/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
 | hooks | [3canvas](logs/third-hooks/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | hooks | [2svg](logs/third-hooks/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | hooks | [2canvas](logs/third-hooks/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
@@ -294,3 +296,7 @@ The missing-wall change passed all core checks on native and produced no picture
 ## Third R3 picture result
 
 Ignoring opacity changed all 59 runnable 3D examples in SVG and canvas, although none of the native core tests failed. Neither 2D comparison changed. Omitting an external wall escaped both native core tests and the full picture comparison. Hooks caught both changes. Core detection favours hooks by two of ten. R3 passed as a measurement on both designs.
+
+## Final verdict
+
+The record and both drawing branches passed R1. Each reproduced the 8,439 states and 535 drags from the base. R2 failed the visible-axis comparison for both designs, with the same colours in both branches. R3 and R4 favour hooks in this experiment. Its core tests detected two additional faults and its core changes relative to the joint control were smaller. It still needs a solution for front and rear strokes before ordinary fills can be recommended.
