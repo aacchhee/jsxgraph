@@ -205,7 +205,7 @@ compressor: core
 gl3d:
 	$(WEBPACK) --config config/webpack.config.gl3d.js
 
-surface:
+surface: gl3d
 	$(WEBPACK) --config config/webpack.config.surface.js
 
 scene: gl3d

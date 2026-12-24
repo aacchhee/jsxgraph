@@ -9,6 +9,7 @@ on:
       - 'test/testGL3D.js'
       - 'test/testSurfaceScene.js'
       - 'config/webpack.config.scene.js'
+      - 'config/webpack.config.surface.js'
       - 'karma/karma.conf.js'
       - 'Makefile'
 permissions:
@@ -31,11 +32,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/playwright" --no-audit --no-fund playwright@1.63.0
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
-      - name: Build and compare both outputs
+      - name: Build and compare the four extension bundles
         run: |
-          make core scene
-          sha256sum distrib/jsxgraph-gl3d.js distrib/jsxgraph-scene.js > "$RUNNER_TEMP/extensions.sha256"
-          make scene
+          make core scene surface
+          sha256sum distrib/jsxgraph-{gl3d,scene,surface,time}.js > "$RUNNER_TEMP/extensions.sha256"
+          make scene surface
           sha256sum -c "$RUNNER_TEMP/extensions.sha256"
       - run: npx eslint extensions/surface
       - run: node --test 'extensions/surface/test/*.test.js'

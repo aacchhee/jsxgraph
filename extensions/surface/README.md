@@ -23,7 +23,7 @@ the API, the limits of picking near folds, and context management.
 
 Run `make core surface` and serve the repository root over HTTP. Open
 [Surface Explorer](index.html), [linked lessons](lessons.html),
-[the scene gallery](gallery.html) or [time plots](time.html).
+[the scene gallery](scene.html) or [time plots](time.html).
 The Explorer combines a graph with a map and a linked point. Rotate the graph
 until the surface hides the point. Its marker becomes a ring and the vertical
 drop disappears. Rotate back to restore both.
@@ -70,7 +70,7 @@ and physical touch devices still need separate checks.
 
 ## Optional scene builder
 
-Run `make core scene` to build both scripts and open [a moving intersection](scene.html)
+Run `make core scene` to build both scripts and open [a moving intersection](intersection.html)
 from the same local server. Include `scene.css` and load `jsxgraph-scene.js` after
 `jsxgraph-gl3d.js`. The scene bundle reads the mesh resolution limit and seam detector
 from `JXG.GL3D.mesh` and sets tick spacing with `JXG.GL3D.contour.niceStep`.

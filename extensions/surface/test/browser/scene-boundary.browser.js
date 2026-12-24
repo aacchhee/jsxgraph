@@ -161,7 +161,7 @@ test('the example moves the level set to the other axis', async (t) => {
     t.after(() => server.close());
     const browser = await launch();
     t.after(() => browser.close());
-    const p = await page(browser, server.url + '/extensions/surface/scene.html');
+    const p = await page(browser, server.url + '/extensions/surface/intersection.html');
     assert.deepEqual(p.errors, []);
     assert.equal(await p.locator('.sx-error').textContent(), '');
     const axes = await p.evaluate(() => {
