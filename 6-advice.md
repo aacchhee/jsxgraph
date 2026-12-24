@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:17:31 UTC
+Updated: 2026-12-24 16:27:54 UTC
 
 Branch and revision: proto/advice 74e74a765
 
@@ -58,7 +58,7 @@ The core source is unchanged from 2423592a5. Both built core files match the por
 
 | Build | Karma | Node | Unit | Required browser |
 |---|---:|---:|---:|---:|
-| [advice](logs/advice-3-suite.txt) | [1017](logs/advice-3-karma.txt) | [5](logs/advice-3-node.txt) | [215](logs/advice-3-unit.txt) | Pending |
+| [advice](logs/advice-3-suite.txt) | [1017](logs/advice-3-karma.txt) | [5](logs/advice-3-node.txt) | [215](logs/advice-3-unit.txt) | [186](logs/advice-3-browser.txt) |
 
 ## Initial SVG survey
 

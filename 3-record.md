@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:17:30 UTC
+Updated: 2026-12-24 16:27:54 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -249,3 +249,13 @@ Each row compares an isolated change at the same location on both designs. Count
 ## Third R3 core result
 
 All 20 deliberate changes built. Core caught eight of ten on native and ten on hooks. Each ran 5 Node tests and either 1,028 or 1,027 Karma cases. Native missed ignored opacity and a lost wall. The picture runs use untouched copies of those two failing implementations. All three bundles matched after restoring and rebuilding [native](logs/r3/third/restored-third-native.sha) and [hooks](logs/r3/third/restored-third-hooks.sha).
+
+## Third R2 comparison
+
+R2 failed. The ten refusal and recovery cycles passed as part of the branch Karma tests. Chromium 154 with WebGL 2 still gave two graph samples above the 16-level limit. Only the diagnostic removes the axes. The regular test retains the default walls and axes.
+
+| Design | Within 16 | Camera one maximum | Camera two maximum | Exact without axes |
+|---|---:|---:|---:|---:|
+| [native 3e7aa6720](logs/native-3-r2.txt) | 58/60 | 77 | 136 | 60/60 |
+
+The [axis review](AXIS-REVIEW.md) separates these results from the [crossing line](AXIS-CROSSING.md). Automatic fill selection is excluded.

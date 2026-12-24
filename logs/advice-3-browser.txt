@@ -1,0 +1,257 @@
+✔ renderer advice follows the first applicable rule at three camera positions (23517.254772ms)
+ℹ {"rule":0,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":0,"reason":"the board is not SVG","inputs":{"svg":false,"vectorOnly":false}}}
+ℹ {"rule":0,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":0,"reason":"the board is not SVG","inputs":{"svg":false,"vectorOnly":false}}}
+ℹ {"rule":0,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":0,"reason":"the board is not SVG","inputs":{"svg":false,"vectorOnly":false}}}
+ℹ {"rule":1,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":1,"reason":"vector output requested","inputs":{"svg":true,"vectorOnly":true}}}
+ℹ {"rule":1,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":1,"reason":"vector output requested","inputs":{"svg":true,"vectorOnly":true}}}
+ℹ {"rule":1,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":1,"reason":"vector output requested","inputs":{"svg":true,"vectorOnly":true}}}
+ℹ {"rule":2,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":2,"reason":"no visible fills","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":2,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":2,"reason":"no visible fills","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":2,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":2,"reason":"no visible fills","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":3,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":["sphere3d"],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":3,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":["sphere3d"],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":3,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":["sphere3d"],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}}
+ℹ {"rule":4,"camera":[0.3,0.2],"suggestion":{"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":2,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.1376953125}}}
+ℹ {"rule":4,"camera":[2.5,0.9],"suggestion":{"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":2,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.533203125}}}
+ℹ {"rule":4,"camera":[5.1,1.4],"suggestion":{"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":2,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.67626953125}}}
+ℹ {"rule":5,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":5,"reason":"translucent layers need at least 10 by 10 cells","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":2,"translucentCrossings":1,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.15673828125}}}
+ℹ {"rule":5,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":5,"reason":"translucent layers need at least 10 by 10 cells","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":2,"translucentCrossings":1,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.5556640625}}}
+ℹ {"rule":5,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":5,"reason":"translucent layers need at least 10 by 10 cells","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":2,"translucentCrossings":1,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.6845703125}}}
+ℹ {"rule":6,"camera":[0.3,0.2],"suggestion":{"renderer":"webgl","rule":6,"reason":"crossing fills need at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":1,"translucentCrossings":0,"opaqueCrossings":1,"pathOverlap":false,"overlap":true,"largestFaceShare":0.15673828125}}}
+ℹ {"rule":6,"camera":[2.5,0.9],"suggestion":{"renderer":"webgl","rule":6,"reason":"crossing fills need at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":1,"translucentCrossings":0,"opaqueCrossings":1,"pathOverlap":false,"overlap":true,"largestFaceShare":0.5556640625}}}
+ℹ {"rule":6,"camera":[5.1,1.4],"suggestion":{"renderer":"webgl","rule":6,"reason":"crossing fills need at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":1,"translucentCrossings":0,"opaqueCrossings":1,"pathOverlap":false,"overlap":true,"largestFaceShare":0.6845703125}}}
+ℹ {"rule":7,"camera":[0.3,0.2],"suggestion":{"renderer":"webgl","rule":7,"reason":"a path overlaps a fill, use at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.1376953125}}}
+ℹ {"rule":7,"camera":[2.5,0.9],"suggestion":{"renderer":"webgl","rule":7,"reason":"a path overlaps a fill, use at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.533203125}}}
+ℹ {"rule":7,"camera":[5.1,1.4],"suggestion":{"renderer":"webgl","rule":7,"reason":"a path overlaps a fill, use at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.67626953125}}}
+ℹ {"rule":8,"camera":[0.3,0.2],"suggestion":{"renderer":"webgl","rule":8,"reason":"large overlapping faces, or use smaller faces","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.1376953125}}}
+ℹ {"rule":8,"camera":[2.5,0.9],"suggestion":{"renderer":"webgl","rule":8,"reason":"large overlapping faces, or use smaller faces","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.532470703125}}}
+ℹ {"rule":8,"camera":[5.1,1.4],"suggestion":{"renderer":"webgl","rule":8,"reason":"large overlapping faces, or use smaller faces","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":2,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.675048828125}}}
+ℹ {"rule":9,"camera":[0.3,0.2],"suggestion":{"renderer":"webgl","rule":9,"reason":"many filled faces","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":400,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.00048828125}}}
+ℹ {"rule":9,"camera":[2.5,0.9],"suggestion":{"renderer":"webgl","rule":9,"reason":"many filled faces","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":400,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.000732421875}}}
+ℹ {"rule":9,"camera":[5.1,1.4],"suggestion":{"renderer":"webgl","rule":9,"reason":"many filled faces","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":400,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0009765625}}}
+ℹ {"rule":10,"camera":[0.3,0.2],"suggestion":{"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.1376953125}}}
+ℹ {"rule":10,"camera":[2.5,0.9],"suggestion":{"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.533203125}}}
+ℹ {"rule":10,"camera":[5.1,1.4],"suggestion":{"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":1,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.67626953125}}}
+✔ renderer advice reads visible paint, projection and actual overlaps (16950.454591ms)
+ℹ layers {"renderer":"native","rule":5,"reason":"translucent layers need at least 10 by 10 cells","inputs":{"svg":true,"vectorOnly":false,"areas":3,"faces":75,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":3,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.0087890625}}
+ℹ hidden {"renderer":"native","rule":2,"reason":"no visible fills","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}
+ℹ clear {"renderer":"native","rule":2,"reason":"no visible fills","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":[],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}
+ℹ circle {"renderer":"webgl","rule":7,"reason":"a path overlaps a fill, use at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ disk {"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":["circle3d"],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ plane {"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":["plane3d"],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ polygon {"renderer":"native","rule":3,"reason":"no triangles for this type","inputs":{"svg":true,"vectorOnly":false,"areas":0,"faces":0,"unsupported":["polygon3d"],"mapped":false,"gradient":false,"border":0,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0}}
+ℹ colormap {"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":true,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ colorarray {"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":true,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ gradient {"renderer":"as written","rule":4,"reason":"the pictures differ","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":false,"gradient":true,"border":0,"rays":4096,"maxTranslucentLayers":1,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ wire {"renderer":"webgl","rule":7,"reason":"a path overlaps a fill, use at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":true,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ perspective {"renderer":"webgl","rule":6,"reason":"crossing fills need at least 20 steps","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":50,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":1,"pathOverlap":false,"overlap":true,"largestFaceShare":0.0146484375}}
+ℹ separate {"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+ℹ coincident {"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":2,"faces":50,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":true,"largestFaceShare":0.0087890625}}
+ℹ thin {"renderer":"native","rule":10,"reason":"ordinary fills","inputs":{"svg":true,"vectorOnly":false,"areas":1,"faces":25,"unsupported":[],"mapped":false,"gradient":false,"border":0.1,"rays":4096,"maxTranslucentLayers":0,"translucentCrossings":0,"opaqueCrossings":0,"pathOverlap":false,"overlap":false,"largestFaceShare":0.0087890625}}
+✔ the standalone example uses stock core, one renderer and a live slider (8298.062975ms)
+✔ the saddle example gives keyboard access to the slider, point and camera (4710.489828ms)
+✔ the bundle loads and draws an occluded arrow without the built-ins of ES2022 (6315.887652ms)
+✔ webgl2 unavailable: mode webgl1 renders and reads back (4448.932967ms)
+ℹ WebGL1 two-pass readback vs CPU: same id 99.99 %, max |Δuv| 1.14e-3
+✔ webgl1 without OES_standard_derivatives: NO_DERIVATIVES path renders (2479.019321ms)
+✔ no WebGL at all: mode cpu, no throw, no export image, CPU depth (2752.166136ms)
+✔ a shader that fails to compile degrades to cpu without throwing (1655.6285ms)
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered (4380.957462ms)
+✔ highp missing: drawing stays on GL, depth() uses the CPU raster (3061.642132ms)
+✔ lazy: a view 3000 px below the fold stays pending until scrolled into view (4663.743132ms)
+✔ budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscreen ones show snapshots (7946.612766ms)
+ℹ modes per step (p pending, w webgl2, r released): wwwppppp wwwwpppp wwwwwppp wwwwwwpp rwwwwwwp rrwwwwww rrwwwwww rrwwwwww
+✔ GLRT-3: 12 visible surfaces respect the budget, show wireframes and regain freed slots (9624.606221ms)
+✔ GLRT-7: device scale changes resize a live canvas without a board update (3652.216809ms)
+✔ offscreen timeout: a view offscreen for GLBudget.offscreenMs is released (2306.038462ms)
+✔ GLRT-8: export and print redraw a released surface and return their contexts (2413.402198ms)
+✔ print refreshes the snapshot when paper changes the board aspect ratio (1690.004492ms)
+✔ print: beforeprint shows a fresh snapshot, afterprint hides it (1626.76009ms)
+✔ freeBoard: removing the board lets the layer release its context (1807.009637ms)
+✔ clearing a container without freeing its board releases the picture (2385.91195ms)
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (3713.137289ms)
+✔ TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL (6438.008071ms)
+✔ WebGL 1 context loss and restore: back to webgl1 with the derivatives (2221.487669ms)
+✔ a lost context that is never restored recovers after the view goes offscreen and back (2808.836459ms)
+✔ decimal z clipping agrees in colour, GPU picking and motion depth (6520.049009ms)
+✔ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (5171.665847ms)
+✔ chromium webgl2 paints View3D layers in SVG order on screen, export and print (6053.266183ms)
+✔ chromium webgl1 paints View3D layers in SVG order on screen, export and print (8866.996982ms)
+✔ chromium webgl2 via 2D canvas paints View3D layers in SVG order on screen, export and print (5272.555321ms)
+✔ default View3D walls and axes paint behind WebGL while foreground lines stay above (8588.062758ms)
+✔ only unassigned View3D decorations move, only while the view has a GL surface (3309.826277ms)
+✔ SVG export follows two GL views on one board through either removal order (6891.252262ms)
+✔ webgl2 colour, picks and overlays agree in both draw orders through motion (6084.787867ms)
+✔ webgl1 colour, picks and overlays agree in both draw orders through motion (5715.45557ms)
+✔ native drags in the standalone example avoid synchronous reads and restore the selected scales (5755.205798ms)
+✔ the near side of the saddle follows a right drag even after a long vertical drag (5829.37485ms)
+▶ GL3D applies style changes on the first board update
+  ✔ replacing a callback updates only the colour buffer (1.842141ms)
+  ✔ only filled walls draw triangles and only restoration uploads indices (0.390249ms)
+✔ GL3D applies style changes on the first board update (3689.088913ms)
+✔ hidden edits leave the GL frame alone, then reveal current data and respect occluder changes (4282.623919ms)
+✔ alignment: GL point sprites vs SVG point3d (experiment port, 7 cameras, parallel + central, dpr 1 and 2) (9003.798463ms)
+ℹ dpr 1 parallel: max |GL − SVG| = 0.205 px (webgl2)
+ℹ dpr 1 central: max |GL − SVG| = 0.204 px (webgl2)
+ℹ dpr 2 parallel: max |GL − SVG| = 0.104 px (webgl2)
+ℹ dpr 2 central: max |GL − SVG| = 0.103 px (webgl2)
+✔ readback alignment: the uv pass under each SVG point3d on the surface is that point (parallel + central, dpr 1 and 2) (8407.576973ms)
+ℹ dpr 1 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 1 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+ℹ dpr 2 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 2 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+✔ high-DPI picks and overlays follow the nearer of two differently sampled sloping planes (8224.822783ms)
+✔ WebGL 2 draws and picks the final triangle of a 65536-vertex grid (1615.51856ms)
+✔ GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh (3126.493686ms)
+ℹ parallel: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.91 %, worst |Δdepth|/slope 0.1170 px, sheet changes 0.015 %, max |Δuv| 4.43e-4
+ℹ central: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.96 %, worst |Δdepth|/slope 0.0806 px, sheet changes 0.019 %, max |Δuv| 1.80e-3
+✔ canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on board update (7788.893422ms)
+✔ program cache: getUniformLocation is never called after the first draw (3972.411399ms)
+✔ export: dumpToDataURI contains the GL frame as an <image> PNG with an opaque centre (3045.74598ms)
+✔ renderer: opaque/translucent passes, z clip, occluder rule, lines with fill, events and destroy (4692.959154ms)
+✔ a free point on a surface is shown and one 0.001 behind it is hidden and the attribute agrees with view.isOccluded (4099.891506ms)
+✔ a point that is moved while the camera rests changes its hidden state at once (1629.329688ms)
+✔ a hidden point stays faded while it is highlighted (2233.950955ms)
+✔ a new fillOpacity is drawn (1739.18044ms)
+✔ contour colours follow a new colorRange of the surface (1489.210572ms)
+✔ the SVG wireframe follows a new zClip of a surface that hides nothing (1423.968738ms)
+✔ a refined pick stays on the visible sheet and within 0.75 px of the pointer, or keeps the buffer value (2663.183591ms)
+✔ translucent surfaces: the near one is blended over the far one, in both creation orders (4922.856293ms)
+✔ a translucent closed surface: its near side is blended over its far side (2595.743038ms)
+✔ the depth range covers a surface again after its zClip was removed (2064.608155ms)
+✔ removing coloured surfaces gives their GPU buffers back (2504.999783ms)
+✔ createBoxAxes().remove() takes its update listener with it (1828.636694ms)
+✔ a full budget takes the context of the view that was seen longest ago (3017.718815ms)
+✔ a lost context keeps its slot in the budget (3206.503032ms)
+✔ a surface is lit alike on both sides (2948.146131ms)
+✔ a surface is drawn on a board whose updates are suspended while the context arrives (3349.17067ms)
+✔ a pick beside a cut edge stays on the part that zClip keeps (3726.029659ms)
+✔ picks and hidden points survive a browser that answers readPixels with noise (2204.888634ms)
+✔ an export right after a context loss contains the wireframe (2572.568989ms)
+✔ V3D-5: setAttribute keeps the occlusion fade of points, the line3d runs and the arrow head (3831.167834ms)
+✔ GLRT-4: a second jsxgraphcore.js loaded after the mount leaves the GL layer alive (2861.5118ms)
+✔ GLRT-6: WebGL 1 without OES_element_index_uint draws glbox3d and keeps GPU readback (1637.956296ms)
+✔ V3D-4: setAttribute with glsurface3d and glbox3d keys warns nothing and applies them (1579.093548ms)
+✔ scene script requires GL3D, reuses its namespace and owns only its own mounts (3637.947673ms)
+✔ a scene host has one owner across source, compiled scripts and a second core (4224.737876ms)
+✔ the scene script rejects incompatible GL3D exports before board allocation (2940.29646ms)
+✔ the example moves the level set to the other axis (7334.829042ms)
+✔ a scene glider is a tab stop; the arrow keys move it and change the answer (6390.752278ms)
+✔ a parameter edit and an empty click stay silent, a glider drag reports one answer (4416.478464ms)
+✔ shareState carries the trackball bank; the shared view draws the box where it was (4400.380172ms)
+✔ applying a shared state keeps each surface’s own resolution (2667.498201ms)
+✔ during Play the readout changes at most 4 times a second and intersections run at the play resolution (8228.314015ms)
+✔ with trackball:false a drag keeps rotating after a pause and during Play (9474.211992ms)
+✔ Ctrl/Cmd/Alt keys on the view are left to the browser (3507.794869ms)
+✔ a mount that throws in its build phase frees the board and shows the error (1259.196753ms)
+✔ a second finger during a one-finger rotation does not leave the GL layer at low resolution (3800.678062ms)
+✔ two intersecting graphs: pick returns the front-most surface from two cameras; hidden parts of each fade (4663.452673ms)
+✔ intersection curves: every vertex lies on both surfaces within 1e-6 (graph–graph, graph–plane, plane–plane) (5635.65554ms)
+✔ planes and lines: polygon area, a plane outside the box is empty, a size square, the line cut to the box (2980.163462ms)
+✔ coordinate graphs: cylindrical, spherical, x = f(y, z) and y = f(x, z) lie in their analytic extent and the box; distinct colours (2123.477847ms)
+✔ Möbius strip: back colour drawn on the far side of each patch; edge classification equal for t and t + 2π with v → −v (7793.524842ms)
+✔ vectors: gradient and normal match the analytic values to 1e-6, follow the glider, occluded heads fade (≤ 0.35), labels (4951.866724ms)
+✔ frame on a helix: κ and τ readout, orthonormal frame, osculating circle; degenerate on a line (1871.60138ms)
+✔ sliders: DOM, a slider moves z and inspect().params, gliders follow, no onChange (6087.730549ms)
+✔ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (7883.079325ms)
+✔ a slider edit during playback restores full resolution at exactly 150 ms idle (4862.989798ms)
+✔ autoplay runs without reduced motion and is blocked by prefers-reduced-motion (6904.362484ms)
+✔ a 'once' animation stops at max; a parameter error is non-fatal and clears on the next success (3986.614321ms)
+✔ the auto box covers every parameter value (min, value, max), so it does not jump while playing (2090.258086ms)
+✔ a parameter change recompiles the objects that refer to a parametrised surface (curve on S, normal, intersection) (2448.714365ms)
+✔ playing never increases auto resolution, even for four surfaces (1500.457381ms)
+✔ an invalid spec translates its errors only with labels that are an object of strings (1797.747966ms)
+✔ reserved ids are spec errors; answer, share state and inspect maps have no prototype (3325.842994ms)
+✔ a locale that Intl rejects is a spec error, not an exception (4535.035237ms)
+✔ a shared state and the scene controls update the board once, not once per element (3306.049979ms)
+✔ a mixed scene renders with keyboard navigation and releases board and GL resources (4533.775613ms)
+✔ scene keys and pointer move the near point together (trackball false, bank 0) (4168.511375ms)
+✔ scene keys and pointer move the near point together (trackball true, bank 0) (4287.259135ms)
+✔ scene keys and pointer move the near point together (trackball true, bank 2.1) (3905.528064ms)
+✔ scene keys and pointer move the near point together (trackball true, bank -3.0915926535897933) (4566.64222ms)
+✔ the resolution control changes the vertex count (2730.702946ms)
+✔ z clip: a pick above the clip returns null; the control sets the clip (4335.685188ms)
+✔ the opacity control makes surfaces translucent (no longer occluders); setVisible (3029.505298ms)
+✔ floor levels fade under the surface; surface levels stay on it (2155.133017ms)
+✔ answer, restore and onChange; projection control and setCamera (3859.672733ms)
+✔ a bad spec shows its errors in role=alert and creates no board (1008.313941ms)
+✔ phone width: tick labels stay inside the view and do not overlap (label pad, label stride) (4271.471674ms)
+✔ nice ticks: inspect().ticks, the axis labels (nb decimal comma) and the auto box (3956.567123ms)
+✔ drags lower the GL render and pick scales; a glider dragged at low scales ends on the surface (4271.018976ms)
+✔ scene axes preserve fractional steps at large offsets (1589.737866ms)
+✔ scene sliders expose clip height, off state and opacity percentage (1985.492722ms)
+✔ CPU motion bounds wireframe samples and restores the full path (2993.474794ms)
+✔ scene sliders distinguish every year, including the spoken value (2404.872186ms)
+✔ turning a view brings each near wall back in front of the surface (2934.467861ms)
+✔ non-SVG boards use native surfaces and warn only once per board (4483.595041ms)
+✔ a transformed copy of a GL surface is rejected before registration (1708.381439ms)
+✔ redraw survives removed or throwing public update handlers (4265.754924ms)
+✔ translucent spheres blend the near side last for both windings (2723.155847ms)
+✔ mesh and camera stay aligned with SVG in distant boxes (1100.981634ms)
+✔ descending pairs preserve graph winding, clipping, colours and display scale (2877.015375ms)
+✔ graph gliders start vertically on a GL graph and at the nearest point on a native graph (1673.691621ms)
+✔ browser CSS colours extend the core parser without accepting invalid values (860.233051ms)
+✔ occluded arrows have one head on the run containing the tip (1374.978257ms)
+✔ explicit occlusion supports all four native types and allows opt-out (2173.096109ms)
+✔ hidden-line work stops when no drawable can hide a curve (1917.259566ms)
+✔ an unrelated point leaves hidden-line work cached until the camera moves (1570.649417ms)
+✔ CSS enlargement increases the colour buffer without changing board coordinates (2616.636025ms)
+✔ CPU wireframes follow webglLayer unless given a layer of their own (2385.040769ms)
+✔ an oversized box warns once on WebGL 1 and leaves board updates working (1950.244587ms)
+✔ SVG names for arrows, axes and points are literal text (1592.476995ms)
+✔ motion restores the page scales even after repeated start and stop calls (1862.059038ms)
+✔ missing sampled grid fields are named before a surface is registered (2112.438183ms)
+✔ a filled box stays below the CPU wireframe in either creation order (2450.198657ms)
+✔ the central eye sees the surface in front of a nearly edge-on rear wall (2059.98904ms)
+✔ a descending box range puts the rear plane on the opposite side (1495.642015ms)
+✔ the first redraw after a turn sorts returning walls with the other faces and lines (2671.489911ms)
+✔ minimizing reflow keeps the scaled colour buffer stable during rotation (8623.27659ms)
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize (2059.290204ms)
+✔ unchanged sampled paths reuse hidden lines across unrelated point moves (2114.359962ms)
+✔ changing arrow attributes keeps a single head on each end of an occluded curve (2345.214444ms)
+✔ literal point labels honour inherited internal text display (2452.580993ms)
+✔ sampled grid colour limits default to finite heights of used vertices (2043.994625ms)
+✔ a torus pick detects both seams without wrapping contours or hidden lines (2299.420712ms)
+✔ a shifted colour ramp reuses preview colours across camera frames (1895.616154ms)
+✔ occluded arrow shafts stop at the head while dashed tips reach their targets (1541.755813ms)
+✔ an overlay-only drag keeps the full colour frame while previewing depth (2228.704413ms)
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head (2196.720407ms)
+✔ camera frames do not read the size of the canvas on the page (2128.216371ms)
+✔ the picture for print has the height of a zoomed board (3177.571926ms)
+✔ page styles for canvas and img neither move nor squeeze the surface, on the screen or in print (1835.90189ms)
+✔ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (3078.083901ms)
+✔ native registration still produces the same objects as the core factories (1734.925968ms)
+✔ view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers (2098.746104ms)
+✔ createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections (1468.550969ms)
+✔ lifecycle: glsurface3d create/update/remove cleans view and board, removes the drawable, the last removal destroys the layer (2075.173668ms)
+✔ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (2865.617514ms)
+ℹ parallel: 50 picks, worst |Δxyz| 2.04e-7, SVG vs GL 4.16e-6 px; A4 raw normalised uv 2.56e-4 (100 picks), refined 5.67e-13
+ℹ central: 50 picks, worst |Δxyz| 8.36e-8, SVG vs GL 9.76e-6 px; A4 raw normalised uv 3.26e-4 (100 picks), refined 2.06e-7
+✔ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (2892.076306ms)
+✔ occlusion attribute: point3d and text3d fade after one frame; curve3d, polyline3d and line3d split into visible and hidden paths (2644.135123ms)
+✔ occlusion dashes: the dash phase is continuous across visible/hidden transitions (polyline dash and hidden-only dash) (1501.241063ms)
+✔ a 5 px drag stays on the back sheet with occlusion false (1400.376181ms)
+✔ a 5 px drag stays on the back sheet with occlusion true (1354.015073ms)
+✔ glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet (4396.774134ms)
+✔ boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme scales keep NDC z in [−1, 1] and GL aligned with SVG (5435.050779ms)
+✔ createBoxAxes: labels sit on the front edges and move when az changes by π; texts follow bbox3D; aria-hidden; remove() (1140.252176ms)
+✔ glbox3d: the back walls switch sides with the camera; depth-tested lines, not an occluder; SVG in cpu/lost mode (1170.830531ms)
+✔ contour3d: levels on surface and floor; floor curves fade under the surface; levels follow the data (3138.816538ms)
+✔ arrow3d: shaft and head; the head fades when the tip is hidden; vector mode and point3d ends (1608.799813ms)
+✔ glsurface3d: height and parametric forms, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire (2673.872723ms)
+✔ glsurface3d: backColor (front = side of F_u × F_v, from above and below), seam/uvWrap, colorRange in the ramp (2507.274784ms)
+✔ glider and polyline3d on a Möbius strip: seam-aware uv test, the same class for (u, v) and (u + 2π, −v) (2484.764158ms)
+✔ arrow3d name: a label beyond the tip that fades with the head (1376.754371ms)
+✔ context loss → SVG hidden-line wireframe (mode lost), restore → GL; no WebGL → cpu wireframe, picks and occlusion still answer (3691.211688ms)
+✔ A3.2: picks cross both sides of periodic and flipped seams, including the CPU twin (4054.780066ms)
+✔ GEO-4: the front torus contour stays visible across its parameter seam (1175.373073ms)
+✔ V3D-6: automatic resolution tracks live surfaces, including additions and removals (1229.410948ms)
+✔ V3D-7: polyline and contour painter attributes update existing and new curves (1277.546254ms)
+ℹ tests 186
+ℹ suites 0
+ℹ pass 186
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 683122.837789
