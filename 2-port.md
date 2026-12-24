@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 04:54:51 UTC
+Updated: 2026-12-24 05:40:05 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Finish and verify both 2D comparisons and all 17 fault checks. P2, P4, P5 and P6 passed.
+Next action: Finish 2D canvas tracing and four remaining browser and picture checks. Both SVG runs and 3D canvas matched.
 
 ## Gates
 
@@ -113,3 +113,9 @@ M04 now changes both the fallback serializer and the waiting path in the shared 
 M12 first [broke a camera test](logs/port/faults/early-camera.txt) by leaving an internal name unchanged in the test. I extended the rename to testViewCamera.js only. The full core suite then passed after one disconnected run. Two extension browser tests still read size directly at view3d.browser.js lines 396 and 1017. In M01 two more read the old matrix in their depth helper at line 87. All twenty extra image checks for these two changes matched. Neither test dependency is evidence of a changed demo.
 
 The line probe uses explicit occlusion. The other probe still tries the retired option on a composite, so its negative result on the clean port is expected. The direct creator calls in M07 have no native occlusion option left to bypass.
+
+### SVG and call order
+
+The [2D SVG run with tracing](logs/port/final/2svg.jsonl) found no call or picture difference in 343 runnable examples, 2,633 states and 232 drags. The error on events at chart.js:1194 and the removal error at transformation.js:1329 matched. The same seven examples could not start in either build. No scene differed only in ids.
+
+Of the [17 trials](logs/port/faults/index.md), M02 and M07 passed all tests, both probes and ten camera and image pairs each. Moving the update event earlier in M13 broke two core canvas cases. A prior Karma run disconnected. M14 kept the renderer on a freed board. The cleanup in testBoardTimers.js:51 then freed the board twice, after which the test clock was still installed. The 12 failures include that cascade.

@@ -1,0 +1,53 @@
+M07  Build native composites directly
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (1 min 30.077 secs / 1 min 27.538 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (4 mins 0.297 secs / 3 mins 51.625 secs)
+TOTAL: 1017 SUCCESS
+
+browser exit 0
+ℹ tests 179
+ℹ pass 179
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+link
+distance between the drawn run curve and core's own line, both ends: before 0.000 and 0.000, during the camera move 0.000 and 0.000, after a full update 0.000 and 0.000
+
+silent
+view removed, one surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+view removed, layer without a surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+line3d from coordinates, point1: {occlusion: true}: end point carries the occlusion test: no, attribute ignored
+
+pixels
+gl3d load same camera true changed pixels 0 max 0 e07593fe6c86 e07593fe6c86
+gl3d [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 4aba24e1db89 4aba24e1db89
+gl3d [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 42aab19c84b3 42aab19c84b3
+gl3d [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3336328804fc 3336328804fc
+gl3d drag same camera true changed pixels 0 max 0 7a2dcdce625d 7a2dcdce625d
+scene load same camera true changed pixels 0 max 0 da30f16667d3 da30f16667d3
+scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 c3e683aba502 c3e683aba502
+scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 84650ef09483 84650ef09483
+scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 89f9d77a0079 89f9d77a0079
+scene drag same camera true changed pixels 0 max 0 f30a6859e277 f30a6859e277
+

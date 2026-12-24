@@ -5,19 +5,19 @@ Each row starts from the same port revision. A test failure ends that row. Survi
 | Change | Exercise | First detection |
 |---|---|---|
 | [M01](M01.txt) | Rename the camera depth matrix | Browser |
-| M02 | Reuse projection storage | Pending |
+| [M02](M02.txt) | Reuse projection storage | No trace |
 | [M03](M03.txt) | Rename SVG layer groups | Focused Karma |
 | [M04](M04.txt) | Serialize canvas exports internally | Full Karma |
 | [M05](M05.txt) | Rename the projected owner | Focused Karma |
 | M06 | Keep the first registered creator | Pending |
-| M07 | Build native composites directly | Pending |
+| [M07](M07.txt) | Build native composites directly | No trace |
 | M08 | Retain the native view removal method | Pending |
 | M09 | Rename the camera distance method | Pending |
 | [M10](M10.txt) | Rename the low-level attribute setter | Focused Karma |
 | [M11](M11.txt) | Project with one vector-valued evaluation | Focused Karma |
 | [M12](M12.txt) | Rename viewport origin and size | Browser |
-| M13 | Send the update event before renderer work | Pending |
-| M14 | Retain the renderer on a freed board | Pending |
+| [M13](M13.txt) | Send the update event before renderer work | Full Karma |
+| [M14](M14.txt) | Retain the renderer on a freed board | Full Karma |
 | [M15](M15.txt) | Inline the initial element update | Focused Karma |
 | [M16](M16.txt) | Rename 3D curve samples | Full Karma |
 | M17 | Rename the perspective transform | Pending |

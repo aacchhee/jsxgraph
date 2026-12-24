@@ -1,0 +1,40 @@
+M14  Retain the renderer on a freed board
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (1 min 33.782 secs / 1 min 31.447 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 (12 FAILED) (7 mins 1.461 secs / 6 mins 48.352 secs)
+TOTAL: 12 FAILED, 1005 SUCCESS
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup cancels the pending ResizeObserver callback on freeBoard FAILED
+	TypeError: Cannot read properties of undefined (reading 'creator')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup cancels the window resize fallback on freeBoard FAILED
+	Error: Jasmine Clock was unable to install over custom global timer functions. Is the clock already installed?
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup removeObject stops azimuth animation FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup does not leave an older azimuth timeout running after a restart FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup keeps other animations running until their last target is removed FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup freeBoard stops azimuth animation FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup freeBoard stops an endless path FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup freeBoard stops a glider interval FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup removeObject stops a glider interval FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup removeObject stops an endless path FAILED
+Chrome Headless 154.0.0.0 (Linux 0.0.0) moveTo() without time ends a running animation of the point FAILED
+	TypeError: Cannot read properties of undefined (reading '_viewPictures')
+Chrome Headless 154.0.0.0 (Linux 0.0.0) moveTo() without time lets the animation go on if a handler limits the point during an update FAILED
+

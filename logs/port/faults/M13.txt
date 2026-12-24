@@ -1,0 +1,35 @@
+M13  Send the update event before renderer work
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (2 mins 0.646 secs / 1 min 55.931 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 56 of 1017 DISCONNECTED (23.346 secs / 12.522 secs)
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 56 of 1017 DISCONNECTED (23.346 secs / 12.522 secs)
+24 12 2026 05:09:40.013:WARN [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Disconnected (0 times) reconnect failed before timeout of 2000ms (ping timeout)
+  Disconnected reconnect failed before timeout of 2000ms (ping timeout)
+
+karma2 exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 (2 FAILED) (7 mins 51.127 secs / 7 mins 38.809 secs)
+TOTAL: 2 FAILED, 1015 SUCCESS
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Canvas point drags Paints a moved slider once and keeps the board update handler's drawing FAILED
+	Expected $[0] = 0 to equal 255.
+	Expected $[3] = 0 to equal 255.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Canvas point drags Paints the highlighted point once and preserves drawing from the update event FAILED
+
