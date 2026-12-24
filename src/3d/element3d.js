@@ -29,6 +29,7 @@
 /*global JXG:true, define: true*/
 
 import JXG from "../jxg.js";
+import Const from "../base/constants.js";
 import Type from "../utils/type.js";
 import Geometry from '../math/geometry.js';
 
@@ -295,5 +296,22 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     remove: function() {}
 
 });
+
+/**
+ * Throw an error if a 3D element cannot be the host of a point3d or text3d. Called before
+ * the glider is created, since a glider without projection blocks every update of the board.
+ * @param {JXG.GeometryElement3D} slide
+ * @private
+ */
+JXG.GeometryElement3D._checkGliderHost = function (slide) {
+    if (slide.type === Const.OBJECT_TYPE_CURVE3D && !Type.exists(slide.range) &&
+        slide.projectCoords === JXG.Curve3D.prototype.projectCoords) {
+        throw new Error("JSXGraph: A data curve cannot host a 3D glider.");
+    }
+    if (!Type.isFunction(slide.projectCoords) ||
+        slide.projectCoords === JXG.GeometryElement3D.prototype.projectCoords) {
+        throw new Error("JSXGraph: " + slide.elType + " cannot host a 3D glider.");
+    }
+};
 
 export default JXG.GeometryElement3D;

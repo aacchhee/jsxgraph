@@ -459,6 +459,10 @@ JXG.createText3D = function (board, parents, attributes) {
         //  "\nPossible parent types: [[x,y,z]], [x,y,z], [element,transformation]"); // TODO
     }
 
+    if (slide) {
+        JXG.GeometryElement3D._checkGliderHost(slide);
+    }
+
     attr = Type.copyAttributes(attributes, board.options, 'text3d');
     el = new JXG.Text3D(view, F, text, slide, attr);
     el.initCoords();
