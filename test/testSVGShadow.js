@@ -123,4 +123,40 @@ describe("SVG shadows", function () {
         board.update();
         expect(point.rendNode.hasAttribute("filter")).toBeFalse();
     });
+
+    it("follows functions for the parts of the shadow", function () {
+        var enabled = false, color = "#ff0000", blur = 3, calls = 0,
+            point = board.create("point", [0, 0], {
+                withLabel: false,
+                shadow: {
+                    enabled: function () { return enabled; },
+                    color: function () { calls++; return color; },
+                    blur: function () { return blur; }
+                }
+            }),
+            filter = function () { return document.getElementById(point.rendNode.id + "_f1"); },
+            first;
+
+        board.update();
+        expect(point.rendNode.hasAttribute("filter")).toBeFalse();
+        expect(calls).toBe(0);
+
+        enabled = true;
+        board.update();
+        expect(point.rendNode.hasAttribute("filter")).toBeTrue();
+        first = filter();
+        board.update();
+        expect(filter()).toBe(first);
+
+        color = "#0000ff";
+        blur = 7;
+        board.update();
+        expect(filter().querySelector("feGaussianBlur").getAttribute("stdDeviation")).toBe("7");
+        expect(filter().querySelector("feColorMatrix").getAttribute("values").trim().split(/\s+/)[14]).toBe("1");
+
+        enabled = false;
+        board.update();
+        expect(point.rendNode.hasAttribute("filter")).toBeFalse();
+        expect(filter()).toBeNull();
+    });
 });

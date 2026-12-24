@@ -1908,31 +1908,21 @@ JXG.extend(
 
             // The default shadow is an object. Its other options only matter
             // once enabled. Use the same cache key as a boolean false shadow.
-            ev_s_json = ev_s && ev_s.enabled === false ? 'false' : JSON.stringify(ev_s);
+            if (typeof ev_s === 'boolean') {
+                show = ev_s;
+            } else if (ev_s && ev_s.enabled !== false && el.evalVisProp('shadow.enabled')) {
+                use_board_filter = false;
+                show = true;
+                c = el.evalVisProp('shadow.color');
+                b = el.evalVisProp('shadow.blur');
+                bl = el.evalVisProp('shadow.blend');
+                o = el.evalVisProp('shadow.offset');
+                op = el.evalVisProp('shadow.opacity');
+            }
+            // The options may be functions, compare their values.
+            ev_s_json = use_board_filter ? String(show) : JSON.stringify([c, b, bl, o, op]);
             if (ev_s_json === el.visPropOld.shadow) {
                 return;
-            }
-
-            if (typeof ev_s === 'boolean') {
-                use_board_filter = true;
-                show = ev_s;
-                c = 'none';
-                b = 3;
-                bl = 0.1;
-                o = [5, 5];
-                op = 1;
-            } else {
-                if (el.evalVisProp('shadow.enabled')) {
-                    use_board_filter = false;
-                    show = true;
-                    c = JXG.rgbParser(el.evalVisProp('shadow.color'));
-                    b = el.evalVisProp('shadow.blur');
-                    bl = el.evalVisProp('shadow.blend');
-                    o = el.evalVisProp('shadow.offset');
-                    op = el.evalVisProp('shadow.opacity');
-                } else {
-                    show = false;
-                }
             }
 
             if (Type.exists(el.rendNode)) {
@@ -1943,7 +1933,7 @@ JXG.extend(
                         // 'url(#' + this.container.id + '_' + 'f1)');
                     } else {
                         id = el.rendNode.id + '_' + 'f1';
-                        el.rendNode._jxgShadowFilter = this.createShadowFilter(id, c, op, bl, b, o);
+                        el.rendNode._jxgShadowFilter = this.createShadowFilter(id, JXG.rgbParser(c), op, bl, b, o);
                         this.defs.appendChild(el.rendNode._jxgShadowFilter);
                         el.rendNode.setAttributeNS(null, 'filter', this.toURL(id));
                         // 'url(#' + id + ')');
