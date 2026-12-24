@@ -371,6 +371,9 @@ if (require.main === module)
         if (!items.length) throw new Error('No matching examples');
         const browser = await chromium.launch({
             args: [
+                // Repeated PNG reads can switch the canvas rasterizer between frames.
+                // Keep both pages on one 2D backend and still compare every pixel.
+                ...(o.renderer === 'canvas' ? ['--disable-accelerated-2d-canvas'] : []),
                 '--no-sandbox',
                 '--use-gl=angle',
                 '--use-angle=swiftshader',
