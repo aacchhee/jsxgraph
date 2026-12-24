@@ -860,6 +860,7 @@ JXG.extend(
                 objectToClip = this._updateCentralProjection();
                 // this.matrix3D is a 4x4 matrix
                 this.matrix3D = Mat.matMatMult(objectToClip, this.shift);
+                this._cameraViewport = mat2D;
                 break;
 
             case 'parallel': // Parallel projection
@@ -891,6 +892,7 @@ JXG.extend(
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
         this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this._projectedShift = this.shift;
 
         return this;
     },
@@ -1183,9 +1185,9 @@ JXG.extend(
      * @returns {Object|null} The snapshot, or null before the first projection.
      */
     camera: function () {
-        var board = this.board, shift = this.shift,
+        var board = this.board, shift = this._projectedShift,
             values = this._cameraValues || [], index = 0, changed = false,
-            matrix, camera;
+            central, matrix, camera;
 
         // Compare while copying. Reuse one list per view, separate from the
         // caller's arrays. Repeated NaN values and signed zeros compare equal.
@@ -1205,15 +1207,18 @@ JXG.extend(
         if (!shift) {
             return null;
         }
-        if (this.projectionType === 'central') {
-            matrix = Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3));
+        // An attribute function may read the camera while the next projection
+        // is being computed. Use the completed matrix and its transforms.
+        central = this.matrix3D.length === 4;
+        if (central) {
+            matrix = Mat.matMatMult(this._cameraViewport, this.matrix3D.slice(0, 3));
             matrix.forEach(function (row) { row.forEach(record); });
         } else {
             matrix = this.matrix3D.map(copyRow);
         }
         matrix.push(copyRow(this.matrix3DRotShift[3]));
         camera = {
-            projection: record(this.projectionType),
+            projection: record(central ? 'central' : 'parallel'),
             matrix: matrix,
             depthRow: matrix[3].slice(),
             box: this.bbox3D.map(copyRow),

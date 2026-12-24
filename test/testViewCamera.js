@@ -53,6 +53,28 @@ describe("View3D camera", function () {
         expect(view.camera()).toEqual(old);
     });
 
+    it("keeps the completed projection while evaluating the next one", function () {
+        var reads = [], old;
+        view.setAttribute({projection: "central"});
+        old = view.camera();
+        view.setAttribute({
+            projection: "parallel",
+            r: function () {
+                reads.push(view.camera());
+                return "auto";
+            }
+        });
+        expect(reads).toContain(old);
+        reads.forEach(function (c) { expect(c.matrix.length).toBe(4); });
+        expect(view.camera().projection).toBe("parallel");
+    });
+
+    it("reports the effective parallel projection for unknown names", function () {
+        var old = view.camera();
+        view.setAttribute({projection: "orthographic"});
+        expect(view.camera()).toEqual(old);
+    });
+
     it("observes the last projection without applying pending changes", function () {
         var other = board.create("view3d", parents), old = view.camera(), second = other.camera();
         board.suspendUpdate();
