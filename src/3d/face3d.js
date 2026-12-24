@@ -121,6 +121,37 @@ JXG.extend(
         },
 
         /**
+         * Read a resolved paint value once per projection. The projected
+         * curve can ask first, or a consumer of the face set can ask first.
+         * @param {String} key Fill colour or opacity.
+         * @returns {*} The current value, after shading.
+         * @private
+         */
+        _fillValue: function (key) {
+            if (!this._paint.hasOwnProperty(key)) {
+                this._paint[key] = JXG.GeometryElement.prototype.evalVisProp.call(this.element2D, key);
+            }
+            return this._paint[key];
+        },
+
+        /**
+         * Return data independent of the live vertices and projected curve.
+         * @returns {Object} The face at its current position, for a painter.
+         * @private
+         */
+        _faceRecord: function () {
+            return Object.freeze({
+                id: this.id,
+                number: this.faceNumber,
+                corners: this._corners,
+                depth: this._depth,
+                visible: !!this.element2D.visPropCalc.visible,
+                color: this._fillValue('fillcolor'),
+                opacity: this._fillValue('fillopacity')
+            });
+        },
+
+        /**
          * Update the 2D coordinates of the face and determine it's z-index.
          * @function
          * @name Face3D#updateDataArray2D
@@ -146,6 +177,13 @@ JXG.extend(
             // to the 2D curve.
             // If not done yet, project the 3D vertices of this face to 2D.
             le = face.length;
+            this._paint = {};
+            this._corners = [];
+            for (j = 0; j < le; j++) {
+                this._corners.push(Object.freeze(p.coords[face[j]].slice()));
+            }
+            Object.freeze(this._corners);
+
             this.zIndex = 0.0;
             for (j = 0; j < le; j++) {
                 c2d = p.coords2D[face[j]];
@@ -165,12 +203,13 @@ JXG.extend(
             }
             // An undefined vertex invalidates the entire face, not just one edge.
             if (!Number.isFinite(this.zIndex)) {
-                this.zIndex = NaN;
+                this._depth = this.zIndex = NaN;
                 return { X: [], Y: [] };
             }
             if (le > 0) {
                 this.zIndex /= le;
             }
+            this._depth = this.zIndex;
             if (le !== 2) {
                 // 2D faces and points are a closed loop
                 x.push(x[0]);
@@ -371,6 +410,7 @@ JXG.extend(
                 hsl = 'hsl(' + hue + ',' + sat +'%,' + light + '%)';
 
                 this.element2D.visProp.fillcolor = hsl;
+                this._paint = {};
                 this._shadingDone = true;
                 return this.zIndex;
             }
@@ -405,6 +445,14 @@ JXG.createFace3D = function (board, parents, attributes) {
     el.element2D = view.create("curve", [[], []], attr);
     el.element2D.view = view;
     el.element2D.dump = false;
+
+    // Outside an update, explicit property reads still evaluate the live value.
+    el.element2D.evalVisProp = function (key) {
+        if (this.board.inUpdate && el._paint && (key === 'fillcolor' || key === 'fillopacity')) {
+            return el._fillValue(key);
+        }
+        return JXG.GeometryElement.prototype.evalVisProp.call(this, key);
+    };
 
     /**
      * @class

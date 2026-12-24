@@ -98,4 +98,85 @@ describe("Polyhedron3D face records", function () {
         board.update();
         check("hsl(60 100% 50%)");
     });
+
+    it("reconstructs projected paths, paint and relative order from a record", function (done) {
+        var shape = solid(),
+            graph = view.create("functiongraph3d", [
+                function (x, y) { return x * y; }, [-1, 1], [-1, 1]
+            ], { type: "shader", stepsU: 2, stepsV: 2 }),
+            origin = board.origin.scrCoords;
+
+        function path(row) {
+            return row.corners.concat([row.corners[0]]).map(function (corner, i) {
+                var xy = view.project3DTo2D(corner);
+                return (i ? " L " : " M ") + (origin[1] + xy[1] * board.unitX) + " " +
+                    (origin[2] - xy[2] * board.unitY);
+            }).join("");
+        }
+
+        function check(area) {
+            var set = area.faceSet(), last;
+
+            expect(set.id).toBe(area.id);
+            expect(set.faces.length).toBe(area.faces.length);
+            set.faces.slice().sort(function (a, b) {
+                return a.depth - b.depth;
+            }).forEach(function (row) {
+                var node = area.faces[row.number].element2D.rendNode;
+
+                expect(row.visible).toBeTrue();
+                expect(node.getAttribute("d")).toBe(path(row));
+                expect(node.getAttribute("fill")).toBe(row.color);
+                expect(Number(node.getAttribute("fill-opacity"))).toBe(row.opacity);
+                if (last && row.depth > last.depth) {
+                    expect(last.node.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+                }
+                last = { depth: row.depth, node: node };
+            });
+        }
+
+        view.setView(0.86, 0.33);
+        // SVG schedules changed colours in the next task.
+        setTimeout(function () {
+            check(shape);
+            check(graph.polyhedron);
+            done();
+        }, 30);
+    });
+
+    it("reuses resolved paint and advances the revision only for a changed record", function () {
+        var shape = solid(), face = shape.faces[0],
+            calls = 0, color = "#004488", first, next;
+
+        face.setAttribute({ fillColor: function () { calls++; return color; } });
+        calls = 0;
+        board.update();
+        first = shape.faceSet();
+        expect(first.faces[0].color).toBe(color);
+        expect(shape.faceSet()).toBe(first);
+        expect(calls).toBe(1);
+        board.update();
+        expect(shape.faceSet().revision).toBe(first.revision);
+        color = "#228822";
+        board.update();
+        next = shape.faceSet();
+        expect(next.revision).toBe(first.revision + 1);
+        expect(first.faces[0].color).toBe("#004488");
+        expect(next.faces[0].color).toBe(color);
+        expect(Object.isFrozen(next.faces[0].corners[0])).toBeTrue();
+    });
+
+    it("removes a missing face without losing the other faces or sampling stale vertices", function () {
+        var shape = solid(), remaining = shape.faces[1], after;
+
+        view.removeObject(shape.faces[0]);
+        shape.def.vertices[0][1] = 0.5;
+        board.update();
+        after = shape.faceSet();
+        expect(after.faces.map(function (row) { return row.id; })).toEqual([remaining.id]);
+        expect(after.faces[0].corners[0]).toEqual([1, -1, 0.5, 0]);
+        expect(remaining.element2D.dataY[0]).toBe(view.project3DTo2D([-1, 0.5, 0])[2]);
+        view.removeObject(shape);
+        expect(view.faceSets().some(function (s) { return s.id === shape.id; })).toBeFalse();
+    });
 });

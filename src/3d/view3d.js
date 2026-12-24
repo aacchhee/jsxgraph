@@ -258,6 +258,26 @@ JXG.extend(
     },
 
     /**
+     * Read the filled meshes in creation order, including tiled back walls.
+     * Wireframes, points and segments are drawn separately.
+     * @returns {Array} Read-only face sets, one per registered polyhedron.
+     * @see JXG.Polyhedron3D#faceSet
+     */
+    faceSets: function () {
+        var id, el, sets = [];
+
+        for (id in this.objects) {
+            if (this.objects.hasOwnProperty(id)) {
+                el = this.objects[id];
+                if (el.type === Const.OBJECT_TYPE_POLYHEDRON3D && this.board.objects[id] === el) {
+                    sets.push(el.faceSet());
+                }
+            }
+        }
+        return sets;
+    },
+
+    /**
      * Make one colour function for all tiles of a surface or bounded plane.
      * Static settings are sampled at creation. The height always comes from
      * the current transformed vertices, including for a non-planar tile.

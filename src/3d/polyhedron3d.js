@@ -67,6 +67,37 @@ function sampleVertices(def) {
 }
 
 /**
+ * Compare completed face values, including their creation order.
+ * @param {Array} a Previous faces.
+ * @param {Array} b New faces.
+ * @returns {Boolean} True if a painter can keep the old mesh and paint.
+ * @private
+ */
+function sameFaces(a, b) {
+    var i, j, k, x, y;
+
+    if (a.length !== b.length) {
+        return false;
+    }
+    for (i = 0; i < a.length; i++) {
+        x = a[i];
+        y = b[i];
+        if (x.id !== y.id || x.visible !== y.visible || x.depth !== y.depth ||
+            x.color !== y.color || x.opacity !== y.opacity || x.corners.length !== y.corners.length) {
+            return false;
+        }
+        for (j = 0; j < x.corners.length; j++) {
+            for (k = 0; k < 4; k++) {
+                if (x.corners[j][k] !== y.corners[j][k]) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+/**
  * A 3D polyhedron is a basic geometric element.
  * @class Creates a new 3D point object. Do not use this constructor to create a 3D point. Use {@link JXG.View3D#create} with
  * type {@link Polyhedron3D} instead.
@@ -281,6 +312,33 @@ JXG.extend(
             }
 
             return this;
+        },
+
+        /**
+         * Read the current filled faces after updating the board. Corners are
+         * homogeneous world coordinates in winding order. Colours retain their
+         * resolved CSS spelling for the SVG renderer. The revision increases
+         * only when a published value changes. Old results remain valid.
+         * @returns {Object} A read-only record with id, revision and faces.
+         */
+        faceSet: function () {
+            var i, face, rows = [], previous = this._faceSet;
+
+            for (i = 0; i < this.faces.length; i++) {
+                face = this.faces[i];
+                if (this.board.objects[face.id] === face && face._corners &&
+                    face._corners.length >= 3 && Number.isFinite(face._depth)) {
+                    rows.push(face._faceRecord());
+                }
+            }
+            if (!previous || !sameFaces(previous.faces, rows)) {
+                this._faceSet = Object.freeze({
+                    id: this.id,
+                    revision: previous ? previous.revision + 1 : 1,
+                    faces: Object.freeze(rows)
+                });
+            }
+            return this._faceSet;
         },
 
         /**
