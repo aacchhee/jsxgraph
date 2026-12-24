@@ -37,4 +37,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) Reusing arrays in constructions keeps th
 Chrome Headless 154.0.0.0 (Linux 0.0.0) Test plane and sphere intersection circles keeps the circle in a moving plane in either parent order FAILED
 	TypeError: Cannot read properties of undefined (reading 'forEach')
 Chrome Headless 154.0.0.0 (Linux 0.0.0) Test plane and sphere intersection circles keeps a finite circle when the plane turns through a right angle FAILED
-

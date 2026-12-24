@@ -1,0 +1,58 @@
+{
+  "objects": [
+    "board",
+    "renderer",
+    "view",
+    "axes3d",
+    "point3d",
+    "line3d",
+    "text3d",
+    "curve3d",
+    "circle3d",
+    "sphere3d",
+    "plane3d",
+    "polygon3d",
+    "polyhedron3d",
+    "face3d",
+    "parametricsurface3d",
+    "functiongraph3d",
+    "intersection3d",
+    "intersectionline3d",
+    "intersectioncircle3d",
+    "vectorfield3d",
+    "axis3d",
+    "ticks3d",
+    "mesh3d"
+  ],
+  "load": {
+    "replaced": [],
+    "inherited": [],
+    "added": [
+      "View3D.prototype.glLayer",
+      "View3D.prototype.isOccluded",
+      "View3D.prototype.occlusionInfo",
+      "View3D.prototype.pick",
+      "elements.arrow3d",
+      "elements.contour3d",
+      "elements.glbox3d",
+      "elements.glsurface3d",
+      "elements.polyline3d",
+      "view.glLayer",
+      "view.isOccluded",
+      "view.occlusionInfo",
+      "view.pick"
+    ]
+  },
+  "run": {
+    "replaced": [],
+    "inherited": [],
+    "added": []
+  },
+  "explicit": {
+    "replaced": [
+      "point3d.element2D.setAttribute"
+    ],
+    "inherited": [],
+    "added": []
+  }
+}

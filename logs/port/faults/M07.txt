@@ -50,4 +50,3 @@ scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 c3e683aba502 c3e683ab
 scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 84650ef09483 84650ef09483
 scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 89f9d77a0079 89f9d77a0079
 scene drag same camera true changed pixels 0 max 0 f30a6859e277 f30a6859e277
-

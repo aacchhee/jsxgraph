@@ -23,4 +23,3 @@ karma1 exit 1
 Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 (1 FAILED) (5 mins 53.478 secs / 5 mins 42.466 secs)
 TOTAL: 1 FAILED, 1016 SUCCESS
 Chrome Headless 154.0.0.0 (Linux 0.0.0) SVG export of form elements rejects a canvas export if the SVG image fails to load FAILED
-

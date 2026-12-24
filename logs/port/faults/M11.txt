@@ -17,4 +17,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) Glider host contract preserves an on-hos
 	Expected -0.8757295154440815 to be close to -0.4161468365471424, 5.
 	Expected 1.4028458029722886 to be close to 0.9092974268256817, 5.
 	Expected undefined to be close to 0.6666666666666666, 5.
-

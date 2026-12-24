@@ -7,4 +7,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occlu
 	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
 	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
 	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
-

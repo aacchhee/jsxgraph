@@ -17,4 +17,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D updates arrow occlusion, 
 Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D reads the GL attributes and applies mixed SVG and surface edits once FAILED
 Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D swaps solid and dashed halves of a line when viewed from below FAILED
 Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D reads polyline patterns and arrow settings independently of the SVG helpers FAILED
-

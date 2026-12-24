@@ -5,6 +5,11 @@
 | G1 | Passed | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
 | G2 | Passed | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
 | G3 | Passed | proto/gates dd6eca56e | [979 cases](logs/gates2-karma.txt) |
+| P1 | Passed | proto/port 85c7856a6 | [5,708 states and 535 drags](2-port.md#p1-passed-at-85c7856a6) |
+| P2, P6 | Passed | proto/port 85c7856a6 | [Method inventory and size](2-port.md#port-at-85c7856a6) |
+| P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
+| P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
+| P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
 | R1, R4 shared record | Passed | proto/record f1c06c3de | [Four tables and sizes](3-record.md#second-snapshot) |
 | R1 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis above a filled tile](3-record.md#drawing-paths) |
@@ -12,6 +17,23 @@
 | V1 | Passed | proto/pictures d89152ecd | [78 comparisons](logs/p4b/images/index.md) |
 | V2 | Passed | proto/pictures d89152ecd | [Opaque and mixed surfaces, suites](4-pictures.md#second-snapshot) |
 | V3 | Passed | proto/pictures d89152ecd | [Depth texture support](logs/p4b/support.txt) |
+
+## What changed
+
+Counts are relative to base-2. Each change cell gives files, added lines and removed lines. The [inventory](logs/port/counts/) counts matching names, including public names and recorded camera inputs. Method counts separate loading, first use and explicit point occlusion. The port and painter experiments plant different faults.
+
+| Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pictures in future trials |
+|---|---|---|---|---|---:|---:|---|---|
+| base-2 99b0ef43c | 0 | 0 | 0 | 10/2/1 | 38 | 1,016,612 | Not run | Pending |
+| port 85c7856a6 | 10 +514/−20 | 19 +692/−874 | 19 +1663/−93 | 0/0/1 | 33 | 1,023,974 | 12/17 | Pending |
+| native 162fb3e51 | 13 +933/−252 | 20 +796/−874 | 23 +2166/−93 | 0/0/1 | 33 | 1,026,818 | 8/10 | Pending |
+| hooks 44492cc8d | 13 +917/−233 | 20 +796/−874 | 23 +2176/−93 | 0/0/1 | 33 | 1,026,723 | 10/10 | Pending |
+
+## Decisions
+
+The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed all twelve automatic replacements. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users.
+
+Keep explicit surfaces and the SVG default for now. Decide whether to promise picture export on canvas and whether to support the projected point setter used by explicit occlusion. I would not make either fill path the default while the axis can disappear.
 
 The [baseline](base.md) passed all four suites. Repeated comparisons matched 59 examples in 3D, 343 in 2D SVG and 342 in 2D canvas. Repeated canvas reads needed a consistent software rasterizer.
 

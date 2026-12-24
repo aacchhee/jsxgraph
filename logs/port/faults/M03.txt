@@ -17,4 +17,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D updates arrow occlusion, 
 	Expected 0 to be close to 129, 5.
 	Expected $[0] = 0.8 to equal 0.2.
 	Expected $[1] = 0.8 to equal 0.2.
-

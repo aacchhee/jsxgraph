@@ -1,0 +1,56 @@
+M09  Rename the camera distance method
+
+target exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 84 of 84 SUCCESS (1 min 30.669 secs / 1 min 27.972 secs)
+
+coreunit exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+unit exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+karma1 exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (6 mins 44.179 secs / 6 mins 31.684 secs)
+TOTAL: 1017 SUCCESS
+
+browser exit 1
+ℹ tests 179
+ℹ pass 175
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+✖ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (6813.675623ms)
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (3270.254961ms)
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (3902.614834ms)
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (6613.141829ms)
+✖ failing tests:
+✖ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (6813.675623ms)
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (3270.254961ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading '__gl3dBoxAspect')
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (3902.614834ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (6613.141829ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+
+pixels
+gl3d load same camera true changed pixels 0 max 0 e07593fe6c86 e07593fe6c86
+gl3d [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 4aba24e1db89 4aba24e1db89
+gl3d [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 42aab19c84b3 42aab19c84b3
+gl3d [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3336328804fc 3336328804fc
+gl3d drag same camera true changed pixels 0 max 0 7a2dcdce625d 7a2dcdce625d
+scene load same camera true changed pixels 0 max 0 da30f16667d3 da30f16667d3
+scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 c3e683aba502 c3e683aba502
+scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 84650ef09483 84650ef09483
+scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 89f9d77a0079 89f9d77a0079
+scene drag same camera true changed pixels 0 max 0 f30a6859e277 f30a6859e277

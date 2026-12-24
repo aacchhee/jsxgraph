@@ -1,14 +1,14 @@
 # 2. Port
 
-State: claimed
+State: done
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 06:08:16 UTC
+Updated: 2026-12-24 06:36:01 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Finish P3. P1, P2, P4, P5 and P6 passed. Checking a name change and a timing result separately.
+Next action: All six checks passed. Use 85c7856a6 for the comparison with later core changes.
 
 ## Gates
 
@@ -132,3 +132,11 @@ The [complete comparison](logs/port/final/comparisons.txt) against 99b0ef43c wit
 | [2D canvas with calls](logs/port/final/2canvas.jsonl) | 342/350 | 1,941 | 231 | 2 |
 
 The two failed 3D setups are intersection_sphere_sphere.html and trackball.html. In 2D, composition.js:1458 made no board. The four jxg.js cases, mono_thin.js:65 and svg.js:2314 failed during setup. Canvas also lacked the expected node at foreignobject.js:417. Both modes had the same failed event and removal steps listed above.
+
+### P3 passed at 85c7856a6
+
+[All 17 changes](logs/port/faults/index.md) were tried separately and undone. Five were caught by the focused Karma run, four more by full Karma and three by the extension browser suite. M02, M06, M07, M08 and M17 passed 1,017 Karma, 5 core Node, 215 extension unit and 179 browser cases each. Both probe outputs and ten camera and screenshot pairs per change matched exactly.
+
+M09 broke three checks that inspect or call the old camera distance method directly in view3d.browser.js at lines 101, 197 and 218. In the first run the playback check also failed. [In isolation](logs/port/faults/M09-isolated.txt) playback passed and the three method dependencies still failed. Ten extra demo comparisons matched. Counting test failures alone would overstate the risk to pictures.
+
+For M17 the [first run](logs/port/faults/M17-loaded.txt) saw only one readout change during playback. The [complete repeat](logs/port/faults/M17.txt) passed in isolation with the same code, time limits and assertions. Neither playback failure counts as a detection.

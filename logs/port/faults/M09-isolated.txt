@@ -1,0 +1,47 @@
+✔ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (10906.083927ms)
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (2793.98693ms)
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (2358.510552ms)
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (3633.147045ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 1
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20819.805797
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/view3d.browser.js:190:1
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (2793.98693ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading '__gl3dBoxAspect')
+      at eval (eval at evaluate (:311:30), <anonymous>:27:29)
+      at Array.map (<anonymous>)
+      at eval (eval at evaluate (:311:30), <anonymous>:26:75)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (M09/extensions/surface/test/browser/view3d.browser.js:193:23) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/view3d.browser.js:530:1
+✖ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision (2358.510552ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+      at T.toViewer (local/__view3d_2.html:88:71)
+      at T.clearView (local/__view3d_2.html:99:17)
+      at eval (eval at evaluate (:311:30), <anonymous>:10:23)
+      at async <anonymous>:337:30
+      at TestContext.<anonymous> (M09/extensions/surface/test/browser/view3d.browser.js:533:23) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/view3d.browser.js:617:1
+✖ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central) (3633.147045ms)
+  page.evaluate: TypeError: view.getCameraDistance is not a function
+      at T.toViewer (local/__view3d_3.html:88:71)
+      at eval (eval at evaluate (:311:30), <anonymous>:37:33)
+      at async <anonymous>:337:30
+      at TestContext.<anonymous> (M09/extensions/surface/test/browser/view3d.browser.js:620:23) {
+    log: []
+  }

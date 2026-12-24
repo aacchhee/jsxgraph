@@ -37,4 +37,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) Board timer cleanup removeObject stops a
 Chrome Headless 154.0.0.0 (Linux 0.0.0) moveTo() without time ends a running animation of the point FAILED
 	TypeError: Cannot read properties of undefined (reading '_viewPictures')
 Chrome Headless 154.0.0.0 (Linux 0.0.0) moveTo() without time lets the animation go on if a handler limits the point during an update FAILED
-

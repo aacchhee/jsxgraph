@@ -32,4 +32,3 @@ Chrome Headless 154.0.0.0 (Linux 0.0.0) Canvas point drags Paints a moved slider
 	Expected $[0] = 0 to equal 255.
 	Expected $[3] = 0 to equal 255.
 Chrome Headless 154.0.0.0 (Linux 0.0.0) Canvas point drags Paints the highlighted point once and preserves drawing from the update event FAILED
-

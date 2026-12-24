@@ -1,0 +1,24 @@
+ℹ tests 179
+ℹ suites 0
+ℹ pass 178
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1157796.534473
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/scene-interaction.browser.js:164:1
+✖ during Play the readout changes at most 4 times a second and intersections run at the play resolution (21575.56312ms)
+  AssertionError [ERR_ASSERTION]: the readout still updates during Play: 1
+      at TestContext.<anonymous> (file://M17/extensions/surface/test/browser/scene-interaction.browser.js:194:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
