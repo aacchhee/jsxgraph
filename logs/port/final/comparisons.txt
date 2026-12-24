@@ -1,0 +1,31 @@
+3svg 59 compared of 61 pairs, 0 differences, 0 other ids only, 626 states, 36 drags
+  examples/intersection_sphere_sphere.html ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]
+  examples/trackball.html ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]
+exits 0
+3canvas 59 compared of 61 pairs, 0 differences, 0 other ids only, 508 states, 36 drags
+  examples/intersection_sphere_sphere.html ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]
+  examples/trackball.html ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]
+exits 0
+2svg 343 compared of 350 pairs, 0 differences, 0 other ids only, 2633 states, 232 drags
+  src/base/chart.js:1194 ['events: ["TypeError: Cannot read properties of undefined (reading \'visible\')"]']
+  src/base/transformation.js:1329 ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"]
+  src/element/composition.js:1458 ['no board', 'no board']
+  src/jxg.js:458 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:508 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:590 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:736 ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]
+  src/renderer/svg.js:2314 ["ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')", "ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')"]
+  src/themes/mono_thin.js:65 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+exits 0 0 0 0 0
+2canvas 342 compared of 350 pairs, 0 differences, 0 other ids only, 1941 states, 231 drags
+  src/base/chart.js:1194 ['events: ["TypeError: Cannot read properties of undefined (reading \'visible\')"]']
+  src/base/foreignobject.js:417 ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes'
+  src/base/transformation.js:1329 ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"]
+  src/element/composition.js:1458 ['no board', 'no board']
+  src/jxg.js:458 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:508 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:590 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+  src/jxg.js:736 ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]
+  src/renderer/svg.js:2314 ["ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')"]
+  src/themes/mono_thin.js:65 ['ERROR Error: page.evaluate: Error: ', 'ERROR Error: page.evaluate: Error: ']
+exits 0 0 0 0 0

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 05:40:05 UTC
+Updated: 2026-12-24 06:08:16 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Finish 2D canvas tracing and four remaining browser and picture checks. Both SVG runs and 3D canvas matched.
+Next action: Finish P3. P1, P2, P4, P5 and P6 passed. Checking a name change and a timing result separately.
 
 ## Gates
 
@@ -119,3 +119,16 @@ The line probe uses explicit occlusion. The other probe still tries the retired 
 The [2D SVG run with tracing](logs/port/final/2svg.jsonl) found no call or picture difference in 343 runnable examples, 2,633 states and 232 drags. The error on events at chart.js:1194 and the removal error at transformation.js:1329 matched. The same seven examples could not start in either build. No scene differed only in ids.
 
 Of the [17 trials](logs/port/faults/index.md), M02 and M07 passed all tests, both probes and ten camera and image pairs each. Moving the update event earlier in M13 broke two core canvas cases. A prior Karma run disconnected. M14 kept the renderer on a freed board. The cleanup in testBoardTimers.js:51 then freed the board twice, after which the test clock was still installed. The 12 failures include that cascade.
+
+### P1 passed at 85c7856a6
+
+The [complete comparison](logs/port/final/comparisons.txt) against 99b0ef43c with dd6eca56e covered 5,708 states and 535 drags. There were no picture, id-only or 2D call differences. Both cores used the same examples and every comparison process exited successfully. The [build hashes](logs/port/final/sha.txt) still matched at completion.
+
+| Mode | Ran | States | Drags | Matched step errors |
+|---|---:|---:|---:|---:|
+| [3D SVG](logs/port/final/3svg.jsonl) | 59/61 | 626 | 36 | 0 |
+| [3D canvas](logs/port/final/3canvas.jsonl) | 59/61 | 508 | 36 | 0 |
+| [2D SVG with calls](logs/port/final/2svg.jsonl) | 343/350 | 2,633 | 232 | 2 |
+| [2D canvas with calls](logs/port/final/2canvas.jsonl) | 342/350 | 1,941 | 231 | 2 |
+
+The two failed 3D setups are intersection_sphere_sphere.html and trackball.html. In 2D, composition.js:1458 made no board. The four jxg.js cases, mono_thin.js:65 and svg.js:2314 failed during setup. Canvas also lacked the expected node at foreignobject.js:417. Both modes had the same failed event and removal steps listed above.
