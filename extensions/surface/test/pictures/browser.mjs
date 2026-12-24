@@ -17,11 +17,11 @@ export async function launch() {
     });
 }
 
-export async function page(br, build = dist, gl1 = false) {
-    const c = await br.newContext({ viewport: { width: 520, height: 520 }, deviceScaleFactor: 1 });
+export async function page(br, build = dist, gl1 = false, { size = 500, ratio = 1 } = {}) {
+    const c = await br.newContext({ viewport: { width: size + 20, height: size + 20 }, deviceScaleFactor: ratio });
     const p = await c.newPage();
     await p.setContent(
-        '<!doctype html><body style="margin:0;background:#fff"><div id="box" style="width:500px;height:500px;position:relative;overflow:hidden"></div>'
+        `<!doctype html><body style="margin:0;background:#fff"><div id="box" style="width:${size}px;height:${size}px;position:relative;overflow:hidden"></div>`
     );
     await p.evaluate((forced) => {
         window.errors = [];

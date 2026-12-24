@@ -134,13 +134,15 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
 
     function draw(layer, opaque, list, matrix, display, dpr, w, h) {
         gl.activeTexture(gl.TEXTURE0);
-        // Bound the storage of the three targets together, including on
-        // high-DPI displays. Use four bilinear fetches for the 4 by 4 mean.
-        let scale = 4;
-        while (scale > 1 && w * h * scale * scale > MAX_SAMPLES) scale /= 2;
+        // Render horizontal bands on the same 4 by 4 sample grid as
+        // smaller views. Only the final resolve writes to the canvas.
+        const scale = 4,
+            rows = Math.max(1, Math.floor(MAX_SAMPLES / (w * scale * scale))),
+            bands = Math.ceil(h / rows),
+            band = Math.ceil(h / bands);
         if (!reason) {
             try {
-                prepare(w * scale, h * scale);
+                prepare(w * scale, band * scale);
             } catch (e) {
                 destroy();
                 reason = e.message;
@@ -152,8 +154,20 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             return false;
         }
 
+        // A final partial band overlaps its predecessor by a few rows.
+        // Its samples coincide exactly and replace those pixels unblended.
+        for (let i = 0; i < bands; i++) {
+            const row = Math.min(i * band, h - band);
+            renderBand(layer, opaque, list, matrix, display, dpr, w, h, row, band, scale);
+        }
+        gl.viewport(0, 0, w, h);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        info.passes = PASSES;
+        return true;
+    }
+
+    function renderBand(layer, opaque, list, matrix, display, dpr, w, h, row, band, scale) {
         const acc = targets[2];
-        gl.viewport(0, 0, width, height);
         gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb);
         gl.clear(gl.COLOR_BUFFER_BIT);
         const paint = (d) => drawOne(d, matrix, display, dpr * scale, false, programs.surface, programs.lines);
@@ -169,15 +183,18 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             gl.uniform2f(p.u.uSize, width, height);
             // Without fragment depth writes the depth varies with raster
             // snapping. Reserve a fraction of a sample for those drivers.
-            if (p.u.uSpacing) gl.uniform1f(p.u.uSpacing, opts.fragDepth ? 8e-6 : 0.25 / Math.max(width, height));
+            if (p.u.uSpacing) gl.uniform1f(p.u.uSpacing, opts.fragDepth ? 8e-6 : 0.25 / Math.max(width, h * scale));
             if (p.u.uFine) gl.uniform1f(p.u.uFine, scale);
-            if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, height / 2);
+            if (p.u.uWindowSize) gl.uniform2f(p.u.uWindowSize, width, h * scale);
+            if (p.u.uHalfViewport) gl.uniform2f(p.u.uHalfViewport, width / 2, h * scale / 2);
+            if (p.u.uRow) gl.uniform1f(p.u.uRow, row * scale);
         }
         // The opaque backdrop is a depth stop for each pass. Composite its
         // colour once, on the same sample grid, outside the translucent budget.
         const passes = PASSES + (opaque.length ? 1 : 0);
         for (let i = 0; i < passes; i++) {
             const to = targets[i % 2], from = targets[1 - i % 2];
+            gl.viewport(0, -row * scale, width, h * scale);
             gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb);
             gl.bindTexture(gl.TEXTURE_2D, from.depth);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -207,14 +224,12 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             }
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+            gl.viewport(0, 0, width, height);
             copy(to.color, acc.fb);
             gl.disable(gl.BLEND);
         }
-        gl.viewport(0, 0, w, h);
+        gl.viewport(0, row, w, band);
         copy(acc.color, null, scale === 4);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-        info.passes = PASSES;
-        return true;
     }
 
     return { info, draw, destroy };

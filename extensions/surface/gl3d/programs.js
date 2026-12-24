@@ -53,11 +53,17 @@ uniform float uId;
 #ifdef JXG_DEPTH
 varying vec2 vClipXY;
 uniform vec2 uHalfViewport;
+#ifdef JXG_PEEL
+uniform float uRow;
+#endif
 // Vertex snapping perturbs the depth of a sloping triangle by a different
 // amount on each raster grid. Project the interpolated position back into
 // this viewport and move its depth to the pixel centre along the depth slope.
 float jxgDepth() {
     vec2 pos = (vClipXY * gl_FragCoord.w + 1.0) * uHalfViewport;
+#ifdef JXG_PEEL
+    pos.y -= uRow;
+#endif
     vec2 slope = vec2(dFdx(gl_FragCoord.z), dFdy(gl_FragCoord.z));
     float z = clamp(gl_FragCoord.z + dot(gl_FragCoord.xy - pos, slope), 0.0, 1.0);
     JXG_DEPTH = z;
@@ -214,7 +220,7 @@ attribute vec3 aPosition;
 uniform mat4 uMatrix;
 #ifdef JXG_PEEL
 attribute vec4 aOther;
-uniform vec2 uSize;
+uniform vec2 uWindowSize;
 uniform float uWidth;
 #endif
 void main() {
@@ -222,11 +228,11 @@ void main() {
 #ifdef JXG_PEEL
     if (uWidth > 0.0) {
         vec4 b = uMatrix * vec4(aOther.xyz, 1.0);
-        vec2 dir = (b.xy * gl_Position.w - gl_Position.xy * b.w) * uSize;
+        vec2 dir = (b.xy * gl_Position.w - gl_Position.xy * b.w) * uWindowSize;
         float len = length(dir);
         if (len > 0.0) {
             vec2 normal = vec2(-dir.y, dir.x) / len;
-            gl_Position.xy += normal * (aOther.w * uWidth / uSize) * gl_Position.w;
+            gl_Position.xy += normal * (aOther.w * uWidth / uWindowSize) * gl_Position.w;
         }
     }
 #endif
