@@ -178,7 +178,7 @@ export function createRenderer(gl, caps = {}) {
     }
 
     function free(rec) {
-        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill']) {
+        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill', 'stroke']) {
             if (rec[key]) gl.deleteBuffer(rec[key]);
             rec[key] = null;
         }
@@ -241,7 +241,10 @@ export function createRenderer(gl, caps = {}) {
         rec.index = buffer(gl.ELEMENT_ARRAY_BUFFER, idx.data, rec.index);
         rec.count = idx.data.length;
         rec.indexType = idx.type;
-        if (rec.kind === 'lines') uploadFill(rec, mesh.triangles);
+        if (rec.kind === 'lines') {
+            uploadFill(rec, mesh.triangles);
+            rec.segments = { positions, indices: idx.data };
+        }
         rec.colorsRef = undefined;
         rec.version = drawable.version;
         return rec;
@@ -257,12 +260,12 @@ export function createRenderer(gl, caps = {}) {
     // Enables exactly the given attribute arrays; the others get constant values.
     function attributes(program, arrays) {
         const want = new Set();
-        for (const [name, buf, size] of arrays) {
+        for (const [name, buf, size, stride = 0, offset = 0] of arrays) {
             const loc = program.a[name];
             if (loc === undefined || loc < 0 || !buf) continue;
             want.add(loc);
             gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-            gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+            gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset);
             if (!enabled.has(loc)) {
                 gl.enableVertexAttribArray(loc);
                 enabled.add(loc);
@@ -348,17 +351,43 @@ export function createRenderer(gl, caps = {}) {
         gl.drawElements(gl.TRIANGLES, rec.count, rec.indexType, 0);
     }
 
+    // Native line width can be capped at one device sample. Expand such
+    // strokes to two triangles in the peeling program. The buffer holds
+    // world endpoints and a side sign, so camera moves do not rebuild it.
+    function strokeBuffer(rec) {
+        if (rec.segments) {
+            const { positions, indices } = rec.segments, data = new Float32Array(indices.length * 21);
+            let k = 0;
+            for (let i = 0; i < indices.length; i += 2) {
+                const a = 3 * indices[i], b = 3 * indices[i + 1];
+                for (const corner of [1, -2, -1, -1, -2, 2]) {
+                    const start = Math.abs(corner) === 1, u = start ? a : b, v = start ? b : a;
+                    data.set(positions.subarray(u, u + 3), k);
+                    data.set(positions.subarray(v, v + 3), k + 3);
+                    data[k + 6] = Math.sign(corner);
+                    k += 7;
+                }
+            }
+            rec.stroke = buffer(gl.ARRAY_BUFFER, data, rec.stroke);
+            rec.segments = null;
+        }
+        return rec.stroke;
+    }
+
     function drawLines(p, rec, style, matrix, opacity, dpr) {
         const u = p.u;
         gl.useProgram(p.program);
         gl.uniformMatrix4fv(u.uMatrix, false, matrix);
         gl.uniform1f(u.uOpacity, opacity);
+        const width = (style.lineWidth ?? 1) * dpr, wide = u.uWidth && width > lineRange[1];
+        if (u.uWidth) gl.uniform1f(u.uWidth, 0);
         attributes(p, [['aPosition', rec.position, 3]]);
         if (rec.fill) {
             const fill = rgb(style.color, [1, 1, 1]);
             gl.uniform4f(u.uColor, fill[0], fill[1], fill[2], 1);
-            // Push the fill back so lines lying on it win the depth test.
-            offset(1 + (style.polygonOffset || 0));
+            // Offset the wall by the slope across the strip, so its nearer
+            // half does not hide the edge of its own expanded grid lines.
+            offset(1 + (style.polygonOffset || 0), wide ? width : 1);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.fill);
             gl.drawElements(gl.TRIANGLES, rec.fillCount, rec.fillType, 0);
         }
@@ -366,7 +395,16 @@ export function createRenderer(gl, caps = {}) {
         if (rec.count) {
             const line = rgb(style.lineColor || style.color, [0, 0, 0]);
             gl.uniform4f(u.uColor, line[0], line[1], line[2], 1);
-            const width = (style.lineWidth ?? 1) * dpr;
+            if (wide) {
+                const stroke = strokeBuffer(rec);
+                gl.uniform1f(u.uWidth, width);
+                attributes(p, [
+                    ['aPosition', stroke, 3, 28, 0],
+                    ['aOther', stroke, 4, 28, 12]
+                ]);
+                gl.drawArrays(gl.TRIANGLES, 0, rec.count * 3);
+                return;
+            }
             gl.lineWidth(Math.max(lineRange[0], Math.min(lineRange[1], width)));
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.index);
             gl.drawElements(gl.LINES, rec.count, rec.indexType, 0);

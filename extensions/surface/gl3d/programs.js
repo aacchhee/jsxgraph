@@ -212,8 +212,24 @@ void main() {
 const LINES_VS = `
 attribute vec3 aPosition;
 uniform mat4 uMatrix;
+#ifdef JXG_PEEL
+attribute vec4 aOther;
+uniform vec2 uSize;
+uniform float uWidth;
+#endif
 void main() {
     gl_Position = uMatrix * vec4(aPosition, 1.0);
+#ifdef JXG_PEEL
+    if (uWidth > 0.0) {
+        vec4 b = uMatrix * vec4(aOther.xyz, 1.0);
+        vec2 dir = (b.xy * gl_Position.w - gl_Position.xy * b.w) * uSize;
+        float len = length(dir);
+        if (len > 0.0) {
+            vec2 normal = vec2(-dir.y, dir.x) / len;
+            gl_Position.xy += normal * (aOther.w * uWidth / uSize) * gl_Position.w;
+        }
+    }
+#endif
 }
 `;
 
