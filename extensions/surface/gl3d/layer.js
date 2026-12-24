@@ -218,6 +218,17 @@ export class GLLayer {
         this._onRestored = () => this._restored();
         layers.add(this);
 
+        // View removal and board disposal notify the host synchronously.
+        // A page can also clear the container directly. Check after the
+        // mutation batch so a temporary detach during reflow is harmless.
+        const MO = this.window.MutationObserver;
+        if (MO) {
+            this._mutations = new MO(() => {
+                if (!this.destroyed && !container.contains(this._mountHandle.node())) this.destroy();
+            });
+            this._mutations.observe(container, { childList: true });
+        }
+
         const IO = this.window.IntersectionObserver;
         if (IO) {
             this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
@@ -444,6 +455,7 @@ export class GLLayer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
+        this._mutations?.disconnect();
         if (this._observer) this._observer.disconnect();
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
