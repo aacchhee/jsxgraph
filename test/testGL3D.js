@@ -324,6 +324,7 @@ describe("GL3D in View3D", function () {
             groups = board.renderer.layer,
             native = board.create("view3d", [[-1, -1], [2, 2], [r, r, r]], { webglLayer: 3 }),
             layer = native.glLayer(),
+            picture = native.extension("gl3d"),
             canvas = layer.canvas,
             host = canvas.parentNode;
         expect(host.localName).toBe("foreignObject");
@@ -335,6 +336,8 @@ describe("GL3D in View3D", function () {
         expect(layer.canvas === canvas && canvas.parentNode === host).toBeTrue();
         layer.destroy();
         expect(host.isConnected).toBeFalse();
+        expect(native.extension("gl3d")).not.toBe(picture);
+        expect(native.glLayer().canvas.isConnected).toBeTrue();
     });
 
     it("keeps the default behind SVG elements and bounds a dynamic layer to the board", function () {

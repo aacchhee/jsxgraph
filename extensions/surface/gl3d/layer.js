@@ -191,6 +191,7 @@ export class GLLayer {
             this._mount(this.canvas);
         } catch (error) {
             delete view._glLayer;
+            this._releasePicture?.();
             throw error;
         }
         this.img = null;
@@ -219,17 +220,8 @@ export class GLLayer {
         this._onRestored = () => this._restored();
         layers.add(this);
 
-        // View removal and board disposal notify the host synchronously.
-        // A page can also clear the container directly. Check after the
-        // mutation batch so a temporary detach during reflow is harmless.
-        const MO = this.window.MutationObserver;
-        if (MO) {
-            this._mutations = new MO(() => {
-                if (!this.destroyed && !container.contains(this._mountHandle.node())) this.destroy();
-            });
-            this._mutations.observe(container, { childList: true });
-        }
-
+        // The picture host observes container removal. The layer only
+        // needs to track visibility for its context budget.
         const IO = this.window.IntersectionObserver;
         if (IO) {
             this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
@@ -461,7 +453,6 @@ export class GLLayer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
-        this._mutations?.disconnect();
         if (this._observer) this._observer.disconnect();
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
@@ -475,6 +466,8 @@ export class GLLayer {
         layers.delete(this);
         syncDprTimer();
         if (this.view._glLayer === this) delete this.view._glLayer;
+        this._releasePicture?.();
+        this._releasePicture = null;
         this.drawables = [];
         this._ids.clear();
         this._depth = this._previewDepth = null;
@@ -657,6 +650,7 @@ export class GLLayer {
                 host = this.view.extension('gl3d');
             }
         }
+        this._releasePicture = host?.release;
         this._mountHandle = host?.mount(canvas, {
             layer: this.layerIndex(),
             exportNode: () => this._exportImage()
