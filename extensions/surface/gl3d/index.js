@@ -18,6 +18,7 @@ import * as depth from './depth.js';
 import * as runs from './runs.js';
 import { installViewExtensions, createSurfaceView, toViewAngles, fromViewAngles } from './view-ext.js';
 import { occlude, wrapOcclusionCreators } from './occlusion.js';
+import { registerGLMesh, GLMESH_DEFAULTS } from './glmesh3d.js';
 import { registerGLSurface, GLSURFACE_DEFAULTS } from './glsurface3d.js';
 import { registerGLBox, GLBOX_DEFAULTS } from './glbox3d.js';
 import { registerPolyline, POLYLINE_DEFAULTS } from './polyline3d.js';
@@ -36,6 +37,7 @@ function installDefaults(JXG) {
             if (!O[type]) O[type] = JXG.deepCopy ? JXG.deepCopy(defaults) : clone(defaults);
         };
     set('glsurface3d', GLSURFACE_DEFAULTS);
+    set('glmesh3d', GLMESH_DEFAULTS);
     set('glbox3d', GLBOX_DEFAULTS);
     set('polyline3d', POLYLINE_DEFAULTS);
     set('contour3d', CONTOUR_DEFAULTS);
@@ -59,6 +61,7 @@ export function install(JXG) {
     }
     installDefaults(JXG);
     registerGLSurface(JXG);
+    registerGLMesh(JXG);
     registerGLBox(JXG);
     registerPolyline(JXG);
     registerContour(JXG);
