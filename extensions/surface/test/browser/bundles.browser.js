@@ -56,3 +56,33 @@ test('the saddle example gives keyboard access to the slider, point and camera',
     assert.notEqual(await azimuth(), before);
     assert.deepEqual(p.errors, []);
 });
+
+test('the bundle loads and draws an occluded arrow without the built-ins of ES2022', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html', {
+        init: () => {
+            delete Object.hasOwn;
+            delete Array.prototype.at;
+            delete window.structuredClone;
+        }
+    });
+    assert.deepEqual(p.errors, []);
+    await p.waitForFunction(() => view.glLayer().mode !== 'pending');
+    const result = await p.evaluate(() => {
+        const arrow = view.create('line3d', [[-1.5, 0, -0.5], [1.5, 0, 1]], {
+            straightFirst: false, straightLast: false, lastArrow: true
+        });
+        JXG.GL3D.occlude(arrow, { on: surface });
+        const curve = view.create('curve3d', [(s) => s, () => 0.4, () => 0.5, [-1.5, 1.5]], {
+            lastArrow: true, dash: 2
+        });
+        JXG.GL3D.occlude(curve, { on: surface });
+        board.update();
+        return { mode: view.glLayer().mode, hidden: arrow.occlusionStats.hidden > 0, old: [Object.hasOwn, [].at].map(String) };
+    });
+    assert.deepEqual(result, { mode: 'webgl2', hidden: true, old: ['undefined', 'undefined'] });
+    assert.deepEqual(p.errors, []);
+});

@@ -21,7 +21,8 @@ import { createRenderer, isOccluder } from './renderer.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg',
     CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
-    FILL = 'width:100%;height:100%;pointer-events:none;',
+    // Also undoes what page styles often give every canvas or img.
+    FILL = 'width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;pointer-events:none;',
     IN_SVG = 'position:static;display:block;' + FILL,
     OVERLAY = 'position:absolute;left:0;top:0;' + FILL,
     MAX_ID = 254;
@@ -429,6 +430,11 @@ export class GLLayer {
                 // An unusable framebuffer: stay on the CPU from now on.
                 this.caps.readback = false;
                 this.error = e;
+            }
+            // Firefox with resistFingerprinting answers with random bytes: ids that no drawable has.
+            if (raw?.rgbaDepthId.subarray(0, 1024).some((id, i) => i % 4 === 3 && id && !this._ids.has(id))) {
+                this.caps.readback = false;
+                raw = null;
             }
             if (raw && !this.gl.isContextLost()) buf = unpackGPU(raw.rgbaDepthId, raw.rgbaUV, w, h, scale, key, { W, H });
         }
@@ -914,6 +920,12 @@ export class GLLayer {
             } finally {
                 this._deferOutputDraw = false;
             }
+        }
+        // The browser reports a lost context in a later task. Show the wireframe already now.
+        if (this.live && this.gl.isContextLost()) {
+            this._stopPresentation();
+            this._setMode('lost');
+            this._refresh();
         }
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
         return this.snapshot();
