@@ -1,0 +1,13 @@
+diff --git a/src/3d/face3d.js b/src/3d/face3d.js
+index e4bf5bdc9..c3e643a5e 100644
+--- a/src/3d/face3d.js
++++ b/src/3d/face3d.js
+@@ -259,7 +259,7 @@ JXG.extend(
+
+                 // The curves precede the solid in the board traversal.
+                 if (phdr.owner && phdr.owner.firstFace() === this) {
+-                    phdr.owner.updateCoords().updateTransform();
++                    phdr.owner.updateCoords();
+                 }
+
+                 face = phdr.faces[this.faceNumber];

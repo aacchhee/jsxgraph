@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 03:06:51 UTC
+Updated: 2026-12-24 03:27:18 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 2fde6a0e6, proto/hooks 8753a2ff1
 
-Next action: Finish R1 and the browser suites and continue the independent errors for R3.
+Next action: Run remaining R1 comparisons on both drawing paths and measure picture changes for faults that pass core tests.
 
 ## Gates
 
@@ -24,7 +24,7 @@ The [ownership check](logs/r3/r3-owner-check.txt) ran alongside the existing geo
 
 ### Second snapshot
 
-At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 on the second snapshot passed [3D SVG](logs/r1-rec2/3svg.jsonl) and [3D canvas](logs/r1-rec2/3canvas.jsonl). Both matched all 59 runnable examples. The [build and core suites](logs/record2-suite.txt) passed.
+At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 on the second snapshot passed [3D SVG](logs/r1-rec2/3svg.jsonl) and [3D canvas](logs/r1-rec2/3canvas.jsonl). Both matched all 59 runnable examples. The [build and core suites](logs/record2-suite.txt) passed. R1 passed in [all four modes](logs/r1-rec2/), with 343 SVG examples in 2D and 342 canvas examples in 2D. Both 2D runs preserved call order and the two previously observed errors. No identifiers changed. The same revision passed all [five Node tests](logs/r3/record2-node.txt), [215 unit tests](logs/r3/record2-unit.txt) and [178 browser tests](logs/r3/record2-browser.txt) with no skips.
 
 [Native](logs/r1-native/3svg.jsonl) and [hooks](logs/r1-hooks/3svg.jsonl) matched all 626 SVG states with the same 36 drags and no changed identifiers. [Record on 2D SVG](logs/r1-rec2/2svg.jsonl) matched all 343 runnable examples and their call order.
 
@@ -67,8 +67,8 @@ Each link contains the edit, build summary, Node and Karma output for one clean 
 |---|---|---|---|---|
 | 1. Corner | [Yes (2)](logs/r3/faults/native-fault-1/) | — | [Yes (3)](logs/r3/faults/hooks-fault-1/) | — |
 | 2. Colour | [Yes (2)](logs/r3/faults/native-fault-2/) | — | [Yes (3)](logs/r3/faults/hooks-fault-2/) | — |
-| 3. Opacity | Running | Pending | Running | Pending |
-| 4. Transform | Running | Pending | Running | Pending |
+| 3. Opacity | [No](logs/r3/faults/native-fault-3/) | Pending | [Yes (2)](logs/r3/faults/hooks-fault-3/) | — |
+| 4. Transform | [Yes (2)](logs/r3/faults/native-fault-4/) | — | [Yes (3)](logs/r3/faults/hooks-fault-4/) | — |
 | 5. Depth | Running | Pending | Running | Pending |
 | 6. Camera | Running | Pending | Running | Pending |
 | 7. Wall | Running | Pending | Running | Pending |

@@ -1,0 +1,12 @@
+diff --git a/src/3d/face3d.js b/src/3d/face3d.js
+index e4bf5bdc9..9373d53b4 100644
+--- a/src/3d/face3d.js
++++ b/src/3d/face3d.js
+@@ -149,7 +149,7 @@ JXG.extend(
+                 depth: this._depth,
+                 visible: !!this.element2D.visPropCalc.visible,
+                 color: geometryOnly ? undefined : this._fillValue('fillcolor'),
+-                opacity: geometryOnly ? undefined : this._fillValue('fillopacity')
++                opacity: geometryOnly ? undefined : 1
+             });
+         },

@@ -1,0 +1,13 @@
+✔ the browser bundle parses as ES2015 (464.221623ms)
+✔ a board without a container supports constructions in Node (94.693573ms)
+✔ triangulation evaluates ranges without a global JXG (1.268731ms)
+✔ rectangulation evaluates ranges without a global JXG (0.364411ms)
+✔ plot an implicit curve in Node without a global JXG (92.748549ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 586.876154
