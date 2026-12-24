@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:24:15 UTC
+Updated: 2026-12-24 07:35:14 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Repeat the same ten core fault trials with the expanded canvas test, then compare each missed fault. Run R1 after G1.
+Next action: Repeat R3 and then R1 with the latest comparisons. The native control passed with the new test.
 
 ## Gates
 
@@ -87,6 +87,10 @@ Each link contains the edit, build summary, Node and Karma output for one clean 
 | 8. Removal | [Yes (1)](logs/r3/faults/native-fault-8/) | — | [Yes (1)](logs/r3/faults/hooks-fault-8/) | — |
 | 9. NaN | [Yes (3)](logs/r3/faults/native-fault-9/) | — | [Yes (4)](logs/r3/faults/hooks-fault-9/) | — |
 | 10. Revision | [Yes (1)](logs/r3/faults/native-fault-10/) | — | [Yes (1)](logs/r3/faults/hooks-fault-10/) | — |
+
+### Second fault trial
+
+Each trial uses a separate detached checkout of the current branch with the expanded canvas test copied into the test directory. The ten edits remain the same. A clean control compares built core bytes to the original branch. The [native control](logs/native-repeat-clean-karma.txt) passed [1,028 Karma and 5 Node tests](logs/native-repeat-clean-suite.txt).
 
 ## Decisions
 

@@ -2,16 +2,16 @@
 
 | Gate | Result | Revision | Log |
 |---|---|---|---|
-| G1 | Passed | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
-| G2 | Passed | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
-| G3 | Passed | proto/gates dd6eca56e | [979 cases](logs/gates2-karma.txt) |
+| G1 | First pass only | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
+| G2 | First pass only | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
+| G3 | Passed | proto/gates 1892e583f | [980 cases](logs/gates-final-karma.txt) |
 | P1 | First pass only | proto/port 85c7856a6 | [5,708 states and 535 drags](2-port.md#p1-passed-at-85c7856a6) |
 | P2, P6 | First inventory and size passed | proto/port 85c7856a6 | [Method inventory and size](2-port.md#port-at-85c7856a6) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
 | P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
-| R1, R4 shared record | Passed | proto/record f1c06c3de | [Four tables and sizes](3-record.md#second-snapshot) |
-| R1 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
+| R1, R4 shared record | First pass | proto/record f1c06c3de | [Four tables and sizes](3-record.md#second-snapshot) |
+| R1 variants | First pass only | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis above a filled tile](3-record.md#drawing-paths) |
 | R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |
 | V1 | Passed | proto/pictures d89152ecd | [78 comparisons](logs/p4b/images/index.md) |

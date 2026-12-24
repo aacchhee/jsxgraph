@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:31:11 UTC
+Updated: 2026-12-24 07:35:14 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: Use 1892e583f for P1, P2, R1 and R3. Check the repeat runs in every mode, including the triangulation, and finish all six controls.
+Next action: G3 passed at the current head. Both full G1 runs and the remaining G2 controls are in progress.
 
 ## Gates
 
@@ -85,3 +85,5 @@ G3 passed with [980 Karma tests](logs/wide-clean-karma.txt) in Chromium 154. Bot
 At `1892e583f`, a URL ending in `_gradient` follows the identifier of the surviving shape if the definition has disappeared. The [single-scene reproduction](logs/check2/gradient.jsonl) has a gradient URL on an ellipse with the same identifier stem. The new test [failed before](logs/check2/ids-before.txt) and [passes now](logs/check2/ids-after.txt). A colour edit, another target, a missing definition on only one side and unknown targets remain distinct. All [four numbering controls](logs/check2/checked-number.jsonl) now differ only in identifiers. No core changes. The first expanded SVG pass reached the 300-second watchdog on both sides of the large triangulation. I extended the external watchdog to 1,200 seconds and restarted the whole mode. Simulated time, inputs and comparison criteria stay the same.
 
 The earlier interactive controls also caught a changed [hover colour](logs/check2/wide-hover.jsonl), disabled [mouse](logs/check2/wide-rotate.jsonl) and [keyboard](logs/check2/wide-keys.jsonl) rotation, [warnings](logs/check2/wide-warn.jsonl) and [uncaught exceptions](logs/check2/wide-handler.jsonl). A [new listener](logs/check2/wide-listener.jsonl) appeared in the call trace only.
+
+The final [build, two style checks, 5 Node and 215 unit tests](logs/gates-final-suite.txt) and [980 Karma cases](logs/gates-final-karma.txt) all passed at `1892e583f`.
