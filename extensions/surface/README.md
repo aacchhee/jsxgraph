@@ -25,9 +25,8 @@ the API, the limits of picking near folds, and context management.
 extension specs import the source into a separate iframe to avoid changing other tests.
 They also run when the browser lacks a WebGL context.
 
-The additional job in [gl3d.yaml](../../.github/workflows/gl3d.yaml) compares two builds,
-checks the module boundary and exercises the built script and source modules in Chromium.
-To reproduce it locally with Node 24 after building, run the following from the repository root.
+To check the module boundary and exercise the built scripts and source modules in
+Chromium, use Node 24 and run these commands from the repository root after building.
 
 ```sh
 npx eslint extensions/surface
