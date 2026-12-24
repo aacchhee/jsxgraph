@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:02:57 UTC
+Updated: 2026-12-24 16:17:31 UTC
 
 Branch and revision: proto/advice 74e74a765
 
@@ -50,6 +50,7 @@ The 3D sets include the initial view and each of three fixed cameras. The rule c
 | [html3](logs/advice/list/html3.jsonl) | 13 | 13 | 0 | 52 | 2 × 32, 3 × 20 | 0 |
 | [svg3](logs/advice/list/svg3.jsonl) | 61 | 59 | 2 | 236 | 2 × 128, 3 × 56, 4 × 32, 5 × 6, 10 × 14 | 0 |
 | [canvas3](logs/advice/list/canvas3.jsonl) | 61 | 59 | 2 | 236 | 0 × 236 | 0 |
+| [html2](logs/advice/list/html2.jsonl) | 184 | 0 | 32 | 0 | — | 0 |
 
 ## Advice branch checks
 
@@ -66,3 +67,7 @@ The 59 runnable scripts produced 236 answers across the four viewpoints. None of
 ## Installed API check
 
 The [first full browser run](logs/advice/original-api.txt) passed 185 of 186 cases. The existing exact API key list omitted the newly added function. The follow-up at 74e74a765 adds the required name to both the exact key list and the callable list. All earlier assertions remain. The [former bundle](logs/advice/old-bundle-api.txt) fails the expanded assertion and the [new bundle](logs/advice/current-bundle-api.txt) passes.
+
+## Pages without a view
+
+The [184 other complete examples](logs/advice/list/html2.jsonl) had no 3D view to inspect. 152 created a board and 32 produced no board in the offline runner. 48 pages recorded an uncaught error, including missing external libraries. These rows have no suggestion. All thirteen pages containing a 3D view loaded and were measured.

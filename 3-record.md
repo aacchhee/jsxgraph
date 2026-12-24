@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:02:56 UTC
+Updated: 2026-12-24 16:17:30 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -243,5 +243,9 @@ Each row compares an isolated change at the same location on both designs. Count
 | 6. Camera | [Yes (7)](logs/r3/third/native-third-6/) | — | [Yes (7)](logs/r3/third/hooks-third-6/) | — |
 | 7. Wall | [No](logs/r3/third/native-third-7/) | Pending | [Yes (1)](logs/r3/third/hooks-third-7/) | — |
 | 8. Removal | [Yes (1)](logs/r3/third/native-third-8/) | — | [Yes (1)](logs/r3/third/hooks-third-8/) | — |
-| 9. NaN | [Yes (4)](logs/r3/third/native-third-9/) | — | Running | Pending |
-| 10. Revision | Running | Pending | Running | Pending |
+| 9. NaN | [Yes (4)](logs/r3/third/native-third-9/) | — | [Yes (4)](logs/r3/third/hooks-third-9/) | — |
+| 10. Revision | [Yes (1)](logs/r3/third/native-third-10/) | — | [Yes (1)](logs/r3/third/hooks-third-10/) | — |
+
+## Third R3 core result
+
+All 20 deliberate changes built. Core caught eight of ten on native and ten on hooks. Each ran 5 Node tests and either 1,028 or 1,027 Karma cases. Native missed ignored opacity and a lost wall. The picture runs use untouched copies of those two failing implementations. All three bundles matched after restoring and rebuilding [native](logs/r3/third/restored-third-native.sha) and [hooks](logs/r3/third/restored-third-hooks.sha).

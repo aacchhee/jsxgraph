@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 16:02:56 UTC
+Updated: 2026-12-24 16:17:30 UTC
 
 Branch and revision: proto/pictures at cd8216036
 
@@ -124,3 +124,7 @@ All [976 core cases](logs/pictures-three/karma.txt) passed in headless Chromium 
 ## Third V3 at cd8216036
 
 V3 passed [all nine support cases](logs/pictures-three/support.txt). In WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox, eight passes left zero of 7,756 interior overlap pixels beyond the 16-unit threshold. WebKitGTK in WebGL 1 and the three tests without depth texture support retained the original bytes and warned once each.
+
+## Third colour and overlap checks
+
+The [126 overlap cases](logs/pictures-three/checks.txt) include 98 drawing cases and 28 warnings with fallback. The drawing cases gave zero errors above 16 across 830,844 interior samples. The maximum was 6.099. All 36 [colour measurements on base](logs/pictures-three/colors/index.md) and all 36 [on this branch](logs/pictures-three/colors-head/index.md) agreed to one channel unit or better. Both sets of 108 screenshots reproduced their earlier decoded pixels. The [comparison](logs/pictures-three/colour-comparison.txt) isolates the edge differences between bundles to the 0.8-opacity grids.

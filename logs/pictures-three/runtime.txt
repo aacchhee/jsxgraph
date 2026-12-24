@@ -1,7 +1,7 @@
 Test environment
 
 The branch and base were built with make core gl3d scene before evaluating their bundles.
-The order test loaded the source and built core in Node. The face colour checks used BASE as DIST.
+The order test loaded the source and built core in Node. The face colour checks used BASE as DIST in colors, then the pictures build as DIST in colors-head.
 The other picture checks loaded the branch bundle and compared with BASE where applicable.
 
 An initial sandboxed run could not use the Chromium process socket.
@@ -14,3 +14,6 @@ Chromium uses Playwright and SwiftShader. Firefox ESR uses WebDriver BiDi and We
 The local adapters serialize page results as JSON to preserve repeated colour entries.
 Firefox uses a screenshot clip. The WebKit driver verifies the board bounds against the viewport before extracting the 500 by 500 board.
 The WebGL readbacks run inside the original page scripts. Only the launcher is adapted.
+
+The first Firefox storage run exited at the WebSocket connection before the driver logged its listening port.
+The launcher now waits for the Firefox BiDi readiness line before connecting. The storage test was left unchanged.

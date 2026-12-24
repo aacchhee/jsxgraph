@@ -1,0 +1,63 @@
+base 24792d42db662a8be723eb1d433f1ed8a035ed2d 4f946e24b76e68119caecbd9a9990f437f6e6077 f674ef16775d033f28a2ffbcf365b7395c9e47e2
+  1 11ec709419b3c04ffc5652ff83a1d001975dff37 core only src/3d/polyhedron3d.js
+  1 cc11361a30e2bcdac9a4cfd9d64fa212c5a30b05 extension only extensions/surface/gl3d/cones.js, extensions/surface/gl3d/layer.js
+  2 cf4dcdd96ddef303347cb394e3258bc8a02d97e6 core only src/index.d.ts, src/renderer/svg.js
+  2 804bddbc7ccacf6fe3fd14a9815c5a72c5412be3 extension only extensions/surface/gl3d/layer.js
+  3 8777f67655a425fc735cd792094f2af86a46a6ce core only src/base/board.js
+  4 377bcdcecd7ed584d0d92e4f98b35c27f0e6f746 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js
+  4 9ef3f564998db872a672c9867c2a14ac8ae6d3db extension only extensions/surface/gl3d/projection.js, extensions/surface/gl3d/view-ext.js
+port 2423592a524091f1956e123a88bdb9a291c63d78 a6139f0e940f42409937cc17c8c9e27f0da01a35 60a1175611381a2ab4a61b3ea2fe836b3544d155
+  1 60e43389d5d8cedea22b1a522889c1983aa34bc9 core only src/3d/polyhedron3d.js
+  1 7fc70746841f536ddc1f801970829cd9625edae9 extension only extensions/surface/gl3d/cones.js, extensions/surface/gl3d/layer.js
+  2 e08d0d7ced6947a8bac9c732920e92bc6a42eee2 core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 94987a1be1876724825341fce12da1d8262afe21 core only src/base/board.js
+  4 b9a3b604e7e53c3f412a0d47cc7e77c5417fb407 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+native 3e7aa6720570fa87c55831cdab847c9bade56d9b 259523b88b63769668d1c5dff2f55265b6b831ed fb66ca0757554713fed3b7e1725e372079978ff1
+  1 d3766ca58b7cd70550a9a629e78909c4903d4021 core only src/3d/polyhedron3d.js
+  1 a64ba8cfc44a0af5fb3c990808e9dde13fb3921d extension only extensions/surface/gl3d/cones.js, extensions/surface/gl3d/fills.js, extensions/surface/gl3d/layer.js
+  2 882755e5a5600e55d37d2aae8fb4881f8573d19b core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 73534ac6a52c6c6d30bf5210be7f14afe81c35c9 core only src/base/board.js
+  4 b9a12657c5449901b4dc326ca55b1ebd912f4424 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+hooks fd7df323e1d16b7f18c5797d44f2a0a5aa90eaf9 0a70e22071af7d9633a047fd1b5edde3d9f8a043 5ad7d8f796285ea49a65b9243bd68649d81a1f97
+  1 9b674f1dca42dd5629ef0cddd364e2c601b72402 core only src/3d/polyhedron3d.js
+  1 a3a0dcc213dd73fd9bad5197e36ba58bc5b44a6c extension only extensions/surface/gl3d/cones.js, extensions/surface/gl3d/fills.js, extensions/surface/gl3d/layer.js
+  2 3218d6b608439230b3bf285335cb3eac7fd5a3df core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 66a3ea82dbb7cbf2e81802fced1e7d62fc4227fd core only src/base/board.js
+  4 158b75a15f669b2383750b627f5335059f511aab core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+Identical test directory tree 1758056777c246e9083b7785b0a81a58b11f1973
+future-base f674ef16775d033f28a2ffbcf365b7395c9e47e2 clean
+future-hooks 5ad7d8f796285ea49a65b9243bd68649d81a1f97 clean
+future-measure-base 8777f67655a425fc735cd792094f2af86a46a6ce clean
+future-measure-base-4 9ef3f564998db872a672c9867c2a14ac8ae6d3db clean
+future-measure-hooks a3a0dcc213dd73fd9bad5197e36ba58bc5b44a6c clean
+future-measure-hooks-2 3218d6b608439230b3bf285335cb3eac7fd5a3df clean
+future-measure-hooks-3 66a3ea82dbb7cbf2e81802fced1e7d62fc4227fd clean
+future-measure-hooks-4 158b75a15f669b2383750b627f5335059f511aab clean
+future-measure-native a64ba8cfc44a0af5fb3c990808e9dde13fb3921d clean
+future-measure-native-2 882755e5a5600e55d37d2aae8fb4881f8573d19b clean
+future-measure-native-3 73534ac6a52c6c6d30bf5210be7f14afe81c35c9 clean
+future-measure-native-4 b9a12657c5449901b4dc326ca55b1ebd912f4424 clean
+future-measure-port 7fc70746841f536ddc1f801970829cd9625edae9 clean
+future-measure-port-2 e08d0d7ced6947a8bac9c732920e92bc6a42eee2 clean
+future-measure-port-3 94987a1be1876724825341fce12da1d8262afe21 clean
+future-measure-port-4 b9a3b604e7e53c3f412a0d47cc7e77c5417fb407 clean
+future-native fb66ca0757554713fed3b7e1725e372079978ff1 clean
+future-port 60a1175611381a2ab4a61b3ea2fe836b3544d155 clean
+Author, committer, subject and ancestry checks passed
+base published head f674ef16775d033f28a2ffbcf365b7395c9e47e2 build, lint, extension lint passed, extension unit tests 215 pass 215 fail 0 cancelled 0 skipped 0 todo 0
+base 4 trials {'silent wrong picture': 3, 'works': 3, 'test fails': 2} repair checks {'works': 6}
+port published head 60a1175611381a2ab4a61b3ea2fe836b3544d155 build, lint, extension lint passed, extension unit tests 215 pass 215 fail 0 cancelled 0 skipped 0 todo 0
+port 4 trials {'silent wrong picture': 1, 'works': 7} repair checks {'works': 2}
+native published head fb66ca0757554713fed3b7e1725e372079978ff1 build, lint, extension lint passed, extension unit tests 215 pass 215 fail 0 cancelled 0 skipped 0 todo 0
+native 4 trials {'silent wrong picture': 1, 'existing silent wrong picture': 4, 'works': 7} repair checks {'works': 2, 'existing silent wrong picture': 1}
+hooks published head 5ad7d8f796285ea49a65b9243bd68649d81a1f97 build, lint, extension lint passed, extension unit tests 215 pass 215 fail 0 cancelled 0 skipped 0 todo 0
+hooks 4 trials {'silent wrong picture': 1, 'existing silent wrong picture': 4, 'works': 7} repair checks {'works': 2, 'existing silent wrong picture': 1}
+40 paired raw page comparisons {'silent wrong picture': 6, 'works': 24, 'test fails': 2, 'existing silent wrong picture': 8}
+All 16 trial logs contain the measured page output. The five sample coordinates for each page were identical across runs.
+The shared page files and the frozen control bundles match the recorded hashes.
+Only the core bundle differed from each control in the individual trials. Each repair kept the same core bundle and replaced only the GL3D bundle.
+Remote branch heads after the last pushes
+f674ef16775d033f28a2ffbcf365b7395c9e47e2	refs/heads/proto/future-base
+5ad7d8f796285ea49a65b9243bd68649d81a1f97	refs/heads/proto/future-hooks
+fb66ca0757554713fed3b7e1725e372079978ff1	refs/heads/proto/future-native
+60a1175611381a2ab4a61b3ea2fe836b3544d155	refs/heads/proto/future-port

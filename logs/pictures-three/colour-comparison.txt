@@ -1,0 +1,42 @@
+Colour image comparison for each engine, including every pixel on edges and seams.
+The original measurements compare the 5 × 5 interior neighbourhoods.
+Each pair below compares decoded RGB values. PNG metadata and compression may differ.
+
+chromium base-2 colour log to proto/base-3 36 of 36 identical pictures
+
+chromium previous pictures colour log to proto/pictures 36 of 36 identical pictures
+
+chromium proto/base-3 to proto/pictures 30 of 36 identical pictures
+  file, pixels changed, pixels changed by >16, maximum
+  chromium-angle-1-0.8-faces.png 4289 29 31
+  chromium-angle-2-0.8-faces.png 4505 89 39
+  chromium-angle-3-0.8-faces.png 3370 0 16
+  chromium-colorarray-0.8-faces.png 2732 964 64
+  chromium-colormap-0.8-faces.png 4529 74 28
+  chromium-zindex-0.8-faces.png 4161 191 37
+
+firefox base-2 colour log to proto/base-3 36 of 36 identical pictures
+
+firefox previous pictures colour log to proto/pictures 36 of 36 identical pictures
+
+firefox proto/base-3 to proto/pictures 30 of 36 identical pictures
+  file, pixels changed, pixels changed by >16, maximum
+  firefox-angle-1-0.8-faces.png 4161 16 31
+  firefox-angle-2-0.8-faces.png 4403 63 39
+  firefox-angle-3-0.8-faces.png 3076 0 15
+  firefox-colorarray-0.8-faces.png 2585 892 51
+  firefox-colormap-0.8-faces.png 4315 28 28
+  firefox-zindex-0.8-faces.png 4078 157 43
+
+webkit base-2 colour log to proto/base-3 36 of 36 identical pictures
+
+webkit previous pictures colour log to proto/pictures 36 of 36 identical pictures
+
+webkit proto/base-3 to proto/pictures 30 of 36 identical pictures
+  file, pixels changed, pixels changed by >16, maximum
+  webkit-angle-1-0.8-faces.png 4086 16 31
+  webkit-angle-2-0.8-faces.png 4300 68 39
+  webkit-angle-3-0.8-faces.png 2942 0 16
+  webkit-colorarray-0.8-faces.png 2573 892 51
+  webkit-colormap-0.8-faces.png 4364 28 28
+  webkit-zindex-0.8-faces.png 3975 162 43

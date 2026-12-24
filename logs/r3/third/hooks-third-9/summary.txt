@@ -1,0 +1,35 @@
+build   exit 0
+asset jsxgraphsrc.js 4.5 MiB [emitted] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 1000 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 17440 ms
+asset jsxgraphsrc.mjs 4.51 MiB [emitted] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 17140 ms
+asset jsxgraph-gl3d.js 127 KiB [compared for emit] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 4285 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 3912 ms
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2075.546821
+
+karma   exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records leaves out a face while its vertex is missing and restores the same face FAILED
+	Expected $[1] = NaN to equal 0.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reconstructs projected paths, paint and relative order from a record FAILED
+	Expected ' M 243.3463033950914 221.1524171080771 L 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229 L 243.3463033950914 221.1524171080771' to be ' M NaN NaN L 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229 L NaN NaN'.
+	Expected ' M 291.1851151778558 234.4981665551009 L 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765 L 291.1851151778558 234.4981665551009' to be ' M NaN NaN L 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765 L NaN NaN'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reuses resolved paint and advances the revision only for a changed record FAILED
+	Expected Object({ id: 'jxgBoard5333028polyhedron3d849', revision: 2, faces: [ Object({ id: 'jxgBoard5333028face3d845', number: 0, corners: [ [ 1, NaN, -1, 0 ], [ 1, 1, -1, 0 ], [ 1, 1, 1, 0 ] ], depth: 0.09590580945763467, visible: true, color: '#004488', opacity: 0.7 }), Object({ id: 'jxgBoard5333028face3d847', number: 1, corners: [ [ 1, -1, -1, 0 ], [ 1, 1, 1, 0 ], [ 1, -1, 1, 1 ] ], depth: 0.0026009260961451877, visible: true, color: '#efabdc', opacity: 0.7 }) ] }) to be Object({ id: 'jxgBoard5333028polyhedron3d849', revision: 1, faces: [ Object({ id: 'jxgBoard5333028face3d845', number: 0, corners: [ [ 1, NaN, -1, 0 ], [ 1, 1, -1, 0 ], [ 1, 1, 1, 0 ] ], depth: 0.09590580945763467, visible: true, color: '#004488', opacity: 0.7 }), Object({ id: 'jxgBoard5333028face3d847', number: 1, corners: [ [ 1, -1, -1, 0 ], [ 1, 1, 1, 0 ], [ 1, -1, 1, 1 ] ], depth: 0.0026009260961451877, visible: true, color: '#efabdc', opacity: 0.7 }) ] }). Tip: To check for deep equality, use .toEqual() instead of .toBe().
+	Expected 3 to be 1.
+	Expected 4 to be 2.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	Expected $[0][1] = NaN to equal 0.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1027 of 1027 (4 FAILED) (2 mins 45.54 secs / 2 mins 41.213 secs)

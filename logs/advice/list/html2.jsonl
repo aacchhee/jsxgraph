@@ -1,0 +1,184 @@
+{"set":"pages","id":"examples/Intergeo/testcases.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/LSystems2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/Text/text.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/Text/text_html.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/Text/text_internal.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/Text/text_placement.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/Tracenpoche/point.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/Tracenpoche/testcases.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/Tracenpoche/viewer.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/anothersplit.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/cindy.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'cinderella'."]}
+{"set":"pages","id":"examples/adg/cubic.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/adg/egg.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/ex1.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/ex2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/ex3.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/limacon.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/ode.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'Heun')"]}
+{"set":"pages","id":"examples/adg/simsonsteiner.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: triangle"]}
+{"set":"pages","id":"examples/adg/spiro.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/adg/watt.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/agedpyramid.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: dataV1W1EJ is not defined"]}
+{"set":"pages","id":"examples/alternating_subtriangles.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/amd/requirejs.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/angle.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/angle_prescribed.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/animation/funkanim.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/animation/movealong.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/animation/movebyfunction.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/animation/oscillator.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/apollonius.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/arrows.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/axisvisibility.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/barchart.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/barchart2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/bavaria.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/bezier.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/boardevents.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/bodenbraeune.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/browser.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/bspline.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/bst.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: JXG.Math.BST is not a constructor"]}
+{"set":"pages","id":"examples/bundestag_elections.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/button.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/cannon/cannon.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: JXG is not defined"]}
+{"set":"pages","id":"examples/cebit/events.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/cebit/index.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/cebit/jxg.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: JXG is not defined"]}
+{"set":"pages","id":"examples/chart.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/chartstyles.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/checkbox.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/cinderella.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/circletangent.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/circumcircles.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/colorblindness.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/colorful_tangents.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/combs.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/construct.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/curve.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/curve2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/dashing.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/diffeq.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/dump.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/dynamicSplines.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/elementslist.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/epicycloid.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/germany.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ggb/ggbloadfromstring.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ggb/ggbtest-newxml.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'geogebra'."]}
+{"set":"pages","id":"examples/ggb/ggbviewer.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ggb/ggbviewer2.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ggb/jscc/jscc.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: DEFAULT_DRIVER is not defined"]}
+{"set":"pages","id":"examples/graphen.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'digraph'."]}
+{"set":"pages","id":"examples/group/basic.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/group/group.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/gxt2jessiecode.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/gxt_elements.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/gxt_event2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'geonext'."]}
+{"set":"pages","id":"examples/highlightoption.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/hilbert.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/hsv-flower.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/hypotrochoid.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/i2geo.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/i2gstring.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'intergeo'."]}
+{"set":"pages","id":"examples/image.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/image2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/image3.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/imageTransform.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/inequalities.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/infinity.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/input.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/intergeo.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'intergeo'."]}
+{"set":"pages","id":"examples/intersection_with_dependencies_I.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/intersection_with_dependencies_II.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/jc.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/jctag.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/linechart.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/lines_with_arrows.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/magnifier.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/mathjax.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/morley.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: msector"]}
+{"set":"pages","id":"examples/multigeonext.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'geonext'."]}
+{"set":"pages","id":"examples/multipleBoards.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/multitouch.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/bundestag.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/carpsandpikes.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/fractals.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/index.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/infinity.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/kaleidoscope.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/new_examples/lindenmayer.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: JXG is not defined","uncaught: ReferenceError: JXG is not defined","uncaught: ReferenceError: $ is not defined"]}
+{"set":"pages","id":"examples/new_examples/moonwalk.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/npm.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ode.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ode_dynamic.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: b._slider is not a function"]}
+{"set":"pages","id":"examples/optimization.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'geonext'."]}
+{"set":"pages","id":"examples/optimization2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: board.intersectionFunc is not a function"]}
+{"set":"pages","id":"examples/panzoom.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot set properties of undefined (setting 'enabled')"]}
+{"set":"pages","id":"examples/parabola.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: There is no reader available for 'geonext'."]}
+{"set":"pages","id":"examples/piechart.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/piechart2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/pointbyclick.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/pointsHomogeneous.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/polarFormCurves.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/polygon.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/polygon2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/programming.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/projectiveTransform.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/projectiveTransform2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/r.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/randomGraphs.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: JXG is not defined"]}
+{"set":"pages","id":"examples/regression.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/riemann.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/riemannsum.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/rpy.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'loadModule')"]}
+{"set":"pages","id":"examples/sandkasten.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: p.label.content.setProperty is not a function"]}
+{"set":"pages","id":"examples/segment.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/semicircle.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/server.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/shareprice.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'loadModule')"]}
+{"set":"pages","id":"examples/shear.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sierpinski.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sin.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sin_1_by_x.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sincos_and_thales.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sinewaves.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/sketch.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/slider.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/slopefield.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/snapshot.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'width')"]}
+{"set":"pages","id":"examples/snaptogrid.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/speedtest.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/stomachion.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/table_to_chart.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: Parse error on line 1:\n... () { return August 2008; };\n-----------------------^\nExpecting '(', ')', ';', '=', '?', ':', '||', '&&', '==', '!=', '~=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '^', '.', '[', ']', '>>', ',', got 'NUMBER'"]}
+{"set":"pages","id":"examples/tangram.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/templates/jsxgraph_dark.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/templates/jsxgraph_dev.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/templates/jsxgraph_example.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/tetris.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/tetris2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/three_inner_circles.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ticked_lines.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/ticked_lines2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/tracecurve/egg.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/tracecurve/ladder_sliding_wall.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/tracecurve/limacon.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/tracecurve/loci_circle.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/tracecurve/loci_line.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/tracecurve/loci_midpoints.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/tracecurve/simsonsteiner.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: triangle"]}
+{"set":"pages","id":"examples/tracecurve/watts_curve.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: locus"]}
+{"set":"pages","id":"examples/traces.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/transformations.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/transformations2.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/trisector.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: Error: JSXGraph: create: Unknown element type given: msector"]}
+{"set":"pages","id":"examples/turtle_geonext.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: p.makeGlider is not a function","uncaught: Error: JSXGraph: There is no reader available for 'geonext'."]}
+{"set":"pages","id":"examples/turtleglider.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/turtles.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/vector.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: JXG is not defined","uncaught: ReferenceError: JXG is not defined"]}
+{"set":"pages","id":"examples/viewer.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/wahldaten.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0}}
+{"set":"pages","id":"examples/wasm/cpp.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'JSXGraph')"]}
+{"set":"pages","id":"examples/wasm/lib.html","dim":2,"views":0,"reason":"setup Error: no board","rule":null,"inputs":{"views":0},"errors":["uncaught: TypeError: Cannot read properties of undefined (reading 'JSXGraph')"]}
+{"set":"pages","id":"examples/wasm/python.html","dim":2,"views":0,"reason":"no 3D view","rule":null,"inputs":{"views":0},"errors":["uncaught: ReferenceError: languagePluginLoader is not defined"]}

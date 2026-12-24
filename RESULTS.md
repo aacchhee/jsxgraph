@@ -18,19 +18,22 @@
 | V1 | Passed | proto/pictures e98b4eb6e | [Pictures](logs/p4c/images/index.md) and [colours](logs/p4c/colors/index.md) |
 | V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |
 | V3 | Passed | proto/pictures cd8216036 | [Nine support cases](logs/pictures-three/support.txt) |
+| F1 | Passed | proto/future-base f674ef167, port 60a117561, native fb66ca075, hooks 5ad7d8f79 | [16 trials](5-future.md#f1-measurements) and [40 comparisons](logs/future/verification.txt) |
 
 ## What changed
 
-Counts relative to base-2 show files, additions and removals. [Method checks](logs/port/expanded/) cover load, first use, explicit point occlusion and a separate scene board. The scene repeats two board replacements on base-2. Names count matches with private names and other instance fields. Some have unrelated receivers. The [first inventory](logs/port/counts/) used a fixed list. Fault sets differ by experiment.
+The counts show files and added/removed lines relative to base-3. [Methods](logs/port-three/inventories.txt) count changes at load, first use, explicit occlusion and on a separate scene board. The base repeats two replacements on that board. Names are private and other field matches, including unrelated receivers. The fault lists differ. Silent failures count newly wrong pages before repair.
 
-| Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pictures in future trials |
-|---|---|---|---|---|---:|---:|---|---|
-| base-2 99b0ef43c | 0 | 0 | 0 | 10/2/1/3 | 56/80 | 1,016,612 | Not run | Pending |
-| port 85c7856a6 | 10 +514/−20 | 19 +692/−874 | 19 +1663/−93 | 0/0/1/0 | 56/80 | 1,023,974 | 12/17 | Pending |
-| native 162fb3e51 | 13 +933/−252 | 20 +796/−874 | 23 +2166/−93 | 0/0/1/0 | 60/80 | 1,026,818 | 8/10 | Pending |
-| hooks 44492cc8d | 13 +917/−233 | 20 +796/−874 | 23 +2176/−93 | 0/0/1/0 | 60/80 | 1,026,723 | 10/10 | Pending |
+| Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pages |
+|---|---|---|---|---|---|---:|---|---:|
+| base-3 24792d42d | 0 | 0 | 0 | 10/2/1/3 | 56/80 | 1,016,612 | Not run | 3 |
+| port 2423592a5 | 10 +514/−20 | 19 +692/−874 | 20 +1668/−96 | 0/0/1/0 | 56/80 | 1,023,974 | 12/17 prior | 1 |
+| native 3e7aa6720 | 13 +933/−252 | 20 +796/−874 | 24 +2171/−96 | 0/0/1/0 | 60/80 | 1,026,818 | 8/10 | 1 |
+| hooks fd7df323e | 13 +917/−233 | 20 +796/−874 | 24 +2181/−96 | 0/0/1/0 | 60/80 | 1,026,723 | 10/10 | 1 |
 
 ## Decisions
+
+The new cone crossed the explicit sheet incorrectly on all four designs. Only the base also lost two exported surfaces with asynchronous export. All six isolated repairs restored their controls. An ordinary WebGL fill still left the rear line visible on both designs in all eight B trials. Existing synchronous callers and workers need separate care.
 
 The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed twelve automatic replacements plus the scene’s change of pointer release handler. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users. The [Surface Explorer candidate](explorer.md) keeps the port and restores the lessons. All 20 linked hosts worked in both rendering modes. The labs and comparison need [demo changes](explorer-release.md) before deployment.
 

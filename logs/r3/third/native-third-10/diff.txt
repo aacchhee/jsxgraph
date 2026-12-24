@@ -1,0 +1,13 @@
+diff --git a/src/3d/polyhedron3d.js b/src/3d/polyhedron3d.js
+index b71dc07e6..c8bf8f420 100644
+--- a/src/3d/polyhedron3d.js
++++ b/src/3d/polyhedron3d.js
+@@ -334,7 +334,7 @@ JXG.extend(
+             if (!previous || !sameFaces(previous.faces, rows)) {
+                 this._faceSet = Object.freeze({
+                     id: this.id,
+-                    revision: previous ? previous.revision + 1 : 1,
++                    revision: previous ? previous.revision : 1,
+                     faces: Object.freeze(rows)
+                 });
+             }
