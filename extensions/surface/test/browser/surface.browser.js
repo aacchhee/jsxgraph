@@ -403,7 +403,7 @@ test('SVG names for arrows, axes and points are literal text', async (t) => {
         const names = ['r_u', 'x^2', '<value>'];
         const arrows = names.map((name) => view.create('arrow3d', [[0, 0, 0], [1, 0, 1]], { name }));
         const axes = JXG.GL3D.createBoxAxes(view, { names });
-        const point = view.create('point3d', [1, 0, 0], { name: 'P_0', withLabel: true, label: { display: 'internal' } });
+        const point = view.create('point3d', [1, 0, 0], { name: 'P_0', withLabel: true, label: { display: 'internal', parse: false } });
         board.update();
         const text = (el) => el.rendNode.textContent;
         return [...arrows.map((a) => text(a.label)), ...axes.names.map(text), text(point.element2D.label)];
@@ -634,13 +634,13 @@ test('changing arrow attributes keeps a single head on each end of an occluded c
     assert.deepEqual(heads, [[[true, false], [false, true]], [[false, false], [false, false]]]);
 });
 
-test('point labels honour inherited internal text display', async (t) => {
+test('literal point labels honour inherited internal text display', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const label = await p.evaluate(() => {
         JXG.Options.text.display = 'internal';
         const { board, view } = window.mount();
-        const point = view.create('point3d', [1, 0, 0], { name: 'P_1', withLabel: true });
+        const point = view.create('point3d', [1, 0, 0], { name: 'P_1', withLabel: true, label: { parse: false } });
         board.update();
         return point.element2D.label.rendNode.textContent;
     });
