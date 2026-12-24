@@ -1537,7 +1537,7 @@ JXG.extend(
             // Store the position and add the correctionvector from the mouse
             // position to the object's coords.
             this.drag_position = [newPos.scrCoords[1], newPos.scrCoords[2]];
-            this.drag_position = Statistics.add(this.drag_position, this._drag_offset);
+            this.drag_position = Statistics.add(this.drag_position, o.offset || this._drag_offset);
 
             // Store status of key presses for 3D movement
             this._shiftKey = evt.shiftKey;
@@ -2767,6 +2767,27 @@ JXG.extend(
         },
 
         /**
+         * Check if one of the fingers in {@link JXG.Board#_board_touches} holds an element.
+         *
+         * @param {Number} pointerId Id of the finger that is lifted at the moment. It does not count.
+         * @returns {Boolean} true if there is such a finger
+         * @private
+         */
+        _isTouchDragging: function (pointerId) {
+            var i, j, targets;
+
+            for (i = 0; i < this.touches.length; i++) {
+                targets = this.touches[i].targets;
+                for (j = 0; j < targets.length; j++) {
+                    if (targets[j].num !== pointerId && this._isPointerRegistered({ pointerId: targets[j].num })) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        },
+
+        /**
          * Remove all registered fingers from {@link JXG.Board#_board_touches}.
          * This might be necessary if too many fingers have been registered.
          * @returns {JXG.Board} Reference to the board
@@ -2852,8 +2873,12 @@ JXG.extend(
             }
 
             if (!object && evt.isPrimary) {
-                // First finger down. To be on the safe side this._board_touches is cleared.
-                // this._pointerClearTouches();
+                // First finger down. A finger that still drags has been lifted without a notice.
+                if (this.mode === this.BOARD_MODE_DRAG && this._board_touches.length > 0 &&
+                    this._getPointerInputDevice(evt) === 'touch'
+                ) {
+                    this._pointerClearTouches();
+                }
             }
 
             if (evt.pointerType === 'mouse') {
@@ -2960,7 +2985,9 @@ JXG.extend(
                     j =
                         this.touches.push({
                             obj: target,
-                            targets: [target_obj]
+                            targets: [target_obj],
+                            // An element that is handed over in a down handler gets its offset later
+                            offset: object ? null : this._drag_offset
                         }) - 1;
                 }
 
@@ -3324,10 +3351,18 @@ JXG.extend(
             var i, j, found, eh,
                 touchTargets,
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
+                isDrag = this.mode === this.BOARD_MODE_DRAG,
+                shared = false,
                 updateNeeded = false;
 
             this._pressedMouse = null;
-            this._pendingMoves = null;
+            if (pending) {
+                delete this._pendingMoves[evt.pointerId];
+            }
+            // Even if a handler below throws, this finger does not count when the next one is lifted.
+            if (evt && isDrag && this._board_touches.length > 1) {
+                this._pointerRemoveTouches(evt);
+            }
             // Apply the final throttled move before up handlers see the object.
             if (pending && evt.type !== 'pointercancel') {
                 this._handlePointerMove(pending);
@@ -3344,6 +3379,8 @@ JXG.extend(
                             touchTargets.splice(j, 1);
                             if (touchTargets.length === 0) {
                                 this.touches.splice(i, 1);
+                            } else {
+                                shared = true;
                             }
                             break;
                         }
@@ -3404,6 +3441,18 @@ JXG.extend(
                     }
                 }
             }
+
+            // The other fingers go on dragging their elements. If two fingers held the
+            // same element, the gesture is stopped.
+            if (isDrag && !shared && this._getPointerInputDevice(evt) === 'touch' && this._isTouchDragging(evt.pointerId)) {
+                this.mode = this.BOARD_MODE_DRAG;
+                this.dehighlightAll();
+                if (updateNeeded) {
+                    this.update();
+                }
+                return true;
+            }
+            this._pendingMoves = null;
 
             // Another pointer may lift before the one rotating the view.
             if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
