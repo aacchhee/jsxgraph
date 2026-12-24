@@ -1165,6 +1165,74 @@ JXG.extend(
     },
 
     /**
+     * Copy the last computed projection, the current view box and the board's
+     * pixel mapping. Reading the camera does not update the view. Callers may
+     * keep and modify the returned object and its arrays.
+     *
+     * For either projection ('parallel' or 'central'), multiply matrix by
+     * [1, x, y, z] to obtain [w, w*u, w*v, depth]. For nonzero w, u and v
+     * are board coordinates as in {@link JXG.View3D#project3DTo2D}. Depth
+     * increases toward the viewer. depthRow copies the last row of matrix.
+     * box gives the x, y and z intervals, boxScale the axis scale factors
+     * already applied in matrix.
+     *
+     * pixels gives board width and height in CSS pixels. The pixel position
+     * from the top left is [originX + unitX*u, originY - unitY*v].
+     * revision increases only when a value differs from the preceding
+     * snapshot of this view. It does not count redraws or scene changes.
+     * @returns {Object|null} The snapshot, or null before the first projection.
+     */
+    camera: function () {
+        var board = this.board, shift = this.shift,
+            values = this._cameraValues || [], index = 0, changed = false,
+            matrix, camera;
+
+        // Compare while copying. Reuse one list per view, separate from the
+        // caller's arrays. Repeated NaN values and signed zeros compare equal.
+        function record(value) {
+            if (value !== values[index] && !Object.is(value, values[index])) {
+                values[index] = value;
+                changed = true;
+            }
+            index++;
+            return value;
+        }
+
+        function copyRow(row) {
+            return row.map(record);
+        }
+
+        if (!shift) {
+            return null;
+        }
+        if (this.projectionType === 'central') {
+            matrix = Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3));
+            matrix.forEach(function (row) { row.forEach(record); });
+        } else {
+            matrix = this.matrix3D.map(copyRow);
+        }
+        matrix.push(copyRow(this.matrix3DRotShift[3]));
+        camera = {
+            projection: record(this.projectionType),
+            matrix: matrix,
+            depthRow: matrix[3].slice(),
+            box: this.bbox3D.map(copyRow),
+            boxScale: [record(shift[1][1]), record(shift[2][2]), record(shift[3][3])],
+            pixels: {
+                width: record(board.canvasWidth), height: record(board.canvasHeight),
+                originX: record(board.origin.scrCoords[1]), originY: record(board.origin.scrCoords[2]),
+                unitX: record(board.unitX), unitY: record(board.unitY)
+            }
+        };
+        if (changed) {
+            this._cameraValues = values;
+            this._cameraRevision = (this._cameraRevision || 0) + 1;
+        }
+        camera.revision = this._cameraRevision;
+        return camera;
+    },
+
+    /**
      * Map world coordinates to focal coordinates. These coordinate systems
      * are explained in the {@link JXG.View3D#boxToCam} matrix
      * documentation.
