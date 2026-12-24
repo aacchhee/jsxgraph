@@ -48,7 +48,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
     const info = { passes: 0 },
         targets = [],
         programs = {};
-    let quad = null, width = 0, height = 0, reason = null, last = null, limit = 0;
+    let quad = null, width = 0, height = 0, reason = null, last = null, limit = 0, checked = null;
 
     function clearTargets() {
         for (const t of targets) {
@@ -59,6 +59,11 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         targets.length = 0;
         width = height = 0;
         last = null;
+    }
+
+    function release() {
+        clearTargets();
+        checked = null;
     }
 
     function destroy() {
@@ -163,11 +168,25 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
             return false;
         }
 
+        // One check per change to the visible data. Rotation alone and
+        // reduced-resolution motion previews must not read back the frame.
+        const key = !layer.motion && layer.board && !full.has(layer.board)
+            ? JSON.stringify(opaque.concat(list).map((d) => [d.id, d.version, d.opacity]))
+            : null;
+        const check = key !== null && key !== checked;
+        let hits = 0;
         // A final partial band overlaps its predecessor by a few rows.
         // Its samples coincide exactly and replace those pixels unblended.
         for (let i = 0; i < bands; i++) {
             const row = Math.min(i * band, h - band);
-            renderBand(layer, opaque, list, matrix, display, dpr, w, h, row, band, scale);
+            const skip = check ? (i * band - row) * scale : height;
+            hits += renderBand(opaque, list, matrix, display, dpr, w, h, row, band, scale, skip);
+        }
+        if (check) {
+            checked = key;
+            if (hits * 10000 > w * h * scale * scale) {
+                warnOnce(full, layer.board, 'GL3D: reached 8 layers. Deeper fragments are omitted.');
+            }
         }
         gl.viewport(0, 0, w, h);
         gl.bindTexture(gl.TEXTURE_2D, null);
@@ -175,7 +194,8 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         return true;
     }
 
-    function renderBand(layer, opaque, list, matrix, display, dpr, w, h, row, band, scale) {
+    function renderBand(opaque, list, matrix, display, dpr, w, h, row, band, scale, skip) {
+        let hits = 0;
         const acc = targets[2];
         gl.bindFramebuffer(gl.FRAMEBUFFER, acc.fb);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -224,12 +244,12 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
                     paint(list[k]);
                 }
             }
-            // Detect a full ray even if all layers are folds of a single surface.
-            // Never wait on an occlusion query or read back a motion preview.
-            if (i === PASSES - 1 && !layer.motion && layer.board && !full.has(layer.board)) {
+            // Omit duplicated rows of the final band from the count.
+            if (i === PASSES - 1 && skip < height) {
                 last ??= new Uint8Array(4 * width * height);
-                gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, last);
-                if (new Uint32Array(last.buffer).some(Boolean)) warnOnce(full, layer.board, 'GL3D: reached 8 layers. Deeper fragments are omitted.');
+                gl.readPixels(0, skip, width, height - skip, gl.RGBA, gl.UNSIGNED_BYTE, last);
+                const end = 4 * width * (height - skip);
+                for (let j = 3; j < end; j += 4) if (last[j]) hits++;
             }
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
@@ -239,7 +259,8 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         }
         gl.viewport(0, row, w, band);
         copy(acc.color, null, scale === 4);
+        return hits;
     }
 
-    return { info, draw, release: clearTargets, destroy };
+    return { info, draw, release, destroy };
 }
