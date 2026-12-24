@@ -636,6 +636,31 @@ function trackResources() {
     });
 }
 
+test('clearing a container without freeing its board releases the picture', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { init: trackResources });
+    const result = await p.evaluate(async () => {
+        const s = T.scene({ width: 180, height: 140 });
+        await T.until(() => s.layer.live);
+        const gl = s.layer.gl;
+        // A temporary detach during reflow is safe if the SVG comes back in the same task.
+        const root = s.div.querySelector('svg');
+        root.remove();
+        s.div.appendChild(root);
+        await Promise.resolve();
+        const retained = s.layer.live;
+        s.div.replaceChildren();
+        await Promise.resolve();
+        const end = { retained, destroyed: s.layer.destroyed, lost: gl.isContextLost(), ...window.resources() };
+        JXG.JSXGraph.freeBoard(s.board);
+        return end;
+    });
+    assert.deepEqual(result, {
+        retained: true, destroyed: true, lost: true, listeners: [], observers: 0, intervals: 0
+    });
+    assert.deepEqual(p.errors, []);
+});
+
 test('TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { init: trackResources, body: '<div id="top"></div><div style="height:3000px"></div>' });
