@@ -219,7 +219,7 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
                 (n) => P[n].__gl3dBoxAspect === undefined),
             occlusionDefaults: ['point3d', 'curve3d', 'line3d', 'text3d'].map((n) => JXG.Options[n].occlusion),
             boxAspectDefault: JXG.Options.view3d.boxAspect,
-            fns: ['install', 'createBoxAxes', 'createSurfaceView', 'toViewAngles', 'fromViewAngles', 'occlude', 'rampColor']
+            fns: ['install', 'createBoxAxes', 'createSurfaceView', 'toViewAngles', 'fromViewAngles', 'occlude', 'rampColor', 'suggestRenderer']
                 .map((k) => typeof G[k]),
             modules: ['mesh', 'contour', 'projection', 'depth', 'runs'].map((k) => typeof G[k] === 'object' && G[k] !== null),
             classes: [typeof G.GLLayer, typeof G.GLBudget.live, G.GLBudget.max],
@@ -249,7 +249,7 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
         return out;
     });
     assert.deepEqual(r.keys, ['GLBudget', 'GLLayer', 'contour', 'createBoxAxes', 'createSurfaceView', 'depth', 'fromViewAngles',
-        'install', 'mesh', 'occlude', 'projection', 'ramp', 'rampColor', 'runs', 'toViewAngles', 'version'].sort());
+        'install', 'mesh', 'occlude', 'projection', 'ramp', 'rampColor', 'runs', 'suggestRenderer', 'toViewAngles', 'version'].sort());
     assert.equal(r.version, '0.1.0');
     assert.ok(r.again, 'install returns the existing JXG.GL3D');
     assert.ok(r.elsSame, 'element creators unchanged');
@@ -259,7 +259,7 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     assert.deepEqual(r.nativeCamera, [true, true, true]);
     assert.deepEqual(r.occlusionDefaults, Array(4).fill(undefined));
     assert.equal(r.boxAspectDefault, false);
-    assert.deepEqual(r.fns, Array(7).fill('function'));
+    assert.deepEqual(r.fns, Array(8).fill('function'));
     assert.deepEqual(r.modules, [true, true, true, true, true]);
     assert.deepEqual(r.classes, ['function', 'function', 6]);
     assert.equal(r.ramp, 5);
