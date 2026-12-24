@@ -421,4 +421,75 @@ describe("Test board resize handling", function () {
             expectWholeBox(board, 273, 150);
         });
     });
+    it("Keeps the zoomed and panned view through changes of shape", function () {
+        var div = createContainer(400, 400),
+            board = createBoard(div, attrs({ boundingbox: [-5, 5, 5, -5], keepAspectRatio: true })),
+            i;
+
+        function resize(w, h) {
+            div.parentNode.style.width = w + "px";
+            div.parentNode.style.height = h + "px";
+            board.updateContainerDims();
+        }
+
+        board.zoomIn();
+        board.moveOrigin(225, 200);
+        for (i = 0; i < 4; i++) {
+            resize(800, 400);
+            board.moveOrigin(board.origin.scrCoords[1] + 25, 200);
+            resize(400, 800);
+            expect(board.unitX).toBeCloseTo(50, 10);
+        }
+        resize(400, 400);
+        expect(board.getBoundingBox()).toEqual([-6.5, 4, 1.5, -4]);
+    });
+
+    it("Fits the requested box without retaining its old padding", function () {
+        var div = createContainer(600, 300),
+            board = createBoard(div, attrs({ keepAspectRatio: true })),
+            box = [1, 6, 5, 2];
+
+        board.setBoundingBox(box, true);
+        box[0] = 0;
+        div.parentNode.style.width = "300px";
+        board.updateContainerDims();
+        expect(board.getBoundingBox()).toEqual([1, 6, 5, 2]);
+    });
+
+    it("Preserves the panned origin and explicit units", function () {
+        var div = createContainer(400, 400),
+            board = createBoard(div, attrs({ unitX: 40, unitY: 20, keepAspectRatio: true }));
+
+        board.updateContainerDims();
+        board.moveOrigin(210, 180);
+        div.parentNode.style.width = "600px";
+        board.updateContainerDims();
+        expect(board.origin.scrCoords.slice(1)).toEqual([210, 180]);
+        expect(board.unitX).toBeCloseTo(40, 10);
+        expect(board.unitY).toBeCloseTo(20, 10);
+    });
+
+    it("Keeps both selected points when zoomElements replaces a tall box", function () {
+        var div = createContainer(400, 400),
+            board = createBoard(div, attrs({ boundingbox: [-5, 10, 5, -10], keepAspectRatio: true }));
+
+        board.zoomElements([board.create("point", [-3, 0]), board.create("point", [3, 0])]);
+        div.parentNode.style.height = "800px";
+        board.updateContainerDims();
+        expect(board.getBoundingBox()).toEqual([-4.5, 9, 4.5, -9]);
+    });
+
+    it("Shifts the padded view just enough to stay inside maxBoundingBox", function () {
+        var div = createContainer(400, 400),
+            board = createBoard(div, attrs({
+                boundingbox: [-5, 5, 5, -5], maxBoundingBox: [-8, 8, 8, -8], keepAspectRatio: true
+            })),
+            point = board.create("point", [2, 2]);
+
+        board.moveOrigin(120, 200);
+        div.parentNode.style.width = "600px";
+        board.updateContainerDims();
+        expect(board.getBoundingBox()).toEqual([-7, 5, 8, -5]);
+        expect(point.coords.scrCoords[1]).toBeCloseTo(360, 10);
+    });
 });

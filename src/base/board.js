@@ -297,6 +297,8 @@ JXG.Board = function (container, renderer, id,
      */
     this.canvasHeight = canvasHeight;
 
+    this._saveResizeBox(attributes.boundingbox);
+
     EventEmitter.eventify(this);
 
     this.hooks = [];
@@ -4512,6 +4514,28 @@ JXG.extend(
             this.canvasHeight = h;
         },
 
+        // Remember the requested box, before padding for the aspect ratio,
+        // and the scale and origin that show it.
+        _saveResizeBox: function (box) {
+            this._resizeBox = Type.exists(box) && !this.attr.unitx && !this.attr.unity ?
+                [box.slice(), this.unitX, this.unitY, this.origin.scrCoords[1], this.origin.scrCoords[2]] : null;
+        },
+
+        // The requested box, moved and scaled in the same way as the view since then.
+        _getResizeBox: function () {
+            var r = this._resizeBox, b, kx, ky, dx, dy;
+
+            if (!r || !isFinite(this.unitX) || !isFinite(this.unitY)) {
+                return this.attr.boundingbox;
+            }
+            b = r[0];
+            kx = r[1] / this.unitX;
+            ky = r[2] / this.unitY;
+            dx = (r[3] - this.origin.scrCoords[1]) / this.unitX;
+            dy = (this.origin.scrCoords[2] - r[4]) / this.unitY;
+            return [b[0] * kx + dx, b[1] * ky + dy, b[2] * kx + dx, b[3] * ky + dy];
+        },
+
         /**
          * Update the width and height of the JSXGraph container div element.
          * If width and height are not supplied, read actual values with offsetWidth/Height,
@@ -4531,7 +4555,7 @@ JXG.extend(
         updateContainerDims: function (width, height) {
             var w = width,
                 h = height,
-                bb, x, y, p,
+                bb, x, y, p, max = this.maxboundingbox,
                 changed, uninitialized, useUnits,
                 css,
                 width_adjustment, height_adjustment;
@@ -4593,7 +4617,7 @@ JXG.extend(
                 p = this._pendingBoundingBox;
                 this._pendingBoundingBox = null;
                 this.setBoundingBox(p.bbox, p.keepaspectratio, 'keep');
-            } else if (uninitialized || changed) {
+            } else if (uninitialized || (changed && !useUnits)) {
                 if (useUnits) {
                     // Use the same defaults as initBoard for omitted attributes.
                     this.unitX = Type.def(this.attr.unitx, 50) * this.zoomX;
@@ -4605,7 +4629,20 @@ JXG.extend(
                         scrCoords: [1, x, y]
                     };
                 } else {
-                    this.recomputeUnits(w, h, this.attr.boundingbox);
+                    p = uninitialized ? this.attr.boundingbox : this._getResizeBox();
+                    this.recomputeUnits(w, h, p);
+
+                    // Keep padding inside the limits if possible. If the view
+                    // cannot fit, use the initial fit for this size only.
+                    bb = this.getBoundingBox();
+                    if (bb[2] - bb[0] > max[2] - max[0] + Mat.eps ||
+                            bb[1] - bb[3] > max[1] - max[3] + Mat.eps) {
+                        this.recomputeUnits(w, h, this.attr.boundingbox);
+                    } else {
+                        this.origin.scrCoords[1] -= Mat.clamp(0, max[0] - bb[0], max[2] - bb[2]) * this.unitX;
+                        this.origin.scrCoords[2] += Mat.clamp(0, max[3] - bb[3], max[1] - bb[1]) * this.unitY;
+                    }
+                    this._saveResizeBox(p);
                 }
             }
 
@@ -5485,7 +5522,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', true
             );
             return this.calculateSnapSizes();
         },
@@ -5525,7 +5562,7 @@ JXG.extend(
                     bb[3] + dY * (1 - tr)
                 ],
                 this.keepaspectratio,
-                'update'
+                'update', true
             );
 
             return this.calculateSnapSizes();
@@ -5947,7 +5984,7 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         resizeContainer: function (canvasWidth, canvasHeight, dontset, dontSetBoundingBox) {
-            var box,
+            var box, request,
                 oldWidth, oldHeight,
                 oX, oY;
 
@@ -5956,6 +5993,7 @@ JXG.extend(
 
             if (!dontSetBoundingBox) {
                 box = this.getBoundingBox();    // This is the actual bounding box.
+                request = this._getResizeBox();
             }
 
             // this.canvasWidth = Math.max(parseFloat(canvasWidth), Mat.eps);
@@ -5971,6 +6009,7 @@ JXG.extend(
 
             if (!dontSetBoundingBox) {
                 this.setBoundingBox(box, this.keepaspectratio, 'keep');
+                this._saveResizeBox(request);
             } else {
                 oX = (this.canvasWidth - oldWidth) * 0.5;
                 oY = (this.canvasHeight - oldHeight) * 0.5;
@@ -5979,6 +6018,9 @@ JXG.extend(
                     this.origin.scrCoords[1] + oX,
                     this.origin.scrCoords[2] + oY
                 );
+                if (oX || oY) {
+                    this._saveResizeBox(this.getBoundingBox());
+                }
             }
 
             return this;
@@ -6626,7 +6668,7 @@ JXG.extend(
          * 'update' adapts these values accoring to the new bounding box and 'keep' does nothing.
          * @returns {JXG.Board} Reference to the board
          */
-        setBoundingBox: function (bbox, keepaspectratio, setZoom) {
+        setBoundingBox: function (bbox, keepaspectratio, setZoom, relativeZoom) {
             var h, w, ux, uy,
                 offX = 0,
                 offY = 0,
@@ -6729,6 +6771,10 @@ JXG.extend(
 
             // moveOrigin redraws elements that depend on the zoom factors.
             this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
+            // Relative zoom transforms the existing request. Its input box includes padding.
+            if (!relativeZoom) {
+                this._saveResizeBox(bbox);
+            }
 
             return this;
         },
