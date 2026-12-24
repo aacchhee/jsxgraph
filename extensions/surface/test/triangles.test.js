@@ -149,3 +149,18 @@ test('polygons join adjacent coincident corners and omit collapsed faces', () =>
     assert.deepEqual([...m.face], [0, 1, 4]);
     assert.equal(m.count, 5);
 });
+
+for (const h of [0, 1e-6]) {
+    test('a flat square has only four edges with an interior sliver of height ' + h, () => {
+        const p = [[-0.8, -0.8, 0], [0.8, -0.8, 0], [0.8, 0.8, 0], [-0.8, 0.8, 0], [0, h, h]];
+        const f = [[0, 1, 2], [0, 2, 4], [0, 4, 3], [4, 2, 3]];
+        for (const shading of ['flat', 'smooth']) {
+            for (const faces of [f, [f[1].slice().reverse(), f[2], f[3], f[0]]]) {
+                const m = build(p, faces, { edges: true, shading });
+                assert.equal(m.edges.length / 6, 4);
+                assert.equal(m.triangle.length, h ? 4 : 3);
+                for (let i = 2; i < m.normals.length; i += 3) assert.ok(Math.abs(m.normals[i]) > 0.999);
+            }
+        }
+    });
+}

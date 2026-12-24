@@ -107,7 +107,7 @@ function polygon(p, row, emit, face) {
     emit(ring[0], ring[1], ring[2]);
 }
 
-function triangulate(p, faces) {
+function triangulate(p, faces, links) {
     if (!list(faces) || !faces.length) throw Error('glmesh3d: expected faces');
     const flat = typeof faces[0] === 'number',
         count = flat ? faces.length / 3 : faces.length;
@@ -121,6 +121,7 @@ function triangulate(p, faces) {
     const index = new Uint32Array(3 * capacity),
         source = new Uint32Array(capacity),
         normals = new Float32Array(3 * capacity);
+    const thin = new Map();
     let n = 0,
         face = 0;
     function emit(a, b, c, attempt = 0) {
@@ -141,10 +142,19 @@ function triangulate(p, faces) {
         // edge entirely. Try a different anchor before dropping the face.
         if (!len && attempt < 2) return emit(b, c, a, attempt + 1);
         source[n] = face;
+        index[3 * n] = a;
+        index[3 * n + 1] = b;
+        index[3 * n + 2] = c;
+        if (links) {
+            const ab = u * u + v * v + w * w,
+                bc = (p[k] - p[j]) ** 2 + (p[k + 1] - p[j + 1]) ** 2 + (p[k + 2] - p[j + 2]) ** 2,
+                ca = r * r + s * s + t * t,
+                longest = Math.max(ab, bc, ca);
+            // Height relative to the longest edge. Repeated corners cannot bridge two edges.
+            if (ab && bc && ca && len <= 1e-5 * longest)
+                thin.set(3 * n, 3 * n + (ab === longest ? 0 : bc === longest ? 1 : 2));
+        }
         if (len) {
-            index[3 * n] = a;
-            index[3 * n + 1] = b;
-            index[3 * n + 2] = c;
             normals[3 * n] = x / len;
             normals[3 * n + 1] = y / len;
             normals[3 * n + 2] = z / len;
@@ -163,7 +173,7 @@ function triangulate(p, faces) {
         if (len === 3) emit(row[start], row[start + 1], row[start + 2]);
         else polygon(p, row, emit, face);
     }
-    return { index, source, normals, n, count };
+    return { index, source, normals, n, count, thin };
 }
 
 function clip(points, box, closed = true) {
@@ -197,7 +207,7 @@ const empty = (a, i) => !a[i] && !a[i + 1] && !a[i + 2];
 
 // Join corners across smooth edges, never across a point contact. The sign
 // records the change of winding along each link in a smoothing group.
-function adjacency(p, { index, n, normals }, box, origin, { angle, edges, shading }) {
+function adjacency(p, { index, n, normals, thin }, box, origin, { angle, edges, shading }) {
     const smooth = shading === 'smooth',
         threshold = Math.cos((angle * Math.PI) / 180);
     const groups = smooth ? new Int32Array(n * 3).fill(-1) : null,
@@ -221,6 +231,24 @@ function adjacency(p, { index, n, normals }, box, origin, { angle, edges, shadin
     const pending = new Map(),
         lines = [],
         stride = p.length / 3;
+    const edgeKey = (a, b) => (a < b ? a * stride + b : b * stride + a);
+    // A nearly collinear triangle can have an arbitrary normal after rounding.
+    // Borrow the normal across its longest side before comparing any edges.
+    // Keep the original zero normal for deciding which triangles to draw.
+    const directions = thin.size ? normals.slice() : normals;
+    if (thin.size) {
+        for (const i of thin.values()) pending.set(edgeKey(index[i], index[next(i)]), i);
+        for (let j = 0; j < n * 3 && pending.size; j++) {
+            if (thin.has(base(j)) || empty(normals, base(j))) continue;
+            const key = edgeKey(index[j], index[next(j)]),
+                i = pending.get(key);
+            if (i === undefined) continue;
+            const s = index[i] === index[j] ? -1 : 1;
+            for (let k = 0; k < 3; k++) directions[base(i) + k] = s * normals[base(j) + k];
+            pending.delete(key);
+        }
+        pending.clear();
+    }
     function line(i) {
         const pair = [i, next(i)].map((j) => Array.from(p.subarray(3 * index[j], 3 * index[j] + 3)));
         const segment = clip(pair, box, false);
@@ -229,8 +257,8 @@ function adjacency(p, { index, n, normals }, box, origin, { angle, edges, shadin
     for (let i = 0; i < n * 3; i++) {
         const a = index[i],
             b = index[next(i)];
-        if (a === b) continue;
-        const key = a < b ? a * stride + b : b * stride + a,
+        if (a === b || empty(directions, base(i))) continue;
+        const key = edgeKey(a, b),
             j = pending.get(key);
         if (j === undefined) {
             pending.set(key, i);
@@ -241,7 +269,8 @@ function adjacency(p, { index, n, normals }, box, origin, { angle, edges, shadin
             u = base(i),
             v = base(j);
         const cosine =
-            s * (normals[u] * normals[v] + normals[u + 1] * normals[v + 1] + normals[u + 2] * normals[v + 2]);
+            s * (directions[u] * directions[v] + directions[u + 1] * directions[v + 1] +
+                directions[u + 2] * directions[v + 2]);
         if (cosine + 1e-7 < threshold) {
             if (edges) line(i);
         } else if (smooth) {
@@ -250,29 +279,29 @@ function adjacency(p, { index, n, normals }, box, origin, { angle, edges, shadin
         }
     }
     if (edges) for (const i of pending.values()) line(i);
-    if (!smooth) return { lines };
+    if (!smooth) return { lines, directions };
     const sums = new Float32Array(9 * n);
     for (let i = 0; i < 3 * n; i++) {
         const j = 3 * root(i);
-        for (let k = 0; k < 3; k++) sums[j + k] += sign[i] * normals[base(i) + k];
+        for (let k = 0; k < 3; k++) sums[j + k] += sign[i] * directions[base(i) + k];
     }
     for (let j = 0; j < sums.length; j += 3) {
         const len = Math.hypot(sums[j], sums[j + 1], sums[j + 2]) || 1;
         for (let k = 0; k < 3; k++) sums[j + k] /= len;
     }
-    return { lines, sums, sign, root };
+    return { lines, sums, sign, root, directions };
 }
 
 export function buildTriangles(vertices, faces, bbox, options) {
     const box = bbox.map(([a, b]) => (a < b ? [a, b] : [b, a])),
         origin = meshOrigin(box) || [0, 0, 0];
-    const p = place(vertices, box, options),
-        data = triangulate(p, faces);
+    const links = options.edges || options.shading === 'smooth',
+        p = place(vertices, box, options),
+        data = triangulate(p, faces, links);
     const { n, count, source, index, normals } = data;
     if (!['flat', 'smooth'].includes(options.shading) || !(options.angle >= 0 && options.angle <= 180))
         throw Error('glmesh3d: expected flat or smooth shading and an angle in [0,180]');
-    const adj =
-        options.edges || options.shading === 'smooth' ? adjacency(p, data, box, origin, options) : { lines: [] };
+    const adj = links ? adjacency(p, data, box, origin, options) : { lines: [], directions: normals };
     const range = bounds(),
         outside = new Uint8Array(p.length / 3);
     for (let i = 0; i < p.length; i++) {
@@ -319,7 +348,7 @@ export function buildTriangles(vertices, faces, bbox, options) {
                 j = adj.sums ? 3 * adj.root(i) : -1;
             for (let k = 0; k < 3; k++) {
                 const x = p[3 * index[i] + k];
-                const normal = j < 0 || empty(adj.sums, j) ? normals[a + k] : adj.sign[i] * adj.sums[j + k];
+                const normal = j < 0 || empty(adj.sums, j) ? adj.directions[a + k] : adj.sign[i] * adj.sums[j + k];
                 if (cut) {
                     q[k] = x;
                     q[k + 3] = normal;
