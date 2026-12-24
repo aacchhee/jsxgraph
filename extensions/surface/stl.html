@@ -100,10 +100,17 @@
     const mesh = view.create('glmesh3d',gear(),{
         fit:true, scale:0.94, fillColor:'#278e91', strokeColor:'#10454b', edges:true, shading:'smooth', angle:36
     });
-    const plane = view.create('plane3d',[[0,0,()=>Number(field('height').value)],[1,0,0],[0,1,0],[-0.94,0.94],[-0.94,0.94]],{
-        type:'wireframe', mesh3d:{visible:false}, point:{visible:false}, fillColor:'#e7ab49',
-        fillOpacity:0.12, strokeColor:'#c07f18', strokeWidth:1.4, layer:4, highlight:false
+    const height = () => Number(field('height').value);
+    const showPlane = () => field('plane').checked;
+    const plane = view.create('glsurface3d',[height,[-0.94,0.94],[-0.94,0.94]],{
+        dataKey:height, resolution:2, colorMap:'#e7ab49', fillOpacity:0.22, lighting:false,
+        wire:{visible:false}, occluder:false, visible:showPlane
     });
+    const corners = [[-0.94,-0.94],[0.94,-0.94],[0.94,0.94],[-0.94,0.94]].map(([x,y]) => [x,y,height]);
+    corners.forEach((a,i) => view.create('line3d',[a,corners[(i+1)%4]],{
+        straightFirst:false, straightLast:false, strokeColor:'#c07f18', strokeWidth:1.4,
+        occlusion:{hide:true}, visible:showPlane, fixed:true, highlight:false
+    }));
     view.create('line3d',[[-1,0,-0.32],[1,0,-0.32]],{
         straightFirst:false, straightLast:false, strokeColor:'#d44429', strokeWidth:3,
         occlusion:{dash:[5,4],opacity:0.6,width:0.8}
@@ -117,7 +124,7 @@
     }
     describe('Spur gear');
     field('height').oninput = () => board.update();
-    field('plane').onchange = e => plane.setAttribute({visible:e.target.checked});
+    field('plane').onchange = () => board.update();
     field('edges').onchange = e => mesh.setAttribute({edges:e.target.checked});
     field('smooth').onchange = e => mesh.setAttribute({shading:e.target.checked?'smooth':'flat'});
     field('up').onchange = e => mesh.setAttribute({up:e.target.value.toLowerCase()});
