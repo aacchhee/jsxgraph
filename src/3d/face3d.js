@@ -180,7 +180,10 @@ JXG.extend(
             this._paint = {};
             this._corners = [];
             for (j = 0; j < le; j++) {
-                this._corners.push(Object.freeze(p.coords[face[j]].slice()));
+                c3d = p.coords[face[j]];
+                // A temporarily undefined vertex may be the sentinel false.
+                // The projection below invalidates the face through its depth.
+                this._corners.push(c3d && Object.freeze(c3d.slice()));
             }
             Object.freeze(this._corners);
 

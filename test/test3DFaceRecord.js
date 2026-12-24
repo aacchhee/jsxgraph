@@ -179,4 +179,21 @@ describe("Polyhedron3D face records", function () {
         view.removeObject(shape);
         expect(view.faceSets().some(function (s) { return s.id === shape.id; })).toBeFalse();
     });
+
+    it("leaves out a face while its vertex is missing and restores the same face", function () {
+        var vertex = [0, 0, 0],
+            area = view.create("polyhedron3d", [
+                [function () { return vertex; }, [0, 1, 0], [1, 0, 0]],
+                [[0, 1, 2]]
+            ]),
+            original = area.faceSet();
+
+        vertex = false;
+        board.update();
+        expect(area.faceSet().faces).toEqual([]);
+        vertex = [0, 0, 1];
+        board.update();
+        expect(area.faceSet().faces[0].id).toBe(original.faces[0].id);
+        expect(area.faceSet().faces[0].corners[0]).toEqual([1, 0, 0, 1]);
+    });
 });
