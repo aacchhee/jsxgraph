@@ -73,4 +73,29 @@ describe("Polyhedron3D face records", function () {
         copy.clearTransforms();
         expect(copy.faces[0].transformations).toBe(copy.transformations);
     });
+
+    it("maps plane and surface heights through the same changing colour range", function () {
+        var hue = 240,
+            style = {
+                type: "colormap", tiling: "rectangle", stepsU: 1, stepsV: 1,
+                colormap: { min: [-1, 0], max: function () { return [1, hue]; }, s: 1, v: 1 }
+            },
+            graph = view.create("functiongraph3d", [
+                function () { return 0; }, [-1, 1], [-1, 1]
+            ], style),
+            plane = view.create("plane3d", [
+                [0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 1], [-1, 1]
+            ], style);
+
+        function check(expected) {
+            [graph, plane].forEach(function (area) {
+                expect(area.polyhedron.faces[0].element2D.evalVisProp("fillcolor")).toBe(expected);
+            });
+        }
+
+        check("hsl(120 100% 50%)");
+        hue = 120;
+        board.update();
+        check("hsl(60 100% 50%)");
+    });
 });

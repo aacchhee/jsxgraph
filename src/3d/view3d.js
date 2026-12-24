@@ -257,9 +257,58 @@ JXG.extend(
         return el;
     },
 
+    /**
+     * Make one colour function for all tiles of a surface or bounded plane.
+     * Static settings are sampled at creation. The height always comes from
+     * the current transformed vertices, including for a non-planar tile.
+     * @param {JXG.GeometryElement3D} owner The surface or plane.
+     * @returns {Function} Fill colour as a function of the face.
+     * @private
+     */
+    _tileColor: function (owner) {
+        var max = owner.evalVisProp('colormap.max'),
+            min = owner.evalVisProp('colormap.min'),
+            saturation = owner.evalVisProp('colormap.s'),
+            value = owner.evalVisProp('colormap.v'),
+            dynamic = false, key;
+
+        for (key in owner.visProp.colormap) {
+            if (owner.visProp.colormap.hasOwnProperty(key) && Type.isFunction(owner.visProp.colormap[key])) {
+                dynamic = true;
+                break;
+            }
+        }
+
+        return function (face) {
+            var def = face.polyhedron, indices = def.faces[face.faceNumber],
+                z = 0, i, hsl;
+
+            if (dynamic) {
+                max = owner.evalVisProp('colormap.max');
+                min = owner.evalVisProp('colormap.min');
+            }
+            for (i = 0; i < indices.length; i++) {
+                z += def.coords[indices[i]][3];
+            }
+            if (indices.length) {
+                z /= indices.length;
+            }
+            z = min[1] + (z - min[0]) * (max[1] - min[1]) / (max[0] - min[0]);
+            hsl = JXG.hsv2hsl(z, dynamic ? owner.evalVisProp('colormap.s') : saturation,
+                dynamic ? owner.evalVisProp('colormap.v') : value);
+            return 'hsl(' + z + ' ' + hsl[1] * 100 + '% ' + hsl[2] * 100 + '%)';
+        };
+    },
+
     // Connect the faces to their owner before the polyhedron's first redraw.
-    _createSurfacePolyhedron: function (owner, mesh, attributes) {
+    _createSurfacePolyhedron: function (owner, mesh, attributes, type) {
         var suspended = this.board.isSuspendedUpdate;
+
+        attributes.shader.enabled = type === 'shader';
+        if (type === 'colormap') {
+            attributes.fillcolorarray = [];
+            attributes.fillcolor = this._tileColor(owner);
+        }
 
         if (!suspended) {
             this.board.suspendUpdate();
