@@ -2357,7 +2357,10 @@ JXG.extend(
                 fields = this.foreignObjLayer.getElementsByTagName("input");
                 for (i = 0; i < fields.length; i++) {
                     input = fields[i];
-                    input.setAttribute("value", input.value);
+                    // Buttons without a value show a text of the browser. Keep it.
+                    if (input.value || input.hasAttribute("value")) {
+                        input.setAttribute("value", input.value);
+                    }
                     if (input.checked) {
                         input.setAttribute("checked", "checked");
                     } else {
