@@ -115,7 +115,7 @@ JXG.View3D = function (board, parents, attributes) {
     ];
 
     // Used for z-index computation
-    this.matrix3DRotShift = [
+    this.depthMatrix = [
         [1, 0, 0, 0],
         [0, 1, 0, 0],
         [0, 0, 1, 0],
@@ -739,7 +739,7 @@ JXG.extend(
         } else {
             m = m.map(function (row) { return row.slice(); });
         }
-        depth = this.matrix3DRotShift[3].slice();
+        depth = this.depthMatrix[3].slice();
         m.push(depth.slice());
         scale = this._displayScale.slice();
         pixels = {
@@ -976,7 +976,7 @@ JXG.extend(
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this.depthMatrix = Mat.matMatMult(this.matrix3DRot, this.shift);
 
         scale = this.getDisplayScale();
         this._hasProjection = true;
@@ -990,7 +990,7 @@ JXG.extend(
             }
             this._unscaledProjection = this.matrix3D;
             this.matrix3D = Mat.matMatMult(this.matrix3D, q);
-            this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRotShift, q);
+            this.depthMatrix = Mat.matMatMult(this.depthMatrix, q);
             this._boxTransform = q;
         }
 
