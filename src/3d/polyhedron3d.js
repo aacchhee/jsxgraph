@@ -765,3 +765,29 @@ JXG.createPolyhedron3D = function (board, parents, attributes) {
 };
 
 JXG.registerElement("polyhedron3d", JXG.createPolyhedron3D);
+
+/**
+ * A cone centred on the z axis. Its apex is at z = 1 and its base is
+ * the regular 24-gon of radius 1 in the plane z = -1.
+ * @param {JXG.Board} board Board containing the view.
+ * @param {Array} parents The view.
+ * @param {Object} attributes Polyhedron attributes.
+ * @returns {JXG.Polyhedron3D} Cone with 24 sides and a single base.
+ */
+JXG.createCone3D = function (board, parents, attributes) {
+    var vertices = [[0, 0, 1]], faces = [], base = [],
+        i, angle, cone;
+
+    for (i = 0; i < 24; i++) {
+        angle = i * Math.PI / 12;
+        vertices.push([Math.cos(angle), Math.sin(angle), -1]);
+        faces.push([0, i + 1, (i + 1) % 24 + 1]);
+        base.push(24 - i);
+    }
+    faces.push(base);
+    cone = JXG.createPolyhedron3D(board, [parents[0], vertices, faces], attributes);
+    cone.elType = "cone3d";
+    return cone;
+};
+
+JXG.registerElement("cone3d", JXG.createCone3D);
