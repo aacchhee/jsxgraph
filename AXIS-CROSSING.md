@@ -1,5 +1,7 @@
 # Does the axis repair also cover a crossing line?
 
+[Motion check](INTERACTION-REVIEW.md) covers the last change in height or opacity, including a resize.
+
 A follow-up for the ongoing [opaque axis review](AXIS-REVIEW.md). Keep the two original builds, default walls, SVG axis, both cameras, all 60 samples and the 16-level limit. Work in disposable checkouts. Return findings and a patch for review, with no pushes or pull requests.
 
 **Decide whether these cases share a cause, a repair, or only a symptom.** Try your current axis candidate on both before changing it. Keep the scope to opaque fills.

@@ -1,5 +1,7 @@
 # Can GL3D handle crossing surfaces more simply?
 
+[Motion check](INTERACTION-REVIEW.md) covers the last change in height or opacity, including a resize.
+
 Review the existing prototype independently before proposing a change to the current GL3D extension. The deliverable is a short decision with reproducible evidence. Work locally in disposable checkouts. Do not push or open a pull request.
 
 ## Decision to make
