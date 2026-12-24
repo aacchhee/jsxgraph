@@ -14,21 +14,36 @@ export const suspended = (board) => board.isSuspendedUpdate;
 export const updating = (board) => board.inUpdate;
 export const active = (board) => !!board.renderer;
 export const isSvg = (board) => !!board.renderer?.svgRoot;
-export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);
-export const arrowOffsets = (curve) => curve.board.renderer.getArrowHeadData(curve, curve.evalVisProp('strokewidth'), '');
+export const headData = (curve) => curve.board.renderer.getArrowHeadData(curve, curve.evalVisProp('strokewidth'), '');
 
-export function attachAnchors(curve, update) {
-    // Highlighting changes the size of the head, so it needs a new anchor too.
-    for (const key of ['updateRenderer', 'highlight', 'noHighlight']) {
-        const draw = curve[key];
-        curve[key] = function (...args) {
-            const result = draw.apply(this, args);
-            update(this.rendNodeTriangleStart, this.rendNodeTriangleEnd, this.visPropCalc.typeLast);
-            return result;
-        };
+// Markers get their final size during SVG drawing. A highlight is reported
+// by the view after drawing, a normal board update by the update event.
+export function arrowHeads(view) {
+    const board = view.board, heads = new Map();
+    function align() {
+        for (const [curve, paint] of heads) {
+            if (board.objects[curve.id] === curve) paint();
+            else heads.delete(curve);
+        }
     }
+    let listening = false;
+    return {
+        align,
+        track(curve, paint) {
+            if (!listening) {
+                board.on('update', align);
+                listening = true;
+            }
+            heads.set(curve, paint);
+        },
+        remove() {
+            if (listening) board.off('update', align);
+            heads.clear();
+        }
+    };
 }
 
+export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);
 export const samplesOf = (el) => el.points || [];
 export const hasData = (el) => el.dataX || Array.isArray(el._X);
 export function endsOf(el) {
@@ -320,9 +335,9 @@ export function syncBackdrop(layer, camera) {
     const active = (layer.live || layer.mode === 'released') &&
         layer.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
     if (!active) return restoreBackdrop(layer);
-    // In central projection the eye is r * depth / scale² from the centre.
-    // The sign of each interval also matters for descending axes.
     const { projection, matrix: [w], depthRow: depth, box, boxScale } = camera;
+    // In central projection the eye is r * depth / scale² from the centre.
+    // A wall is behind the surface when the eye is inside its half-space.
     const central = projection === 'central',
         r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
     const behind = ['x', 'y', 'z'].filter((_, i) => {
