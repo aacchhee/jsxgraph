@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:58:57 UTC
+Updated: 2026-12-24 02:02:16 UTC
 
-Branch and revision: proto/record at 10cef465d
+Branch and revision: proto/record at f1c06c3de
 
-Next action: Merge the new snapshot after the gate tools and repeat R1 and R4.
+Next action: Recheck the shared record on proto/base-2 and fork the two drawing paths from this revision.
 
 ## Gates
 
@@ -21,6 +21,10 @@ R1 passed on the first base. [All four tables](logs/r1-rec/) match the correspon
 R4 for the record relative to the comparison tools changes 5 core files (+297/−213) and adds 199 lines in one core test file. [Diff counts and core bytes](logs/r3/record-size.json). The extension is unchanged.
 
 The [ownership check](logs/r3/r3-owner-check.txt) ran alongside the existing geometry tests. Breaking stack sharing and freezing the colour range [failed both new cases](logs/r3/r3-map-bad.txt), then [all 12 focused cases passed](logs/r3/r3-map-ok.txt). Making the record ignore opacity, revisions and removal [broke the three corresponding examples](logs/r3/r3-rows-bad.txt). The [initial clean rerun](logs/r3/r3-rows-ok.txt) passed all five tests.
+
+### Second snapshot
+
+At `f1c06c3de` [R4](logs/r3/record2-size.json) gives the same file and line counts relative to the updated tools. R1 is running again.
 
 ### Fault plan for R3
 

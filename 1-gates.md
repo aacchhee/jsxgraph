@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:58:57 UTC
+Updated: 2026-12-24 02:02:16 UTC
 
-Branch and revision: proto/gates at 9a66022e7
+Branch and revision: proto/gates at dd6eca56e
 
-Next action: Repeat G1 to G3 on the second snapshot.
+Next action: Complete the repeated comparisons on proto/base-2.
 
 ## Gates
 
@@ -35,6 +35,10 @@ Each row gives the counts for one run. The two result files were identical, incl
 | 3D SVG with calls | 59/61 | 626 | 36 | 0 | [First](logs/g1a/3calls.jsonl) · [Second](logs/g1b/3calls.jsonl) |
 
 Two 3D scripts read a missing field in the intersection of two spheres and trackball pages. In 2D, composition created no board. Four examples from `jxg.js`, one SVG form example and the monochrome theme also failed at setup. The canvas renderer leaves the render node of `ForeignObject` null, so its example at line 417 also stopped at setup. See the [2D SVG details](logs/g1a/2svg-summary.txt) and [2D canvas details](logs/g1a/2canvas-summary.txt). No unstable example was removed.
+
+## Second snapshot
+
+At `dd6eca56e` G3 [passed 979 cases](logs/gates2-karma.txt) and the [build, styles and non-browser tests](logs/gates2-suite.txt) passed. G2 [passed all four controls](logs/g2c/). The colour edit affected the two sphere pictures only. A new call changed four traces without changing pictures. The missing node broke the two sphere setups and changed the point pictures. Shifting the initial counter affected identifiers alone in all four examples. G1 is running.
 
 ## Decisions
 
