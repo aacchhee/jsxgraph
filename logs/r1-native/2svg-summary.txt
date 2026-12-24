@@ -1,0 +1,11 @@
+343 ran. 7 did not run. 0 changed. 0 differed in method calls. 0 changed only in object identifiers.
+2633 states, 232 drags, 2 entries in the error lists.
+{"id": "src/base/chart.js:1194", "dim": 2, "changed": [], "idsOnly": 0, "states": 7, "distinct": 7, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+{"id": "src/base/transformation.js:1329", "dim": 2, "changed": [], "idsOnly": 0, "states": 8, "distinct": 8, "errors": ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"], "drag": true, "net": 0}
+{"id": "src/element/composition.js:1458", "dim": 2, "fail": ["no board", "no board"]}
+{"id": "src/jxg.js:458", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:508", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:590", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+{"id": "src/jxg.js:736", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]}
+{"id": "src/renderer/svg.js:2314", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')", "ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')"]}
+{"id": "src/themes/mono_thin.js:65", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}

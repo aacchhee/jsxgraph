@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 04:28:23 UTC
+Updated: 2026-12-24 04:50:17 UTC
 
 Branch and revision: proto/gates at dd6eca56e
 
-Next action: Compare all five completed tables with their independent repeats on the second snapshot.
+Next action: Finish comparing the repeated canvas, 2D and 3D call tables.
 
 ## Gates
 
@@ -38,7 +38,7 @@ Two 3D scripts read a missing field in the intersection of two spheres and track
 
 ## Second snapshot
 
-At `dd6eca56e` G3 [passed 979 cases](logs/gates2-karma.txt) and the [build, styles and non-browser tests](logs/gates2-suite.txt) passed. G2 [passed all four controls](logs/g2c/). The colour edit affected the two sphere pictures only. A new call changed four traces without changing pictures. The missing node broke the two sphere setups and changed the point pictures. Shifting the initial counter affected identifiers alone in all four examples. G1 is running. The [first 3D SVG comparison](logs/g1c/3svg.jsonl) and [first 3D canvas comparison](logs/g1c/3canvas.jsonl) each matched all 59 runnable scenes. The same two examples needed form inputs. The [2D SVG pass with tracing](logs/g1c/2svg.jsonl) matched 343 examples and 2,633 states. The same two steps recorded errors. The [2D canvas pass](logs/g1c/2canvas.jsonl) preserved the pictures and calls of 342 runnable examples across 1,941 states. The [extra trace](logs/g1c/3calls.jsonl) matched across 59 runnable scenes in 3D. The second pass is running.
+At `dd6eca56e` G3 [passed 979 cases](logs/gates2-karma.txt) and the [build, styles and non-browser tests](logs/gates2-suite.txt) passed. G2 [passed all four controls](logs/g2c/). The colour edit affected the two sphere pictures only. A new call changed four traces without changing pictures. The missing node broke the two sphere setups and changed the point pictures. Shifting the initial counter affected identifiers alone in all four examples. G1 is running. The [first 3D SVG comparison](logs/g1c/3svg.jsonl) and [first 3D canvas comparison](logs/g1c/3canvas.jsonl) each matched all 59 runnable scenes. The same two examples needed form inputs. The [2D SVG pass with tracing](logs/g1c/2svg.jsonl) matched 343 examples and 2,633 states. The same two steps recorded errors. The [2D canvas pass](logs/g1c/2canvas.jsonl) preserved the pictures and calls of 342 runnable examples across 1,941 states. The [extra trace](logs/g1c/3calls.jsonl) matched across 59 runnable scenes in 3D. The [second 3D SVG pass](logs/g1d/3svg.jsonl) matched the first table byte for byte.
 
 ## Decisions
 
