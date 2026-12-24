@@ -1,0 +1,12 @@
+svg true {"modes":["cpu","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.0000025718049411734373},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":0,"hidden":60,"anyHidden":true},{"visible":0,"hidden":60,"anyHidden":true},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.0000026016047907638806},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+svg false {"modes":["webgl2","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.00026322729594319036},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":0,"hidden":60,"anyHidden":true},{"visible":0,"hidden":60,"anyHidden":true},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.00026325709826511727},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+canvas true {"modes":["cpu","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.0000025718049411734373},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":0,"hidden":60,"anyHidden":true},{"visible":0,"hidden":60,"anyHidden":true},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.0000026016047907638806},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+✔ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (18744.885711ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19518.14328

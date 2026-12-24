@@ -1,0 +1,46 @@
+✖ webgl2 unavailable: mode webgl1 renders and reads back (5656.257266ms)
+svg true {"modes":["cpu","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.0000025718049411734373},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":0,"hidden":60,"anyHidden":true},{"visible":0,"hidden":60,"anyHidden":true},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.0000026016047907638806},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+svg false {"modes":["webgl2","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.00026322729594319036},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":0,"hidden":60,"anyHidden":true},{"visible":0,"hidden":60,"anyHidden":true},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.00026325709826511727},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+canvas true {"modes":["cpu","cpu"],"before":{"native":-0.25,"analytic":-0.25,"sampled":-0.25,"contourX":0.5,"occluded":false,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":0,"hidden":60,"anyHidden":true}],"pickError":0.0000025718049411734373},"after":{"native":0.25,"analytic":0.25,"sampled":0.25,"contourX":-0.5,"occluded":true,"lines":[{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false},{"visible":60,"hidden":0,"anyHidden":false}],"pickError":0.0000026016047907638806},"keyReads":[1,1],"reused":true,"builds":1,"staticCalls":0,"first":0.25,"live":0,"resampled":-0.25,"sampleCalls":81,"replacement":{"z":0.5,"builds":1}} []
+✖ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (6984.766712ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13907.372328
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/fallbacks.browser.js:145:1
+✖ webgl2 unavailable: mode webgl1 renders and reads back (5656.257266ms)
+  page.evaluate: Error: GL3D needs an SVG or canvas board
+      at GLLayer._mount (http://127.0.0.1:38175/extensions/surface/gl3d/layer.js:608:39)
+      at new GLLayer (http://127.0.0.1:38175/extensions/surface/gl3d/layer.js:172:18)
+      at GLLayer.of (http://127.0.0.1:38175/extensions/surface/gl3d/layer.js:124:25)
+      at T.scene (http://127.0.0.1:38175/__fallbacks.html:45:29)
+      at eval (eval at evaluate (:311:30), <anonymous>:2:21)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (/tmp/proto/trial/extensions/surface/test/browser/fallbacks.browser.js:148:23) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/trace.mjs:7:1
+✖ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (6984.766712ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok((z > 0 ? early.hidden : early.visible) > 50)
+  
+      at TestContext.<anonymous> (file:///tmp/proto/trial/extensions/surface/test/browser/trace.mjs:135:20)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

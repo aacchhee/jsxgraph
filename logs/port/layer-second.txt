@@ -1,0 +1,14 @@
+✔ webgl2 unavailable: mode webgl1 renders and reads back (9588.06896ms)
+ℹ WebGL1 two-pass readback vs CPU: same id 99.99 %, max |Δuv| 1.14e-3
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered (6972.357593ms)
+✔ GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh (11577.150496ms)
+ℹ parallel: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.91 %, worst |Δdepth|/slope 0.1170 px, sheet changes 0.015 %, max |Δuv| 4.43e-4
+ℹ central: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.96 %, worst |Δdepth|/slope 0.0806 px, sheet changes 0.019 %, max |Δuv| 1.80e-3
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31024.701075

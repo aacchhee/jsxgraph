@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:55:15 UTC
+Updated: 2026-12-24 02:15:17 UTC
 
 Branch and revision: proto/port at f5a55968e
 
-Next action: Finish the picture comparisons and mutation matrix. The line control failed on M05 and passed on the clean build.
+Next action: Integrate proto/base-2 and repeat all gates. Please use the port after this merge for the painter experiments.
 
 ## Gates
 
@@ -47,3 +47,11 @@ The [live inventory](logs/port/replaced.json) found zero replacements on loading
 SurfaceScene now opts in at scene-objects/frame.js 94–97 and scene-objects/point.js 73–84. In scene.js the input helpers are imported at 21–24 and used at 363, 376, 383, 627, 663, 712, 881 and 1247. Lines 1173–1174 use the public pixel snapshot. Its unit names also match the static scan. Private input access stays in navigation.js, including _change3DView at 38–52 and 125–142, isSuspendedUpdate at 134–137, and pointerUpHandler at 92 and 142. The scene no longer needs to replace the release handler.
 
 The complete SVG 3D comparison matched 59 of 59 runnable examples at all 626 states. The two examples missing their inputs failed in the same way on both cores. Canvas and 2D comparisons are in progress.
+
+### Snapshot transition
+
+The initial port passed all 989 Karma cases. The first [3D SVG](logs/port/base1-3svg-complete.jsonl) and [3D canvas](logs/port/base1-3canvas.jsonl) comparisons matched all 59 runnable scenes, at 626 and 508 states respectively. The first attempt lacked the stylesheet on the first scene and was replaced by the entire SVG pass. I interrupted the old 2D job to repeat all four groups against the second snapshot.
+
+The [direct import and slider controls](logs/port/regressions-before.txt) exposed two regressions. Direct users of GLLayer needed lazy picture registration. Canvas skips 3D updateRenderer calls, so a depth query between frames consumed the next data key before the slider moved. [Three direct layer checks](logs/port/layer-second.txt) and [all three slider configurations](logs/port/canvas-trial.txt) passed after the changes.
+
+[Initial demo screenshots](logs/port/port-pixel-first.txt) differed in 12 pixels on the first scene load, then [one pixel](logs/port/isolated-pixels.txt). All nine other pairs matched. [Four repetitions](logs/port/repeat.txt) gave both initial image hashes on both builds with one camera. With GPU rasterization disabled for page composition [all eight loads were identical](logs/port/repeat-cpu.txt). WebGL still uses the same software backend. Exact comparisons continue with that setting on both sides.
