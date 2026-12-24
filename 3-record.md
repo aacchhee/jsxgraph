@@ -1,14 +1,14 @@
 # 3. Record
 
-State: claimed
+State: open
 
-Session: s-232334-24594
+Session: unassigned
 
-Updated: 2026-12-24 05:29:51 UTC
+Updated: 2026-12-24 07:13:16 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Finish the 2D controls for the two native faults that escaped core tests.
+Next action: Repeat R1 and R3 once the expanded comparison tool is available. The original fault tables are complete.
 
 ## Gates
 
@@ -71,17 +71,19 @@ The trials use the same fixed pair of commits throughout, `2fde6a0e6` and `8753a
 
 ### Results for R3
 
+These results use the original comparison tool. The expanded R1 and R3 runs are still due. The 2D controls for opacity ([SVG](logs/r3-native-fault-3/2svg.jsonl), [canvas](logs/r3-native-fault-3/2canvas.jsonl)) and the missing wall ([SVG](logs/r3-native-fault-7/2svg.jsonl), [canvas](logs/r3-native-fault-7/2canvas.jsonl)) matched their respective baseline tables byte for byte. Each table has 350 rows, including 343 runnable SVG or 342 runnable canvas examples. The missing-wall runs retained complete tables and summaries, but their process exit codes were lost on disconnection.
+
 Each link contains the edit, build summary, Node and Karma output for one clean checkout with one error. The numbers in parentheses count failing core tests. A dash means that core tests already caught the error.
 
 | Fault | Native core | Only pictures | Hooks core | Only pictures |
 |---|---|---|---|---|
 | 1. Corner | [Yes (2)](logs/r3/faults/native-fault-1/) | — | [Yes (3)](logs/r3/faults/hooks-fault-1/) | — |
 | 2. Colour | [Yes (2)](logs/r3/faults/native-fault-2/) | — | [Yes (3)](logs/r3/faults/hooks-fault-2/) | — |
-| 3. Opacity | [No](logs/r3/faults/native-fault-3/) | Pending | [Yes (2)](logs/r3/faults/hooks-fault-3/) | — |
+| 3. Opacity | [No](logs/r3/faults/native-fault-3/) | [Yes](logs/r3-native-fault-3/) | [Yes (2)](logs/r3/faults/hooks-fault-3/) | — |
 | 4. Transform | [Yes (2)](logs/r3/faults/native-fault-4/) | — | [Yes (3)](logs/r3/faults/hooks-fault-4/) | — |
 | 5. Depth | [Yes (2)](logs/r3/faults/native-fault-5/) | — | [Yes (2)](logs/r3/faults/hooks-fault-5/) | — |
 | 6. Camera | [Yes (7)](logs/r3/faults/native-fault-6/) | — | [Yes (7)](logs/r3/faults/hooks-fault-6/) | — |
-| 7. Wall | [No](logs/r3/faults/native-fault-7/) | Pending | [Yes (1)](logs/r3/faults/hooks-fault-7/) | — |
+| 7. Wall | [No](logs/r3/faults/native-fault-7/) | [No](logs/r3-native-fault-7/) | [Yes (1)](logs/r3/faults/hooks-fault-7/) | — |
 | 8. Removal | [Yes (1)](logs/r3/faults/native-fault-8/) | — | [Yes (1)](logs/r3/faults/hooks-fault-8/) | — |
 | 9. NaN | [Yes (3)](logs/r3/faults/native-fault-9/) | — | [Yes (4)](logs/r3/faults/hooks-fault-9/) | — |
 | 10. Revision | [Yes (1)](logs/r3/faults/native-fault-10/) | — | [Yes (1)](logs/r3/faults/hooks-fault-10/) | — |
