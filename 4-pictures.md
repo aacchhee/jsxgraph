@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 06:36:50 UTC
+Updated: 2026-12-24 06:56:30 UTC
 
-Branch and revision: proto/pictures at d89152ecd
+Branch and revision: proto/pictures at a0ad5ef81
 
-Next action: Follow-up opened on 24 December. Check coincident fragments and the opaque backdrop first, then lines, edges, memory, diagnostics and colour updates.
+Next action: Verify ties in Firefox and WebKitGTK and restore box widths on drivers limited to one sample.
 
 ## Gates
 
