@@ -29,6 +29,20 @@ describe("Native surface wishes", function () {
         expect(JXG.warn.calls.first().args[0]).toContain("webgl");
     });
 
+    it("identifies the explicit surface for the requested drawing operations", function () {
+        var message;
+        spyOn(JXG, "warn");
+        view.create("functiongraph3d", [function (x, y) { return x + y; }, r, r], {
+            renderer: "webgl", stepsU: 5, stepsV: 5
+        });
+        message = JXG.warn.calls.first().args[0];
+        expect(message).toContain("glsurface3d");
+        expect(message).toContain("contour3d");
+        expect(message).toContain("setData");
+        expect(message).toContain("mesh");
+        expect(message).toContain("view.pick");
+    });
+
     it("refuses a non-native transform source before allocating the copy", function () {
         var mock = {elType: "external3d", range_u: r, range_v: r},
             shift = view.create("transform3d", [0, 0, 1], {type: "translate"}),

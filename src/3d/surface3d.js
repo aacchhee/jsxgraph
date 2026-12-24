@@ -543,7 +543,8 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
     if (typeof attr.renderer === 'string' && attr.renderer.toLowerCase() === 'webgl' &&
             !board._warnedSurfaceRenderer) {
         board._warnedSurfaceRenderer = true;
-        JXG.warn("Ignoring renderer 'webgl' on a native surface. The board keeps its SVG or canvas renderer.");
+        JXG.warn("Ignoring renderer 'webgl' on a native surface. " +
+            "Use glsurface3d on an SVG board for contour3d, setData, mesh and view.pick.");
     }
     el = new JXG.Surface3D(view, F, X, Y, Z, range_u, range_v, attr);
 
