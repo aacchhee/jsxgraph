@@ -52,6 +52,19 @@ export function eyeDistance(view) {
         ? Number(view.getCameraDistance()) || 1 : 1;
 }
 
+// The picture goes before the face paths, or below the first lower mark.
+export function faceLayer(view) {
+    let layer = 12;
+    for (const mark of Object.values(view.objects)) {
+        if (mark.elType !== 'point3d' && mark.elType !== 'text3d') continue;
+        const el = projected(mark);
+        if (el?.visPropCalc.visible) layer = Math.min(layer, Number(el.visProp.layer) || 0);
+    }
+    return layer;
+}
+
+export const releaseFills = (view) => view._setExternalFills(false);
+
 export function layerIndex(view) {
     const groups = view.board.renderer.layer || [],
         level = Number(view.evalVisProp?.('webgllayer'));

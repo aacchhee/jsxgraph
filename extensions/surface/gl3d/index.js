@@ -1,5 +1,6 @@
 // The extension uses the versioned picture API and registers only its own types.
 import { GLLayer, GLBudget, registerPicture } from './layer.js';
+import { registerFills } from './fills.js';
 import { RAMP, rampColor } from './colors.js';
 import * as mesh from './mesh.js';
 import * as contour from './contour.js';
@@ -46,6 +47,7 @@ export function install(JXG) {
         return JXG.GL3D;
     }
     if (!registerPicture(JXG)) throw Error('GL3D requires View3D picture API version 1');
+    if (JXG.View3D.prototype.paintFills) registerFills(JXG);
     installDefaults(JXG);
     registerGLSurface(JXG);
     registerGLBox(JXG);

@@ -1,4 +1,4 @@
-import { active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
+import { active, isSvg, layerIndex, releaseFills, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -435,6 +435,7 @@ export class GLLayer {
         this.canvas.remove();
         if (this.img) this.img.remove();
         this._restoreBackdrop();
+        if (this.faceLayer !== undefined) releaseFills(this.view);
         this._mountHandle?.remove();
         layers.delete(this);
         syncDprTimer();
@@ -625,6 +626,7 @@ export class GLLayer {
     }
 
     _syncBackdrop(camera) {
+        if (this.faceLayer !== undefined) return this._restoreBackdrop();
         syncBackdrop(this, camera);
     }
 
@@ -633,7 +635,7 @@ export class GLLayer {
     }
 
     layerIndex() {
-        return layerIndex(this.view);
+        return this.faceLayer ?? layerIndex(this.view);
     }
 
     // WebKit composites an accelerated canvas over later SVG siblings even
