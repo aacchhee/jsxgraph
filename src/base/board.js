@@ -6185,7 +6185,7 @@ JXG.extend(
                 ) {
                     // The 3D view has changed. No elements are recomputed,
                     // only 3D elements are projected to the new view.
-                    pEl.needsUpdate =
+                    pEl.needsUpdate = (this._frame && pEl.needsUpdate) ||
                         pEl.visProp.element3d ||
                         pEl.elType === 'view3d' ||
                         pEl.elType === 'view3d_slider' ||
@@ -6201,7 +6201,7 @@ JXG.extend(
                         }
                     }
                 } else {
-                    pEl.needsUpdate = pEl.needsRegularUpdate || this.needsFullUpdate;
+                    pEl.needsUpdate = (this._frame && pEl.needsUpdate) || pEl.needsRegularUpdate || this.needsFullUpdate;
                 }
             }
 
@@ -6523,14 +6523,23 @@ JXG.extend(
             var renderer;
 
             this.prepareUpdate(drag).updateElements(drag).updateConditions();
-            renderer = this.renderer;
-            renderer.suspendRedraw(source);
-            try {
-                this.updateRenderer();
-            } finally {
-                renderer.unsuspendRedraw();
+            if (this._frame) {
+                return;
             }
-            this.triggerEventHandlers(['update'], []);
+            this._frame = window.requestAnimationFrame(function () {
+                this._frame = null;
+                renderer = this.renderer;
+                if (!renderer) {
+                    return;
+                }
+                renderer.suspendRedraw(source);
+                try {
+                    this.updateRenderer();
+                } finally {
+                    renderer.unsuspendRedraw();
+                }
+                this.triggerEventHandlers(['update'], []);
+            }.bind(this));
         },
 
         /**
