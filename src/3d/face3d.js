@@ -95,10 +95,6 @@ JXG.Face3D = function (view, polyhedron, faceNumber, attributes) {
      * @type Array
      */
     this.vec2 = [0, 0, 0, 0];
-
-    if (this.faceNumber === 0) {
-        this.updateCoords();
-    }
 };
 
 JXG.Face3D.prototype = new JXG.GeometryElement();
@@ -119,34 +115,8 @@ JXG.extend(
          * @returns {Face3D} reference to itself
          * @see Polyhedron3D#def
          */
-        updateCoords: function() {
-            var i, j, le, p,
-                def = this.polyhedron;
-
-            for (i in def.vertices) {
-                p = def.vertices[i];
-                if (Type.isFunction(p)) {
-                    p = Type.evaluate(p);
-                    def.coords[i] = Type.isArray(p) ? p.slice() : p;
-                } else if (Type.isArray(p)) {
-                    def.coords[i] = [];
-                    le = p.length;
-                    for (j = 0; j < le; j++) {
-                        def.coords[i][j] = Type.evaluate(p[j]);
-                    }
-                } else {
-                    p = def.view.select(p);
-                    if (Type.isPoint3D(p)) {
-                        def.coords[i] = p.coords;
-                    } else {
-                        throw new Error('Polyhedron3D.updateCoords: unknown vertices type!');
-                    }
-                }
-                if (def.coords[i].length === 3) {
-                    def.coords[i].unshift(1);
-                }
-            }
-
+        updateCoords: function () {
+            this.polyhedron.owner.updateCoords();
             return this;
         },
 
@@ -164,7 +134,7 @@ JXG.extend(
                 p = this.polyhedron,
                 face = p.faces[this.faceNumber];
 
-            if (this.faceNumber === 0) {
+            if (p.owner ? p.owner.firstFace() === this : this.faceNumber === 0) {
                 // coords2D equal to [] means, projection is needed down below.
                 // Thus, every vertex is projected only once.
                 for (j in p.vertices) {
@@ -212,56 +182,29 @@ JXG.extend(
 
         addTransform: function (el, transform) {
             if (this.faceNumber === 0) {
-                this.addTransformGeneric(el, transform);
+                this.polyhedron.owner.addTransform(el.polyhedron.owner, transform);
             }
             return this;
         },
 
         removeTransform: function (transform) {
             if (this.faceNumber === 0) {
-                this.removeTransformGeneric(transform);
+                this.polyhedron.owner.removeTransform(transform);
             }
             return this;
         },
 
         clearTransforms: function () {
             if (this.faceNumber === 0) {
-                this.clearTransformsGeneric();
+                this.polyhedron.owner.clearTransforms();
             }
             return this;
         },
 
         updateTransform: function () {
-            var t, c, i, j, b;
-
-            if (this.faceNumber !== 0) {
-                return this;
+            if (this.faceNumber === 0) {
+                this.polyhedron.owner.updateTransform();
             }
-
-            if (this.transformations.length === 0 || this.baseElement === null) {
-                return this;
-            }
-
-            t = this.transformations;
-            for (i = 0; i < t.length; i++) {
-                t[i].update();
-            }
-
-            if (this === this.baseElement) {
-                b = this.polyhedron;
-            } else {
-                b = this.baseElement.polyhedron;
-            }
-            for (i in b.coords) {
-                if (b.coords.hasOwnProperty(i)) {
-                    c = b.coords[i];
-                    for (j = 0; j < t.length; j++) {
-                        c = Mat.matVecMult(t[j].matrix, c);
-                    }
-                    this.polyhedron.coords[i] = c;
-                }
-            }
-
             return this;
         },
 
@@ -275,10 +218,9 @@ JXG.extend(
                 // Do not update face coordinates and normal during view rotation
                 phdr = this.polyhedron;
 
-                if (this.faceNumber === 0) {
-                    // Update coordinates of all vertices
-                    this.updateCoords()
-                        .updateTransform();
+                // The curves precede the solid in the board traversal.
+                if (phdr.owner && phdr.owner.firstFace() === this) {
+                    phdr.owner.updateCoords().updateTransform();
                 }
 
                 face = phdr.faces[this.faceNumber];

@@ -31,6 +31,40 @@
 import JXG from "../jxg.js";
 import Const from "../base/constants.js";
 import Type from "../utils/type.js";
+import Mat from "../math/math.js";
+
+/**
+ * Sample the mesh before constructing its projected curves and on each data update.
+ * @param {Object} def Mesh definition shared by the faces.
+ * @private
+ */
+function sampleVertices(def) {
+    var i, j, le, p;
+
+    for (i in def.vertices) {
+        p = def.vertices[i];
+        if (Type.isFunction(p)) {
+            p = Type.evaluate(p);
+            def.coords[i] = Type.isArray(p) ? p.slice() : p;
+        } else if (Type.isArray(p)) {
+            def.coords[i] = [];
+            le = p.length;
+            for (j = 0; j < le; j++) {
+                def.coords[i][j] = Type.evaluate(p[j]);
+            }
+        } else {
+            p = def.view.select(p);
+            if (Type.isPoint3D(p)) {
+                def.coords[i] = p.coords;
+            } else {
+                throw new Error('Polyhedron3D.updateCoords: unknown vertices type!');
+            }
+        }
+        if (def.coords[i].length === 3) {
+            def.coords[i].unshift(1);
+        }
+    }
+}
 
 /**
  * A 3D polyhedron is a basic geometric element.
@@ -99,6 +133,10 @@ JXG.Polyhedron3D = function (view, polyhedron, faces, attributes) {
      *  };
      */
     this.def = polyhedron;
+    polyhedron.owner = this;
+    if (faces.length) {
+        faces[0].transformations = this.transformations;
+    }
 
     // Simultaneous methods for all faces
     genericMethods = [
@@ -159,7 +197,8 @@ JXG.extend(
         // Already documented in element3d.js
         addTransform: function (el, transform) {
             if (this.faces.length > 0 && el.faces.length > 0) {
-                this.faces[0].addTransform(el.faces[0], transform);
+                this.addTransformGeneric(el, transform);
+                this.faces[0].baseElement = this.baseElement.faces[0];
             } else {
                 throw new Error("Adding transformation failed. At least one of the two polyhedra has no faces.");
             }
@@ -169,7 +208,10 @@ JXG.extend(
         // Already documented in element3d.js
         removeTransform: function (transform) {
             if (this.faces.length > 0) {
-                this.faces[0].removeTransform(transform);
+                this.removeTransformGeneric(transform);
+                if (this.baseElement === null) {
+                    this.faces[0].baseElement = null;
+                }
             } else {
                 throw new Error("Removing transformation failed. The polyhedron has no faces.");
             }
@@ -179,10 +221,65 @@ JXG.extend(
         // Already documented in element3d.js
         clearTransforms: function () {
             if (this.faces.length > 0) {
-                this.faces[0].clearTransforms();
+                this.clearTransformsGeneric();
+                this.faces[0].transformations = this.transformations;
+                this.faces[0].baseElement = null;
             } else {
                 throw new Error("Removing transformation failed. The polyhedron has no faces.");
             }
+            return this;
+        },
+
+        /**
+         * Find the first remaining face without renumbering any of the others.
+         * @returns {JXG.Face3D|undefined} The face that starts the mesh update.
+         * @private
+         */
+        firstFace: function () {
+            var i = 0, face = this.faces[i];
+
+            while (face && this.board.objects[face.id] !== face) {
+                face = this.faces[++i];
+            }
+            return face;
+        },
+
+        /**
+         * Evaluate the original vertices once for the whole solid.
+         * @returns {JXG.Polyhedron3D} This solid.
+         */
+        updateCoords: function () {
+            sampleVertices(this.def);
+            return this;
+        },
+
+        /**
+         * Apply the stack in order, starting at the source solid's current coordinates.
+         * @returns {JXG.Polyhedron3D} This solid.
+         */
+        updateTransform: function () {
+            var t, c, i, j, b;
+
+            if (this.transformations.length === 0 || this.baseElement === null) {
+                return this;
+            }
+
+            t = this.transformations;
+            for (i = 0; i < t.length; i++) {
+                t[i].update();
+            }
+
+            b = this.baseElement.def;
+            for (i in b.coords) {
+                if (b.coords.hasOwnProperty(i)) {
+                    c = b.coords[i];
+                    for (j = 0; j < t.length; j++) {
+                        c = Mat.matVecMult(t[j].matrix, c);
+                    }
+                    this.def.coords[i] = c;
+                }
+            }
+
             return this;
         },
 
@@ -725,8 +822,11 @@ JXG.createPolyhedron3D = function (board, parents, attributes) {
         board.suspendUpdate();
     }
     try {
-        // Create face3d elements
+        // Each curve already projects the mesh during construction.
         le = polyhedron.faces.length;
+        if (le) {
+            sampleVertices(polyhedron);
+        }
         for (i = 0; i < le; i++) {
             attr = Type.copyAttributes(attributes, board.options, 'face3d');
             if (attr_polyhedron.fillcolorarray.length > 0) {
