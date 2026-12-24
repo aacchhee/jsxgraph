@@ -1,0 +1,41 @@
+ℹ tests 161
+ℹ suites 0
+ℹ pass 135
+ℹ fail 26
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1302164.049568
+✖ webgl2 unavailable: mode webgl1 renders and reads back (8865.812812ms)
+✖ webgl1 without OES_standard_derivatives: NO_DERIVATIVES path renders (4064.049373ms)
+✖ no WebGL at all: mode cpu, no throw, no export image, CPU depth (3408.919924ms)
+✖ a shader that fails to compile degrades to cpu without throwing (3263.437301ms)
+✖ context loss: lost → CPU depth, restore → webgl2 and re-rendered (3974.523002ms)
+✖ highp missing: drawing stays on GL, depth() uses the CPU raster (4599.020716ms)
+✖ lazy: a view 3000 px below the fold stays pending until scrolled into view (4631.258582ms)
+✖ budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscreen ones show snapshots (4964.42011ms)
+✖ GLRT-7: device scale changes resize a live canvas without a board update (3797.898939ms)
+✖ offscreen timeout: a view offscreen for GLBudget.offscreenMs is released (3029.121675ms)
+✖ GLRT-8: export and print redraw a released surface and return their contexts (3199.167493ms)
+✖ print refreshes the snapshot when paper changes the board aspect ratio (3605.253622ms)
+✖ print: beforeprint shows a fresh snapshot, afterprint hides it (4758.858115ms)
+✖ freeBoard: removing the board lets the layer release its context (5348.949512ms)
+✖ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (6190.530773ms)
+✖ WebGL 1 context loss and restore: back to webgl1 with the derivatives (2552.619377ms)
+✖ a lost context that is never restored recovers after the view goes offscreen and back (2049.358554ms)
+✖ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (21288.042534ms)
+✖ alignment: GL point sprites vs SVG point3d (experiment port, 7 cameras, parallel + central, dpr 1 and 2) (8576.577997ms)
+✖ readback alignment: the uv pass under each SVG point3d on the surface is that point (parallel + central, dpr 1 and 2) (4861.099032ms)
+✖ GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh (5327.798885ms)
+✖ canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on board update (4582.934878ms)
+✖ program cache: getUniformLocation is never called after the first draw (5712.241384ms)
+✖ export: dumpToDataURI contains the GL frame as an <image> PNG with an opaque centre (3462.959123ms)
+✖ renderer: opaque/translucent passes, z clip, occluder rule, lines with fill, events and destroy (2241.824029ms)
+✖ SVG names for arrows, axes and points are literal text (4833.414671ms)
+✖ failing tests:
+  page.evaluate: Error: GL3D needs an SVG or canvas board
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  +   'P<sub>0</sub>'
+  -   'P_0'

@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 02:23:48 UTC
+Updated: 2026-12-24 02:26:30 UTC
 
 Branch and revision: proto/port at cca297204
 
@@ -55,3 +55,15 @@ The initial port passed all 989 Karma cases. The first [3D SVG](logs/port/base1-
 The [direct import and slider controls](logs/port/regressions-before.txt) exposed two regressions. Direct users of GLLayer needed lazy picture registration. Canvas skips 3D updateRenderer calls, so a depth query between frames consumed the next data key before the slider moved. [Three direct layer checks](logs/port/layer-second.txt) and [all three slider configurations](logs/port/canvas-trial.txt) passed after the changes.
 
 [Initial demo screenshots](logs/port/port-pixel-first.txt) differed in 12 pixels on the first scene load, then [one pixel](logs/port/isolated-pixels.txt). All nine other pairs matched. [Four repetitions](logs/port/repeat.txt) gave both initial image hashes on both builds with one camera. With GPU rasterization disabled for page composition [all eight loads were identical](logs/port/repeat-cpu.txt). WebGL still uses the same software backend. Exact comparisons continue with that setting on both sides.
+
+### P2 and P6 passed again at cca297204
+
+The second snapshot is integrated in 2a402e7c6. The six conflicts concerned the retired wrappers, labels, canvas sizing, wall placement, camera fit and box wireframe layer. Rear walls now use the snapshot's central eye distance and signed box extents with the public depth row. Keep the new box and zoom behaviour. GL3D and scene defaults stay opt-in.
+
+The [inventory](logs/port/second/replaced.json) still finds no replacements on load or use. Explicit point occlusion guards its projected setter. The new arrowhead implementation in the snapshot replaced updateRenderer, highlight and noHighlight on the native curve. A new [test failed on all three identities](logs/port/second/arrow-red.txt). It now [passes together with 52 other cases](logs/port/second/arrow-clean.txt). Anchors follow board and picture notifications instead. The [static inventory](logs/port/second/metrics.json) lists names and locations.
+
+The [size](logs/port/second/size2.txt) relative to dd6eca56e is +1116 −41 across 16 files. Hooks account for 944, box and fit for 148 and glider documentation and tests for 65. Hooks and box total 1,092. [Frozen bundle hashes](logs/port/second/sha.txt) match a fresh build.
+
+The [first browser suite](logs/port/second/first-browser.txt) had 26 failures on the first snapshot. 24 were direct layer mounts, one was a stale canvas pick and one was a literal point label. New cases also [exercised the retired native options](logs/port/second/tests-new-before.txt). All [14 targeted checks](logs/port/second/tests-new-after.txt) passed with explicit labels, occlusion and restored arrow positioning. The [migration list](logs/port/changed-tests.md) includes the additional tests.
+
+The second snapshot's [first self-comparison](logs/port/second/identity2-first.txt) differed at four pixels on the initial saddle. With a shared seed and partial tile redraws disabled, [ten pairs matched exactly](logs/port/second/identity2.txt) and the [negative control](logs/port/second/negative2.txt) only differed on the two deliberately changed drag states.

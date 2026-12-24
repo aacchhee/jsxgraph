@@ -47,3 +47,14 @@ Only pre-existing tests with edits are listed. All previous test cases remain in
 - swaps solid and dashed halves of a line when viewed from below — Call GL3D.occlude explicitly for native elements.
 - draws an SVG wireframe with no GL slots and frees the layer with its board — Use glsurface3d directly instead of the removed renderer alias.
 
+
+## Additional surface.browser.js cases from the second snapshot
+
+- SVG names for arrows, axes and points are literal text — Ask the native point for parse false. Arrow and axis expectations are unchanged.
+- Changing arrow attributes keeps a single head on each end of an occluded curve — Call GL3D.occlude on the native curve.
+- Point labels honour inherited internal text display — Opt into a literal native label with parse false and leave the inherited display in place.
+- Occluded arrow shafts stop at the head while dashed tips reach their targets — Pass the dash pattern to GL3D.occlude on the native curve or line.
+- An overlay-only drag keeps the full colour frame while previewing depth — Attach occlusion directly to the point.
+- The bar of arrow type 3 ends at its target, and highlighting does not move a head — Attach occlusion directly to both native types.
+
+The default native point parser still handles subscripts. The retired point factory used to force literal text for internal labels. Both migrated cases retain the exact literal output.

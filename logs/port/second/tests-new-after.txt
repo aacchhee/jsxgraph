@@ -1,0 +1,22 @@
+✔ a lost context that is never restored recovers after the view goes offscreen and back (10998.025521ms)
+✔ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider (19891.144379ms)
+✔ occluded arrows have one head on the run containing the tip (8789.385598ms)
+✔ SVG names for arrows, axes and points are literal text (7975.679869ms)
+✔ a filled box stays below the CPU wireframe in either creation order (6233.507713ms)
+✔ the central eye sees the surface in front of a nearly edge-on rear wall (5731.35583ms)
+✔ a descending box range puts the rear plane on the opposite side (2879.853954ms)
+✔ the first redraw after a turn sorts returning walls with the other faces and lines (2891.018118ms)
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize (5715.954456ms)
+✔ changing arrow attributes keeps a single head on each end of an occluded curve (3918.498636ms)
+✔ literal point labels honour inherited internal text display (4646.366974ms)
+✔ occluded arrow shafts stop at the head while dashed tips reach their targets (2695.063341ms)
+✔ an overlay-only drag keeps the full colour frame while previewing depth (3133.388125ms)
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head (4180.457193ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 93048.951641

@@ -1,0 +1,64 @@
+✔ a filled box stays below the CPU wireframe in either creation order (8660.904042ms)
+✔ the central eye sees the surface in front of a nearly edge-on rear wall (5416.68866ms)
+✔ a descending box range puts the rear plane on the opposite side (5292.597877ms)
+✔ the first redraw after a turn sorts returning walls with the other faces and lines (4040.461821ms)
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize (6617.181176ms)
+✖ changing arrow attributes keeps a single head on each end of an occluded curve (4159.391241ms)
+✖ point labels honour inherited internal text display (3136.670536ms)
+✖ occluded arrow shafts stop at the head while dashed tips reach their targets (6718.686253ms)
+✔ an overlay-only drag keeps the full colour frame while previewing depth (6244.169491ms)
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head (5777.853487ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 7
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58174.787515
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/surface.browser.js:618:1
+✖ changing arrow attributes keeps a single head on each end of an occluded curve (4159.391241ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading 'rendNode')
+      at eval (eval at evaluate (:311:30), <anonymous>:11:49)
+      at Array.map (<anonymous>)
+      at eval (eval at evaluate (:311:30), <anonymous>:11:34)
+      at Array.map (<anonymous>)
+      at markers (eval at evaluate (:311:30), <anonymous>:10:57)
+      at eval (eval at evaluate (:311:30), <anonymous>:13:17)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (/tmp/proto/stage/extensions/surface/test/browser/surface.browser.js:621:27) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/surface.browser.js:638:1
+✖ point labels honour inherited internal text display (3136.670536ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'P<sub>1</sub>'
+  - 'P_1'
+  
+      at TestContext.<anonymous> (file:///tmp/proto/stage/extensions/surface/test/browser/surface.browser.js:648:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'P<sub>1</sub>',
+    expected: 'P_1',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/surface.browser.js:725:1
+✖ occluded arrow shafts stop at the head while dashed tips reach their targets (6718.686253ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading 'rendNode')
+      at eval (eval at evaluate (:311:30), <anonymous>:15:32)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (/tmp/proto/stage/extensions/surface/test/browser/surface.browser.js:728:28) {
+    log: []
+  }

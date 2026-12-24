@@ -1,0 +1,10 @@
+gl3d load same camera true changed pixels 0 max 0 e07593fe6c86 e07593fe6c86
+gl3d [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 4aba24e1db89 4aba24e1db89
+gl3d [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 42aab19c84b3 42aab19c84b3
+gl3d [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 3336328804fc 3336328804fc
+gl3d drag same camera true changed pixels 160279 max 38 7a2dcdce625d af63d2d3da4b
+scene load same camera true changed pixels 0 max 0 da30f16667d3 da30f16667d3
+scene [ 0.2, 0.6 ] same camera true changed pixels 0 max 0 c3e683aba502 c3e683aba502
+scene [ 1.4, 1.2 ] same camera true changed pixels 0 max 0 84650ef09483 84650ef09483
+scene [ 4.9, 0.3 ] same camera true changed pixels 0 max 0 89f9d77a0079 89f9d77a0079
+scene drag same camera true changed pixels 133353 max 36 f30a6859e277 d13d571584d4
