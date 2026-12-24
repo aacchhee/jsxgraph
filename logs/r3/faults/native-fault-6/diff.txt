@@ -1,0 +1,29 @@
+diff --git a/src/3d/view3d.js b/src/3d/view3d.js
+index 367cb8f6e..e6a42cba7 100644
+--- a/src/3d/view3d.js
++++ b/src/3d/view3d.js
+@@ -888,6 +888,9 @@ JXG.extend(
+      * @returns {Object|null} A camera, or null before the first projection.
+      */
+     camera: function () {
++        if (this._oldCamera) {
++            return JSON.parse(this._oldCamera);
++        }
+         var b = this.board, m, values, pixels, scale, depth, last = this._cameraValues;
+
+         if (!this._hasProjection) {
+@@ -916,11 +919,12 @@ JXG.extend(
+             this._cameraValues = values;
+             this._cameraRevision = (this._cameraRevision || 0) + 1;
+         }
+-        return {
++        this._oldCamera = JSON.stringify({
+             revision: this._cameraRevision, projection: this.projectionType,
+             matrix: m, depthRow: depth, pixels: pixels, boxScale: scale,
+             box: this.bbox3D.map(function (row) { return row.slice(); })
+-        };
++        });
++        return JSON.parse(this._oldCamera);
+     },
+
+     /**

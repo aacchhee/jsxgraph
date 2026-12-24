@@ -1,0 +1,52 @@
+build   exit 0
+asset jsxgraphsrc.js 4.5 MiB [emitted] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 1000 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 29994 ms
+asset jsxgraphsrc.mjs 4.51 MiB [emitted] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 32565 ms
+asset jsxgraph-gl3d.js 126 KiB [compared for emit] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 5873 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 4425 ms
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1813.533423
+
+karma   exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera is absent until the first projection and copies every row and pixel value FAILED
+	Expected 1 to be greater than 1.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the parallel projection and increases revision only on change FAILED
+	Expected 1 to be greater than 1.
+	Expected 3.5011498099194243 to be close to 1.9282762034578182, 12.
+	Expected -3.9214672316497428 to be close to -2.665181219937054, 12.
+	Expected -1.0107410169591322 to be close to -3.8670333150534857, 12.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) View camera tracks the central projection and increases revision only on change FAILED
+	Expected 1 to be greater than 1.
+	Expected 3.168132985668807 to be close to 1.5917714624770292, 12.
+	Expected -5.69811956711627 to be close to -2.9855944642434253, 12.
+	Expected -1.0107410169591322 to be close to -3.8670333150534857, 12.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D refines an interior pick in the original parameterization of a reversed graph FAILED
+	Expected -0.2557290361304099 to be close to 0.21, 5.
+	Expected -0.015334742959358645 to be close to 0.1, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D keeps the full mesh and restores it after a camera preview FAILED
+	Expected Object({ width: 100, height: 90, scale: 0.25, W: 400, H: 360, depth: Float32Array [ Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, ... ], id: Uint8Array [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... ], u: Float32Array [ NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN ... not to be Object({ width: 100, height: 90, scale: 0.25, W: 400, H: 360, depth: Float32Array [ Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, Infinity, ... ], id: Uint8Array [ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... ], u: Float32Array [ NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN, NaN .... Tip: To check for deep equality, use .toEqual() instead of .toBe().
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D swaps solid and dashed halves of a line when viewed from below FAILED
+	Expected 181.12217712402344 to be less than 136.60903930664062.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation FAILED
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1026 of 1026 (7 FAILED) (4 mins 32.817 secs / 4 mins 25.13 secs)
