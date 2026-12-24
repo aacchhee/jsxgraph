@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:36:25 UTC
+Updated: 2026-12-24 13:40:48 UTC
 
-Branch and revision: proto/future-base eaa3bfc92, proto/future-port a6139f0e9
+Branch and revision: proto/future-base 06de10782, proto/future-port a6139f0e9, proto/future-native 259523b88, proto/future-hooks 0a70e2207
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -47,6 +47,7 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | Design | Input | Common pages | Published branch head | Control |
 |---|---|---|---|---|
 | base | 24792d42d | 4f946e24b | proto/future-base eaa3bfc92 | [control](logs/future/base-control.txt) |
+| port | 2423592a5 | a6139f0e9 | proto/future-port a6139f0e9 | [control](logs/future/port-control.txt) |
 
 | Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
 |---|---|---|---|---|---|---|---|---|---|---|

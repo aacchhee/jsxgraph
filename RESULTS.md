@@ -4,17 +4,17 @@
 |---|---|---|---|
 | G1 | Passed | proto/gates 1892e583f | [Two runs in all five modes](1-gates.md#expanded-g1-at-1892e583f) |
 | G2 | Passed | proto/gates 1892e583f | [Six controls](1-gates.md#six-controls-at-1892e583f) |
-| G3 | Passed | proto/gates 1892e583f | [980 cases](logs/gates-final-karma.txt) |
+| G3 | Passed | proto/gates 08bc9bf44 | [980 cases](logs/gates-3-karma.txt) |
 | P1 | Passed | proto/port 85c7856a6 | [8,439 states and 535 drags](logs/port/expanded/modes.txt) |
-| P2, P6 | Passed | proto/port 85c7856a6 | [Expanded inventory](2-port.md#expanded-p2-passed-at-85c7856a6) and [size](2-port.md#port-at-85c7856a6) |
+| P2, P6 | Passed | proto/port 2423592a5 | [Inventory](logs/port-three/inventories.txt) and [size](logs/port-three/size.txt) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
 | P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
-| R1, R4 shared record | Passed | proto/record f1c06c3de | [Four repeats](3-record.md#expanded-r1-and-r3-comparisons) and [sizes](3-record.md#second-snapshot) |
+| R1 shared record | Passed | proto/record f1c06c3de | [Four repeats](3-record.md#expanded-r1-and-r3-comparisons) and [sizes](3-record.md#second-snapshot) |
 | R1 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Repeated checks](3-record.md#expanded-r1-and-r3-comparisons) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis and adjacent faces](AXIS-REVIEW.md) |
 | R3 | Passed, hooks 10/10 and native 8/10 | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
-| R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |
+| R4 all three | Passed | proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e | [Sizes](3-record.md#third-r4-at-111698e17-3e7aa6720-and-fd7df323e) |
 | V1 | Passed | proto/pictures e98b4eb6e | [Pictures](logs/p4c/images/index.md) and [colours](logs/p4c/colors/index.md) |
 | V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |
 | V3 | Passed | proto/pictures e98b4eb6e | [Depth texture support](logs/p4c/support.txt) |

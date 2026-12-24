@@ -1,0 +1,3284 @@
+{
+  "base": "24792d42db662a8be723eb1d433f1ed8a035ed2d",
+  "head": "3e7aa6720570fa87c55831cdab847c9bade56d9b",
+  "totals": {
+    "core": {
+      "files": 13,
+      "added": 933,
+      "removed": 252
+    },
+    "extension": {
+      "files": 20,
+      "added": 796,
+      "removed": 874
+    },
+    "tests": {
+      "files": 24,
+      "added": 2171,
+      "removed": 96
+    },
+    "other": {
+      "files": 1,
+      "added": 1,
+      "removed": 0
+    }
+  },
+  "coreBytes": [
+    1016612,
+    1026818
+  ],
+  "dependencies": {
+    "objects": {
+      "boards.js": [
+        57,
+        58
+      ],
+      "gl3d/axes3d.js": [
+        329
+      ],
+      "gl3d/contour3d.js": [
+        159
+      ],
+      "gl3d/port.js": [
+        25,
+        73,
+        269,
+        270,
+        282,
+        298,
+        299
+      ],
+      "gl3d/view-ext.js": [
+        341
+      ],
+      "scene-spec.js": [
+        409,
+        409,
+        410,
+        417,
+        424,
+        454
+      ],
+      "scene.js": [
+        98,
+        203,
+        235,
+        239,
+        240,
+        422,
+        423,
+        783,
+        800,
+        982,
+        1198
+      ]
+    },
+    "highlight": {
+      "gl3d/arrow3d.js": [
+        31,
+        225,
+        285
+      ],
+      "gl3d/axes3d.js": [
+        160,
+        266
+      ],
+      "gl3d/contour3d.js": [
+        33
+      ],
+      "gl3d/glbox3d.js": [
+        41,
+        323
+      ],
+      "gl3d/glsurface3d.js": [
+        60,
+        817
+      ],
+      "gl3d/occlusion.js": [
+        303
+      ],
+      "gl3d/polyline3d.js": [
+        27
+      ],
+      "scene-objects/frame.js": [
+        92
+      ],
+      "scene-objects/point.js": [
+        80
+      ]
+    },
+    "is3D": {
+      "gl3d/arrow3d.js": [
+        68,
+        189
+      ],
+      "gl3d/glsurface3d.js": [
+        174
+      ],
+      "gl3d/view-ext.js": [
+        103,
+        157,
+        158
+      ]
+    },
+    "coords": {
+      "gl3d/arrow3d.js": [
+        68,
+        68
+      ],
+      "gl3d/occlusion.js": [
+        374
+      ],
+      "gl3d/port.js": [
+        51,
+        51
+      ],
+      "gl3d/view-ext.js": [
+        103,
+        103
+      ],
+      "scene-objects/gradient.js": [
+        13
+      ],
+      "scene-objects/normal.js": [
+        87
+      ],
+      "scene-objects/point.js": [
+        102
+      ]
+    },
+    "view": {
+      "gl3d/arrow3d.js": [
+        114
+      ],
+      "gl3d/contour3d.js": [
+        85,
+        198
+      ],
+      "gl3d/glbox3d.js": [
+        188,
+        196,
+        200,
+        267,
+        297,
+        315
+      ],
+      "gl3d/glsurface3d.js": [
+        112,
+        112,
+        343,
+        358,
+        602,
+        665,
+        666,
+        667,
+        667,
+        721,
+        805
+      ],
+      "gl3d/layer.js": [
+        148,
+        324,
+        474,
+        478,
+        478,
+        500,
+        592,
+        652,
+        657,
+        658,
+        682,
+        900,
+        943,
+        944
+      ],
+      "gl3d/occlusion.js": [
+        437,
+        608,
+        613,
+        628
+      ],
+      "gl3d/port.js": [
+        333,
+        346,
+        376,
+        386
+      ],
+      "scene-objects/common.js": [
+        161
+      ],
+      "scene-objects/curve.js": [
+        95
+      ],
+      "scene-objects/cylindrical.js": [
+        36
+      ],
+      "scene-objects/frame.js": [
+        78,
+        101,
+        124
+      ],
+      "scene-objects/gradient.js": [
+        66
+      ],
+      "scene-objects/graph.js": [
+        88
+      ],
+      "scene-objects/intersection.js": [
+        297,
+        307
+      ],
+      "scene-objects/levels.js": [
+        49
+      ],
+      "scene-objects/line.js": [
+        49
+      ],
+      "scene-objects/normal.js": [
+        101
+      ],
+      "scene-objects/parametric.js": [
+        35
+      ],
+      "scene-objects/plane.js": [
+        104
+      ],
+      "scene-objects/point.js": [
+        70
+      ],
+      "scene-objects/spherical.js": [
+        36
+      ],
+      "scene-objects/vector.js": [
+        14,
+        38
+      ],
+      "scene.js": [
+        183,
+        399,
+        1213
+      ]
+    },
+    "board": {
+      "gl3d/arrow3d.js": [
+        153
+      ],
+      "gl3d/axes3d.js": [
+        87
+      ],
+      "gl3d/contour3d.js": [
+        152,
+        159,
+        161,
+        182
+      ],
+      "gl3d/glbox3d.js": [
+        342
+      ],
+      "gl3d/glsurface3d.js": [
+        323,
+        687,
+        833
+      ],
+      "gl3d/layer.js": [
+        111,
+        126,
+        126,
+        147,
+        149,
+        149,
+        180,
+        492,
+        569,
+        579,
+        586,
+        666
+      ],
+      "gl3d/occlusion.js": [
+        247,
+        608
+      ],
+      "gl3d/polyline3d.js": [
+        89,
+        143,
+        144,
+        151
+      ],
+      "gl3d/port.js": [
+        17,
+        22,
+        46,
+        84,
+        103,
+        115,
+        251,
+        251,
+        257,
+        259,
+        267,
+        388,
+        399
+      ],
+      "gl3d/view-ext.js": [
+        228,
+        332
+      ],
+      "navigation.js": [
+        38,
+        42,
+        52,
+        92,
+        142
+      ],
+      "scene.js": [
+        184,
+        400,
+        1214
+      ]
+    },
+    "update": {
+      "gl3d/arrow3d.js": [
+        166
+      ],
+      "gl3d/axes3d.js": [
+        314
+      ],
+      "gl3d/contour3d.js": [
+        161,
+        214
+      ],
+      "gl3d/glbox3d.js": [
+        250
+      ],
+      "gl3d/glsurface3d.js": [
+        698
+      ],
+      "gl3d/layer.js": [
+        126,
+        586
+      ],
+      "gl3d/polyline3d.js": [
+        98,
+        143
+      ],
+      "gl3d/port.js": [
+        251
+      ],
+      "scene-objects/curve.js": [
+        105
+      ],
+      "scene-objects/cylindrical.js": [
+        38
+      ],
+      "scene-objects/frame.js": [
+        140
+      ],
+      "scene-objects/gradient.js": [
+        91
+      ],
+      "scene-objects/graph.js": [
+        90
+      ],
+      "scene-objects/intersection.js": [
+        326
+      ],
+      "scene-objects/levels.js": [
+        57
+      ],
+      "scene-objects/line.js": [
+        59
+      ],
+      "scene-objects/normal.js": [
+        124
+      ],
+      "scene-objects/parametric.js": [
+        37
+      ],
+      "scene-objects/plane.js": [
+        111
+      ],
+      "scene-objects/point.js": [
+        88
+      ],
+      "scene-objects/spherical.js": [
+        38
+      ],
+      "scene-objects/vector.js": [
+        47
+      ],
+      "scene.js": [
+        367,
+        609,
+        610
+      ]
+    },
+    "updateRenderer": {
+      "gl3d/arrow3d.js": [
+        170
+      ],
+      "gl3d/contour3d.js": [
+        222
+      ],
+      "gl3d/glbox3d.js": [
+        255
+      ],
+      "gl3d/glsurface3d.js": [
+        707
+      ],
+      "gl3d/layer.js": [
+        113
+      ],
+      "gl3d/polyline3d.js": [
+        106
+      ]
+    },
+    "remove": {
+      "gl3d/arrow3d.js": [
+        175
+      ],
+      "gl3d/axes3d.js": [
+        323
+      ],
+      "gl3d/contour3d.js": [
+        227
+      ],
+      "gl3d/fills.js": [
+        41
+      ],
+      "gl3d/glbox3d.js": [
+        260,
+        263
+      ],
+      "gl3d/glsurface3d.js": [
+        714,
+        717
+      ],
+      "gl3d/layer.js": [
+        118,
+        275,
+        471,
+        472,
+        475,
+        702,
+        735
+      ],
+      "gl3d/polyline3d.js": [
+        160
+      ],
+      "gl3d/port.js": [
+        39,
+        277,
+        401
+      ],
+      "param-controls.js": [
+        156
+      ],
+      "scene.js": [
+        149,
+        150,
+        336
+      ]
+    },
+    "updateDataArray": {
+      "gl3d/arrow3d.js": [
+        231
+      ],
+      "gl3d/axes3d.js": [
+        272
+      ],
+      "gl3d/glbox3d.js": [
+        333
+      ],
+      "gl3d/glsurface3d.js": [
+        827
+      ],
+      "gl3d/occlusion.js": [
+        307,
+        355,
+        556,
+        558
+      ]
+    },
+    "ticks": {
+      "gl3d/axes3d.js": [
+        20,
+        92,
+        92,
+        92,
+        92,
+        93
+      ],
+      "scene.js": [
+        307,
+        1195
+      ]
+    },
+    "bbox": {
+      "gl3d/axes3d.js": [
+        116,
+        122
+      ]
+    },
+    "labels": {
+      "gl3d/axes3d.js": [
+        319
+      ],
+      "scene-spec.js": [
+        400,
+        401,
+        401,
+        403,
+        454
+      ],
+      "scene.js": [
+        156,
+        157
+      ]
+    },
+    "position": {
+      "gl3d/contour3d.js": [
+        24,
+        186,
+        208
+      ],
+      "gl3d/occlusion.js": [
+        376
+      ],
+      "gl3d/renderer.js": [
+        218,
+        218,
+        341,
+        356,
+        500
+      ],
+      "gl3d/view-ext.js": [
+        158,
+        158,
+        158
+      ],
+      "scene-objects/gradient.js": [
+        32,
+        33,
+        33,
+        34,
+        40,
+        56
+      ],
+      "scene-objects/levels.js": [
+        51
+      ],
+      "scene-objects/normal.js": [
+        85,
+        85,
+        85
+      ],
+      "scene-objects/point.js": [
+        34,
+        93
+      ],
+      "scene.js": [
+        54,
+        577,
+        582,
+        607,
+        809,
+        866,
+        866,
+        868,
+        869,
+        872,
+        1009,
+        1121,
+        1121
+      ]
+    },
+    "origin": {
+      "gl3d/contour3d.js": [
+        107
+      ],
+      "gl3d/glsurface3d.js": [
+        364,
+        373,
+        374,
+        518,
+        577,
+        763
+      ],
+      "gl3d/layer.js": [
+        329
+      ],
+      "gl3d/mesh.js": [
+        71,
+        83,
+        298,
+        316,
+        329
+      ],
+      "gl3d/port.js": [
+        133,
+        134
+      ],
+      "gl3d/projection.js": [
+        86
+      ]
+    },
+    "depth": {
+      "gl3d/depth.js": [
+        65,
+        90,
+        314,
+        330,
+        375,
+        628,
+        628,
+        669,
+        669
+      ],
+      "gl3d/index.js": [
+        73
+      ],
+      "gl3d/layer.js": [
+        405
+      ],
+      "gl3d/view-ext.js": [
+        81,
+        262,
+        262,
+        266,
+        266,
+        283,
+        287,
+        295,
+        295
+      ]
+    },
+    "items": {
+      "gl3d/fills.js": [
+        41,
+        55
+      ]
+    },
+    "render": {
+      "gl3d/fills.js": [
+        72
+      ],
+      "gl3d/layer.js": [
+        103,
+        369,
+        450,
+        608,
+        804
+      ]
+    },
+    "_fill": {
+      "gl3d/glbox3d.js": [
+        210,
+        217,
+        284,
+        301,
+        328
+      ]
+    },
+    "renderer": {
+      "gl3d/glbox3d.js": [
+        293
+      ],
+      "gl3d/layer.js": [
+        153,
+        280,
+        280,
+        386,
+        428,
+        773,
+        790,
+        826,
+        826,
+        830,
+        842,
+        858,
+        861
+      ],
+      "gl3d/port.js": [
+        15,
+        16,
+        17,
+        46,
+        84,
+        388,
+        399
+      ]
+    },
+    "_X": {
+      "gl3d/glsurface3d.js": [
+        246,
+        275,
+        281,
+        374
+      ],
+      "gl3d/port.js": [
+        48
+      ]
+    },
+    "_Y": {
+      "gl3d/glsurface3d.js": [
+        247,
+        275,
+        285,
+        374
+      ]
+    },
+    "_Z": {
+      "gl3d/glsurface3d.js": [
+        248,
+        275,
+        289,
+        374
+      ]
+    },
+    "F": {
+      "gl3d/glsurface3d.js": [
+        270,
+        280,
+        284,
+        288,
+        311,
+        582,
+        643,
+        650,
+        665,
+        787
+      ],
+      "gl3d/occlusion.js": [
+        503
+      ],
+      "gl3d/view-ext.js": [
+        179,
+        214,
+        221,
+        266
+      ],
+      "scene-objects/curve.js": [
+        30,
+        30
+      ],
+      "scene-objects/intersection.js": [
+        136,
+        140,
+        179,
+        190,
+        216,
+        222,
+        234,
+        238,
+        243,
+        282,
+        299
+      ],
+      "scene-objects/normal.js": [
+        28,
+        94
+      ],
+      "scene-objects/point.js": [
+        69,
+        94,
+        111
+      ],
+      "scene.js": [
+        870,
+        1116
+      ]
+    },
+    "projectCoords": {
+      "gl3d/glsurface3d.js": [
+        637
+      ],
+      "gl3d/polyline3d.js": [
+        111
+      ],
+      "scene-objects/point.js": [
+        28
+      ]
+    },
+    "Options": {
+      "gl3d/index.js": [
+        25
+      ],
+      "gl3d/port.js": [
+        191,
+        191
+      ]
+    },
+    "_depth": {
+      "gl3d/layer.js": [
+        171,
+        481,
+        523,
+        562
+      ]
+    },
+    "release": {
+      "gl3d/layer.js": [
+        280
+      ],
+      "gl3d/renderer.js": [
+        579
+      ]
+    },
+    "setLayer": {
+      "gl3d/layer.js": [
+        596
+      ],
+      "gl3d/port.js": [
+        46,
+        399
+      ]
+    },
+    "mount": {
+      "gl3d/layer.js": [
+        661
+      ],
+      "index-scene.js": [
+        8
+      ]
+    },
+    "slide": {
+      "gl3d/occlusion.js": [
+        370,
+        370,
+        370,
+        376
+      ],
+      "gl3d/view-ext.js": [
+        157,
+        157,
+        157,
+        158
+      ],
+      "scene-objects/normal.js": [
+        85
+      ],
+      "scene-objects/point.js": [
+        93,
+        94,
+        99,
+        106,
+        107,
+        109,
+        111
+      ],
+      "scene.js": [
+        431,
+        809,
+        865,
+        881,
+        1115
+      ]
+    },
+    "_paint": {
+      "gl3d/polyline3d.js": [
+        154,
+        185,
+        209
+      ]
+    },
+    "element2D": {
+      "gl3d/port.js": [
+        5,
+        7,
+        207,
+        212,
+        248,
+        250,
+        285,
+        288,
+        367
+      ],
+      "navigation.js": [
+        107,
+        147
+      ]
+    },
+    "_set": {
+      "gl3d/port.js": [
+        11,
+        245
+      ]
+    },
+    "resolveShortcuts": {
+      "gl3d/port.js": [
+        12,
+        12
+      ]
+    },
+    "getArrowHeadData": {
+      "gl3d/port.js": [
+        17
+      ]
+    },
+    "endpoints": {
+      "gl3d/port.js": [
+        50
+      ]
+    },
+    "getPointCoords": {
+      "gl3d/port.js": [
+        52,
+        54,
+        54
+      ]
+    },
+    "getCameraDistance": {
+      "gl3d/port.js": [
+        66,
+        67
+      ]
+    },
+    "_setExternalFills": {
+      "gl3d/port.js": [
+        81
+      ]
+    },
+    "matrix3D": {
+      "gl3d/port.js": [
+        107,
+        123,
+        123,
+        163,
+        176
+      ]
+    },
+    "unitX": {
+      "gl3d/port.js": [
+        111,
+        111,
+        135,
+        135,
+        169,
+        177,
+        183
+      ],
+      "scene.js": [
+        1173
+      ]
+    },
+    "unitY": {
+      "gl3d/port.js": [
+        111,
+        111,
+        136,
+        136,
+        169,
+        177,
+        183
+      ],
+      "scene.js": [
+        1173
+      ]
+    },
+    "canvasWidth": {
+      "gl3d/port.js": [
+        131
+      ]
+    },
+    "canvasHeight": {
+      "gl3d/port.js": [
+        132
+      ]
+    },
+    "copyPrototypeMethods": {
+      "gl3d/port.js": [
+        202
+      ]
+    },
+    "elementsByName": {
+      "gl3d/port.js": [
+        271,
+        272,
+        280,
+        280,
+        281,
+        281,
+        300,
+        301
+      ]
+    },
+    "fullUpdate": {
+      "gl3d/port.js": [
+        314,
+        315,
+        317
+      ]
+    },
+    "polyhedron": {
+      "gl3d/port.js": [
+        379,
+        380
+      ],
+      "navigation.js": [
+        108
+      ]
+    },
+    "mesh3d": {
+      "gl3d/port.js": [
+        382,
+        382
+      ],
+      "gl3d/view-ext.js": [
+        378
+      ]
+    },
+    "normal": {
+      "gl3d/renderer.js": [
+        236,
+        236,
+        343
+      ],
+      "scene-objects/common.js": [
+        20
+      ],
+      "scene-objects/intersection.js": [
+        32,
+        32,
+        58
+      ],
+      "scene-objects/normal.js": [
+        70,
+        95,
+        133
+      ],
+      "scene-objects/plane.js": [
+        14,
+        14,
+        36,
+        44,
+        65,
+        67
+      ]
+    },
+    "enable": {
+      "gl3d/renderer.js": [
+        289,
+        382,
+        406,
+        435,
+        526
+      ]
+    },
+    "disable": {
+      "gl3d/renderer.js": [
+        291,
+        387,
+        409,
+        410,
+        440,
+        524,
+        525
+      ]
+    },
+    "size": {
+      "gl3d/view-ext.js": [
+        366
+      ],
+      "math.js": [
+        37
+      ],
+      "scene-objects/frame.js": [
+        84
+      ],
+      "scene-objects/intersection.js": [
+        58,
+        119,
+        121,
+        122,
+        227
+      ],
+      "scene-objects/plane.js": [
+        14,
+        14,
+        39,
+        39,
+        40,
+        40,
+        40,
+        44,
+        67,
+        74,
+        74,
+        122
+      ],
+      "scene-objects/point.js": [
+        74
+      ],
+      "scene.js": [
+        592,
+        1030,
+        1042,
+        1235
+      ]
+    },
+    "_change3DView": {
+      "navigation.js": [
+        38,
+        42,
+        52,
+        92,
+        125,
+        126,
+        130,
+        142
+      ]
+    },
+    "capture": {
+      "navigation.js": [
+        56,
+        57,
+        64
+      ]
+    },
+    "_trackball": {
+      "navigation.js": [
+        70
+      ]
+    },
+    "pointerUpHandler": {
+      "navigation.js": [
+        92,
+        142
+      ]
+    },
+    "line": {
+      "scene-objects/common.js": [
+        17
+      ],
+      "scene-objects/line.js": [
+        39
+      ]
+    },
+    "normalize": {
+      "scene-objects/curve.js": [
+        50
+      ],
+      "scene-objects/cylindrical.js": [
+        15
+      ],
+      "scene-objects/frame.js": [
+        32
+      ],
+      "scene-objects/gradient.js": [
+        22
+      ],
+      "scene-objects/graph.js": [
+        21
+      ],
+      "scene-objects/intersection.js": [
+        251
+      ],
+      "scene-objects/levels.js": [
+        23
+      ],
+      "scene-objects/line.js": [
+        31
+      ],
+      "scene-objects/normal.js": [
+        50
+      ],
+      "scene-objects/parametric.js": [
+        14
+      ],
+      "scene-objects/plane.js": [
+        33
+      ],
+      "scene-objects/point.js": [
+        43
+      ],
+      "scene-objects/spherical.js": [
+        15
+      ],
+      "scene-objects/vector.js": [
+        25
+      ],
+      "scene-spec.js": [
+        205
+      ]
+    }
+  },
+  "instanceFields": {
+    "id": {
+      "boards.js": [
+        23,
+        58
+      ],
+      "gl3d/axes3d.js": [
+        329
+      ],
+      "gl3d/contour3d.js": [
+        159
+      ],
+      "gl3d/depth.js": [
+        66,
+        91,
+        288,
+        331,
+        434,
+        434,
+        445,
+        445,
+        496,
+        583,
+        593,
+        594,
+        594,
+        625,
+        625,
+        630,
+        634,
+        645,
+        651,
+        669
+      ],
+      "gl3d/fills.js": [
+        50,
+        51,
+        55
+      ],
+      "gl3d/glbox3d.js": [
+        276
+      ],
+      "gl3d/glsurface3d.js": [
+        733
+      ],
+      "gl3d/layer.js": [
+        263,
+        267,
+        270,
+        270,
+        279,
+        533,
+        548,
+        548
+      ],
+      "gl3d/occlusion.js": [
+        271
+      ],
+      "gl3d/port.js": [
+        25,
+        269,
+        270,
+        282,
+        298,
+        299,
+        330
+      ],
+      "gl3d/renderer.js": [
+        496
+      ],
+      "gl3d/view-ext.js": [
+        39,
+        137,
+        145,
+        145,
+        257,
+        258,
+        290,
+        290,
+        341
+      ],
+      "navigation.js": [
+        105
+      ],
+      "scene-objects/common.js": [
+        136
+      ],
+      "scene-objects/curve.js": [
+        102
+      ],
+      "scene-objects/frame.js": [
+        97,
+        120,
+        130,
+        138,
+        166
+      ],
+      "scene-objects/gradient.js": [
+        85
+      ],
+      "scene-objects/intersection.js": [
+        23,
+        314,
+        322
+      ],
+      "scene-objects/levels.js": [
+        54
+      ],
+      "scene-objects/line.js": [
+        56
+      ],
+      "scene-objects/normal.js": [
+        116,
+        121
+      ],
+      "scene-objects/point.js": [
+        84
+      ],
+      "scene-objects/vector.js": [
+        44
+      ],
+      "scene-spec.js": [
+        184,
+        207,
+        230,
+        419,
+        419,
+        428
+      ],
+      "scene.js": [
+        101,
+        235,
+        240,
+        423,
+        783,
+        800,
+        1206
+      ]
+    },
+    "elType": {
+      "boards.js": [
+        58
+      ],
+      "gl3d/glsurface3d.js": [
+        792
+      ],
+      "gl3d/layer.js": [
+        113
+      ],
+      "gl3d/occlusion.js": [
+        685
+      ],
+      "gl3d/port.js": [
+        74,
+        74
+      ]
+    },
+    "range": {
+      "curves.js": [
+        21,
+        49
+      ],
+      "gl3d/glsurface3d.js": [
+        609,
+        617
+      ],
+      "gl3d/occlusion.js": [
+        101,
+        494,
+        494,
+        494,
+        494
+      ],
+      "gl3d/view-ext.js": [
+        145
+      ],
+      "scene-objects/common.js": [
+        70
+      ],
+      "scene-objects/curve.js": [
+        55,
+        84
+      ],
+      "scene-objects/cylindrical.js": [
+        19,
+        20
+      ],
+      "scene-objects/frame.js": [
+        25,
+        68,
+        68
+      ],
+      "scene-objects/graph.js": [
+        32,
+        33
+      ],
+      "scene-objects/line.js": [
+        11,
+        11,
+        38,
+        38,
+        38,
+        38,
+        46,
+        46,
+        69
+      ],
+      "scene-objects/parametric.js": [
+        20,
+        21
+      ],
+      "scene-objects/spherical.js": [
+        19,
+        20
+      ],
+      "scene-spec.js": [
+        147,
+        298
+      ]
+    },
+    "center": {
+      "curves.js": [
+        86
+      ]
+    },
+    "radius": {
+      "curves.js": [
+        86
+      ],
+      "scene-objects/frame.js": [
+        72,
+        160,
+        160
+      ]
+    },
+    "points": {
+      "curves.js": [
+        86
+      ],
+      "gl3d/contour.js": [
+        221,
+        223,
+        223,
+        231,
+        244,
+        244,
+        244,
+        244,
+        245,
+        245,
+        246,
+        254,
+        254,
+        255,
+        255,
+        257,
+        257,
+        258,
+        258,
+        259,
+        259,
+        260,
+        260,
+        261,
+        261,
+        263,
+        282
+      ],
+      "gl3d/contour3d.js": [
+        111
+      ],
+      "gl3d/occlusion.js": [
+        117,
+        121,
+        123,
+        123,
+        125,
+        128,
+        182,
+        183,
+        570,
+        576,
+        580,
+        581
+      ],
+      "gl3d/port.js": [
+        47
+      ],
+      "gl3d/runs.js": [
+        147,
+        151,
+        157,
+        163,
+        165,
+        167,
+        192,
+        192,
+        204,
+        205,
+        206,
+        217,
+        218,
+        251
+      ],
+      "scene-objects/frame.js": [
+        124
+      ],
+      "scene-objects/intersection.js": [
+        347
+      ],
+      "scene.js": [
+        193,
+        803,
+        806,
+        829
+      ]
+    },
+    "mode": {
+      "gl3d/arrow3d.js": [
+        22
+      ],
+      "gl3d/glbox3d.js": [
+        336
+      ],
+      "gl3d/glsurface3d.js": [
+        830
+      ],
+      "gl3d/layer.js": [
+        150,
+        213,
+        248,
+        248,
+        482,
+        559,
+        561,
+        622,
+        622,
+        623,
+        638,
+        645,
+        718,
+        916,
+        916
+      ],
+      "gl3d/port.js": [
+        348
+      ],
+      "gl3d/view-ext.js": [
+        36
+      ],
+      "param-controls.js": [
+        127
+      ],
+      "params.js": [
+        91,
+        96,
+        97,
+        98,
+        99,
+        99,
+        187
+      ],
+      "scene-objects/frame.js": [
+        114
+      ],
+      "scene-objects/gradient.js": [
+        80
+      ],
+      "scene-objects/normal.js": [
+        111
+      ],
+      "scene-objects/vector.js": [
+        39
+      ],
+      "scene.js": [
+        203,
+        454,
+        1192,
+        1192
+      ]
+    },
+    "needsRegularUpdate": {
+      "gl3d/arrow3d.js": [
+        33
+      ],
+      "gl3d/contour3d.js": [
+        35
+      ],
+      "gl3d/glbox3d.js": [
+        43
+      ],
+      "gl3d/glsurface3d.js": [
+        62
+      ],
+      "gl3d/polyline3d.js": [
+        29
+      ],
+      "navigation.js": [
+        115,
+        116
+      ]
+    },
+    "visProp": {
+      "gl3d/arrow3d.js": [
+        42,
+        43,
+        48,
+        152
+      ],
+      "gl3d/contour3d.js": [
+        83,
+        88,
+        171,
+        181,
+        205,
+        205,
+        205
+      ],
+      "gl3d/glbox3d.js": [
+        322,
+        342,
+        345,
+        346
+      ],
+      "gl3d/glsurface3d.js": [
+        447,
+        686,
+        833,
+        835,
+        836
+      ],
+      "gl3d/layer.js": [
+        186,
+        186
+      ],
+      "gl3d/occlusion.js": [
+        439,
+        606,
+        607,
+        630,
+        684,
+        684
+      ],
+      "gl3d/polyline3d.js": [
+        154,
+        154,
+        176,
+        184
+      ],
+      "gl3d/port.js": [
+        76,
+        207,
+        214,
+        286,
+        368,
+        371,
+        376,
+        386,
+        398
+      ],
+      "scene-objects/common.js": [
+        125
+      ],
+      "scene-objects/point.js": [
+        106
+      ]
+    },
+    "label": {
+      "gl3d/arrow3d.js": [
+        51,
+        268,
+        277
+      ],
+      "param-controls.js": [
+        46,
+        61
+      ],
+      "params.js": [
+        85,
+        86,
+        86,
+        86,
+        88,
+        114
+      ],
+      "scene-objects/point.js": [
+        73
+      ]
+    },
+    "elements": {
+      "gl3d/arrow3d.js": [
+        81
+      ],
+      "gl3d/axes3d.js": [
+        318
+      ],
+      "gl3d/contour3d.js": [
+        50
+      ],
+      "gl3d/glbox3d.js": [
+        162
+      ],
+      "gl3d/glsurface3d.js": [
+        204
+      ],
+      "gl3d/polyline3d.js": [
+        41
+      ]
+    },
+    "start": {
+      "gl3d/arrow3d.js": [
+        95,
+        101,
+        115
+      ],
+      "gl3d/occlusion.js": [
+        121,
+        576,
+        576
+      ],
+      "gl3d/runs.js": [
+        147,
+        150,
+        165,
+        192,
+        192,
+        199,
+        217,
+        217
+      ],
+      "scene-objects/vector.js": [
+        8
+      ]
+    },
+    "value": {
+      "gl3d/arrow3d.js": [
+        118,
+        134,
+        144,
+        147
+      ],
+      "gl3d/axes3d.js": [
+        116,
+        122
+      ],
+      "gl3d/glsurface3d.js": [
+        311,
+        313,
+        321,
+        499,
+        523,
+        769,
+        771
+      ],
+      "gl3d/occlusion.js": [
+        249,
+        263,
+        264,
+        272,
+        272,
+        276,
+        291
+      ],
+      "param-controls.js": [
+        44,
+        44,
+        58,
+        58,
+        69,
+        109
+      ],
+      "params.js": [
+        83,
+        83,
+        115,
+        129,
+        193,
+        193,
+        198,
+        204,
+        205
+      ],
+      "scene-objects/frame.js": [
+        60,
+        64,
+        64,
+        74,
+        75
+      ],
+      "scene-objects/gradient.js": [
+        46,
+        59,
+        59,
+        63,
+        64
+      ],
+      "scene-objects/intersection.js": [
+        114,
+        282,
+        288,
+        292,
+        294,
+        299
+      ],
+      "scene-objects/normal.js": [
+        75,
+        93,
+        98,
+        99
+      ],
+      "scene-spec.js": [
+        209,
+        210,
+        316,
+        317,
+        455,
+        457
+      ],
+      "scene.js": [
+        142,
+        319,
+        509,
+        653,
+        774,
+        947,
+        952,
+        952,
+        961,
+        967,
+        974,
+        986,
+        992,
+        993
+      ]
+    },
+    "len": {
+      "gl3d/arrow3d.js": [
+        131,
+        199,
+        233
+      ]
+    },
+    "dir": {
+      "gl3d/arrow3d.js": [
+        131,
+        239,
+        275,
+        275
+      ]
+    },
+    "needsUpdate": {
+      "gl3d/arrow3d.js": [
+        171
+      ],
+      "gl3d/contour3d.js": [
+        215,
+        223
+      ],
+      "gl3d/glbox3d.js": [
+        251,
+        256
+      ],
+      "gl3d/glsurface3d.js": [
+        686,
+        699,
+        709
+      ],
+      "gl3d/polyline3d.js": [
+        99,
+        107
+      ],
+      "scene.js": [
+        652
+      ]
+    },
+    "options": {
+      "gl3d/arrow3d.js": [
+        186
+      ],
+      "gl3d/contour3d.js": [
+        237
+      ],
+      "gl3d/glbox3d.js": [
+        310
+      ],
+      "gl3d/glsurface3d.js": [
+        797
+      ],
+      "gl3d/polyline3d.js": [
+        170
+      ],
+      "gl3d/port.js": [
+        191,
+        191,
+        191
+      ]
+    },
+    "layer": {
+      "gl3d/arrow3d.js": [
+        229,
+        229,
+        229,
+        288,
+        288,
+        288
+      ],
+      "gl3d/contour3d.js": [
+        205,
+        205,
+        205,
+        205
+      ],
+      "gl3d/glbox3d.js": [
+        40,
+        171,
+        239,
+        261,
+        266,
+        293,
+        316,
+        319,
+        322,
+        322,
+        335,
+        342,
+        345,
+        346
+      ],
+      "gl3d/glsurface3d.js": [
+        59,
+        236,
+        342,
+        556,
+        604,
+        622,
+        622,
+        715,
+        720,
+        730,
+        809,
+        811,
+        816,
+        816,
+        816,
+        829,
+        833,
+        835,
+        836
+      ],
+      "gl3d/layer.js": [
+        662
+      ],
+      "gl3d/occlusion.js": [
+        101,
+        160,
+        163,
+        170,
+        637,
+        637
+      ],
+      "gl3d/port.js": [
+        76,
+        84,
+        279,
+        368,
+        371,
+        377,
+        379,
+        382,
+        386,
+        388,
+        398
+      ],
+      "gl3d/view-ext.js": [
+        62,
+        69,
+        81,
+        81,
+        81
+      ],
+      "scene-objects/frame.js": [
+        94
+      ],
+      "scene-objects/point.js": [
+        82
+      ]
+    },
+    "dataX": {
+      "gl3d/arrow3d.js": [
+        234,
+        250
+      ],
+      "gl3d/axes3d.js": [
+        303
+      ],
+      "gl3d/glbox3d.js": [
+        338,
+        374
+      ],
+      "gl3d/glsurface3d.js": [
+        841,
+        844
+      ],
+      "gl3d/occlusion.js": [
+        297,
+        585
+      ],
+      "gl3d/port.js": [
+        48
+      ]
+    },
+    "dataY": {
+      "gl3d/arrow3d.js": [
+        235,
+        251
+      ],
+      "gl3d/axes3d.js": [
+        304
+      ],
+      "gl3d/glbox3d.js": [
+        339,
+        375
+      ],
+      "gl3d/glsurface3d.js": [
+        842,
+        845
+      ],
+      "gl3d/occlusion.js": [
+        298,
+        586
+      ]
+    },
+    "parse": {
+      "gl3d/arrow3d.js": [
+        279
+      ],
+      "gl3d/axes3d.js": [
+        156
+      ],
+      "gl3d/index.js": [
+        22
+      ],
+      "params.js": [
+        34
+      ],
+      "scene-objects/point.js": [
+        73
+      ],
+      "scene-spec.js": [
+        46,
+        259,
+        262,
+        289,
+        297,
+        311,
+        412
+      ],
+      "scene.js": [
+        153,
+        247,
+        1025
+      ]
+    },
+    "bbox3D": {
+      "gl3d/axes3d.js": [
+        40,
+        105,
+        116,
+        122,
+        135,
+        274
+      ],
+      "gl3d/contour3d.js": [
+        85
+      ],
+      "gl3d/glbox3d.js": [
+        61,
+        91,
+        196
+      ],
+      "gl3d/glsurface3d.js": [
+        358
+      ],
+      "gl3d/layer.js": [
+        329
+      ],
+      "gl3d/port.js": [
+        108,
+        126,
+        126,
+        166
+      ],
+      "gl3d/projection.js": [
+        31,
+        62
+      ],
+      "gl3d/view-ext.js": [
+        78
+      ],
+      "scene-objects/common.js": [
+        161
+      ],
+      "scene.js": [
+        418,
+        1194
+      ]
+    },
+    "lo": {
+      "gl3d/axes3d.js": [
+        52,
+        118,
+        294
+      ],
+      "gl3d/mesh.js": [
+        58,
+        305
+      ]
+    },
+    "hi": {
+      "gl3d/axes3d.js": [
+        53,
+        118,
+        252,
+        295
+      ],
+      "gl3d/mesh.js": [
+        58,
+        306,
+        421,
+        459
+      ]
+    },
+    "W": {
+      "gl3d/axes3d.js": [
+        119
+      ],
+      "gl3d/depth.js": [
+        63,
+        80,
+        616,
+        616
+      ],
+      "gl3d/glsurface3d.js": [
+        419,
+        433,
+        436,
+        438,
+        439,
+        624,
+        624
+      ],
+      "gl3d/layer.js": [
+        380,
+        414,
+        439
+      ],
+      "gl3d/occlusion.js": [
+        172,
+        172
+      ],
+      "gl3d/port.js": [
+        110,
+        131,
+        169
+      ],
+      "gl3d/projection.js": [
+        48
+      ],
+      "gl3d/runs.js": [
+        62,
+        273
+      ],
+      "gl3d/view-ext.js": [
+        64,
+        68,
+        91,
+        181,
+        285,
+        286
+      ]
+    },
+    "H": {
+      "gl3d/axes3d.js": [
+        145,
+        145
+      ],
+      "gl3d/depth.js": [
+        64,
+        80,
+        617,
+        617
+      ],
+      "gl3d/glsurface3d.js": [
+        625,
+        625
+      ],
+      "gl3d/layer.js": [
+        374,
+        380,
+        415,
+        439
+      ],
+      "gl3d/occlusion.js": [
+        173,
+        173
+      ],
+      "gl3d/port.js": [
+        110,
+        132,
+        169
+      ],
+      "gl3d/projection.js": [
+        48
+      ],
+      "gl3d/runs.js": [
+        62
+      ],
+      "gl3d/view-ext.js": [
+        64,
+        68,
+        91,
+        181,
+        285,
+        286
+      ]
+    },
+    "name": {
+      "gl3d/axes3d.js": [
+        163,
+        269
+      ],
+      "gl3d/glsurface3d.js": [
+        815,
+        815
+      ],
+      "gl3d/polyline3d.js": [
+        182
+      ],
+      "gl3d/port.js": [
+        271,
+        272,
+        280,
+        280,
+        281,
+        281,
+        300,
+        301,
+        331
+      ],
+      "gl3d/programs.js": [
+        304,
+        305,
+        306,
+        306,
+        311,
+        311
+      ],
+      "param-controls.js": [
+        54,
+        54,
+        64,
+        69,
+        70,
+        71,
+        75,
+        98,
+        107,
+        107,
+        108,
+        109,
+        127,
+        127
+      ],
+      "params.js": [
+        70,
+        114,
+        127,
+        128,
+        129
+      ],
+      "scene-objects/common.js": [
+        136
+      ],
+      "scene-objects/frame.js": [
+        82,
+        118
+      ],
+      "scene-objects/gradient.js": [
+        42,
+        42,
+        84,
+        84
+      ],
+      "scene-objects/normal.js": [
+        71,
+        71,
+        115,
+        115
+      ],
+      "scene-objects/point.js": [
+        45,
+        46,
+        46,
+        47,
+        59,
+        61,
+        71,
+        71,
+        72
+      ],
+      "scene-objects/vector.js": [
+        30,
+        30,
+        43,
+        43
+      ],
+      "scene-spec.js": [
+        316,
+        316,
+        317
+      ],
+      "scene.js": [
+        70,
+        71,
+        319,
+        860,
+        939,
+        958,
+        984,
+        989
+      ]
+    },
+    "dump": {
+      "gl3d/axes3d.js": [
+        167,
+        271
+      ],
+      "gl3d/port.js": [
+        334
+      ]
+    },
+    "rendNode": {
+      "gl3d/axes3d.js": [
+        310,
+        310,
+        310
+      ],
+      "gl3d/glbox3d.js": [
+        344
+      ],
+      "gl3d/polyline3d.js": [
+        197,
+        201,
+        201
+      ],
+      "gl3d/port.js": [
+        368,
+        372,
+        397
+      ],
+      "gl3d/view-ext.js": [
+        334,
+        334,
+        342,
+        342,
+        342,
+        342,
+        347,
+        347,
+        347
+      ],
+      "navigation.js": [
+        147
+      ]
+    },
+    "lines": {
+      "gl3d/contour.js": [
+        79,
+        127,
+        172
+      ],
+      "gl3d/glbox3d.js": [
+        228
+      ],
+      "gl3d/glsurface3d.js": [
+        52,
+        56,
+        466,
+        466,
+        470,
+        606
+      ],
+      "gl3d/programs.js": [
+        229
+      ],
+      "gl3d/renderer.js": [
+        127,
+        127,
+        127,
+        333,
+        351
+      ]
+    },
+    "i": {
+      "gl3d/contour.js": [
+        90,
+        127
+      ],
+      "gl3d/glsurface3d.js": [
+        419,
+        426,
+        432,
+        433
+      ]
+    },
+    "style": {
+      "gl3d/contour3d.js": [
+        74
+      ],
+      "gl3d/fills.js": [
+        22,
+        26
+      ],
+      "gl3d/glbox3d.js": [
+        216,
+        243,
+        303,
+        303
+      ],
+      "gl3d/glsurface3d.js": [
+        445,
+        497,
+        560,
+        578,
+        761,
+        762
+      ],
+      "gl3d/layer.js": [
+        375,
+        376,
+        492,
+        535,
+        546,
+        695,
+        892,
+        899,
+        900,
+        903,
+        908,
+        910
+      ],
+      "gl3d/renderer.js": [
+        378,
+        495
+      ],
+      "gl3d/view-ext.js": [
+        40,
+        217
+      ],
+      "scene-objects/common.js": [
+        127
+      ],
+      "scene.js": [
+        775
+      ]
+    },
+    "faces": {
+      "gl3d/fills.js": [
+        9
+      ],
+      "gl3d/port.js": [
+        380
+      ]
+    },
+    "element": {
+      "gl3d/glbox3d.js": [
+        277
+      ],
+      "gl3d/glsurface3d.js": [
+        667,
+        734
+      ],
+      "gl3d/layer.js": [
+        113,
+        113
+      ],
+      "gl3d/view-ext.js": [
+        256,
+        259,
+        260,
+        260,
+        262,
+        266,
+        294
+      ],
+      "param-controls.js": [
+        163
+      ],
+      "scene-objects/curve.js": [
+        29,
+        94
+      ],
+      "scene-objects/gradient.js": [
+        53
+      ],
+      "scene-objects/intersection.js": [
+        22
+      ],
+      "scene-objects/levels.js": [
+        13,
+        49
+      ],
+      "scene-objects/normal.js": [
+        78,
+        83
+      ],
+      "scene-objects/point.js": [
+        67
+      ],
+      "scene.js": [
+        403,
+        514,
+        935,
+        1206
+      ]
+    },
+    "resolution": {
+      "gl3d/glsurface3d.js": [
+        38
+      ],
+      "scene-objects/common.js": [
+        71,
+        71,
+        71,
+        71,
+        111,
+        137,
+        137,
+        137
+      ],
+      "scene-objects/intersection.js": [
+        213,
+        265,
+        266,
+        266,
+        275,
+        279,
+        279,
+        283,
+        283,
+        292,
+        316,
+        344,
+        344
+      ],
+      "scene-objects/plane.js": [
+        95,
+        98,
+        106,
+        106,
+        113,
+        113,
+        122
+      ],
+      "scene-spec.js": [
+        150,
+        298,
+        375,
+        375,
+        454
+      ],
+      "scene.js": [
+        259,
+        409,
+        1014,
+        1142,
+        1143,
+        1143,
+        1143,
+        1144,
+        1196
+      ]
+    },
+    "vertices": {
+      "gl3d/glsurface3d.js": [
+        97,
+        434
+      ],
+      "gl3d/mesh.js": [
+        27,
+        51,
+        62
+      ],
+      "gl3d/renderer.js": [
+        188,
+        217,
+        239,
+        313,
+        315
+      ],
+      "scene-objects/common.js": [
+        109,
+        122
+      ],
+      "scene-objects/intersection.js": [
+        345
+      ],
+      "scene-objects/plane.js": [
+        123,
+        129
+      ],
+      "scene-spec.js": [
+        29,
+        225,
+        408,
+        439,
+        439,
+        443,
+        443
+      ]
+    },
+    "range_u": {
+      "gl3d/glsurface3d.js": [
+        113,
+        250,
+        253,
+        266,
+        675
+      ]
+    },
+    "range_v": {
+      "gl3d/glsurface3d.js": [
+        114,
+        251,
+        254,
+        266,
+        675
+      ]
+    },
+    "X": {
+      "gl3d/glsurface3d.js": [
+        115,
+        115,
+        196,
+        246,
+        246,
+        279,
+        841
+      ],
+      "gl3d/occlusion.js": [
+        199,
+        211,
+        297,
+        584
+      ],
+      "gl3d/runs.js": [
+        256
+      ]
+    },
+    "Y": {
+      "gl3d/glsurface3d.js": [
+        116,
+        116,
+        196,
+        247,
+        247,
+        283,
+        842
+      ],
+      "gl3d/occlusion.js": [
+        199,
+        211,
+        298,
+        584
+      ],
+      "gl3d/runs.js": [
+        256
+      ]
+    },
+    "Z": {
+      "gl3d/glsurface3d.js": [
+        117,
+        117,
+        196,
+        248,
+        248,
+        287
+      ]
+    },
+    "data": {
+      "gl3d/glsurface3d.js": [
+        148,
+        608,
+        631
+      ],
+      "gl3d/renderer.js": [
+        168,
+        169,
+        171,
+        174,
+        176,
+        189,
+        190,
+        240,
+        241
+      ]
+    },
+    "f": {
+      "gl3d/glsurface3d.js": [
+        176,
+        176,
+        176,
+        186,
+        244,
+        244
+      ],
+      "math.js": [
+        86,
+        91,
+        91,
+        112,
+        124,
+        131
+      ],
+      "params.js": [
+        56
+      ],
+      "scene-objects/curve.js": [
+        17,
+        17,
+        17,
+        35,
+        35,
+        35,
+        38,
+        39,
+        90,
+        90,
+        90
+      ],
+      "scene-objects/cylindrical.js": [
+        25
+      ],
+      "scene-objects/gradient.js": [
+        49
+      ],
+      "scene-objects/graph.js": [
+        44,
+        59,
+        82
+      ],
+      "scene-objects/parametric.js": [
+        26,
+        26,
+        26,
+        33,
+        33,
+        33
+      ],
+      "scene-objects/spherical.js": [
+        25
+      ],
+      "scene-spec.js": [
+        70,
+        90,
+        94,
+        96
+      ]
+    },
+    "containerObj": {
+      "gl3d/layer.js": [
+        180,
+        666
+      ],
+      "gl3d/port.js": [
+        103,
+        116
+      ],
+      "gl3d/view-ext.js": [
+        230
+      ]
+    },
+    "document": {
+      "gl3d/layer.js": [
+        181,
+        182,
+        489,
+        690,
+        888,
+        940
+      ],
+      "gl3d/port.js": [
+        364
+      ]
+    },
+    "node": {
+      "gl3d/layer.js": [
+        228
+      ],
+      "scene.js": [
+        331,
+        331,
+        336,
+        346
+      ]
+    },
+    "matrix": {
+      "gl3d/layer.js": [
+        328,
+        386,
+        412
+      ],
+      "gl3d/port.js": [
+        101,
+        351
+      ]
+    },
+    "shift": {
+      "gl3d/layer.js": [
+        396
+      ]
+    },
+    "visPropCalc": {
+      "gl3d/occlusion.js": [
+        590
+      ],
+      "gl3d/port.js": [
+        76
+      ],
+      "navigation.js": [
+        115,
+        115
+      ]
+    },
+    "type": {
+      "gl3d/occlusion.js": [
+        604
+      ],
+      "gl3d/renderer.js": [
+        168,
+        169,
+        171,
+        174,
+        176,
+        191,
+        242
+      ],
+      "gl3d/view-ext.js": [
+        378
+      ],
+      "param-controls.js": [
+        53,
+        81
+      ],
+      "scene-objects/curve.js": [
+        46
+      ],
+      "scene-objects/cylindrical.js": [
+        11
+      ],
+      "scene-objects/frame.js": [
+        25,
+        28,
+        65
+      ],
+      "scene-objects/gradient.js": [
+        18
+      ],
+      "scene-objects/graph.js": [
+        16
+      ],
+      "scene-objects/index.js": [
+        98,
+        98
+      ],
+      "scene-objects/intersection.js": [
+        21,
+        215,
+        215,
+        221,
+        221,
+        227,
+        230,
+        230,
+        247,
+        301
+      ],
+      "scene-objects/levels.js": [
+        19
+      ],
+      "scene-objects/line.js": [
+        27
+      ],
+      "scene-objects/normal.js": [
+        46,
+        62,
+        62,
+        80,
+        86,
+        95,
+        96
+      ],
+      "scene-objects/parametric.js": [
+        10
+      ],
+      "scene-objects/plane.js": [
+        29
+      ],
+      "scene-objects/point.js": [
+        39
+      ],
+      "scene-objects/spherical.js": [
+        11
+      ],
+      "scene-objects/vector.js": [
+        21
+      ],
+      "scene-spec.js": [
+        182,
+        183,
+        186,
+        202,
+        207,
+        207,
+        227,
+        265,
+        273,
+        419,
+        422,
+        426
+      ],
+      "scene.js": [
+        44,
+        102,
+        422,
+        423,
+        426,
+        469,
+        497,
+        573,
+        604,
+        712,
+        725,
+        763,
+        800,
+        806,
+        835,
+        858,
+        958,
+        984,
+        1185,
+        1185,
+        1187,
+        1260
+      ]
+    },
+    "elementClass": {
+      "gl3d/occlusion.js": [
+        695
+      ]
+    },
+    "inherits": {
+      "gl3d/polyline3d.js": [
+        150,
+        150
+      ],
+      "gl3d/port.js": [
+        336
+      ],
+      "navigation.js": [
+        110
+      ]
+    },
+    "isSuspendedUpdate": {
+      "gl3d/port.js": [
+        13,
+        251,
+        283
+      ],
+      "navigation.js": [
+        134,
+        137
+      ]
+    },
+    "inUpdate": {
+      "gl3d/port.js": [
+        14,
+        283
+      ]
+    },
+    "svgRoot": {
+      "gl3d/port.js": [
+        16
+      ]
+    },
+    "matrix3DRot": {
+      "gl3d/port.js": [
+        64
+      ]
+    },
+    "projectionType": {
+      "gl3d/port.js": [
+        66,
+        117
+      ]
+    },
+    "matrix3DRotShift": {
+      "gl3d/port.js": [
+        107,
+        124,
+        124,
+        164,
+        176
+      ]
+    },
+    "viewPortTransform": {
+      "gl3d/port.js": [
+        108,
+        125,
+        125,
+        165,
+        176
+      ]
+    },
+    "scrCoords": {
+      "gl3d/port.js": [
+        133,
+        134
+      ]
+    },
+    "objectsList": {
+      "gl3d/port.js": [
+        286
+      ]
+    },
+    "defaultAxes": {
+      "gl3d/port.js": [
+        346
+      ],
+      "navigation.js": [
+        112,
+        112
+      ]
+    },
+    "r": {
+      "gl3d/view-ext.js": [
+        415,
+        415
+      ],
+      "scene-objects/cylindrical.js": [
+        19,
+        19,
+        24,
+        30,
+        33
+      ]
+    },
+    "match": {
+      "math.js": [
+        60
+      ]
+    },
+    "angles": {
+      "navigation.js": [
+        25,
+        29,
+        145
+      ]
+    },
+    "childElements": {
+      "navigation.js": [
+        109,
+        109
+      ]
+    },
+    "def": {
+      "param-controls.js": [
+        42,
+        46,
+        64
+      ],
+      "scene-objects/intersection.js": [
+        23,
+        221,
+        222,
+        226,
+        227,
+        231,
+        236,
+        302,
+        302,
+        320,
+        320
+      ]
+    },
+    "defs": {
+      "param-controls.js": [
+        49,
+        78
+      ],
+      "params.js": [
+        146
+      ]
+    },
+    "direction": {
+      "param-controls.js": [
+        108
+      ],
+      "params.js": [
+        193,
+        193,
+        198,
+        204,
+        205
+      ],
+      "scene-objects/line.js": [
+        12,
+        21,
+        33,
+        37,
+        46,
+        70
+      ]
+    },
+    "done": {
+      "param-controls.js": [
+        110
+      ],
+      "params.js": [
+        193,
+        193,
+        198,
+        204,
+        205
+      ]
+    },
+    "matches": {
+      "param-controls.js": [
+        160
+      ]
+    },
+    "curve": {
+      "scene-objects/common.js": [
+        13
+      ],
+      "scene-objects/curve.js": [
+        56
+      ],
+      "scene-objects/index.js": [
+        110
+      ]
+    },
+    "point": {
+      "scene-objects/common.js": [
+        15
+      ],
+      "scene-objects/frame.js": [
+        14,
+        87,
+        97
+      ],
+      "scene-objects/index.js": [
+        111
+      ],
+      "scene-objects/intersection.js": [
+        51,
+        52,
+        58,
+        73,
+        74,
+        112,
+        118,
+        160,
+        178,
+        178,
+        178,
+        178,
+        187,
+        187,
+        189,
+        189
+      ],
+      "scene-objects/line.js": [
+        12,
+        21,
+        32,
+        36,
+        45,
+        46,
+        70
+      ],
+      "scene-objects/plane.js": [
+        14,
+        14,
+        35,
+        44,
+        69,
+        79
+      ],
+      "scene-objects/point.js": [
+        49
+      ]
+    },
+    "intersection": {
+      "scene-objects/common.js": [
+        18
+      ],
+      "scene-objects/intersection.js": [
+        272
+      ]
+    },
+    "parents": {
+      "scene-objects/cylindrical.js": [
+        32,
+        36,
+        39
+      ],
+      "scene-objects/graph.js": [
+        81,
+        88,
+        91
+      ],
+      "scene-objects/parametric.js": [
+        33,
+        35,
+        38
+      ],
+      "scene-objects/plane.js": [
+        81,
+        104,
+        114
+      ],
+      "scene-objects/spherical.js": [
+        32,
+        36,
+        39
+      ]
+    },
+    "circle": {
+      "scene-objects/frame.js": [
+        14,
+        74,
+        124,
+        124,
+        125,
+        149
+      ]
+    },
+    "next": {
+      "scene-objects/intersection.js": [
+        114
+      ],
+      "scene.js": [
+        509
+      ]
+    },
+    "offset": {
+      "scene-objects/point.js": [
+        73
+      ]
+    },
+    "scope": {
+      "scene-spec.js": [
+        259
+      ],
+      "scene.js": [
+        92,
+        244,
+        247
+      ]
+    },
+    "format": {
+      "scene.js": [
+        216,
+        222,
+        307
+      ]
+    }
+  }
+}

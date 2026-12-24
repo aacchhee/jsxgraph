@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:36:25 UTC
+Updated: 2026-12-24 13:40:48 UTC
 
-Branch and revision: proto/pictures at e98b4eb6e
+Branch and revision: proto/pictures at cd8216036
 
-Next action: Integrate the third snapshot and repeat V1 to V3 and the follow-up checks. Prior results are retained below.
+Next action: Repeat all picture, opacity, support and suite checks against the third snapshot.
 
 ## Final gates at e98b4eb6e
 

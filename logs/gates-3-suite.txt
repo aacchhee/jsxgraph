@@ -1,0 +1,40 @@
+build   exit 0
+asset jsxgraphsrc.js 4.48 MiB [compared for emit] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 991 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 14552 ms
+asset jsxgraphsrc.mjs 4.48 MiB [compared for emit] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1020 KiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 14019 ms
+asset jsxgraph-gl3d.js 130 KiB [emitted] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 3118 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 2714 ms
+
+lint   exit 0
+
+
+extlint   exit 0
+
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1188.694604
+
+unit   exit 0
+ℹ tests 215
+ℹ suites 0
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35150.771952
+
+karma   exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 980 of 980 SUCCESS (7 mins 22.804 secs / 7 mins 7.52 secs)

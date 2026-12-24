@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:36:25 UTC
+Updated: 2026-12-24 13:40:48 UTC
 
 Branch and revision: proto/gates at 08bc9bf44
 
@@ -111,3 +111,7 @@ All five pairs of tables match exactly in Chromium 158 on the second snapshot. I
 | 2D SVG, traced | 343/350 | 3,551 | 232 | 5 | [First](logs/wide-a/2svg.jsonl) · [Second](logs/wide-b/2svg.jsonl) |
 | 2D canvas, traced | 342/350 | 2,856 | 231 | 5 | [First](logs/wide-a/2canvas.jsonl) · [Second](logs/wide-b/2canvas.jsonl) |
 | 3D SVG, traced | 59/61 | 1,075 | 36 | 0 | [First](logs/wide-a/3calls.jsonl) · [Second](logs/wide-b/3calls.jsonl) |
+
+## Third G3 at 08bc9bf44
+
+G3 passed on the new base. [980 Karma cases](logs/gates-3-karma.txt), [5 Node tests](logs/gates-3-node.txt) and [215 extension unit tests](logs/gates-3-unit.txt) passed with no skips. Both [style checks and the build](logs/gates-3-suite.txt) passed. The third snapshot and the second have identical core bundles, CSS, source and examples. All five visual and call comparisons are repeated twice.

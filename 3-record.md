@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:36:25 UTC
+Updated: 2026-12-24 13:40:48 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -194,3 +194,15 @@ const before = p.faceSet();
 p.faces[0].setAttribute({fillColor: '#0066aa'});
 console.log(before, p.faceSet(), v.faceSets());
 ```
+
+## Third R4 at 111698e17, 3e7aa6720 and fd7df323e
+
+R4 passed. The merge keeps the migrated arrow assertions and all renderer changes except the former board wrapper. Ordinary fills still differ from the port in four extension files (+106/−2) in each variant.
+
+| Design | Reference | Core files | Added | Removed | Core bytes | From base-3 |
+|---|---|---:|---:|---:|---:|---|
+| [Record](logs/r4/record-third.json) | gates 08bc9bf44 | 5 | 297 | 213 | 1,017,911 | [total](logs/r4/record-third-base.json) |
+| [Native](logs/r4/native-third.json) | combined control | 4 | 130 | 27 | 1,026,818 | [total](logs/r4/native-third-base.json) |
+| [Hooks](logs/r4/hooks-third.json) | combined control | 3 | 106 | 0 | 1,026,723 | [total](logs/r4/hooks-third-base.json) |
+
+The local control f9ecaba5e merges the previous joint tree 50ecc3f37 with 24792d42d, using the updated port versions of layer.js and bundles.browser.js. Its source and tests are unchanged from the previous control. Its extension matches the new port. The [control build, both style checks, 5 Node and 215 unit tests](logs/joint3-suite.txt) passed. The record diff against the current tools also contains the changes in seven test and tool files absent from downstream revisions. Those files do not affect the core counts.
