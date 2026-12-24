@@ -18,8 +18,11 @@ the API, the limits of picking near folds, and context management.
 
 ## Triangle meshes
 
-Open the [STL viewer](stl.html) for a generated gear, a movable reference plane
-and a line with hidden segments. Drag to rotate and click to inspect a triangle.
+Open the [STL viewer](stl.html) for a generated gear, a movable translucent
+sheet and a line with hidden segments. The mesh hides the sheet and its
+outline where they pass behind it. The sheet does not remove material.
+Drag to rotate or focus the board with Tab and use Ctrl with the arrow keys.
+Click to inspect a triangle. The viewer fits all solids in the file together.
 The file input reads local data in the browser. The [mesh API](gl3d/README.md#glmesh3d)
 covers placement, shading, edges, colours and picking.
 

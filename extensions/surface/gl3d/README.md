@@ -117,15 +117,24 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 ### glmesh3d
 
 ```js
-const pair = JXG.Parse3D.STL(bytes)[0];
-const model = view.create('glmesh3d', pair, {
+const vertices = [], faces = [];
+for (const [points, polygons] of JXG.Parse3D.STL(bytes)) {
+    const offset = vertices.length;
+    for (const point of points) vertices.push(point);
+    for (const face of polygons) faces.push(face.map(i => i + offset));
+}
+const model = view.create('glmesh3d', [vertices, faces], {
     fit: true, up: 'y', shading: 'smooth', angle: 35, edges: true
 });
-model.setData([vertices, faces]);
-board.update();
 ```
 
-Supply the vertex and face arrays of one solid. Use xyz rows and zero-based
+The loop combines every solid in one file. Each solid numbers its corners
+from zero. Adding the offset keeps its faces attached to the right vertices.
+Fitting once preserves the relative size and position of the parts. With
+separate elements, use the same scale and shift for all of them and leave
+`fit` off.
+
+Supply the vertex and face arrays of a model. Use xyz rows and zero-based
 index rows, or flat arrays of xyz and index triples. Typed arrays work in
 either position. A dictionary of vertices takes face rows of keys. The
 element samples functions and point references when created or given
@@ -133,12 +142,13 @@ element samples functions and point references when created or given
 colour arrays as a whole. A rejected replacement leaves the current model
 in place. Use `view.removeObject(model)` to remove it.
 
-A face has at least three corners. Simple planar polygons, including
+A face has at least three corners. Adjacent coincident corners of a polygon
+are joined before splitting, including a repeated closing corner. Simple planar polygons, including
 concave ones, are split by ear clipping. Use triangles for large faces.
 Holes in a polygon, self-intersections, lower-dimensional faces and individual
 face attribute objects are unsupported. A missing, non-finite or
-out-of-range coordinate or index is an error. Zero-area triangles are
-skipped. At least one triangle must have area. Open shapes are allowed.
+out-of-range coordinate or index is an error. Faces without area are
+skipped for drawing. At least one triangle must have area. Open shapes are allowed.
 The mesh is clipped to the six box planes without adding caps.
 
 | Attribute | Default | Meaning |
@@ -163,7 +173,9 @@ The default placement is the identity. View aspect and camera projection
 still apply. For large or small units use `fit: true`. The renderer stores
 Float32 positions relative to the usual layer origin. Coordinates farther
 than 10¹² box widths from the lower bound on any axis are rejected because
-clipping can lose the location of the box at that scale.
+clipping can lose the location of the box at that scale. To absorb roundoff,
+a placed coordinate within `1e-12 * max(axis width, abs(wall))` of a box
+wall is set to that wall before clipping.
 
 The result of `view.pick(event)` has `element`, `xyz` in world coordinates,
 `triangle` (zero-based after splitting, before clipping), `face` (zero-based
@@ -173,7 +185,10 @@ unsupported. Set `occlusion` on lines, curves and points as for a surface.
 
 Normals follow the local winding across shared indices. Use shared vertices
 at seams. Edges with more than two incident triangles are paired in input
-order. Crease lines use a small colour offset, so nearly coincident surfaces
+order. For edges and smooth shading, a triangle whose height is at most
+`1e-5` times its longest side borrows the direction of a regular neighbour
+across that side when available. This keeps a flat patch connected even
+when one triangle has zero area. Crease lines use a small colour offset, so nearly coincident surfaces
 can disagree with picks there. No clipping contours are drawn.
 
 Camera changes reuse the buffers. On WebGL 1 without 32-bit indices the
@@ -186,8 +201,11 @@ as `glsurface3d`.
 Without WebGL or during context loss, up to 300 visible triangles after
 clipping use an ordinary SVG `polyhedron3d` with opaque face colours.
 Creation is deferred until the current board update has finished. Native
-face ordering applies, without smooth lighting or crease lines. Larger
-models show their clipped bounds and warn once. The outline neither hides
+face ordering applies. Each face gets flat, two-sided lighting unless
+`lighting: false`. There are no crease lines. A small fallback model can
+cover a line even where the line is in front. The view sorts native faces
+only on layers 12 and 13. Moving them to a lower layer can expose rear faces.
+Larger models show their clipped bounds and warn once. The outline neither hides
 marks nor answers picks. Restoring the context draws the full mesh again.
 
 ### glbox3d
