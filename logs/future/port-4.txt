@@ -1,0 +1,29 @@
+Design  port
+Input  2423592a524091f1956e123a88bdb9a291c63d78
+Test pages  a6139f0e940f42409937cc17c8c9e27f0da01a35
+Core trial  b9a3b604e7e53c3f412a0d47cc7e77c5417fb407
+Published at  00f4d3c0196997c1b7d9dde74dbcb6d8003588c7
+Core and core tests
+4	4	src/3d/face3d.js
+2	2	src/3d/linspace3d.js
+2	2	src/3d/point3d.js
+2	2	src/3d/polygon3d.js
+2	2	src/3d/text3d.js
+4	4	src/3d/view3d.js
+2	2	test/testViewCamera.js
+
+Trial on its own
+SHA-256 of the built assets and pages
+d9ea64eee76a2f0eeae1e76c8b01da533a3d8b4537ee0b1653de76d5462bdd33  distrib/jsxgraphcore.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  distrib/jsxgraph-scene.js
+03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee  distrib/jsxgraph.css
+c128a70415d7e382fdca0cc6e602722824d87c785e6507c950ba16571da234b9  extensions/surface/scene.html
+51b5533d7f00d5cc8ee4c7d0697d83968c472e9aec8ee6a884c44728b84b8693  extensions/surface/scene.css
+f171ebdd60d3ab004d77122a936a2a7fed0493f20b1bb3e04f0f4adb1f4bb66d  test/future/surface.html
+c897355155bd2242b3e02ada05de94ae6b79496d34a486b755a3c5ddaea5abf2  test/future/run.cjs
+Exit codes  build 0  lint 0  extlint 0
+Page runner exit 0
+{"design":"port","change":"4","explicit":false,"plant":false,"browser":"154.0.8037.57","points":{"A":[[278,290],[430,340],[520,109],[160,506],[440,474]],"C":[[380,365],[472,345],[626,369],[677,308],[595,546]],"B":[[278,290],[430,340],[520,109],[160,506],[440,474]]}}
+{"name":"A","before":{"url":"test/future/surface.html?page=A","errors":[],"messages":[],"screen":[[39,107,178],[39,107,178],[197,143,50],[39,107,178],[17,48,21]],"mode":"webgl2","occluders":1,"sheet":"glsurface3d","glider":true,"line":{"type":"polyline3d","visible":224.53971171780873,"hidden":218.29208479188188,"anyHidden":true},"promise":false,"pngs":1,"canvases":0,"exported":[[39,107,178,255],[39,107,178,255],[39,107,178,255],[39,107,178,255],[39,107,178,255]],"wrongFront":[]},"after":{"url":"test/future/surface.html?page=A","errors":[],"messages":[],"screen":[[39,107,178],[39,107,178],[197,143,50],[39,107,178],[17,48,21]],"mode":"webgl2","occluders":1,"sheet":"glsurface3d","glider":true,"line":{"type":"polyline3d","visible":224.53971171780873,"hidden":218.29208479188188,"anyHidden":true},"promise":false,"pngs":1,"canvases":0,"exported":[[39,107,178,255],[39,107,178,255],[39,107,178,255],[39,107,178,255],[39,107,178,255]],"wrongFront":[]},"comparison":{"delta":[0,0,0,0,0],"absent":false,"failures":[],"warnings":[],"newFront":[],"wrong":false,"verdict":"works"}}
+{"name":"C","before":{"url":"extensions/surface/scene.html","errors":[],"messages":[],"screen":[[71,122,90],[182,219,227],[161,14,72],[211,214,109],[57,91,169]],"mode":"webgl2","occluders":1,"promise":false,"pngs":1,"canvases":0,"exported":[[71,122,90,255],[182,219,227,255],[101,207,171,255],[211,214,109,255],[57,91,169,255]],"wrongFront":[]},"after":{"url":"extensions/surface/scene.html","errors":[],"messages":[],"screen":[[71,122,90],[182,219,227],[161,14,72],[211,214,109],[57,91,169]],"mode":"webgl2","occluders":1,"promise":false,"pngs":1,"canvases":0,"exported":[[71,122,90,255],[182,219,227,255],[101,207,171,255],[211,214,109,255],[57,91,169,255]],"wrongFront":[]},"comparison":{"delta":[0,0,0,0,0],"absent":false,"failures":[],"warnings":[],"newFront":[],"wrong":false,"verdict":"works"}}

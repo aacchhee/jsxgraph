@@ -1,0 +1,40 @@
+build   exit 0
+asset jsxgraphsrc.js 4.5 MiB [emitted] [big] (name: jsxgraphsrc)
+asset jsxgraphcore.js 1000 KiB [emitted] [minimized] [big] (name: jsxgraphcore)
+webpack 5.114.1 compiled with 3 warnings in 22210 ms
+asset jsxgraphsrc.mjs 4.51 MiB [emitted] [javascript module] [big] (name: jsxgraphsrc) 1 related asset
+asset jsxgraphcore.mjs 1.01 MiB [emitted] [javascript module] [minimized] [big] (name: jsxgraphcore) 1 related asset
+webpack 5.114.1 compiled with 3 warnings in 21845 ms
+asset jsxgraph-gl3d.js 127 KiB [compared for emit] [minimized] (name: jsxgraph-gl3d)
+webpack 5.114.1 compiled successfully in 4430 ms
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+webpack 5.114.1 compiled successfully in 3539 ms
+
+node   exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 769.673924
+
+karma   exit 1
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	Expected '#003377' to be '#008855'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reuses resolved paint and advances the revision only for a changed record FAILED
+	Expected 1 to be 2.
+	Expected '#004488' to be '#228822'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) A view with an optional fill painter keeps ids, handlers and keyboard focus through ten acceptances and refusals FAILED
+	Expected '#228844' to be '#003388'.
+	Expected '#228844' to be '#dd2200'.
+	Expected '#228844' to be '#003388'.
+	Expected '#228844' to be '#dd2200'.
+	Expected '#228844' to be '#003388'.
+	Expected '#228844' to be '#dd2200'.
+	Expected '#228844' to be '#003388'.
+	Expected '#228844' to be '#dd2200'.
+	Expected '#228844' to be '#003388'.
+	Expected '#228844' to be '#dd2200'.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1027 of 1027 (3 FAILED) (3 mins 23.552 secs / 3 mins 17.243 secs)

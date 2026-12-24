@@ -1,0 +1,59 @@
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (10040.088693ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10855.494379
+
+✖ failing tests:
+
+test at tmp/advice-api/extensions/surface/test/browser/view3d.browser.js:190:1
+✖ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws (10040.088693ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+
+    [
+      'GLBudget',
+      'GLLayer',
+      'contour',
+      'createBoxAxes',
+  ...
+      'runs',
+  -   'suggestRenderer',
+      'toViewAngles',
+      'version'
+    ]
+
+      at TestContext.<anonymous> (file://./tmp/advice-api/extensions/surface/test/browser/view3d.browser.js:251:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [
+      'GLBudget',          'GLLayer',
+      'contour',           'createBoxAxes',
+      'createSurfaceView', 'depth',
+      'fromViewAngles',    'install',
+      'mesh',              'occlude',
+      'projection',        'ramp',
+      'rampColor',         'runs',
+      'toViewAngles',      'version'
+    ],
+    expected: [
+      'GLBudget',          'GLLayer',
+      'contour',           'createBoxAxes',
+      'createSurfaceView', 'depth',
+      'fromViewAngles',    'install',
+      'mesh',              'occlude',
+      'projection',        'ramp',
+      'rampColor',         'runs',
+      'suggestRenderer',   'toViewAngles',
+      'version'
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

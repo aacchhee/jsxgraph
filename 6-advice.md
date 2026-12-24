@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 15:18:23 UTC
+Updated: 2026-12-24 15:37:28 UTC
 
-Branch and revision: proto/advice c329e2e13
+Branch and revision: proto/advice 74e74a765
 
 Next action: Complete the script and page census at four viewpoints including the initial view. Run the full suites and report changes and all setup failures.
 
@@ -49,6 +49,7 @@ The 3D sets include the initial view and each of three fixed cameras. The rule c
 |---|---:|---:|---:|---:|---|---:|
 | [html3](logs/advice/list/html3.jsonl) | 13 | 13 | 0 | 52 | 2 × 32, 3 × 20 | 0 |
 | [svg3](logs/advice/list/svg3.jsonl) | 61 | 59 | 2 | 236 | 2 × 128, 3 × 56, 4 × 32, 5 × 6, 10 × 14 | 0 |
+| [canvas3](logs/advice/list/canvas3.jsonl) | 61 | 59 | 2 | 236 | 0 × 236 | 0 |
 
 ## Advice branch checks
 
@@ -61,3 +62,7 @@ The core source is unchanged from 2423592a5. Both built core files match the por
 ## Initial SVG survey
 
 The 59 runnable scripts produced 236 answers across the four viewpoints. None of these suggested WebGL. The three scripts with at least 400 faces all reached rule 4 first. Two examples, src/options3d.js at 1346 and 1530, moved between rules 5 and 10 as the camera changed the number of translucent layers. Both suggestions were native. The 13 complete example pages produced 52 answers, all native. The original markup restored the controls required by trackball and intersection_sphere_sphere. No measured page changed.
+
+## Installed API check
+
+The [first full browser run](logs/advice/original-api.txt) passed 185 of 186 cases. The existing exact API key list omitted the newly added function. The follow-up at 74e74a765 adds the required name to both the exact key list and the callable list. All earlier assertions remain. The [former bundle](logs/advice/old-bundle-api.txt) fails the expanded assertion and the [new bundle](logs/advice/current-bundle-api.txt) passes.

@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 15:18:23 UTC
+Updated: 2026-12-24 15:37:27 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -235,8 +235,8 @@ Each row compares an isolated change at the same location on both designs. Count
 
 | Fault | Native core | Only pictures | Hooks core | Only pictures |
 |---|---|---|---|---|
-| 1. Corner | Running | Pending | Running | Pending |
-| 2. Colour | Running | Pending | Running | Pending |
+| 1. Corner | [Yes (2)](logs/r3/third/native-third-1/) | — | [Yes (3)](logs/r3/third/hooks-third-1/) | — |
+| 2. Colour | [Yes (2)](logs/r3/third/native-third-2/) | — | [Yes (3)](logs/r3/third/hooks-third-2/) | — |
 | 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | [Yes (2)](logs/r3/third/hooks-third-3/) | — |
 | 4. Transform | Running | Pending | Running | Pending |
 | 5. Depth | [Yes (3)](logs/r3/third/native-third-5/) | — | [Yes (2)](logs/r3/third/hooks-third-5/) | — |

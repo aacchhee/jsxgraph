@@ -1,0 +1,79 @@
+24 12 2026 15:19:45.604:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 15:19:45.606:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 15:19:45.607:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 15:19:45.787:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 15:19:45.787:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 15:19:45.793:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 15:19:47.538:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+................................................................................
+.......................................................................24 12 2026 15:20:08.559:WARN [web-server]: 404: /icon.png
+.........
+......
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+....................................
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+................................................................................
+..............
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records leaves out a face while its vertex is missing and restores the same face FAILED
+	Expected $[1] = 0.25 to equal 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFaceRecord.js:197:52)
+	    at <Jasmine>
+..
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Polyhedron3D face records reconstructs projected paths, paint and relative order from a record FAILED
+	Expected ' M 243.3463033950914 221.1524171080771 L 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229 L 243.3463033950914 221.1524171080771' to be ' M 233.05002460062747 225.02787546930185 L 160.97607303937986 252.15608399787524 L 256.6536966049086 278.8475828919229 L 233.05002460062747 225.02787546930185'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:141:13
+	Expected ' M 291.1851151778558 234.4981665551009 L 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765 L 291.1851151778558 234.4981665551009' to be ' M 280.88883638339183 238.3736249163257 L 250 250 L 202.16118821723563 236.65425055297615 L 243.3463033950914 161.43349417284765 L 280.88883638339183 238.3736249163257'.
+	    at <Jasmine>
+	    at test/test3DFaceRecord.js:128:48
+	    at Array.forEach (<anonymous>)
+	    at check (test/test3DFaceRecord.js:124:16)
+	    at test/test3DFaceRecord.js:142:13
+................................................................................
+................................................................................
+.........................
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+.............................................................
+LOG: 'MathJax (not yet) loaded'
+....
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+....
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+................................................................................
+.........................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Painting face sets without a board renderer extension delivers a turned view with its back walls and transformed faces FAILED
+	Expected $[0][1] = 0.25 to equal 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DFacePainter.js:52:31)
+	    at <Jasmine>
+...
+LOG: 'removeEvent: no such type: contextmenu'
+..
+LOG: 'removeEvent: no such type: contextmenu'
+................................................................................
+..........
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+................................
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+...................................................................
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+................................................................................
+................................................................................
+.........
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1027 of 1027 (3 FAILED) (4 mins 3.319 secs / 3 mins 55.744 secs)

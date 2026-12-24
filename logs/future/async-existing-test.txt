@@ -1,0 +1,24 @@
+Port promise change on its own  e08d0d7ced6947a8bac9c732920e92bc6a42eee2
+Unmodified extension test  node --test --test-concurrency=1 extensions/surface/test/browser/gl-multiview.browser.js
+Exit code  1
+
+✖ SVG export follows two GL views on one board through either removal order
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/gl-multiview.browser.js:7:1
+✖ SVG export follows two GL views on one board through either removal order
+  page.evaluate: TypeError: renderer.dumpToDataURI(...).split is not a function
+      at capture (eval at evaluate (:311:30), <anonymous>:25:59)
+      at eval (eval at evaluate (:311:30), <anonymous>:34:26)
+      at async <anonymous>:337:30
+      at TestContext.<anonymous> (extensions/surface/test/browser/gl-multiview.browser.js:22:32) {
+    log: []
+  }

@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 15:18:23 UTC
+Updated: 2026-12-24 15:37:28 UTC
 
-Branch and revision: proto/future-base f674ef167, proto/future-port 60a117561, proto/future-native fb66ca075, proto/future-hooks b15325a20
+Branch and revision: proto/future-base f674ef167, proto/future-port 60a117561, proto/future-native fb66ca075, proto/future-hooks 5ad7d8f79
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -49,7 +49,7 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | base | 24792d42d | 4f946e24b | proto/future-base f674ef167 | [control](logs/future/base-control.txt) |
 | port | 2423592a5 | a6139f0e9 | proto/future-port 60a117561 | [control](logs/future/port-control.txt) |
 | native | 3e7aa6720 | 259523b88 | proto/future-native fb66ca075 | [control](logs/future/native-control.txt) |
-| hooks | fd7df323e | 0a70e2207 | proto/future-hooks b15325a20 | [control](logs/future/hooks-control.txt) |
+| hooks | fd7df323e | 0a70e2207 | proto/future-hooks 5ad7d8f79 | [control](logs/future/hooks-control.txt) |
 
 | Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -60,12 +60,12 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | port | Cone | 60e43389d | 1 +26/−0 | 0 | silent | — | OK | 2 +58/−0 at 7fc707468 | A OK, C OK | [log](logs/future/port-1.txt) |
 | port | Promise | e08d0d7ce | 3 +25/−12 | 0 | OK | — | OK | 0 | — | [log](logs/future/port-2.txt) |
 | port | Frame | 94987a1be | 1 +18/−9 | 0 | OK | — | OK | 0 | — | [log](logs/future/port-3.txt) |
-| port | Depth rename | Not run | | | | | | | | |
+| port | Depth rename | b9a3b604e | 6 +16/−16 | 1 +2/−2 | OK | — | OK | 0 | — | [log](logs/future/port-4.txt) |
 | native | Cone | d3766ca58 | 1 +26/−0 | 0 | silent | existing† | OK | 3 +40/−1 at a64ba8cfc | A OK, B existing†, C OK | [log](logs/future/native-1.txt) |
-| native | Promise | Not run | | | | | | | | |
+| native | Promise | 882755e5a | 3 +25/−12 | 0 | OK | existing† | OK | 0 | — | [log](logs/future/native-2.txt) |
 | native | Frame | Not run | | | | | | | | |
 | native | Depth rename | Not run | | | | | | | | |
-| hooks | Cone | 9b674f1dc | 1 +26/−0 | 0 | silent | existing† | OK | pending | — | [log](logs/future/hooks-1.txt) |
+| hooks | Cone | 9b674f1dc | 1 +26/−0 | 0 | silent | existing† | OK | 3 +40/−1 at a3a0dcc21 | A OK, B existing†, C OK | [log](logs/future/hooks-1.txt) |
 | hooks | Promise | Not run | | | | | | | | |
 | hooks | Frame | Not run | | | | | | | | |
 | hooks | Depth rename | Not run | | | | | | | | |
@@ -75,8 +75,8 @@ OK means the five foreground and colour checks passed, the export contained the 
 | Design | Changes run | New silent page failures | Changes with a new silent failure |
 |---|---|---|---|
 | base | 4 | 3 | 2 |
-| port | 3 | 1 | 1 |
-| native | 1 | 1 | 1 |
+| port | 4 | 1 | 1 |
+| native | 2 | 1 | 1 |
 | hooks | 1 | 1 | 1 |
 
 ## Independent trial design
@@ -91,6 +91,8 @@ Each of the four core commits has the shared tests as its parent on that design.
 4. The rename uses the given mutation on core and test JavaScript. The separate inventory of old private names in the gate tool is unchanged. On base the screen code and box adjustment must read the new name. The internal plain-data snapshot can retain its own field name. A threw during projection. C logged an exception, left no board and failed the page test.
 
 The [one-time timing check](logs/future/frame-tests.txt) at 8777f6765 recorded 107 failures out of 976 Karma cases. We grouped 105 under “test reads too early” and kept the two worker exceptions separate. Workers have no `window`. For the same reason two of five Node tests failed. A real scheduler would need an alternative outside a window. These are core scheduling effects. They are excluded from the per-design picture counts.
+
+The [existing multiview browser test](logs/future/async-existing-test.txt) failed on the isolated port promise change at e08d0d7ce. Its capture code calls `.split()` immediately on the result. Existing callers that expect a string will need to await the result. The requested pages already do that, so this compatibility break is listed separately. It occurs even though the awaited exports of A and C contain the surface.
 
 ## Isolated inputs
 
