@@ -19,7 +19,9 @@ describe("SurfaceScene", function () {
                 import { install } from '/base/extensions/surface/gl3d/index.js';
                 import { mount } from '/base/extensions/surface/scene.js';
                 install(window.JXG);
-                window.sceneReady = import('/base/extensions/surface/index-scene.js');
+                // The module URL of an inline script in an iframe can be about:srcdoc.
+                const url = new URL('/base/extensions/surface/index-scene.js', document.baseURI);
+                window.sceneReady = import(url.href);
                 window.mountScene = mount;
             </script>`;
         document.body.appendChild(frame);
