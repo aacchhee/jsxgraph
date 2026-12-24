@@ -128,13 +128,15 @@ function now() {
 const exportHooks = new WeakMap();
 
 function exportHook(renderer) {
-    if (typeof renderer?.dumpToDataURI !== 'function') return null;
+    // Swap live nodes only for the synchronous serialization step.
+    const method = typeof renderer?._serializeSvg === 'function' ? '_serializeSvg' : 'dumpToDataURI';
+    if (typeof renderer?.[method] !== 'function') return null;
     const existing = exportHooks.get(renderer);
     if (existing) return existing;
 
     const members = new Set(),
-        original = renderer.dumpToDataURI,
-        own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
+        original = renderer[method],
+        own = Object.prototype.hasOwnProperty.call(renderer, method);
     const wrapper = function () {
         if (!members.size) return original.apply(this, arguments);
         // Taking a snapshot may wake a view and update the board. Finish that
@@ -169,12 +171,12 @@ function exportHook(renderer) {
             if (members.size) return;
             exportHooks.delete(renderer);
             // Preserve any later third-party wrapper. Ours is now a pass-through.
-            if (renderer.dumpToDataURI !== wrapper) return;
-            if (own) renderer.dumpToDataURI = original;
-            else delete renderer.dumpToDataURI;
+            if (renderer[method] !== wrapper) return;
+            if (own) renderer[method] = original;
+            else delete renderer[method];
         }
     };
-    renderer.dumpToDataURI = wrapper;
+    renderer[method] = wrapper;
     exportHooks.set(renderer, hook);
     return hook;
 }
