@@ -1,14 +1,14 @@
 # Surface Explorer migration audit
 
-State: claimed
+State: done
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 12:37:25 UTC
+Updated: 2026-12-24 13:17:28 UTC
 
 Branch and revision: proto/explorer at 93382fe84
 
-Next action: Archive the independent local run of all 314 browser cases. Keep the branch available for further development.
+Next action: Keep proto/explorer available as a candidate for main. The migration audit is complete.
 
 ## Scope
 
@@ -118,3 +118,5 @@ One local playback test used real animation frames while expecting uninterrupted
 ### Retained head
 
 [93382fe84](https://github.com/aacchhee/jsxgraph/tree/93382fe843fffeb2e0d86f2dc55c21daed961925) differs from 425ad1e89 only in the motion test. The [final GitHub run](https://github.com/aacchhee/jsxgraph/actions/runs/51584259912) passed reproducibility, lint, 375 unit tests and 314 browser tests, with zero skips. The [16 focused scene checks](logs/explorer/validation/scene-green.txt) also passed locally. Rebuilding from the retained branch produced the same five hashes as the clean checkout. The original Explorer, lesson and deployment branches are unchanged.
+
+The [local Chromium rerun](logs/explorer/validation/browser.txt) on the same retained commit passed all 314 tests with zero failures, cancellations or skips.
