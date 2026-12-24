@@ -262,7 +262,7 @@ resolution steps. For example, this spec uses a slider for the graph domain and 
 |---|---|---|
 | `graph` | `{type: 'graph', z: 'x^2-y^2', x: [-2, 2], y: [-2, 2]}` | `axis: 'x'` (`x: 'f(y,z)'` over `y`, `z`) or `'y'` (`y: 'f(x,z)'`) for the other graphs |
 | `parametric` | `{type: 'parametric', x: 'cos(u)', y: 'sin(u)', z: 'v', u: [0, '2pi'], v: [0, 1]}` | `seam: 'auto' \| 'none' \| {u, v}` (periodic or flipped edges), `backColor` |
-| `cylindrical` | `{type: 'cylindrical', z: 'r^2/2', r: [0, 2], theta: [0, '2pi']}` | z = f(r, θ); write `theta` or `θ` |
+| `cylindrical` | `{type: 'cylindrical', z: 'r^2/2', r: [0, 2], theta: [0, '2pi']}` | z = f(r, θ); the range is called `theta`, formulas accept `theta` or `θ` |
 | `spherical` | `{type: 'spherical', rho: '1+0.1sin(3theta)', theta: [0, '2pi'], phi: [0, 'pi']}` | ρ = f(θ, φ), φ from +z |
 | `plane` | `{type: 'plane', point: [0, 0, 1], normal: [1, 1, 2]}` | cut to the box; `size: s` for a square of half-side s |
 | `curve` | `{type: 'curve', x: 'cos(t)', y: 'sin(t)', z: 't/4', t: [0, '4pi']}` | or on a surface: `{on: 'S', u: 't', v: '0.5', t: […]}` |
