@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:31:53 UTC
+Updated: 2026-12-24 14:52:36 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -217,7 +217,8 @@ All completed builds and both style checks passed. Each row uses the tests in th
 
 | Build | Karma | Node | Unit | Required browser |
 |---|---:|---:|---:|---:|
-| [record](logs/record-3-suite.txt) | [985](logs/record-3-karma.txt) | [5](logs/record-3-node.txt) | [215](logs/record-3-unit.txt) | Pending |
+| [record](logs/record-3-suite.txt) | [985](logs/record-3-karma.txt) | [5](logs/record-3-node.txt) | [215](logs/record-3-unit.txt) | [183](logs/record-3-browser.txt) |
+| [native](logs/native-3-suite.txt) | [1027](logs/native-3-karma.txt) | [5](logs/native-3-node.txt) | [215](logs/native-3-unit.txt) | Pending |
 
 ## Third fault controls
 
@@ -236,11 +237,11 @@ Each row compares an isolated change at the same location on both designs. Count
 |---|---|---|---|---|
 | 1. Corner | Running | Pending | Running | Pending |
 | 2. Colour | Running | Pending | Running | Pending |
-| 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | Running | Pending |
+| 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | [Yes (2)](logs/r3/third/hooks-third-3/) | — |
 | 4. Transform | Running | Pending | Running | Pending |
 | 5. Depth | Running | Pending | Running | Pending |
 | 6. Camera | Running | Pending | Running | Pending |
-| 7. Wall | Running | Pending | Running | Pending |
+| 7. Wall | [No](logs/r3/third/native-third-7/) | Pending | Running | Pending |
 | 8. Removal | Running | Pending | Running | Pending |
 | 9. NaN | Running | Pending | Running | Pending |
 | 10. Revision | Running | Pending | Running | Pending |

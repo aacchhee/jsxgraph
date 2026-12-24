@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:31:53 UTC
+Updated: 2026-12-24 14:52:36 UTC
 
 Branch and revision: proto/advice c329e2e13
 
@@ -48,3 +48,16 @@ The 3D sets include the initial view and each of three fixed cameras. The rule c
 | Set | Listed | With views | Setup errors | Calls | Rule × count | Changed |
 |---|---:|---:|---:|---:|---|---:|
 | [html3](logs/advice/list/html3.jsonl) | 13 | 13 | 0 | 52 | 2 × 32, 3 × 20 | 0 |
+| [svg3](logs/advice/list/svg3.jsonl) | 61 | 59 | 2 | 236 | 2 × 128, 3 × 56, 4 × 32, 5 × 6, 10 × 14 | 0 |
+
+## Advice branch checks
+
+The core source is unchanged from 2423592a5. Both built core files match the port. The scene and renderer were rebuilt with the new function. Both style checks passed.
+
+| Build | Karma | Node | Unit | Required browser |
+|---|---:|---:|---:|---:|
+| [advice](logs/advice-3-suite.txt) | [1017](logs/advice-3-karma.txt) | [5](logs/advice-3-node.txt) | [215](logs/advice-3-unit.txt) | Pending |
+
+## Initial SVG survey
+
+The 59 runnable scripts produced 236 answers across the four viewpoints. None of these suggested WebGL. The three scripts with at least 400 faces all reached rule 4 first. Two examples, src/options3d.js at 1346 and 1530, moved between rules 5 and 10 as the camera changed the number of translucent layers. Both suggestions were native. The 13 complete example pages produced 52 answers, all native. The original markup restored the controls required by trackball and intersection_sphere_sphere. No measured page changed.

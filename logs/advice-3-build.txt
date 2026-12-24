@@ -1,0 +1,11 @@
+./node_modules/.bin/webpack --config config/webpack.config.gl3d.js
+asset jsxgraph-gl3d.js 130 KiB [compared for emit] [minimized] (name: jsxgraph-gl3d)
+orphan modules 325 KiB [orphan] 21 modules
+runtime modules 583 bytes 3 modules
+./extensions/surface/index-gl3d.js + 21 modules 325 KiB [built] [code generated]
+webpack 5.114.1 compiled successfully in 3269 ms
+./node_modules/.bin/webpack --config config/webpack.config.scene.js
+asset jsxgraph-scene.js 79 KiB [compared for emit] [minimized] (name: jsxgraph-scene)
+orphan modules 210 KiB [orphan] 31 modules
+./extensions/surface/index-scene.js + 31 modules 211 KiB [not cacheable] [built] [code generated]
+webpack 5.114.1 compiled successfully in 3575 ms
