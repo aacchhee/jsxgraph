@@ -186,7 +186,7 @@ JXG.extend(
                 // A temporarily undefined vertex may be the sentinel false.
                 this._corners.push(c3d && Object.freeze(c3d.slice()));
                 if (p.coords2D[face[j]].length === 0) {
-                    p.zIndex[face[j]] = Mat.innerProduct(this.view.matrix3DRotShift[3], c3d);
+                    p.zIndex[face[j]] = Mat.innerProduct(this.view.depthMatrix[3], c3d);
                 }
                 this._depth += p.zIndex[face[j]];
             }
@@ -390,11 +390,11 @@ JXG.extend(
                             abs = lightObj.dir;
                             break;
                         default: // Fixed: angle(lighting, camera) = 0
-                            sun = this.view.matrix3DRotShift[3];
+                            sun = this.view.depthMatrix[3];
                             abs = lightObj.dir;
                     }
 
-                    // angle = Mat.innerProduct(this.view.matrix3DRotShift[3], this.normal);
+                    // angle = Mat.innerProduct(this.view.depthMatrix[3], this.normal);
                     angle = Mat.innerProduct(sun, this.normal);
                     angle = (abs === 0) ? Math.abs(angle) : ((abs < 0) ? -angle : angle);
                     light = minLight + (maxLight - minLight) * angle;
