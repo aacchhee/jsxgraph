@@ -1388,8 +1388,7 @@ JXG.extend(
                 collect = [],
                 offset = [],
                 haspoint,
-                objects = this.objectsList.slice(),
-                len = objects.length,
+                len = this.objectsList.length,
                 dragEl = { visProp: { layer: -10000 } };
 
             // Store status of key presses for 3D movement
@@ -1398,18 +1397,19 @@ JXG.extend(
 
             //for (el in this.objects) {
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 haspoint = pEl.hasPoint && pEl.hasPoint(x, y);
 
                 if (pEl.visPropCalc.visible && haspoint) {
                     pEl.triggerEventHandlers([type + 'down', 'down'], [evt]);
-                    if (this.objects[pEl.id] !== pEl) {
+                    this.downObjects.push(pEl);
+                    if (pEl._pos === -1) {
                         continue;
                     }
-                    this.downObjects.push(pEl);
                 }
 
                 if (haspoint &&
@@ -1839,14 +1839,14 @@ JXG.extend(
                 pEl,
                 pId,
                 overObjects = {},
-                objects = this.objectsList.slice(),
-                len = objects.length;
+                len = this.objectsList.length;
 
             // Elements  below the mouse pointer which are not highlighted yet will be highlighted.
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (
@@ -1875,9 +1875,10 @@ JXG.extend(
             }
 
             for (el = 0; el < len; el++) {
-                pEl = objects[el];
-                if (this.objects[pEl.id] !== pEl) {
-                    continue;
+                pEl = this.objectsList[el];
+                // Handlers may have removed elements
+                if (!pEl) {
+                    break;
                 }
                 pId = pEl.id;
                 if (pEl.mouseover) {
@@ -3349,12 +3350,8 @@ JXG.extend(
                 pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
 
-            if (this._pressedMouse && this._pressedMouse.pointerId === evt.pointerId) {
-                this._pressedMouse = null;
-            }
-            if (pending) {
-                delete this._pendingMoves[evt.pointerId];
-            }
+            this._pressedMouse = null;
+            this._pendingMoves = null;
             // Apply the final throttled move before up handlers see the object.
             if (pending && evt.type !== 'pointercancel') {
                 this._handlePointerMove(pending);
@@ -3433,17 +3430,6 @@ JXG.extend(
             }
 
             // Another pointer may lift before the one rotating the view.
-            if (this.touches.length > 0) {
-                // Keep the document listeners and remaining drag targets active.
-                this._pointerRemoveTouches(evt);
-                this.mode = this.BOARD_MODE_DRAG;
-                if (updateNeeded) {
-                    this.update();
-                }
-                return true;
-            }
-
-            this._pendingMoves = null;
             if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
