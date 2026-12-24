@@ -815,3 +815,49 @@ test('CPU scenes without a surface do not announce a wireframe', async (t) => {
     assert.doesNotMatch(await p.locator('#scene').innerText(), /wireframe/i);
     noErrors(p);
 });
+
+test('destroy detaches scene listeners from a retained parameter set', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { mount } = await import('/extensions/surface/scene.js');
+        const { TYPES } = await import('/extensions/surface/scene-objects/index.js');
+        let subscribe, calls = 0, external = 0;
+        TYPES.set('subscriptionprobe', {
+            type: 'subscriptionprobe', provides: [], keys: [],
+            normalize() { return {}; },
+            build(o, { params }) {
+                // Count delivery before a destroyed listener can return early.
+                subscribe = params.subscribe;
+                params.subscribe = (fn) => subscribe.call(params, (...args) => {
+                    calls++;
+                    return fn(...args);
+                });
+                return null;
+            }
+        });
+        try {
+            const h = mount('#scene', {
+                box: [[-1, 1], [-1, 1], [-1, 1]],
+                params: [{ name: 'a', min: 0, max: 2, step: 1 }],
+                objects: [{ id: 'P', type: 'subscriptionprobe' }]
+            });
+            const params = h.params();
+            params.subscribe = subscribe;
+            const off = params.subscribe(() => external++);
+            params.set('a', 1);
+            const before = calls;
+            h.destroy();
+            calls = 0;
+            params.set('a', 2);
+            off();
+            return { before, after: calls, external };
+        } finally {
+            TYPES.delete('subscriptionprobe');
+        }
+    });
+    assert.ok(result.before > 0, 'observed the live scene');
+    assert.equal(result.after, 0, 'no calls to scene listeners after destroy');
+    assert.equal(result.external, 2, 'the consumer still owns its subscription');
+    noErrors(p);
+});

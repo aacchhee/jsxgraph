@@ -673,7 +673,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             if (pointIds.length && !pendingDrag) last = JSON.stringify(answer());
             shareChanged();
         }
-        params?.subscribe(onParams);
+        if (params) signal.addEventListener('abort', params.subscribe(onParams), { once: true });
 
         // ------------------------------------------------------------------ camera
         // The camera includes View3D's bank angle: a trackball drag rolls the view, and a shared link
