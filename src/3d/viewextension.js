@@ -141,7 +141,7 @@ function render(entry) {
  * @private
  */
 function capture(board, list, ignoreTexts, mayWait) {
-    var frames = [], waiting = [], renderer = board.renderer;
+    var frames = [], waiting = [], renderer = board.renderer, i, entry;
 
     function collect(mount, view) {
         var result, frame = {mount: mount, node: null};
@@ -206,9 +206,12 @@ function capture(board, list, ignoreTexts, mayWait) {
         }
     }
 
-    list.entries.forEach(function (entry) {
+    // A contribution may wake a second view through a mode listener.
+    // Collect that picture too before serializing any part of the SVG.
+    for (i = 0; i < list.entries.length; i++) {
+        entry = list.entries[i];
         entry.mounts.slice().forEach(function (m) { collect(m, entry.view); });
-    });
+    }
     return waiting.length ? Promise.all(waiting).then(serialize) : serialize();
 }
 
