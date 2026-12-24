@@ -1,6 +1,7 @@
+import { projectionRows } from './port.js';
 // View queries, setup and construction helpers for the extension’s own types.
 import { GLLayer } from './layer.js';
-import { viewState, glMatrix, meshOrigin, toScreen } from './projection.js';
+import { viewState, cameraKey, glMatrix, meshOrigin, toScreen } from './projection.js';
 import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
 import { isOccluder } from './renderer.js';
 
@@ -30,12 +31,6 @@ export function layerOf(view) {
     return layer && !layer.destroyed ? layer : null;
 }
 
-// Core may allocate equal matrices again on an unrelated board update.
-function sameRows(a, b) {
-    return a === b || !!(a && b && a.length === b.length &&
-        a.every((row, i) => row.length === b[i].length && row.every((v, j) => v === b[i][j])));
-}
-
 function dataStamp(layer) {
     if (!layer) return '';
     let s = layer._epoch + '|' + layer.mode + '|' + layer.pickScale + '|' + layer.count + '|' + !!layer.motion;
@@ -58,40 +53,19 @@ function dataStamp(layer) {
  * per drawable data, so per-sample queries cost no more than the depth tests themselves.
  */
 export function viewContext(view, screenOnly = false) {
-    const board = view.board,
-        layer = layerOf(view),
-        o = board.origin.scrCoords,
-        // An axis label needs just x, y and w. The drawn data can change
-        // the depth range, but it never changes these projection rows.
+    const layer = layerOf(view),
+        camera = view.camera?.(),
+        recorded = camera ? null : viewState(view, null, false),
+        revision = camera?.revision ?? cameraKey(recorded),
         stamp = screenOnly ? null : dataStamp(layer);
     let c = view.__gl3dCtx;
-    if (
-        c &&
-        sameRows(c.m3, view.matrix3D) &&
-        sameRows(c.rs, view.matrix3DRotShift) &&
-        sameRows(c.vp, view.viewPortTransform) &&
-        c.W === board.canvasWidth &&
-        c.H === board.canvasHeight &&
-        c.ox === o[1] &&
-        c.oy === o[2] &&
-        c.unitX === board.unitX &&
-        c.unitY === board.unitY &&
-        c.layer === layer &&
-        (screenOnly || c.stamp === stamp)
-    )
-        return c;
-    const state = viewState(view),
+    if (c && c.revision === revision && c.layer === layer && (screenOnly || c.stamp === stamp)) return c;
+    const state = viewState(view, camera),
+        { W, H, ox, oy } = state,
+        { ux, uy } = projectionRows(state),
         m64 = glMatrix(state, { float64: true });
     c = {
-        m3: view.matrix3D,
-        rs: view.matrix3DRotShift,
-        vp: view.viewPortTransform,
-        W: board.canvasWidth,
-        H: board.canvasHeight,
-        ox: o[1],
-        oy: o[2],
-        unitX: board.unitX,
-        unitY: board.unitY,
+        revision, W, H, ox, oy, ux, uy,
         layer,
         hasOccluders: !!layer?.drawables.some(isOccluder),
         stamp: stamp ?? dataStamp(layer),
@@ -120,7 +94,7 @@ export function screenOf(ctx, p) {
 
 /** Board user coordinates of CSS px. */
 export function userOf(ctx, sx, sy) {
-    return [(sx - ctx.ox) / ctx.unitX, (ctx.oy - sy) / ctx.unitY];
+    return [(sx - ctx.ox) / ctx.ux, (ctx.oy - sy) / ctx.uy];
 }
 
 /** [x, y, z] of a point given as [x,y,z], [w,x,y,z] or a point3d. */
@@ -326,160 +300,7 @@ export function installViewExtensions(JXG) {
 
 // ------------------------------------------------------------------------------ elements
 
-/**
- * Board options for an element type registered after the board was created (C8 install
- * step 2): copies JXG.Options[type] into board.options once.
- */
-export function ensureOptions(JXG, board, type) {
-    if (board.options && !board.options[type] && JXG.Options[type]) board.options[type] = JXG.deepCopy(JXG.Options[type]);
-}
-
-/**
- * A GL3D element owns its renderer settings. Keep the usual SVG attributes on the
- * core path, but read the 3D values (including callbacks) for the keys in `own`.
- * An element with no hook curve, such as contour3d, owns all of its attributes.
- */
-export function defineElement(JXG, Ctor, own, proto) {
-    const keys = new Set(own);
-    Ctor.prototype = new JXG.GeometryElement();
-    JXG.copyPrototypeMethods(Ctor, JXG.GeometryElement3D, 'constructor3D');
-    const { getAttribute: get, getAttributes: getAll } = Ctor.prototype;
-    JXG.extend(Ctor.prototype, {
-        getAttribute(key) {
-            key = key.toLowerCase();
-            if (!this.element2D || keys.has(key)) return this.visProp[key];
-            return get.call(this, key);
-        },
-
-        getAttributes() {
-            if (!this.element2D) return JXG.GeometryElement.prototype.getAttributes.call(this);
-            const attrs = getAll.call(this);
-            for (const key of keys) attrs[key] = JXG.deepCopy(this.visProp[key]);
-            return attrs;
-        },
-
-        setAttribute(...args) {
-            return setOwnAttributes(this, args, keys);
-        },
-
-        ...proto
-    });
-    return Ctor;
-}
-
-/**
- * Apply the whole edit before updating the board. Calling the stock 3D setter
- * for the remaining keys would forward the same object once per key.
- */
-export function setOwnAttributes(el, args, own) {
-    const attrs = {},
-        rest = {};
-    for (const arg of args) {
-        if (typeof arg === 'string') {
-            const i = arg.indexOf(':');
-            if (i > 0) attrs[arg.slice(0, i).trim()] = arg.slice(i + 1).trim();
-        } else if (Array.isArray(arg)) attrs[arg[0]] = arg[1];
-        else if (arg && typeof arg === 'object') Object.assign(attrs, arg);
-    }
-    for (const [k, raw] of Object.entries(attrs)) {
-        const key = k.replace(/\s+/g, '').toLowerCase(),
-            // Match GeometryElement.setAttribute for the string form "visible: false".
-            value = key === 'visible' && (raw === 'false' || raw === 'true') ? raw === 'true' : raw;
-        el._set(key, value);
-        // The hook and the drawable both use visibility. The hook may initially
-        // contain a wrapper around the 3D predicate, so read back the original.
-        if (el.element2D && (key === 'visible' || !own.has(key))) rest[k] = value;
-    }
-    if (Object.keys(rest).length) el.element2D.setAttribute(rest);
-    else if (!el.board.isSuspendedUpdate && Object.keys(attrs).length) el.board.update();
-    return el;
-}
-
-/** Base constructor body of a 3D element. */
-export function construct3D(JXG, el, view, attr, type, elType) {
-    el.constructor(view.board, attr, type, JXG.OBJECT_CLASS_3D);
-    el.constructor3D(view, elType);
-    el.board.finalizeAdding(el);
-}
-
-/**
- * Core registers the element by name and id before evaluating its attributes. If setup
- * fails, release only this drawable and its hook, including a partially created curve.
- */
-export function constructDrawable(JXG, el, view, attr, type, setup) {
-    const board = view.board,
-        previous = GLLayer.of(view, { create: false }),
-        boardObject = board.objects[attr.id],
-        viewObject = view.objects[attr.id],
-        boardName = board.elementsByName[attr.name],
-        viewName = view.elementsByName[attr.name];
-    previous?.checkCapacity();
-
-    function rollback(error) {
-        const layer = GLLayer.of(view, { create: false });
-        if (layer && el.drawable) layer.remove(el.drawable);
-        if (layer && layer !== previous && !layer.count) layer.destroy();
-        el.layer = null;
-        if (view.elementsByName[el.name] === el) delete view.elementsByName[el.name];
-        if (board.elementsByName[el.name] === el) delete board.elementsByName[el.name];
-        const registered = view.objects[el.id] === el,
-            resume = registered && !board.isSuspendedUpdate && !board.inUpdate;
-        // Curve construction can throw between board.setId and el.addChild.
-        if (registered && !el.element2D) {
-            const hook = board.objectsList.find((o) => o.visProp?.element3d === el);
-            if (hook) {
-                el.element2D = hook;
-                el.addChild(hook);
-            }
-        }
-        // removeObject updates the board. A dependent element may look up
-        // the old surface by name or id as soon as that update starts.
-        if (resume) board.suspendUpdate();
-        try {
-            if (registered) view.removeObject(el);
-        } finally {
-            if (boardObject) board.objects[attr.id] = boardObject;
-            if (viewObject) view.objects[attr.id] = viewObject;
-            if (boardName) board.elementsByName[attr.name] = boardName;
-            if (viewName) view.elementsByName[attr.name] = viewName;
-            if (resume) board.unsuspendUpdate();
-        }
-        throw error;
-    }
-
-    try {
-        construct3D(JXG, el, view, attr, JXG.OBJECT_TYPE_SURFACE3D ?? 0, type);
-        setup(el);
-    } catch (error) {
-        rollback(error);
-    }
-    // Board.create finishes construction with one fullUpdate outside the element factory.
-    el.fullUpdate = function (...args) {
-        delete el.fullUpdate;
-        try {
-            return el.fullUpdate(...args);
-        } catch (error) {
-            rollback(error);
-        }
-    };
-    return el;
-}
-
-/**
- * Creates a 2D helper element of a 3D element: `element3d` makes it re-run while the view
- * rotates (F7). It becomes a child of `el` (removed with it).
- */
-export function child2D(view, el, type, parents, attrs) {
-    const a = { ...attrs, element3d: el, id: null };
-    if (!('name' in a)) a.name = '';
-    const e = view.create(type, parents, a);
-    e.view = view;
-    e.dump = false;
-    el.addChild(e);
-    el.inherits.push(e);
-    e.setParents(el);
-    return e;
-}
+export { ensureOptions, defineElement, setOwnAttributes, construct3D, constructDrawable, child2D } from './port.js';
 
 /**
  * A counter per board that increases after every board update; memoised per-update results

@@ -1,3 +1,4 @@
+import { rotation, projectionLink } from './port.js';
 // createBoxAxes (C8): SVG tick labels, axis names and front edges of a View3D box with
 // function-valued positions and texts, so they follow the camera and bbox3D changes without a
 // rebuild. Back walls and grids are glbox3d's job. Owner WP3.
@@ -34,8 +35,8 @@ const LABEL_EDGE = 8;
 
 /** The near/far edge indices of a view for the current camera. */
 export function axesEdges(view) {
-    const R = view.matrix3DRot && view.matrix3DRot[3] ? view.matrix3DRot[3] : [0, 1, 1, 1],
-        right = view.matrix3DRot && view.matrix3DRot[1] ? view.matrix3DRot[1] : [0, 1, 0, 0],
+    const R = rotation(view)?.[3] || [0, 1, 1, 1],
+        right = rotation(view)?.[1] || [0, 1, 0, 0],
         b = view.bbox3D,
         ix = R[1] > 0 ? 1 : 0,
         iy = R[2] > 0 ? 1 : 0;
@@ -158,7 +159,7 @@ export function createBoxAxes(view, opts = {}) {
             fixed: true,
             highlight: false,
             withLabel: false,
-            element3d: view,
+            ...projectionLink(view),
             name: '',
             ...style,
             ...extra
@@ -264,7 +265,7 @@ export function createBoxAxes(view, opts = {}) {
         fixed: true,
         highlight: false,
         withLabel: false,
-        element3d: view,
+        ...projectionLink(view),
         name: ''
     });
     edges.dump = false;

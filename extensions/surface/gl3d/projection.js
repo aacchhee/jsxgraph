@@ -1,15 +1,6 @@
-// View3D camera → WebGL clip space (C4). Pure: no window, document, JXG or WebGL.
-// Owner WP1.
-//
-// JSXGraph's View3D keeps its camera in `matrix3D` (3×4 for parallel projection: world
-// [1,x,y,z] → board user [1,ux,uy]; 4×4 for central projection, followed by the 3×3
-// `viewPortTransform` after the division by w) and `matrix3DRotShift` (rotation · shift,
-// whose row 3 is the depth toward the viewer, the zIndex). This module turns a plain
-// snapshot of those fields (a ViewState) into one GL matrix that maps world coordinates to
-// clip space of a canvas covering `board.containerObj`, so GL pixels, SVG elements, the GPU
-// depth buffer and the CPU twin in depth.js all agree. See view3d-map.md §1 and
-// view3d-experiment.cjs (the verified original).
-//
+import { viewState, projectionRows } from './port.js';
+export { viewState, cameraKey } from './port.js';
+
 // Conventions shared with depth.js and runs.js:
 // - screen coordinates are CSS px from the top-left of the container, y down;
 // - window depth wz = (ndcZ + 1) / 2 ∈ [0, 1]; nearer is smaller (depthFunc LESS);
@@ -20,52 +11,6 @@
 export function meshOrigin(box) {
     if (!box || !box.some(([a, b]) => Math.abs(a + b) > 64 * Math.abs(b - a))) return null;
     return box.map(([a, b]) => (a + b) / 2);
-}
-
-const copyRows = (m) => (m ? m.map((row) => Array.from(row)) : null);
-
-/**
- * A plain-data snapshot of everything the GL matrix depends on.
- * `displayScale = view.getDisplayScale?.() ?? [1, 1, 1]` (boxAspect, see C8).
- * `dpr = min(2, devicePixelRatio)` of the container's window (1 without a window): the
- * backing-store ratio of the GL canvas (C7). It is part of the camera key, not of the matrix.
- * @param {object} view a JXG.View3D after at least one update
- * @returns {object} ViewState
- */
-export function viewState(view) {
-    const board = view.board,
-        win = board?.containerObj?.ownerDocument?.defaultView,
-        central = String(view.projectionType).toLowerCase() === 'central',
-        scale = typeof view.getDisplayScale === 'function' ? view.getDisplayScale() : null,
-        dpr = Number(win?.devicePixelRatio) || 1,
-        bounds = dataBoundsOf(view);
-    return {
-        projection: central ? 'central' : 'parallel',
-        matrix3D: copyRows(view.matrix3D),
-        matrix3DRotShift: copyRows(view.matrix3DRotShift),
-        viewPortTransform: central ? copyRows(view.viewPortTransform) : null,
-        bbox3D: copyRows(view.bbox3D),
-        // The drawn GL data may leave the box (an explicit box smaller than a surface, no zClip):
-        // the depth range covers it too (see depthRadius). Absent without a layer or data.
-        ...(bounds ? { dataBounds: copyRows(bounds) } : {}),
-        displayScale: scale ? Array.from(scale, Number) : [1, 1, 1],
-        W: board.canvasWidth,
-        H: board.canvasHeight,
-        ox: board.origin.scrCoords[1],
-        oy: board.origin.scrCoords[2],
-        unitX: board.unitX,
-        unitY: board.unitY,
-        dpr: Math.min(2, dpr)
-    };
-}
-
-// The union of the layer's drawn data bounds (GLLayer.dataBounds), read off the view; null when
-// there is none. Plain field access only: this module stays free of JXG and WebGL.
-function dataBoundsOf(view) {
-    const layer = view?._glLayer;
-    if (!layer || layer.destroyed || typeof layer.dataBounds !== 'function') return null;
-    const b = layer.dataBounds();
-    return Array.isArray(b) && b.length === 3 && b.every((r) => r && Number.isFinite(r[0]) && Number.isFinite(r[1])) ? b : null;
 }
 
 /** The depth range covers drawn data up to this many box half-diagonals from the box centre. */
@@ -100,7 +45,8 @@ export function depthRadius(state) {
 
 // The four clip-space rows in JSX column order [1, x, y, z] (Float64).
 function clipRows(state) {
-    const { matrix3D: M, W, H, ox, oy, unitX, unitY } = state,
+    const { W, H, ox, oy } = state,
+        { M, D, V, ux: unitX, uy: unitY } = projectionRows(state),
         sX = (2 * unitX) / W,
         tX = (2 * ox) / W - 1,
         sY = (2 * unitY) / H,
@@ -110,10 +56,9 @@ function clipRows(state) {
     if (state.projection === 'central') {
         // matrix3D · [1,x,y,z] = [w, a, b, ·]; user (ux, uy) = V · [1, a/w, b/w].
         // Multiplying by w keeps everything linear: ux·w = V10·w + V11·a + V12·b.
-        const V = state.viewPortTransform,
-            row = (k) => [0, 1, 2, 3].map((j) => V[k][0] * M[0][j] + V[k][1] * M[1][j] + V[k][2] * M[2][j]),
-            uxw = row(1),
-            uyw = row(2),
+        const row = (k) => [0, 1, 2, 3].map((j) => V[k][0] * M[0][j] + V[k][1] * M[1][j] + V[k][2] * M[2][j]),
+            uxw = V ? row(1) : M[1],
+            uyw = V ? row(2) : M[2],
             bb = state.bbox3D,
             c = [1, (bb[0][0] + bb[0][1]) / 2, (bb[1][0] + bb[1][1]) / 2, (bb[2][0] + bb[2][1]) / 2],
             r = M[0][0] * c[0] + M[0][1] * c[1] + M[0][2] * c[2] + M[0][3] * c[3], // eye distance of the centre
@@ -127,7 +72,6 @@ function clipRows(state) {
         ];
     }
     // Parallel: matrix3D · [1,x,y,z] = [1, ux, uy]; depth D·p grows toward the viewer.
-    const D = state.matrix3DRotShift[3];
     return [lin(sX, M[1], tX, M[0]), lin(sY, M[2], tY, M[0]), lin(-1 / R, D, 0, null), M[0].slice(0, 4)];
 }
 
@@ -180,28 +124,4 @@ export function toScreen(m, p, W, H) {
     const q = applyMat(m, p);
     if (!(q[3] > 0)) return [NaN, NaN, NaN];
     return [((q[0] + 1) / 2) * W, ((1 - q[1]) / 2) * H, (q[2] + 1) / 2];
-}
-
-const flat = (m) => (m ? m.map((row) => Array.from(row).join(',')).join(';') : '-');
-
-/**
- * A string that changes iff any ViewState number (or `extra`) changes. Numbers are written
- * with JavaScript's shortest round-trip form, so no two different values collide.
- * @param {object} state ViewState
- * @param {string} [extra] e.g. a data version
- * @returns {string}
- */
-export function cameraKey(state, extra = '') {
-    const s = state;
-    return [
-        s.projection,
-        flat(s.matrix3D),
-        flat(s.matrix3DRotShift),
-        flat(s.viewPortTransform),
-        flat(s.bbox3D),
-        flat(s.dataBounds),
-        Array.from(s.displayScale || [1, 1, 1]).join(','),
-        [s.W, s.H, s.ox, s.oy, s.unitX, s.unitY, s.dpr].join(','),
-        String(extra)
-    ].join('|');
 }

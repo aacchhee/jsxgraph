@@ -1,3 +1,4 @@
+import { projected, suspended as isSuspended, shortcuts, samplesOf, hasData, endsOf, setValue } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -213,7 +214,7 @@ const asVisible = (runs) => runs.map((r) => ({ ...r, hidden: false }));
 // Creating or removing auxiliary curves triggers board updates. Batch the whole change, and
 // leave an existing suspension to its owner (e.g. all curves of a contour).
 export function batchCurves(board, change) {
-    const suspended = board.isSuspendedUpdate;
+    const suspended = isSuspended(board);
     if (!suspended) board.suspendUpdate();
     try {
         change();
@@ -409,7 +410,7 @@ export function guardAttributes(e2, managed) {
             } else if (Array.isArray(a)) attrs[a[0]] = a[1];
             else if (a && typeof a === 'object') Object.assign(attrs, a);
         }
-        if (typeof this.resolveShortcuts === 'function') attrs = this.resolveShortcuts(attrs);
+        attrs = shortcuts(this, attrs);
         const rest = {};
         for (const [k, v0] of Object.entries(attrs)) {
             const key = k.replace(/\s+/g, '').toLowerCase();
@@ -429,7 +430,7 @@ export function guardAttributes(e2, managed) {
 
 function occludePoint(el, opts, text) {
     const view = el.view,
-        e2 = el.element2D,
+        e2 = projected(el),
         vp = e2.visProp,
         test = memoOccluded(el, view, opts),
         base = {
@@ -480,7 +481,7 @@ function occludePoint(el, opts, text) {
 // --------------------------------------------------------------------------- curve3d / line3d
 
 function curveSamples(el) {
-    const pts = el.points || [],
+    const pts = samplesOf(el),
         out = new Array(pts.length);
     let t0 = NaN,
         dt = NaN;
@@ -492,7 +493,7 @@ function curveSamples(el) {
             t0 = Number(s);
             // Core accumulates the parameter step. Rounding can skip the
             // last sample when that sum is just above the upper bound.
-            if (el.evalVisProp('lastarrow') && !el.dataX && !Array.isArray(el._X) &&
+            if (el.evalVisProp('lastarrow') && !hasData(el) &&
                 pts.length + 1 === el.evalVisProp('numberpointshigh')) {
                 const tip = sampleOf(el.F(Number(e)));
                 if (tip) out.push({ ...tip, t: Number(e) });
@@ -511,16 +512,7 @@ function curveSamples(el) {
 }
 
 function lineSamples(el) {
-    const e = el.endpoints;
-    if (e && e[0] && e[1]) return [sampleOf(xyzOf(e[0].coords)), sampleOf(xyzOf(e[1].coords))];
-    if (typeof el.getPointCoords === 'function') {
-        try {
-            return [sampleOf(el.getPointCoords(0)), sampleOf(el.getPointCoords(1))];
-        } catch (err) {
-            return [];
-        }
-    }
-    return [];
+    return endsOf(el).map((p) => sampleOf(xyzOf(p)));
 }
 
 // SVG markers belong to the ends of the original path. Crossing a surface
@@ -546,7 +538,7 @@ function occludeCurve(el, opts) {
         samples: () => curveSamples(el),
         occlusion: opts,
         tag: opts.tag,
-        visibleCurve: el.element2D
+        visibleCurve: projected(el)
     });
     routeArrows(el, painter);
     el.hiddenCurve = painter.hidden;
@@ -556,7 +548,7 @@ function occludeCurve(el, opts) {
 
 function occludeLine(el, opts) {
     const view = el.view,
-        seg = el.element2D,
+        seg = projected(el),
         vp = seg.visProp;
     const base = {
         strokeColor: vp.strokecolor,
@@ -585,10 +577,10 @@ function occludeLine(el, opts) {
     // segment keeps strokeOpacity 0, or it would draw the whole line over the runs.
     const run = painter.visible,
         runOnly = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
         },
         both = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
             return true;
         };
     guardAttributes(seg, {
@@ -622,7 +614,7 @@ export function occlude(el, opts = true) {
         case 'line3d':
             return occludeLine(el, o);
         default:
-            if (el.element2D && el.element2D.elementClass === 1) return occludePoint(el, o, false);
+            if (projected(el) && projected(el).elementClass === 1) return occludePoint(el, o, false);
             return el;
     }
 }

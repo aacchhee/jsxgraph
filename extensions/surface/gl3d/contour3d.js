@@ -1,3 +1,4 @@
+import { updating } from './port.js';
 // contour3d (C8): level curves of a glsurface3d, on the surface, on the floor of the box or
 // both. One polyline3d per level and position. Owner WP3.
 //
@@ -148,7 +149,7 @@ export function registerContour(JXG) {
             const need = this.levels.length,
                 short = this.positions().some((pos) => this.curves[pos].length < need);
             if (!short || this._growing) return;
-            if (this._creating || !this.board.inUpdate) {
+            if (this._creating || !updating(this.board)) {
                 this._grow();
                 return;
             }

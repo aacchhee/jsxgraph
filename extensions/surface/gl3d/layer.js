@@ -1,3 +1,4 @@
+import { active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -105,7 +106,7 @@ export function registerPicture(JXG) {
                     if (layer.failed) {
                         // Change to the SVG wireframe after the current redraw.
                         Promise.resolve().then(() => {
-                            if (view.board.renderer) view.board.update();
+                            if (active(view.board)) view.board.update();
                         });
                     }
                 }
@@ -340,8 +341,7 @@ export class GLLayer {
         const state = this.viewState();
         this.state = state;
         this.dpr = this._dpr();
-        const W = this.board.canvasWidth,
-            H = this.board.canvasHeight,
+        const { W, H } = state,
             w = Math.round(W * this.dpr),
             h = Math.round(H * this.dpr);
         if (this.canvas.width !== w) this.canvas.width = w;
@@ -375,8 +375,8 @@ export class GLLayer {
         if (this[cache]?.key === key) return this[cache];
         const m = this.matrix(state),
             scale = this.pickScale,
-            W = state.W ?? this.board.canvasWidth,
-            H = state.H ?? this.board.canvasHeight;
+            W = state.W,
+            H = state.H;
         let buf = null;
         // readPixels waits for all previous GL work. At preview size the CPU twin
         // can classify the current frame without a fence or one-frame picking lag.
@@ -446,13 +446,13 @@ export class GLLayer {
         const canvas = this.document.createElement('canvas');
         canvas.className = 'jxg-gl';
         canvas.setAttribute('aria-hidden', 'true');
-        canvas.style.cssText = this.board.renderer?.svgRoot ? IN_SVG : OVERLAY;
+        canvas.style.cssText = isSvg(this.board) ? IN_SVG : OVERLAY;
         return canvas;
     }
 
     _dpr() {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
-        const { canvasWidth: w, canvasHeight: h } = this.board,
+        const { width: w, height: h } = this.view.camera().pixels,
             rect = (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
             zoom = w && h ? Math.max(1, rect.width / w, rect.height / h) : 1,
             ratio = Math.min(2, this.window.devicePixelRatio || 1);
@@ -527,7 +527,7 @@ export class GLLayer {
     // a second jsxgraphcore.js loaded later replaces globalThis.JXG with an empty boards map,
     // and every layer would destroy itself on its next mutation or scroll (GLRT-4).
     _boardAlive() {
-        return !this.destroyed && !!this.board.renderer;
+        return !this.destroyed && active(this.board);
     }
 
     // Redraws dependants (glsurface3d switches between GL and its CPU wireframe on mode changes).
@@ -549,8 +549,8 @@ export class GLLayer {
         }
         if (!this.live || this._deferOutputDraw) return;
         const dpr = this._dpr(),
-            w = Math.round(this.board.canvasWidth * dpr),
-            h = Math.round(this.board.canvasHeight * dpr);
+            w = Math.round(camera.pixels.width * dpr),
+            h = Math.round(camera.pixels.height * dpr);
         const key = cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h;
         if (this._printing) {
             // Core can resize the board for paper after beforeprint. Refresh the
@@ -612,67 +612,16 @@ export class GLLayer {
         }
     }
 
-    // Rear planes are made of individually depth-sorted SVG faces in the
-    // same layer as ordinary lines. Move only the view's own decorations,
-    // leaving the canvas and all author-selected layers in place.
     _syncBackdrop(camera) {
-        const axes = this.view.defaultAxes;
-        if (!this._host || !axes) return;
-        const active = (this.live || this.mode === 'released') &&
-            this.drawables.some((d) => d.kind === 'surface' && d.visible !== false);
-        if (!active) return this._restoreBackdrop();
-        // Each rear plane is fixed at its axis minimum. Its centre is farther
-        // than the box centre when depth increases along that axis.
-        const depth = camera.depthRow;
-        const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
-        if (this._backdrop?.behind === behind) return;
-        this._restoreBackdrop();
-
-        const group = this.document.createElementNS(SVGNS, 'g'),
-            moved = new Map(),
-            move = (object, layer) => {
-                const el = object?.element2D || object;
-                if (!el?.rendNode?.parentNode || el.visProp.layer !== layer) return;
-                // Keep View3D's sorter from appending the node to layer 12 again.
-                moved.set(el, layer);
-                el.visProp.layer = 0;
-                group.appendChild(el.rendNode);
-            };
-        for (const dir of behind) {
-            const name = dir + 'PlaneRear', plane = axes[name],
-                attr = this.view.visProp[name.toLowerCase()] || {};
-            if (!plane || attr.layer !== undefined) continue;
-            move(plane, 0);
-            if (attr.polyhedron?.layer === undefined) {
-                for (const face of plane.polyhedron?.faces || []) move(face, 12);
-            }
-            if (attr.mesh3d?.layer === undefined) move(plane.mesh3d, 1);
-        }
-        for (const [name, axis] of Object.entries(axes)) {
-            if (!name.endsWith('Axis') || name.includes('Front')) continue;
-            if (this.view.visProp[name.toLowerCase()]?.layer === undefined) move(axis, 12);
-        }
-        this.board.renderer.layer[0].before(group);
-        this._backdrop = { group, moved, behind };
+        syncBackdrop(this, camera);
     }
 
     _restoreBackdrop() {
-        if (!this._backdrop) return;
-        const { group, moved } = this._backdrop;
-        for (const [el, layer] of moved) {
-            // setAttribute({layer}) or removal may already have moved it out.
-            if (el.rendNode?.parentNode !== group) continue;
-            el.visProp.layer = layer;
-            this.board.renderer.setLayer(el, layer);
-        }
-        group.remove();
-        this._backdrop = null;
+        restoreBackdrop(this);
     }
 
     layerIndex() {
-        const groups = this.board.renderer.layer || [],
-            level = Number(this.view.evalVisProp?.('webgllayer'));
-        return Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0;
+        return layerIndex(this.view);
     }
 
     // WebKit composites an accelerated canvas over later SVG siblings even
@@ -926,8 +875,8 @@ export class GLLayer {
         const image = this.document.createElementNS(SVGNS, 'image');
         image.setAttribute('x', '0');
         image.setAttribute('y', '0');
-        image.setAttribute('width', String(this.board.canvasWidth));
-        image.setAttribute('height', String(this.board.canvasHeight));
+        image.setAttribute('width', String(this.view.camera().pixels.width));
+        image.setAttribute('height', String(this.view.camera().pixels.height));
         image.setAttribute('preserveAspectRatio', 'none');
         // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
         image.setAttribute('href', url);

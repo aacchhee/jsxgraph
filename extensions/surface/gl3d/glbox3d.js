@@ -1,3 +1,4 @@
+import { rotation, eyeDistance, setProjected } from './port.js';
 // glbox3d (C8): back walls, floor and their grid lines, drawn by the view's GLLayer with
 // depth test (a `lines` drawable with a wall fill). Owner WP3.
 //
@@ -58,13 +59,9 @@ const OWN_KEYS = [
 /** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
     const b = view.bbox3D,
-        R = view.matrix3DRot && view.matrix3DRot[3] ? view.matrix3DRot[3] : [0, 1, 1, 1],
-        eye = [R[1], R[2], R[3]];
-    if (String(view.projectionType).toLowerCase() === 'central' && typeof view.getCameraDistance === 'function') {
-        // Camera position relative to the box centre: r·Rot3 (display space; Q keeps signs).
-        const r = Number(view.getCameraDistance()) || 1;
-        for (let k = 0; k < 3; k++) eye[k] *= r;
-    }
+        R = rotation(view)?.[3] || [0, 1, 1, 1],
+        r = eyeDistance(view),
+        eye = [R[1] * r, R[2] * r, R[3] * r];
     const ix = eye[0] > 0 ? 1 : 0,
         iy = eye[1] > 0 ? 1 : 0,
         axes = walls === false || walls === 'none' ? [] : Array.isArray(walls) ? walls.map(String) : ['x', 'y'];
@@ -321,7 +318,7 @@ export function registerGLBox(JXG) {
         el._refresh();
         el.layer.add(el.drawable);
         // Hook (element3d): keeps the walls in step while the view rotates; SVG in cpu/lost mode.
-        el.element2D = child2D(view, el, 'curve', [[], []], {
+        const wire = child2D(view, el, 'curve', [[], []], {
             layer: 0,
             highlight: false,
             fixed: true,
@@ -332,7 +329,8 @@ export function registerGLBox(JXG) {
             fillOpacity: () => el.evalVisProp('fillopacity'),
             visible: () => el.evalVisProp('visible') !== false
         });
-        el.element2D.updateDataArray = function () {
+        setProjected(el, wire);
+        wire.updateDataArray = function () {
             el._sync();
             const layer = el.layer,
                 mode = layer && !layer.destroyed ? layer.mode : null;

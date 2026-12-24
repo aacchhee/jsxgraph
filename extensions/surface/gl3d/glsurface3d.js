@@ -1,3 +1,4 @@
+import { boardPoint, isSvg, moveLayer, setProjected } from './port.js';
 // glsurface3d (C8): a View3D element drawn by the view's GLLayer. Owner WP3.
 //
 //   view.create('glsurface3d', [F, [x0,x1], [y0,y1]], attrs)        F(x,y) → z
@@ -5,7 +6,7 @@
 //   view.create('glsurface3d', [grid], attrs)                        a math.sample Grid; shares its triangles
 //   view.create('glsurface3d', [grid, f], attrs)                     ... with the analytic f(x,y) for pick/F
 //
-// `functiongraph3d` and `parametricsurface3d` with `renderer: 'webgl'` create this element.
+// For a single point-valued function use the parametric flag.
 // The element is a C7 drawable (`el.drawable`) of the view's GLLayer; its element2D is a hook
 // curve (visProp.element3d, so it runs while the view rotates) that keeps the drawable in step
 // and, in layer modes 'cpu' and 'lost', draws an SVG hidden-line wireframe.
@@ -20,6 +21,7 @@ import { worldPositions, sampleGraph, sampleParametric, fromGrid, gridSize, moti
 import { splitRuns } from './runs.js';
 import { rampFloat32 } from './colors.js';
 import {
+    updateTick,
     viewContext,
     classify,
     clampParameter,
@@ -335,7 +337,8 @@ export function registerGLSurface(JXG) {
                 // removing a surface at a fixed size updates all auto meshes, irrespective of order.
                 let count = 0;
                 for (const d of this.layer?.drawables || []) if (d.kind === 'surface') count++;
-                const n = autoSteps(this.board.canvasWidth, this.board.canvasHeight, count);
+                const { width, height } = this.view.camera().pixels;
+                const n = autoSteps(width, height, count);
                 return [n, n];
             }
             if (Array.isArray(r)) {
@@ -657,9 +660,7 @@ export function registerGLSurface(JXG) {
         projectScreenCoords(pScr, params, cyclic) {
             const seeded = Number.isFinite(params[0]) && Number.isFinite(params[1]),
                 hidden = seeded && this.view.isOccluded(this.F(params[0], params[1]), { on: this, uv: params }),
-                b = this.board,
-                sx = b.origin.scrCoords[1] + pScr[0] * b.unitX,
-                sy = b.origin.scrCoords[2] - pScr[1] * b.unitY,
+                [sx, sy] = boardPoint(this.view.camera(), pScr[0], pScr[1]),
                 hit = !hidden && this.view.pick ? this.view.pick([sx, sy], { element: this }) : null;
             if (hit && hit.uv && finite3(hit.xyz)) {
                 params[0] = hit.uv[0];
@@ -676,12 +677,13 @@ export function registerGLSurface(JXG) {
         },
 
         // An earlier element may need this surface's depth before update() runs.
-        // View3D replaces matrix3D on each update, including on canvas boards
-        // where the core skips updateRenderer() for 3D elements.
+        // A data change is independent of camera movement. Share a single
+        // evaluation between early depth queries and the normal update.
         _checkDataKey() {
             if (!this.needsUpdate || (this.visProp.datakey === null && this._dataKey === null)) return;
-            if (this._dataFrame === this.view.matrix3D) return;
-            this._dataFrame = this.view.matrix3D;
+            const tick = updateTick(this.board);
+            if (this._dataFrame === tick) return;
+            this._dataFrame = tick;
             const key = this.evalVisProp('datakey');
             if (!Object.is(key, this._dataKey)) {
                 this._dataKey = key;
@@ -800,7 +802,7 @@ export function registerGLSurface(JXG) {
         el.layer.add(el.drawable);
         el.mesh();
         const wf = () => el.evalVisProp('wireframe') || {};
-        el.element2D = child2D(view, el, 'curve', [[], []], {
+        const wire = child2D(view, el, 'curve', [[], []], {
             name: el.name,
             layer: attr.layer ?? el.layer.layerIndex(),
             highlight: false,
@@ -812,17 +814,18 @@ export function registerGLSurface(JXG) {
             strokeOpacity: () => (el._wireOn ? 1 : 0),
             visible: () => el.evalVisProp('visible') !== false
         });
-        el.element2D.updateDataArray = function () {
+        setProjected(el, wire);
+        wire.updateDataArray = function () {
             el._sync();
             const layer = el.layer,
                 mode = layer?.failed ? 'cpu' : layer && !layer.destroyed ? layer.mode : null;
             el._wireOn = (mode === 'cpu' || mode === 'lost') && el.evalVisProp('visible') !== false;
             if (el._wireOn) {
-                if (el.visProp.layer == null && this.board.renderer.svgRoot) {
+                if (el.visProp.layer == null && isSvg(this.board)) {
                     const level = layer.layerIndex();
                     if (this.visProp.layer !== level) {
                         this.visProp.layer = level;
-                        this.board.renderer.setLayer(this, level);
+                        moveLayer(this, level);
                     }
                 }
                 const d = el._wireframe();
