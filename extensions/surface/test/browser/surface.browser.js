@@ -57,7 +57,7 @@ test('turning a view brings each near wall back in front of the surface', async 
     assert.deepEqual(p.errors, []);
 });
 
-test('non-SVG boards use native surfaces and warn only once per board', async (t) => {
+test('non-SVG boards keep native surface options and diagnostics unchanged', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     for (const renderer of ['canvas', 'no']) {
         const p = await open(t);
@@ -77,14 +77,12 @@ test('non-SVG boards use native surfaces and warn only once per board', async (t
             return { error, native: graph.elType === 'functiongraph3d' && param.elType === 'surface3d' && !view.glLayer(false), warnings };
         }, renderer);
         assert.equal(result.native, true);
-        assert.equal(result.warnings.length, 1);
-        assert.match(result.warnings[0], /SVG/);
+        assert.deepEqual(result.warnings, []);
         assert.match(result.error, /contour3d.*glsurface3d.*SVG/);
-        for (const part of ['contour3d', 'setData', 'mesh', 'pick']) assert.ok(result.warnings[0].includes(part));
     }
 });
 
-test('a transformed copy of a GL surface is rejected before registration', async (t) => {
+test('the GL surface factory rejects a transformed copy before registration', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const result = await p.evaluate(() => {
@@ -93,7 +91,7 @@ test('a transformed copy of a GL surface is rejected before registration', async
         const up = view.create('transform3d', [0, 0, 1], { type: 'translate' });
         const before = board.objectsList.length;
         try {
-            view.create('parametricsurface3d', [s, up]);
+            view.create('glsurface3d', [s, up]);
         } catch (err) {
             return [err.message, board.objectsList.length - before];
         }

@@ -49,10 +49,12 @@ For one vector-valued function, use
 The same convention applies to `setData`. Without this flag a single function
 must return a numeric height. An invalid result leaves a gap and triggers a warning.
 Native `functiongraph3d` and `parametricsurface3d` ignore `renderer: 'webgl'`
-and warn once per board.
+without a warning. Use the explicit `glsurface3d` type for the extension.
 
-Transformed copies of a WebGL surface are unsupported. Apply the transform inside
-the parameter functions or use a native surface as the source.
+The `glsurface3d` factory rejects transformed copies. Do not pass a WebGL
+surface as the source of a native transformed surface either. The native
+factory expects a different mesh and coordinate format. Apply the transform
+inside the parameter functions or use a native surface as the source.
 
 For a translucent closed surface, the sign of its enclosed volume determines
 which faces to draw first, so reversing the winding preserves the blend.
@@ -324,7 +326,7 @@ An embedding page can divide its budget between windows by setting each runtime'
 run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
 
 SVG export (`dumpToDataURI`), canvas export, screenshots and print keep the selected order.
-The exporter temporarily replaces each canvas host with a fresh PNG in the same group.
+The exporter puts a fresh PNG in the same group in a copy of the SVG. Live hosts stay mounted.
 Printing shows a snapshot while the live drawing is hidden. If the print layout changes the
 board's dimensions, GL3D redraws the snapshot at the new size to keep it aligned with SVG.
 Printing needs a context for every figure on the page at the same time. Figures beyond `GLBudget.max`

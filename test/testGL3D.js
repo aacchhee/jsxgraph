@@ -372,19 +372,23 @@ describe("GL3D in View3D", function () {
         expect(board.renderer.layer[2].firstChild === layer.canvas.parentNode).toBeTrue();
     });
 
-    it("restores all WebGL hosts if SVG serialization fails", function () {
+    it("keeps live hosts mounted if serialization of the SVG copy fails", function () {
         const renderer = board.renderer,
             first = gl3d.createSurfaceView(board).glLayer(),
             second = gl3d.createSurfaceView(board, { webglLayer: 4 }).glLayer(),
-            getImages = renderer._getImgDataURL;
-        renderer._getImgDataURL = function (svg) {
+            serializer = frame.contentWindow.XMLSerializer.prototype,
+            serialize = serializer.serializeToString;
+        serializer.serializeToString = function (svg) {
+            expect(svg).not.toBe(renderer.svgRoot);
             expect(svg.querySelector("canvas.jxg-gl")).toBeNull();
+            expect(first.canvas.parentNode.parentNode).toBe(renderer.layer[0]);
+            expect(second.canvas.parentNode.parentNode).toBe(renderer.layer[4]);
             throw new Error("export failed");
         };
         try {
             expect(() => renderer.dumpToDataURI()).toThrowError("export failed");
         } finally {
-            renderer._getImgDataURL = getImages;
+            serializer.serializeToString = serialize;
         }
         expect(first.canvas.parentNode.parentNode === renderer.layer[0]).toBeTrue();
         expect(second.canvas.parentNode.parentNode === renderer.layer[4]).toBeTrue();
