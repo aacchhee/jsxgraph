@@ -81,11 +81,14 @@ function triangulate(p, faces) {
     const index = new Uint32Array(3 * capacity), source = new Uint32Array(capacity),
         normals = new Float32Array(3 * capacity);
     let n = 0, face = 0;
-    function emit(a,b,c) {
+    function emit(a,b,c,attempt = 0) {
         const i = 3 * a, j = 3 * b, k = 3 * c;
         const u = p[j]-p[i], v = p[j+1]-p[i+1], w = p[j+2]-p[i+2],
             r = p[k]-p[i], s = p[k+1]-p[i+1], t = p[k+2]-p[i+2];
         const x = v*t-w*s, y = w*r-u*t, z = u*s-v*r, len = Math.hypot(x,y,z);
+        // Subtracting two nearly equal long vectors can lose a short
+        // edge entirely. Try a different anchor before dropping the face.
+        if (!len && attempt < 2) return emit(b,c,a,attempt+1);
         source[n] = face;
         if (len) {
             index[3*n] = a;
@@ -117,8 +120,9 @@ function clip(points, box, closed = true) {
         const out = [];
         for (const b of points) {
             if (inside(a) !== inside(b)) {
-                const t = (limit - a[k]) / (b[k] - a[k]);
-                const v = a.map((x,i) => x + t * (b[i]-x));
+                const [near,far] = Math.abs(limit-a[k]) < Math.abs(limit-b[k]) ? [a,b] : [b,a];
+                const t = (limit - near[k]) / (far[k] - near[k]);
+                const v = near.map((x,i) => x + t * (far[i]-x));
                 v[k] = limit;
                 out.push(v);
             }

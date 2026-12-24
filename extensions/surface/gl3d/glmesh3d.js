@@ -87,11 +87,37 @@ function fallback(el, curve, JXG) {
         if (key === null || el.version !== key) return;
         const vertices = Array.from(m.indices,i => world(m,i));
         const faces = Array.from(m.face,(_,i) => [3*i,3*i+1,3*i+2]);
-        const colors = Array.from(m.face,i => el._palette[i] || el._fill);
+        const { color, colors: palette } = el._style;
+        const colors = Array.from(m.face,(_,i) => {
+            const rgb = palette ? palette.subarray(i*9,i*9+3) : color;
+            return 'rgb(' + Array.from(rgb,x => Math.round(255*x)).join(',') + ')';
+        });
         el._poly = el.view.create('polyhedron3d',[vertices,faces],{
             fillColorArray: colors, fillOpacity: 1, strokeWidth: 0, highlight: false, name: ''
         });
     });
+}
+
+// Evaluate point references once on input. Keeping the snapshot avoids a
+// walk through all parents every time the camera moves.
+function snapshot(view, [vertices, faces]) {
+    const value = x => typeof x === 'function' ? x() : x;
+    function point(row) {
+        let p = value(row);
+        if (typeof p === 'string') p = view.select(p);
+        if (p?.is3D && p.coords) p = p.coords;
+        if (p?.length === 4) return [1,2,3].map(k => value(p[k]) / value(p[0]));
+        if (Array.isArray(p) && p.some(x => typeof x === 'function')) return p.map(value);
+        return p;
+    }
+    if (vertices && typeof vertices === 'object' && !Array.isArray(vertices) && !ArrayBuffer.isView(vertices)) {
+        const keys = Object.keys(vertices), ids = new Map(keys.map((key,i) => [key,i]));
+        vertices = keys.map(key => point(vertices[key]));
+        faces = Array.from(faces,row => Array.from(row,id => ids.get(String(id))));
+    } else if (Array.isArray(vertices) && typeof vertices[0] !== 'number') {
+        vertices = vertices.map(point);
+    }
+    return [vertices,faces];
 }
 
 export function registerGLMesh(JXG) {
@@ -106,7 +132,7 @@ export function registerGLMesh(JXG) {
         setData(parents) {
             if (!Array.isArray(parents) || parents.length !== 2) throw Error('glmesh3d: expected [vertices, faces]');
             try {
-                this._prepare(parents);
+                this._prepare(snapshot(this.view,parents));
             } finally {
                 this._failedKey = this._failedPalette = null;
             }
@@ -144,7 +170,6 @@ export function registerGLMesh(JXG) {
             this._input = input;
             this._key = key;
             this._palette = palette;
-            this._fill = fill;
             this._mesh = m;
             this._style = style;
             this.version++;
@@ -153,10 +178,14 @@ export function registerGLMesh(JXG) {
         // Attribute callbacks run inside Board.update. Leave a working
         // mesh in place on invalid edits and retry when the values change.
         _refreshMesh() {
+            if (this._refreshing || !this.layer) return;
+            this._refreshing = true;
             try {
                 this._prepare();
             } catch (error) {
                 JXG.warn(error.message);
+            } finally {
+                this._refreshing = false;
             }
         },
         update() {
@@ -191,6 +220,9 @@ export function registerGLMesh(JXG) {
                 get visible() { return el.evalVisProp('visible') !== false; },
                 get version() { return el.version; },
                 get occluder() {
+                    // A line created before the mesh can ask for depth before
+                    // this element gets its own update on the same frame.
+                    el._refreshMesh();
                     return !(['cpu','lost'].includes(el.layer?.mode) && el.mesh().triangle.length > SVG_LIMIT);
                 },
                 mesh: () => el.mesh(),
