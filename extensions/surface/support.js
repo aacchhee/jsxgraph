@@ -1,6 +1,6 @@
 // The browser baseline of the extension bundles (CRIT-7).
 //
-// webpack does not transpile (config/webpack.config.surface.js, target es2022): the bundles keep
+// webpack does not transpile (config/webpack.config.surface.js, target es2021): the bundles keep
 // ES2021 syntax (??=, ||=), and jsxgraph-surface.js calls ES2022 built-ins (Object.hasOwn,
 // Array.prototype.at) and structuredClone. That is Safari 15.4, Chrome and Edge 98, Firefox 94 or
 // newer. An engine without the syntax cannot parse a bundle at all; one with the syntax but

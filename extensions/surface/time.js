@@ -72,7 +72,6 @@ export function mountTimeLesson(root, name, attrs = {}) {
             useGrouping: false
         });
     const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles.map(tr);
-    root.explorer?.destroy?.();
     root[OWNER]?.destroy?.();
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
@@ -165,7 +164,7 @@ export function mountTimeLesson(root, name, attrs = {}) {
             root.replaceChildren();
         }
     };
-    root.explorer = handle;
+    if (!('explorer' in root)) root.explorer = handle;
     Object.defineProperty(root, OWNER, { value: handle, configurable: true });
     return handle;
 }

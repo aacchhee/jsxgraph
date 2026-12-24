@@ -38,7 +38,7 @@ const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
 
 export function mount(root, options = {}) {
     if (typeof root === 'string') root = document.querySelector(root);
-    (root[OWNER] ?? root.explorer)?.destroy?.();
+    root[OWNER]?.destroy();
     const opts = S.resolveOptions(options);
     const { domain, editable, movable, controls, slider, profile, constraint } = opts;
     const tr = S.translator(opts.labels);
@@ -792,12 +792,13 @@ export function mount(root, options = {}) {
             shareListeners.clear();
             panel.destroy();
             map.destroy();
+            if (root[OWNER] !== api) return;
             root.replaceChildren();
             delete root[OWNER];
-            delete root.explorer;
+            if (root.explorer === api) delete root.explorer;
         }
     };
-    root.explorer = api;
+    if (!('explorer' in root)) root.explorer = api;
     Object.defineProperty(root, OWNER, { value: api, configurable: true });
     return api;
 }

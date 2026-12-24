@@ -150,3 +150,61 @@ test('each gradient map frame paints the final field, contours, labels and point
     for (const updates of [r.edit, ...r.playback, r.pause, r.restore, r.release]) assert.deepEqual(updates, ['full']);
     assert.deepEqual(p.errors, []);
 });
+
+test('inactive parameters stay out of the layout and keyboard focus', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        expression: 'b*x',
+        params: [{ ...parameter, animate: false }, { ...parameter, name: 'b', animate: false }]
+    });
+    const states = await p.evaluate(() => ['a', 'b'].map((name) => {
+        const input = document.querySelector('[name=param-' + name + ']');
+        input.focus();
+        return [input.getClientRects().length > 0, document.activeElement === input];
+    }));
+    assert.deepEqual(states, [[false, false], [true, true]]);
+    assert.deepEqual(p.errors, []);
+});
+
+test('a browser without Object.hasOwn gets the Explorer compatibility message', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser);
+    await p.addScriptTag({ url: server.url + '/distrib/jsxgraphcore.js' });
+    await p.evaluate(() => { delete Object.hasOwn; });
+    await p.addScriptTag({ url: server.url + '/distrib/jsxgraph-surface.js' });
+    const message = await p.evaluate(() => {
+        const host = document.createElement('div');
+        try {
+            SurfaceExplorer.mount(host);
+        } catch (e) {
+            return [e.message, host.querySelector('[role=alert]')?.textContent];
+        }
+    });
+    assert.match(message[0], /too old.*Object\.hasOwn/);
+    assert.equal(message[0], message[1]);
+    assert.deepEqual(p.errors, []);
+});
+
+test('host ownership leaves an unrelated explorer field intact', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { expression: 'x+y' });
+    const result = await p.evaluate(async () => {
+        fig.destroy();
+        const root = document.getElementById('figure');
+        const other = { calls: 0, destroy() { this.calls++; } };
+        root.explorer = other;
+        const current = SurfaceExplorer.mount(root);
+        const { mountTimeLesson } = await import('/extensions/surface/time.js');
+        const lesson = mountTimeLesson(root, 'clock');
+        current.destroy();
+        const boards = root.querySelectorAll('.sx-board').length;
+        lesson.destroy();
+        return [root.explorer === other, other.calls, boards, root.childElementCount];
+    });
+    assert.deepEqual(result, [true, 0, 2, 0]);
+    assert.deepEqual(p.errors, []);
+});
