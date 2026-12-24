@@ -12,6 +12,7 @@ import {
     contourStep,
     labelDigits,
     placeLabels,
+    mapScale,
     handlePlacement,
     gradientGlyph,
     profileTransform,
@@ -126,9 +127,9 @@ export function createContourMap(
     const [[a, b], [c, d]] = domain,
         w = b - a,
         h = d - c;
-    // Equal x and y scales keep perpendiculars perpendicular (EM invariant 13).
-    el.style.aspectRatio = w + ' / ' + h;
-    if (w < h) el.style.maxWidth = (86.2069 * w) / h + '%';
+    const scale = mapScale(w, h);
+    el.style.aspectRatio = String(scale.ratio);
+    if (w < h) el.style.maxWidth = 86.2069 * scale.ratio + '%';
     const snapSize =
         snap === true
             ? [w / 40, h / 40]
@@ -203,11 +204,17 @@ export function createContourMap(
     // Motion group, created once, in the legacy drawing order.
     const length = Math.min(w, h);
     curve(B, () => model.road, '#172545', 3, 2, { visible: () => !!model.road });
+    // Keep white contours visible on the light end of the height scale.
+    curve(B, () => model.rim, '#19324b', 5.5, 0, { visible: () => !!model.rim });
     curve(B, () => model.rim, '#fff', 3, 0, { visible: () => !!model.rim });
     // Lagrange (FEATURES §6.3): the constraint g = c and the level curve of f through P.
     curve(B, () => model.constraint, '#0b6e4f', 3, 0, {
         cssClass: 'sx-constraint',
         visible: () => !!model.constraint
+    });
+    curve(B, () => model.levelf, '#19324b', 5, 0, {
+        cssClass: 'sx-levelf-outline',
+        visible: () => !!model.levelf
     });
     curve(B, () => model.levelf, '#fff', 2.5, 0, {
         cssClass: 'sx-levelf',
@@ -215,7 +222,7 @@ export function createContourMap(
     });
     const hasGlyph = () => !!glyph;
     curve(B, () => glyph?.segment, '#19324b', 2, 2, { visible: hasGlyph });
-    curve(B, () => glyph?.corner, '#19324b', 1.6, 0, { visible: hasGlyph });
+    curve(B, () => glyph?.corner, '#19324b', 1.6, 0, { visible: () => !!glyph?.corner });
     const arrowStyle = {
         ...FIXED,
         strokeWidth: 3,
@@ -279,7 +286,7 @@ export function createContourMap(
         });
     }
     const hasHandle = () => !!place.handle;
-    const uLength = () => (place.side === 1 ? place.radius * 0.82 : 0.065 * length);
+    const uLength = () => (place.side === 1 || !model.u ? place.radius * 0.82 : (0.065 * length) / scale.distance(...model.u));
     curve(B, () => place.handle && [place.handle, model.p], '#9b1445', 2, 2, {
         visible: () => hasHandle() && place.side === -1
     });
@@ -333,7 +340,10 @@ export function createContourMap(
         }),
         'map-P'
     );
-    if (movable) P.rendNode?.setAttribute('aria-label', tr('Point P'));
+    if (movable) {
+        P.rendNode?.setAttribute('role', 'application');
+        P.rendNode?.setAttribute('aria-roledescription', tr('movable point'));
+    }
     // Keyboard support is enabled for the handle even on fixed maps. The SVG renderer
     // serializes a null tabindex as the literal string "null" on visibility changes.
     else B.on('update', () => P.rendNode?.removeAttribute('tabindex'));
@@ -384,7 +394,14 @@ export function createContourMap(
     // handle follows the pointer until release, then returns to its radius.
     function positionControls() {
         derive();
-        if (model.p) P.coords.setCoordinates(JXG.COORDS_BY_USER, model.p.slice(0, 2));
+        if (model.p) {
+            const xy = model.p.slice(0, 2);
+            P.coords.setCoordinates(JXG.COORDS_BY_USER, xy);
+            if (movable) {
+                const values = xy.map((v) => fmt(v)).join(fmt(0.5).includes(',') ? '; ' : ', ');
+                P.rendNode?.setAttribute('aria-label', tr('Point P') + ' (' + values + ')');
+            }
+        }
         if (place.handle && (pointer?.control !== 'handle' || pointer.releasing))
             handle.coords.setCoordinates(JXG.COORDS_BY_USER, place.handle);
     }
@@ -453,7 +470,7 @@ export function createContourMap(
             const nearHandle = hp && model.p && Math.hypot((x - hp[0]) * B.unitX, (y - hp[1]) * B.unitY) < 23;
             if (!nearHandle && !(movable && x >= a && x <= b && y >= c && y <= d)) return;
             pointer = {
-                id: e.pointerId, x: e.clientX, y: e.clientY, touch,
+                id: e.pointerId, x: e.clientX, y: e.clientY, touch, buttons: e.buttons,
                 control: nearHandle ? 'handle' : 'P', side: place.side,
                 onPoint: e.target === P.rendNode || e.target === handle.rendNode
             };
@@ -479,6 +496,8 @@ export function createContourMap(
         'pointermove',
         (e) => {
             if (!pointer || pointer.id !== e.pointerId || pointer.ignore) return;
+            // A dialog can take the release. The next move then comes without a button.
+            if (pointer.buttons && !e.buttons) return release(e);
             if (!pointer.drag) {
                 const dx = Math.abs(e.clientX - pointer.x), dy = Math.abs(e.clientY - pointer.y);
                 if (Math.hypot(dx, dy) <= TAP) return;
@@ -511,6 +530,8 @@ export function createContourMap(
         pressed?.(false);
     }
     doc.addEventListener('pointerup', release, { signal: ctrl.signal });
+    // The next press, wherever it lands, ends a drag whose release never came.
+    doc.addEventListener('pointerdown', release, { capture: true, signal: ctrl.signal });
     doc.addEventListener('pointercancel', release, { signal: ctrl.signal });
 
     const contours = [], labels = [];

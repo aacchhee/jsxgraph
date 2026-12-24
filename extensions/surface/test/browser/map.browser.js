@@ -469,3 +469,16 @@ test('explorer bundle: a burst of map moves notifies exactly once after flush', 
     assert.deepEqual(p.errors, []);
     await p.context().close();
 });
+
+test('the movable map point announces its current coordinates', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await mapPage();
+    t.after(() => p.context().close());
+    const point = p.locator('[data-sx=map-P]');
+    assert.equal(await point.getAttribute('role'), 'application');
+    assert.equal(await point.getAttribute('aria-roledescription'), 'movable point');
+    assert.equal(await point.getAttribute('aria-label'), 'Point P (1, 1)');
+    await point.press('ArrowRight');
+    await nextFrame(p);
+    assert.equal(await point.getAttribute('aria-label'), 'Point P (1.1, 1)');
+});

@@ -33,9 +33,12 @@ const SHARE_THROTTLE = 250;
 const ANNOUNCE_MS = 400;
 const MARK_VARS = { max: '--max', min: '--min', saddle: '--saddle', degenerate: '--flat', extremum: '--star' };
 
+// The key of scene.js: a scene from another script on the same host is found only by it.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
+
 export function mount(root, options = {}) {
     if (typeof root === 'string') root = document.querySelector(root);
-    root.explorer?.destroy();
+    (root[OWNER] ?? root.explorer)?.destroy?.();
     const opts = S.resolveOptions(options);
     const { domain, editable, movable, controls, slider, profile, constraint } = opts;
     const tr = S.translator(opts.labels);
@@ -87,12 +90,12 @@ export function mount(root, options = {}) {
       <div class="sx-error" role="alert"></div>
       ${editable ? '<div class="sx-interpreted">' + label('Interpreted as') + ' <span></span></div>' : ''}
       <div class="sx-pair">
-        <section><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
+        <div class="sx-panel"><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
           <div class="sx-view" role="img" tabindex="0"></div>
-        </section>
-        <section><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
+        </div>
+        <div class="sx-panel"><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
           <div class="sx-map"></div>
-        </section>
+        </div>
       </div>
       <div class="sx-scale">${label('Height')}<span></span><i></i><span></span></div>
       <div class="sx-controls">
@@ -211,14 +214,37 @@ export function mount(root, options = {}) {
         angleInput = $('[name=angle]');
     angleInput.ariaLabel = tr('Angle in degrees');
     const answer = () => S.answer(state);
+    function notifyEach(observers, invoke) {
+        for (const fn of [...observers]) {
+            try {
+                invoke(fn);
+            } catch (error) {
+                console.error('SurfaceExplorer listener failed', error);
+            }
+        }
+    }
     function notify() {
-        for (const fn of listeners) fn(answer());
+        notifyEach(listeners, (fn) => fn(answer()));
+    }
+    // Keep the offending token in messages with a translated template.
+    function errorText(message) {
+        const translated = tr(message);
+        if (translated !== message) return translated;
+        for (const [pattern, template] of [
+            [/^Unknown symbol “(.+)”. Use /, 'Unknown symbol “{token}”. Check the formula.'],
+            [/^Use ([a-z]+)\(…\)\.$/, 'Use {token}(…).'],
+            [/^Insert an operator before (.+)\.$/, 'Insert an operator before {token}.']
+        ]) {
+            const match = message.match(pattern);
+            if (match && tr(template) !== template) return tr(template).replace('{token}', () => match[1]);
+        }
+        return message;
     }
     // Store a reducer result and mirror the error line (sticky formula errors).
     function commit(next) {
         state = next;
         if (errorEl.dataset.kind !== state.error.kind) errorEl.dataset.kind = state.error.kind;
-        const text = tr(state.error.text);
+        const text = errorText(state.error.text);
         if (errorEl.textContent !== text) errorEl.textContent = text;
     }
 
@@ -378,7 +404,12 @@ export function mount(root, options = {}) {
         // A constraint that snaps moves P onto g = c; when that fails, P stays (FEATURES §6.3).
         if (p && !draft && !snapped) {
             const q = S.snapToConstraint(state, opts, p);
-            if (!q) return false;
+            if (!q) {
+                if (state.grid) commit({ ...state, error: {
+                    kind: state.error.kind, text: 'Cannot project this point onto the constraint. Try another point.'
+                } });
+                return false;
+            }
             p = q;
         }
         const result = S.selectPoint(state, opts, p, { draft });
@@ -456,6 +487,7 @@ export function mount(root, options = {}) {
     function announceLater() {
         clearTimeout(announceTimer);
         announceTimer = 0;
+        if (!scene) return;
         const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
         if (announced === null) announced = text;
         if (previewing || mapPressed || text === announced) return;
@@ -528,8 +560,8 @@ export function mount(root, options = {}) {
         for (const [name, f] of Object.entries(opts.examples)) picker.add(new Option(tr(name), f));
         on(picker, 'change', () => {
             if (picker.value) plot(picker.value);
-            picker.selectedIndex = 0;
         });
+        on(input, 'input', () => { picker.selectedIndex = 0; });
         action($('.sx-form'), () => plot(input.value));
     }
     // An in-progress edit is unanswered. Keep both fields intact until
@@ -609,7 +641,7 @@ export function mount(root, options = {}) {
             clearTimeout(shareTimer);
             shareTimer = 0;
             shareLast = performance.now();
-            for (const fn of [...shareListeners]) fn();
+            notifyEach(shareListeners, (fn) => fn());
         });
     }
     function shareState() {
@@ -761,9 +793,11 @@ export function mount(root, options = {}) {
             panel.destroy();
             map.destroy();
             root.replaceChildren();
+            delete root[OWNER];
             delete root.explorer;
         }
     };
     root.explorer = api;
+    Object.defineProperty(root, OWNER, { value: api, configurable: true });
     return api;
 }

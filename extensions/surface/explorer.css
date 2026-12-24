@@ -50,7 +50,7 @@
     min-height: 38px;
     min-width: 0;
     padding: 6px 10px;
-    border: 1px solid #cbd7e0;
+    border: 1px solid #687d8c;
 }
 .sx :focus-visible {
     outline: 3px solid #208cea;
@@ -150,7 +150,7 @@
     gap: 16px;
     margin-top: 16px;
 }
-.sx section {
+.sx .sx-panel {
     min-width: 0;
     background: #fff;
     border: 1px solid var(--line);
@@ -272,6 +272,7 @@
     font-family: Georgia, serif;
 }
 .sx-scale {
+    direction: ltr;
     justify-content: center;
     font-size: 13px;
     color: var(--muted);
@@ -281,6 +282,8 @@
     font-weight: 600;
 }
 .sx-scale i {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     height: 9px;
     width: clamp(80px, 26%, 260px);
     border-radius: 8px;
@@ -566,4 +569,16 @@
 .sx-constraint-label {
     font-family: Georgia, serif;
     font-style: italic;
+}
+
+@media (forced-colors: active) {
+    .sx svg text {
+        fill: CanvasText !important;
+        stroke: Canvas !important;
+        stroke-width: 3px !important;
+        paint-order: stroke;
+    }
+    .sx-scale i {
+        forced-color-adjust: none;
+    }
 }

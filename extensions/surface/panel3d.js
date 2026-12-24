@@ -106,7 +106,12 @@ export function createSurfacePanel(
     view.create('glbox3d', [], { fillColor: 'none' });
     // The box edges come from glbox3d's depth-tested grid, as in the legacy panel; the SVG
     // front edges of createBoxAxes would cross the surface.
-    const axes = G.createBoxAxes(view, { fmt: (v) => fmt(v), fmtZ: (v) => fmt(v, 1), edgeColor: 'none' });
+    // Read the current span at draw time. Plotting a formula reuses these axes.
+    const axes = G.createBoxAxes(view, {
+        fmt: (v) => fmt(v),
+        fmtZ: (v) => fmt(v, Math.max(1, 3 - Math.floor(Math.log10(view.bbox3D[2][1] - view.bbox3D[2][0])))),
+        edgeColor: 'none'
+    });
     const layer = view.glLayer();
 
     // ------------------------------------------------------------------ geometry helpers
@@ -435,18 +440,26 @@ export function createSurfacePanel(
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
     // Mouse, touch and pen may each have a primary pointer at the same time.
     const ownsPointer = (e) => start && start.id === e.pointerId;
+    // The next press, wherever it lands, ends a rotation whose release never came.
+    el.ownerDocument.addEventListener('pointerdown', (e) => { if (ownsPointer(e)) end(); }, { capture: true, signal });
     listen('pointerdown', (e) => {
         // touchOrbit ends one-finger rotation on a pinch, restoring its scales (EXPL-6).
         if (!e.isPrimary || (start && !ownsPointer(e))) return;
-        if (e.button !== 0) {
-            if (start) end();
-            return;
-        }
+        if (e.button !== 0) return;
         if (own) el.setPointerCapture?.(e.pointerId);
-        start = { id: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, ...current() };
+        start = {
+            id: e.pointerId, touch: e.pointerType === 'touch', buttons: e.buttons,
+            x: e.clientX, y: e.clientY, ...current()
+        };
     });
     listen('pointermove', (e) => {
         if (!ownsPointer(e) || !e.isPrimary) return;
+        // A dialog can take the release. The next move then comes without a button.
+        if (start.buttons && !e.buttons) {
+            end();
+            onCamera?.(current());
+            return;
+        }
         const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
         if (Math.hypot(dx, dy) > TAP && !start.drag) {
@@ -488,8 +501,11 @@ export function createSurfacePanel(
         // Before View3D's document listener clears the flag: a full update for the selection (A3.2).
         board._change3DView = false;
         if (!tap || !movable || !grid || !surface) return;
-        const r = el.getBoundingClientRect(),
-            hit = view.pick([e.clientX - r.left, e.clientY - r.top], { element: surface });
+        // The page may scale the figure (a slide, CSS zoom), but pick() counts the board's own pixels.
+        const r = (board.renderer.svgRoot ?? el).getBoundingClientRect(),
+            sx = ((e.clientX - r.left) / r.width) * board.canvasWidth,
+            sy = ((e.clientY - r.top) / r.height) * board.canvasHeight,
+            hit = view.pick([sx, sy], { element: surface });
         if (hit?.uv) select?.([hit.uv[0], hit.uv[1]]);
     });
 

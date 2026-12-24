@@ -1,7 +1,7 @@
 // WP6 browser tests: the explorer's 3D panel (panel3d.js) inside the explorer, on index.html and
 // on lessons mounted with mountSurfaceLesson. Run `make surface` first.
 // Run: node --test --test-concurrency=1 'extensions/surface/test/browser/explorer.browser.js'
-/* global figure, fig, JXG, SurfaceExplorer, mountSurfaceLesson */ // page globals, read inside page.evaluate
+/* global figure, fig, JXG, SurfaceExplorer, SurfaceScene, mountSurfaceLesson */ // page globals, read inside page.evaluate
 // index.html declares `const figure`; a top-level const cannot be reassigned from page.evaluate,
 // so the tests address the current figure as `window.fig`.
 import { test, before, after } from 'node:test';
@@ -112,11 +112,22 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
         fig.destroy();
         out.destroyed = { ...count(), layer: layer.destroyed === true, html: document.querySelector('#figure').innerHTML };
         fig.destroy(); // idempotent
+        const paper = new Set(), media = window.matchMedia;
+        window.matchMedia = (query) => {
+            const list = media.call(window, query), add = list.addEventListener, remove = list.removeEventListener;
+            if (query === 'print') {
+                list.addEventListener = (type, f) => { paper.add(f); add.call(list, type, f); };
+                list.removeEventListener = (type, f) => { paper.delete(f); remove.call(list, type, f); };
+            }
+            return list;
+        };
         window.fig = SurfaceExplorer.mount('#figure', { expression: 'x^2-y^2', point: [0.5, 0.5] });
         const t0 = performance.now();
         while (fig.inspect().mode === 'pending' && performance.now() - t0 < 10000) await new Promise(requestAnimationFrame);
         out.remounted = { ...count(), mode: fig.inspect().mode };
+        out.paper = [paper.size > 0];
         fig.destroy();
+        out.paper.push(paper.size);
         out.again = count();
         return out;
     });
@@ -125,6 +136,38 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
     assert.deepEqual(r.destroyed, { boards: 0, live: 0, layer: true, html: '' });
     assert.deepEqual(r.remounted, { boards: 2, live: 1, mode: 'webgl2' });
     assert.deepEqual(r.again, { boards: 0, live: 0 });
+    assert.deepEqual(r.paper, [true, 0]);
+    noErrors(p);
+});
+
+test('the explorer and a scene from another script release each other on one host', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(() => {
+        fig.destroy();
+        const host = document.querySelector('#figure'),
+            spec = { objects: [{ type: 'graph', z: 'x+y' }] },
+            boards = () => Object.values(JXG.boards),
+            out = [];
+        // The scene bundle on its own does not know host.explorer, so take that away between the mounts.
+        for (const [first, second] of [
+            [() => SurfaceScene.mount(host, spec), () => SurfaceExplorer.mount(host, { preset: 'saddle' })],
+            [() => SurfaceExplorer.mount(host, { preset: 'saddle' }), () => SurfaceScene.mount(host, spec)]
+        ]) {
+            const old = first(),
+                before = boards();
+            delete host.explorer;
+            const current = second(),
+                leaked = boards().filter((b) => before.includes(b)).length;
+            old.destroy();
+            const views = host.querySelectorAll('.sx-view').length;
+            current.destroy();
+            out.push({ leaked, views, left: [boards().length, host.childElementCount] });
+        }
+        return out;
+    });
+    const clean = { leaked: 0, views: 1, left: [0, 0] };
+    assert.deepEqual(r, [clean, clean]);
     noErrors(p);
 });
 
@@ -278,6 +321,42 @@ test('tap pick selects the surface point under the pointer (within 1e-3); inspec
     }, [x, y]);
     close(back[0], 1, 1e-3, 'pick x');
     close(back[1], 0.5, 1e-3, 'pick y');
+    noErrors(p);
+});
+
+test('a tap selects the point under the pointer on a scaled page', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const f = (x, y) => (7 * x * y) / Math.exp(x * x + y * y);
+    for (const [outer, inner, x, y] of [
+        ['', '', 1, 0.5],
+        ['', 'transform: scale(0.6)', 0.5, 0.9],
+        ['', 'transform: scale(1.5); transform-origin: 0 0', 1, 0.5],
+        ['zoom: 1.5', '', 0.5, 0.9],
+        ['position: absolute; left: 50%; transform: translate(-50%, 20px) scale(0.8)', 'transform: scale(1.3, 0.9)', 1, 0.5]
+    ]) {
+        await p.evaluate(([outer, inner]) => {
+            const figure = document.querySelector('#figure');
+            figure.parentElement.style.cssText = outer;
+            figure.style.cssText = inner;
+            figure.querySelector('.sx-view').scrollIntoView({ block: 'center' });
+        }, [outer, inner]);
+        await settle(p);
+        // The browser itself tells where a pixel of the view is on the screen.
+        const at = await p.evaluate((q) => {
+            const mark = document.createElement('i'), [left, top] = fig.inspect().project(q);
+            mark.style.cssText = `position: absolute; left: ${left - 1}px; top: ${top - 1}px; width: 2px; height: 2px`;
+            document.querySelector('.sx-view').append(mark);
+            const r = mark.getBoundingClientRect();
+            mark.remove();
+            return [r.left + r.width / 2, r.top + r.height / 2];
+        }, [x, y, f(x, y)]);
+        await p.mouse.click(...at);
+        await settle(p);
+        const { point } = await p.evaluate(() => fig.answer()), name = `${outer} ${inner}`;
+        close(point[0], x, 0.01, 'x with ' + name);
+        close(point[1], y, 0.01, 'y with ' + name);
+    }
     noErrors(p);
 });
 
@@ -545,6 +624,44 @@ test('fix f: map drag lowers the 3D pick scale, pointerup restores it and P is o
     noErrors(p);
 });
 
+test('a drag in the view or on the map ends when a dialog takes the release', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const state = () => p.evaluate(() => [fig.camera(), fig.answer().point]);
+    for (const [target, moved, next] of [
+        ['.sx-view', 20, 'move'], ['.sx-view', 0, 'move'], ['.sx-view', 20, 'click'],
+        ['.sx-map', 20, 'move'], ['.sx-map', 0, 'move'],
+        ['.sx-view', 20, 'click elsewhere'], ['.sx-map', 20, 'click elsewhere']
+    ]) {
+        const name = `${target}, ${moved} px, then ${next}`;
+        await p.locator(target).scrollIntoViewIfNeeded();
+        const b = await p.locator(target).boundingBox(), x = b.x + 0.4 * b.width, y = b.y + 0.4 * b.height;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        if (moved) await p.mouse.move(x + moved, y);
+        await settle(p);
+        const pressed = await state();
+        if (moved) assert.ok((await inspect(p)).gl.pickScale < 1, 'preview quality: ' + name);
+        const opened = p.waitForEvent('dialog');
+        await p.evaluate(() => { setTimeout(() => alert('The time is up.')); });
+        const dialog = await opened, released = p.mouse.up();
+        await dialog.accept();
+        await released;
+        if (next.startsWith('click')) {
+            if (next !== 'click') await p.mouse.move(2, 2);
+            await p.mouse.down();
+            await p.mouse.up();
+        } else {
+            await p.mouse.move(x + 60, y + 20);
+            await p.mouse.move(x + 90, y + 20);
+        }
+        await settle(p);
+        if (next !== 'click') assert.deepEqual(await state(), pressed, 'does not follow the mouse: ' + name);
+        assert.deepEqual((await inspect(p)).gl, { renderScale: 1, pickScale: 1 }, 'full quality: ' + name);
+    }
+    noErrors(p);
+});
+
 test('A11Y-6: scene orbit keys reach the underside and stop at the poles', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'mobius' });
@@ -761,4 +878,203 @@ test('parameter play: advances, never notifies, throttles share changes, analyse
     assert.ok(r.shares >= 2 && r.shares <= Math.ceil(r.elapsed / 250) + 2, 'share changes throttled: ' + r.shares);
     assert.ok(r.minGap === null || r.minGap >= 200, 'share gap ' + r.minGap);
     noErrors(p);
+});
+
+test('an inline explorer does not add nested slides to a Reveal deck', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    assert.equal(await p.locator('.sx-pair > *').count(), 2);
+    assert.equal(await p.locator('.sx section').count(), 0);
+});
+
+test('height labels track the current range even at a large offset', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', {
+            domain: [[0, 1], [0, 1]], expression: 'x(1-x)', point: null, overlays: []
+        });
+    });
+    await ready(p);
+    const heights = () => p.locator('.sx-view svg text').evaluateAll((nodes) => nodes
+        .filter((node) => getComputedStyle(node).display !== 'none')
+        .map((node) => node.textContent.trim().replace('−', '-'))
+        .filter((s) => s && Number.isFinite(Number(s))).slice(-3).map(Number));
+    assert.deepEqual(await heights(), [0, 0.125, 0.25]);
+    await p.locator('[name=formula]').fill('1000+0.1x');
+    await p.locator('[name=formula]').press('Enter');
+    await settle(p);
+    assert.deepEqual(await heights(), [1000, 1000.05, 1000.1]);
+});
+
+test('different parameter spans cannot collapse the map to a strip', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    for (const domain of [[[0, 100], [0, 1]], [[0, 1], [0, 100]]]) {
+        await p.evaluate((box) => {
+            fig.destroy();
+            window.fig = SurfaceExplorer.mount('#figure', { expression: 'x*y', domain: box });
+        }, domain);
+        await ready(p);
+        const { width, height } = await p.locator('.sx-map').boundingBox();
+        assert.ok(Math.max(width, height) <= 3 * Math.min(width, height) + 1);
+    }
+});
+
+test('a throwing explorer listener cannot block later answers or shared links', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const errors = [];
+    p.on('console', (msg) => {
+        if (msg.type() === 'error' && msg.text().includes('observer failed')) errors.push(msg.text());
+    });
+    await p.evaluate(() => {
+        window.received = [];
+        fig.onChange(() => { throw Error('answer observer failed'); });
+        fig.onChange(({ point }) => window.received.push(['answer', point]));
+        fig.onShareChange(() => { throw Error('share observer failed'); });
+        fig.onShareChange(() => window.received.push(['share', fig.shareState().p]));
+        fig.restore({ point: [0.25, 1] });
+    });
+    await settle(p);
+    assert.deepEqual(await p.evaluate(() => window.received), [
+        ['answer', [0.25, 1]],
+        ['share', [0.25, 1]]
+    ]);
+    assert.equal(errors.length, 2);
+    noErrors(p);
+});
+
+test('pressing the empty map preserves the initial formula error', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => {
+        fig.destroy();
+        window.fig = SurfaceExplorer.mount('#figure', { expression: 'x*(' });
+    });
+    await p.locator('.sx-map').first().click();
+    assert.match(await p.locator('.sx-error').textContent(), /Expected/);
+    assert.deepEqual(p.errors, []);
+});
+
+test('typing the circle centre explains that the point cannot be projected', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'lagrange' });
+    for (const name of ['x', 'y']) await p.locator('[name=' + name + ']').fill('0');
+    await p.locator('[name=y]').press('Enter');
+    assert.match(await p.locator('.sx-error').textContent(), /constraint/);
+});
+
+test('the examples menu supports successive arrow keys and custom formulas', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const menu = p.locator('.sx-form + select'), formula = p.locator('[name=formula]');
+    for (const index of [1, 2, 3]) {
+        await menu.press('ArrowDown');
+        assert.equal(await menu.evaluate((el) => el.selectedIndex), index);
+        assert.equal(await formula.inputValue(), await menu.inputValue());
+    }
+    await formula.fill('x+y');
+    assert.equal(await menu.inputValue(), '');
+});
+
+test('the height key follows its gradient on right-to-left pages', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    const [lo, hi] = await p.locator('.sx-scale span:not(:first-child)').evaluateAll(
+        (labels) => labels.map((label) => label.getBoundingClientRect().left)
+    );
+    assert.ok(lo < hi);
+});
+
+test('Norwegian formula feedback includes the offending symbol', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb' } });
+    const field = p.locator('[name=formula]');
+    for (const [input, message] of [['x*(', /tall, en variabel eller en funksjon/], ['x+@', /Ukjent symbol “@”/]]) {
+        await field.fill(input);
+        await field.press('Enter');
+        assert.match(await p.locator('.sx-error').textContent(), message);
+    }
+});
+
+test('editor borders and the outline of the white level curve have sufficient contrast', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'lagrange' });
+    await p.locator('[name=x]').fill('0.3');
+    await p.locator('[name=y]').fill('0.4');
+    await p.locator('[name=y]').press('Enter');
+    const colours = await p.evaluate(() => {
+        const field = document.querySelector('[name=x]');
+        const outline = document.querySelector('.sx-levelf-outline');
+        return [getComputedStyle(field).borderTopColor, outline && getComputedStyle(outline).stroke];
+    });
+    for (const colour of colours) {
+        assert.ok(colour);
+        const [r, g, b] = colour.match(/\d+/g).map((v) => ((v / 255 + 0.055) / 1.055) ** 2.4);
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        assert.ok(1.05 / (luminance + 0.05) >= 3, colour);
+    }
+});
+
+test('A4 print refits the explorer without squeezing it and restores the screen size', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { viewport: { width: 1200, height: 900 } });
+    const before = await p.evaluate(() => {
+        const b = fig.view3d.board;
+        const size = () => [b.canvasWidth, b.canvasHeight, b.containerObj.clientWidth, b.containerObj.clientHeight,
+            b.unitX, b.unitY];
+        window.screenSize = size;
+        matchMedia('print').addEventListener('change', (event) => {
+            if (event.matches) window.printSize = size();
+        });
+        return size();
+    });
+    await p.pdf({ format: 'A4' });
+    const [w, h, width, height, sx, sy] = await p.evaluate(() => window.printSize);
+    assert.ok(width < before[0], 'the sheet must be narrower than the screen');
+    close(w, width, 1, 'paper width');
+    close(h, height, 1, 'paper height');
+    close(sx, sy, 1e-6, 'equal units');
+    await p.waitForFunction((size) => window.screenSize()[0] === size, before[0]);
+    assert.deepEqual(await p.evaluate(() => window.screenSize()), before);
+    assert.deepEqual(p.errors, []);
+});
+
+test('the height colour scale keeps its gradient when background printing is disabled', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.emulateMedia({ media: 'print' });
+    const style = await p.locator('.sx-scale i').first().evaluate((bar) => {
+        const css = getComputedStyle(bar);
+        return [css.printColorAdjust || css.webkitPrintColorAdjust, css.backgroundImage, bar.clientWidth];
+    });
+    assert.equal(style[0], 'exact');
+    assert.match(style[1], /gradient/);
+    assert.ok(style[2] > 0);
+});
+
+test('a shared host releases both boards when switching between Explorer and Scene', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const states = await p.evaluate(() => {
+        const host = document.getElementById('figure');
+        const count = () => [host.querySelectorAll('.sx-view').length, Object.keys(JXG.boards).length];
+        const states = [count()];
+        const scene = mountSurfaceLesson(host, 'wave');
+        states.push(count());
+        figure.destroy();
+        states.push(count());
+        const explorer = mountSurfaceLesson(host, 'explorer');
+        states.push(count());
+        scene.destroy();
+        states.push(count());
+        explorer.destroy();
+        states.push(count());
+        return states;
+    });
+    assert.deepEqual(states, [[1, 2], [1, 1], [1, 1], [1, 2], [1, 2], [0, 0]]);
+    assert.deepEqual(p.errors, []);
 });

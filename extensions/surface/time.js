@@ -16,6 +16,8 @@ const POINT = {
 };
 const TEAL = '#077479';
 const TEXT = { display: 'internal' };
+// The key of scene.js: a scene from another script on the same host is found only by it.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
 
 function curve(b, data) {
     const c = b.create('curve', [[0], [0]], {
@@ -36,8 +38,8 @@ function axis(b, to, name) {
         ...FIXED,
         name,
         withLabel: true,
-        label: TEXT,
-        ticks: { label: TEXT }
+        label: { ...TEXT, position: 'last', offset: to[0] ? [-18, 13] : [12, -16] },
+        ticks: { label: TEXT, minTicksDistance: 10 }
     });
     for (const node of [
         a.label?.rendNode,
@@ -70,6 +72,8 @@ export function mountTimeLesson(root, name, attrs = {}) {
             useGrouping: false
         });
     const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles.map(tr);
+    root.explorer?.destroy?.();
+    root[OWNER]?.destroy?.();
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
     const inputs = {};
@@ -97,7 +101,8 @@ export function mountTimeLesson(root, name, attrs = {}) {
         el.oninput = draw;
     }
     const plots = titles.map((title, i) => {
-        const section = document.createElement('section');
+        const section = document.createElement('div');
+        section.className = 'sx-panel';
         section.innerHTML = '<h3></h3><div class="sx-map"><div class="sx-board"></div></div>';
         section.firstChild.textContent = title;
         root.firstChild.append(section);
@@ -141,17 +146,26 @@ export function mountTimeLesson(root, name, attrs = {}) {
     const live = document.createElement('output');
     root.lastChild.append(live);
     function draw() {
-        for (const el of Object.values(inputs)) el.nextSibling.value = fixed(+el.value);
+        for (const el of Object.values(inputs)) {
+            el.nextSibling.value = clock ? fixed(+el.value) :
+                (+el.value).toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+        }
         for (const g of plots) g.b.update();
         const values = plots.map((_, i) => (clock ? signal(i) : xy(i, value('t'))[1]));
         live.value =
             (clock ? tr('Signals') : '(V, I)') + ' = (' + values.map(fixed).join(lang === 'nb' ? '; ' : ', ') + ')';
     }
     draw();
-    return {
+    const handle = {
         destroy() {
+            if (root[OWNER] !== handle) return;
+            delete root[OWNER];
+            if (root.explorer === handle) delete root.explorer;
             plots.forEach((g) => g.destroy());
             root.replaceChildren();
         }
     };
+    root.explorer = handle;
+    Object.defineProperty(root, OWNER, { value: handle, configurable: true });
+    return handle;
 }

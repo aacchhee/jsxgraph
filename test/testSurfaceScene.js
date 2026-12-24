@@ -63,6 +63,22 @@ describe("SurfaceScene", function () {
         slider.dispatchEvent(new win.Event("input", { bubbles: true }));
     }
 
+    it("mounts again after the page has freed the board", function () {
+        scene = mount(root, spec());
+        jxg.JSXGraph.freeBoard(scene.board);
+        scene = mount(root, spec());
+        expect(Object.keys(jxg.boards)).toEqual([scene.board.id]);
+        expect(root.querySelectorAll(".sx-view").length).toBe(1);
+    });
+
+    it("frees its board also if another board has taken its place in JXG.boards", function () {
+        scene = mount(root, spec());
+        const board = scene.board;
+        delete jxg.boards[board.id];
+        scene.destroy();
+        expect(board.renderer).toBeFalsy();
+    });
+
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
         scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
         expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);
@@ -100,6 +116,40 @@ describe("SurfaceScene", function () {
         pointer("up", 160);
         await Promise.resolve();
         expect(layer.motion).toBe(false);
+    });
+
+    it("stops turning when a second finger lands, wherever the first one goes", function () {
+        for (const trackball of [false, true]) {
+            scene = mount(root, { ...spec(), camera: { trackball } });
+            const el = scene.board.containerObj,
+                pose = () => JSON.stringify(scene.view.matrix3DRot),
+                touch = (target, type, x, id = 1) => target.dispatchEvent(new win.PointerEvent("pointer" + type, {
+                    pointerId: id, pointerType: "touch", isPrimary: id === 1, button: type === "move" ? -1 : 0,
+                    buttons: type === "up" ? 0 : 1, screenX: x, screenY: 130, clientX: x, clientY: 130,
+                    bubbles: true, cancelable: true
+                }));
+            const start = pose();
+            touch(el, "down", 100);
+            touch(el, "move", 120);
+            touch(el, "move", 140);
+            const turned = pose();
+            expect(turned).not.toEqual(start);
+            touch(el, "down", 200, 2);
+            touch(el, "move", 160);
+            touch(win.document.body, "move", 180);
+            touch(win.document.body, "move", 200);
+            expect(pose()).toEqual(turned);
+            touch(win.document.body, "up", 200);
+            touch(el, "up", 200, 2);
+            // The next finger turns the scene again.
+            touch(el, "down", 100);
+            touch(el, "move", 120);
+            touch(el, "move", 140);
+            expect(pose()).not.toEqual(turned);
+            touch(el, "up", 140);
+            scene.destroy();
+        }
+        scene = null;
     });
 
     it("shares unused playback parameters without lowering or repainting the scene", function () {

@@ -109,6 +109,17 @@ export function placeLabels(lines, insetBox, minDist = 0.16, scale = null, avoid
     return out;
 }
 
+// Preserve equal scales where possible. When one span is very long,
+// measure glyph lengths in the displayed metric but keep data directions.
+export function mapScale(w, h) {
+    const x = Math.min(1, (3 * h) / w), y = Math.min(1, (3 * w) / h);
+    return {
+        ratio: (w * x) / (h * y),
+        stretched: x !== 1 || y !== 1,
+        distance: (dx, dy) => Math.hypot(x * dx, y * dy)
+    };
+}
+
 function frame(domain) {
     const [[a, b], [c, d]] = domain,
         w = b - a,
@@ -134,11 +145,14 @@ const offset = (p, v, k) => [p[0] + k * v[0], p[1] + k * v[1]];
  * Without p or u there is no handle and the previous side is kept.
  */
 export function handlePlacement(p, u, domain, prevSide = 1) {
-    const { length, outside } = frame(domain);
+    const { length, outside, w, h } = frame(domain);
     let radius = 0.22 * length;
     if (!p || !u) return { side: prevSide, radius, handle: null };
+    const { distance } = mapScale(w, h);
+    const unit = length / distance(...u);
+    radius = 0.22 * unit;
     const side = outside(offset(p, u, radius)) ? -1 : 1;
-    while (outside(offset(p, u, side * radius)) && radius > 0.075 * length) radius *= 0.85;
+    while (outside(offset(p, u, side * radius)) && radius > 0.075 * unit) radius *= 0.85;
     return { side, radius, handle: offset(p, u, side * radius) };
 }
 
@@ -152,27 +166,30 @@ export function gradientGlyph(p, g, handle, domain) {
     if (!p || !g) return null;
     const norm = Math.hypot(g[0], g[1]);
     if (!(norm > 1e-12)) return null;
-    const { length, outside } = frame(domain);
+    const { w, h, length, outside } = frame(domain);
+    const { distance, stretched } = mapScale(w, h);
     const v = [g[0] / norm, g[1] / norm],
         normal = [v[1], -v[0]];
-    const r = length * 0.045,
+    const unit = length / distance(...v);
+    const r = unit * 0.045,
+        shiftUnit = length / distance(...normal),
         corner = offset(p, v, r);
-    const k = handle && !outside(offset(p, v, 0.345 * length)) ? 0.3 * length : 0.19 * length;
+    const k = handle && !outside(offset(p, v, 0.345 * unit)) ? 0.3 * unit : 0.19 * unit;
     const labelPos = offset(p, v, k + r);
-    if (handle && Math.hypot(labelPos[0] - handle[0], labelPos[1] - handle[1]) < 0.1 * length) {
+    if (handle && distance(labelPos[0] - handle[0], labelPos[1] - handle[1]) < 0.1 * length) {
         const shift =
             (labelPos[0] - handle[0]) * normal[0] + (labelPos[1] - handle[1]) * normal[1] < 0
                 ? -1
                 : 1;
-        labelPos[0] += shift * normal[0] * 0.11 * length;
-        labelPos[1] += shift * normal[1] * 0.11 * length;
+        labelPos[0] += shift * normal[0] * 0.11 * shiftUnit;
+        labelPos[1] += shift * normal[1] * 0.11 * shiftUnit;
     }
     return {
         v,
         normal,
         r,
-        segment: [offset(p, normal, -3 * r), offset(p, normal, 3 * r)],
-        corner: [corner, offset(corner, normal, r), offset(p, normal, r)],
+        segment: [offset(p, normal, -0.135 * shiftUnit), offset(p, normal, 0.135 * shiftUnit)],
+        corner: stretched ? null : [corner, offset(corner, normal, r), offset(p, normal, r)],
         k,
         tip: offset(p, v, k),
         labelPos

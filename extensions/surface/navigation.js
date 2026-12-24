@@ -71,6 +71,8 @@ export function touchOrbit(el, view, signal, cancelTap) {
         if (!e.isPrimary) {
             start = null;
             cancelTap?.();
+            // End the orbit even when the first finger has left this element.
+            endOrbit(view);
             e.stopImmediatePropagation();
             return;
         }
