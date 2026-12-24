@@ -115,6 +115,14 @@ describe("SurfaceScene", function () {
         expect(root.querySelectorAll(".sx-view").length).toBe(1);
     });
 
+    it("frees its board also if another board has taken its place in JXG.boards", function () {
+        scene = mount(root, spec());
+        const board = scene.board;
+        delete jxg.boards[board.id];
+        scene.destroy();
+        expect(board.renderer).toBeFalsy();
+    });
+
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
         scene = mount(root, { ...spec(), camera: { trackball: false, elevation: -0.45 } });
         expect(scene.camera().elevation).toBeCloseTo(-0.45, 9);
