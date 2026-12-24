@@ -1,0 +1,26 @@
+Port lifecycle on 2423592a5
+$ npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (5 mins 21.042 secs / 5 mins 9.765 secs)
+Covered specs in testViewPicture.js and testGL3D.js
+ends each mounted view once before the container is reused
+releases a failed creation and keeps an earlier picture
+discards a throwing picture once and keeps updating SVG
+renders both views below a canvas board and warns once about export
+does not mount without a renderer
+drops its context and shows the SVG wireframe after a drawing fault
+cleans up the old view when its board container is reused
+rolls back late failures without removing existing elements or their layer
+$ JXG_REQUIRE_BROWSER=1 node --test --test-concurrency=1 extensions/surface/test/browser/*.browser.js
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered (5013.54605ms)
+✔ GLRT-8: export and print redraw a released surface and return their contexts (9652.474658ms)
+✔ freeBoard: removing the board lets the layer release its context (8796.72116ms)
+✔ clearing a container without freeing its board releases the picture (6033.516713ms)
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (8539.93435ms)
+✔ TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL (25101.422158ms)
+✔ WebGL 1 context loss and restore: back to webgl1 with the derivatives (6194.786675ms)
+✔ a lost context that is never restored recovers after the view goes offscreen and back (7514.42388ms)
+✔ SVG export follows two GL views on one board through either removal order (11820.432341ms)
+view removed, one surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+view removed, layer without a surface: layer.destroyed true, live contexts 1 -> 0, canvases left in the board 0
+line3d from coordinates, point1: {occlusion: true}: end point carries the occlusion test: no, attribute ignored
+distance between the drawn run curve and core's own line, both ends: before 0.000 and 0.000, during the camera move 0.000 and 0.000, after a full update 0.000 and 0.000

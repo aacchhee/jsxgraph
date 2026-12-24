@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:05:26 UTC
+Updated: 2026-12-24 14:16:07 UTC
 
-Branch and revision: proto/future-base 66df39427, proto/future-port 00f4d3c01, proto/future-native 4938a845d, proto/future-hooks 9b674f1dc
+Branch and revision: proto/future-base 66df39427, proto/future-port 00f4d3c01, proto/future-native 4938a845d, proto/future-hooks b15325a20
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -48,8 +48,8 @@ Each trial starts at the common page commit. The experiment branch collects thos
 |---|---|---|---|---|
 | base | 24792d42d | 4f946e24b | proto/future-base 66df39427 | [control](logs/future/base-control.txt) |
 | port | 2423592a5 | a6139f0e9 | proto/future-port 00f4d3c01 | [control](logs/future/port-control.txt) |
-| native | 3e7aa6720 | 259523b88 | proto/future-native fe0952680 | [control](logs/future/native-control.txt) |
-| hooks | fd7df323e | 0a70e2207 | proto/future-hooks 9b674f1dc | [control](logs/future/hooks-control.txt) |
+| native | 3e7aa6720 | 259523b88 | proto/future-native 4938a845d | [control](logs/future/native-control.txt) |
+| hooks | fd7df323e | 0a70e2207 | proto/future-hooks b15325a20 | [control](logs/future/hooks-control.txt) |
 
 | Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -87,3 +87,9 @@ Each of the four core commits has the shared tests as its parent on that design.
 2. The promise deliberately defers serialization to the next microtask. The declaration and examples follow it. On the port and its descendants the picture collector calls the synchronous serializer while its temporary image is present. On base, GL3D's wrapper had already restored the canvas when the serializer ran. Wrapping the new private serializer instead restores the PNG but ties GL3D to another internal method. The fixed pages await either type of result. Previous assertions expecting a string immediately were kept unchanged.
 3. The frame change uses the requested mutation with a bound function for the surrounding ES5 source and trailing whitespace removed. The fixed pages wait for two animation frames before comparing.
 4. The rename uses the given mutation on core and test JavaScript. The separate inventory of old private names in the gate tool is unchanged. On base the screen code and box adjustment must read the new name. The internal plain-data snapshot can retain its own field name. A threw during projection. C logged an exception, left no board and failed the page test.
+
+The [one-time timing check](logs/future/frame-tests.txt) at 8777f6765 recorded 107 failures out of 976 Karma cases. We grouped 105 under “test reads too early” and kept the two worker exceptions separate. Workers have no `window`. For the same reason two of five Node tests failed. A real scheduler would need an alternative outside a window. These are core scheduling effects. They are excluded from the per-design picture counts.
+
+## Isolated inputs
+
+All 16 [individual core commits](logs/future/initial-ancestry.txt) are based on their own design’s common test page commit. The shared test directory has the same tree 1758056777c246e9083b7785b0a81a58b11f1973 on all four. The timing trial is counted once on the base.

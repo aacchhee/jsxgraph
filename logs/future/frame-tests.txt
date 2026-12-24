@@ -1,0 +1,264 @@
+Frame trial  8777f67655a425fc735cd792094f2af86a46a6ce
+Command  npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 976 of 976 (107 FAILED)
+105 failures grouped as "test reads too early", two workers without window.
+First diagnostic for each failure
+
+First draw in an existing View3D draws a bounded plane with inherited visibility FAILED
+Expected 'none' not to be 'none'.
+First draw in an existing View3D draws a shader surface at creation FAILED
+Expected 'none' not to be 'none'.
+Test 3D box and axes border axes follow the view and their ticks follow the axes FAILED
+Expected 'none' to be 'inline'.
+Polyhedron3D construction resumes its own batch without using console timers FAILED
+Expected spy update to have been called once. It was called 0 times.
+Polyhedron3D construction leaves an outer suspension in effect until the caller resumes updates FAILED
+Expected spy update to have been called once. It was called 0 times.
+Implicit curve in a Web Worker does not depend on a global JXG after importScripts FAILED
+Failed: Uncaught ReferenceError: window is not defined
+moveTo() without time lets the animation go on if a handler limits the point during an update FAILED
+Expected 4 to be close to 1, 10.
+GL3D in View3D draws an SVG wireframe with no GL slots and frees the layer with its board FAILED
+Expected '0' to be '1'.
+GL3D in View3D recognizes layer changes on views created before installation FAILED
+Expected false to be true.
+GL3D in View3D updates arrow occlusion, halos and tags like a fresh arrow FAILED
+Expected 0 to be 1.
+GL3D in View3D reads the GL attributes and applies mixed SVG and surface edits once FAILED
+Expected 0 to be 1.
+GL3D in View3D reads polyline patterns and arrow settings independently of the SVG helpers FAILED
+Expected 0 to be 1.
+GL3D in View3D swaps solid and dashed halves of a line when viewed from below FAILED
+Expected 1 to be greater than 2.
+GL3D in View3D keeps the default behind SVG elements and bounds a dynamic layer to the board FAILED
+Expected false to be true.
+GL3D in View3D clips a crossing polyline before splitting visible and hidden runs FAILED
+Expected 0 to be 1.
+GL3D in View3D mounts a pointer-transparent canvas in the requested SVG layer and moves it in place FAILED
+Expected false to be true.
+GL3D in View3D keeps point and text occlusion through visibility changes FAILED
+Expected true to be false.
+GL3D in View3D draws new contour levels and positions in the first update FAILED
+Expected 0 to be 1.
+SVG point geometry initializes a replacement square and repairs edits to its geometry FAILED
+Expected $.length = 0 to equal 1.
+SVG point geometry writes only changed coordinates and radii of a round point FAILED
+Expected $.length = 0 to equal 1.
+Board colour vision simulation redraws once and restores the original face colours FAILED
+Expected 0 to be 1.
+SVG gradient point fills still restores outside edits to the current point with the original timing FAILED
+Expected null to be 'visiblePainted'.
+SVG gradient point fills updates the gradient without scheduling or rewriting a settled point fill FAILED
+Expected '25%' to be '50%'.
+SVG gradient point fills recognizes the effective RGB and opacity of a linear gradient after replacing a point FAILED
+Expected '#123456' to be '#336699'.
+SVG gradient point fills restores the requested fill after a visual cache reset with an older fill pending FAILED
+Expected 'red' to be '#123456'.
+SVG keyboard focus clears managed ARIA attributes when disabled and restores them when re-enabled FAILED
+Expected true to be false.
+SVG keyboard focus keeps the evaluated value when replacing the tabindex with a callback FAILED
+Expected true to be false.
+SVG keyboard focus removes null and undefined ARIA values but keeps false and zero FAILED
+Expected true to be false.
+SVG curve updates uses current positions after gaps, resizes, and external path edits FAILED
+Expected 'M 10 20' to be ' M 100 200 L 200 100 L 300 200 L 400 300 L 500 200'.
+SVG curve updates leaves a sampled path alone while another point moves but still runs its data callback FAILED
+Expected 0 to be 1.
+Test 3D attributes updates a wireframe once for 3D-only changes FAILED
+Expected spy update to have been called once. It was called 0 times.
+Test 3D attributes resamples a curve before drawing a change of style FAILED
+Expected spy update to have been called once. It was called 0 times.
+Test 3D attributes forwards point styles once and preserves 2D shortcuts FAILED
+Expected spy update to have been called once. It was called 0 times.
+SurfaceScene shares unused playback parameters without lowering or repainting the scene FAILED
+Expected 0 to be 1.
+SurfaceScene picks the updated surface with no WebGL slots FAILED
+Expected 0 to be greater than 0.
+SurfaceScene updates the board only once per visibility or opacity edit FAILED
+Expected 0 to be 1.
+Changing element attributes replaces and clears the rotation of an internal text FAILED
+Expected true to be false.
+Changing element attributes sets and removes the HTML rotation FAILED
+Expected '' to contain 'matrix'.
+Changing element attributes replaces and clears the rotation of an internal image FAILED
+Expected true to be false.
+Objects depending on a shrinking data curve hides a line intersection until the curve has a segment again FAILED
+Expected true to be false.
+Objects depending on a shrinking data curve uses the last remaining segment for a glider's tangent FAILED
+Expected true to be false.
+Objects depending on a shrinking data curve uses the last remaining segment for a glider's normal FAILED
+Expected true to be false.
+Canvas renderer: fill applies the second stop opacity on top of fillOpacity FAILED
+Expected 47 to be less than 10.
+Canvas renderer: fill reads gradientSecondOpacity as a number and ignores what is none FAILED
+Expected 67 to be less than 12.
+Removing 3D lines and intersections removes the internal center for either kind of intersection circle FAILED
+Expected spy update to have been called once. It was called 0 times.
+Removing 3D lines and intersections removes a dependent circle with its parent while updates are suspended FAILED
+Expected spy update to have been called once. It was called 0 times.
+Removing 3D lines and intersections stops evaluating the planes of a removed intersection line FAILED
+Expected spy update to have been called once. It was called 0 times.
+Removing 3D lines and intersections releases all temporary points of a transformed line FAILED
+Expected spy update to have been called once. It was called 0 times.
+Removing 3D lines and intersections removes shadow endpoints and preserves both user points FAILED
+Expected spy update to have been called once. It was called 0 times.
+Board update recovery resumes redraw and restores the SVG after a failed full update FAILED
+Expected function to throw an Error.
+Board update recovery resumes a dependent renderer and lets the parent retry FAILED
+Expected function to throw an Error.
+SVG curve fills restores opacity after a pending unfilled curve update FAILED
+Expected 'visiblePainted' to be 'visibleStroke'.
+SVG curve fills checks effective RGBA opacity and restores externally changed attributes FAILED
+Expected '#123456' to be '#336699'.
+SVG curve fills only schedules the color when a shaded curve retains its opacity FAILED
+Expected 0 to be 1.
+Canvas point drags Paints the highlighted point once and preserves drawing from the update event FAILED
+Expected $.length = 2 to equal 3.
+Canvas point drags Paints a moved slider once and keeps the board update handler's drawing FAILED
+Expected spy clearRect to have been called once. It was called 0 times.
+Board pointer coordinates translates a circle from the first pointer move FAILED
+Expected 0 to be close to 24, 5.
+Board pointer coordinates translates a polygon from the first pointer move FAILED
+Expected 0 to be close to 24, 5.
+Test board handling hides Canvas arrowheads until the segment is long enough FAILED
+Expected 0 to be greater than 0.
+SVG board clipping skips repeated clip URL construction and writes even when CSS quotes the URL FAILED
+Expected 'important' to be ''.
+SVG board clipping tracks a dynamic clip across face changes and leaves absent styles alone FAILED
+Expected '' to contain '#clipdynamic_ClipFull'.
+Custom SVG shadow filters uses board defaults for partial shadow options after a boolean FAILED
+Expected '5' to be '7'.
+Custom SVG shadow filters releases the custom filter when switching off or using the shared shadow FAILED
+Expected true to be false.
+Custom SVG shadow filters keeps one filter with the current blur when a shadow changes FAILED
+Expected '3' to be '7'.
+Custom SVG shadow filters updates shadow options by setAttribute and forwards label options to the label FAILED
+Expected '3' to be '5'.
+Custom SVG shadow filters leaves filters moved out of the renderer's definitions alone FAILED
+Expected 0 to be 1.
+Test plotting of curves Fills both branches of a hyperbola and leaves the gap between them empty FAILED
+Expected false to be true.
+Test plotting of curves Drops removed data points before computing curve bounds and visibility FAILED
+Expected true to be false.
+Board in a Web Worker can construct a point without a document FAILED
+Failed: Uncaught ReferenceError: window is not defined
+setAttribute() of a grid accepts the sub-objects major and minor FAILED
+Expected '#111111' to be '#ff0000'.
+View3D SVG depth order moves only the departing point out of an already ordered layer FAILED
+Expected 0 to be 1.
+View3D SVG depth order keeps the forward append order for a two-argument setLayer override FAILED
+Expected $.length = 0 to equal 2.
+View3D SVG depth order uses the midpoint lightness for a single shaded face FAILED
+Expected Infinity to be 0.38403843719222946.
+View3D SVG depth order updates coordinates without moving nodes already in depth order FAILED
+Expected <ellipse id="depth-order-box_jxgBoard5454967P848" stroke="#D55E00" stroke-opacity="1" stroke-width="0px" fill="yellow" pointer-events="visiblePainted" fill-opacity="1" cx="200" cy="200" rx="4" ry="4" tabindex="-1" display="inline" style="position: ; transition: fill 100ms, fill-opacity 100ms, stroke 100ms, stroke-opacity 100ms, stroke-widt
+View3D SVG depth order moves just one node when two points cross inside a layer FAILED
+Expected 0 to be 1.
+View3D SVG depth order does not inspect the SVG layer after its last depth-ordered point leaves FAILED
+Expected $.length = 0 to equal 1.
+View3D SVG depth order restores the layer tail when another object is placed between sorted points FAILED
+Expected <ellipse id="depth-order-box_jxgBoard13653729P849" stroke="#D55E00" stroke-opacity="1" stroke-width="2px" fill="#D55E00" pointer-events="visiblePainted" fill-opacity="1" cx="240" cy="160" rx="4" ry="4" tabindex="-1" display="inline" style="position: ; transition: fill 100ms, fill-opacity 100ms, stroke 100ms, stroke-opacity 100ms, stroke-wi
+View3D SVG depth order inserts detached nodes in place without moveBefore FAILED
+Expected spy insertBefore to have been called with:
+SVG internal text positioning restores missing and modified anchor attributes on the next move FAILED
+Expected null to be 'start'.
+SVG internal text positioning changes dynamic anchors independently of the text position FAILED
+Expected $.length = 0 to equal 2.
+SVG internal text positioning only writes the coordinates when moving text with the same anchors FAILED
+Expected $.length = 0 to equal 2.
+Test ticks refreshes tick text when parsing changes even if the source is unchanged FAILED
+Expected 'x_{1}' to contain '<sub>1</sub>'.
+Test ticks moves an unchanged tick label without rebuilding its text FAILED
+Expected 1.16 to be close to 1.66, 8.
+Test ticks updates the size of internal Canvas tick labels when the font grows FAILED
+Expected $[0] = 13.5 to equal 40.5.
+Test ticks remeasures unchanged labels after a dynamic font change FAILED
+Expected spy updateSize to have been called.
+Surface faces and mesh spacing hides only faces touching NaN and restores them on update FAILED
+Expected 4 to be 3.
+Surface faces and mesh spacing hides only faces touching Infinity and restores them on update FAILED
+Expected 4 to be 3.
+CanvasStyles applies fill opacity to the entire gradient with second opacity 1 FAILED
+Expected 64 to be less than 6.
+CanvasStyles applies fill opacity to the entire gradient with second opacity 0.5 FAILED
+Expected 49 to be less than 6.
+SVG shadows refreshes the shadow of a point in draft mode FAILED
+Expected false to be true.
+SVG shadows evaluates the shadow once per point update FAILED
+Expected 0 to be 1.
+SVG shadows continues to evaluate a callback and remove the board filter when it turns off FAILED
+Expected null to be 'url("#svgshadowbox_f1")'.
+SVG shadows skips disabled shadow options but uses them when the same object is enabled FAILED
+TypeError: Cannot read properties of null (reading 'id')
+Test text handling Applies the input style to the field without decorating the label and wrapper FAILED
+Expected '100px' to be '120px'.
+SVG gradient updates applies dynamic radial geometry and stop values independently FAILED
+Expected $.length = 0 to equal 1.
+SVG gradient updates restores modified stops and missing geometry on the next board update FAILED
+Expected '90%' to be '10%'.
+SVG gradient updates turns a linear gradient without rewriting its stops FAILED
+Expected '0' to be '1'.
+SVG point face replacement reattaches an existing gradient and accepts a gradient before the face FAILED
+Expected 'rgb(18, 52, 86)' to be 'rgb(51, 102, 153)'.
+SVG point face replacement paints the new node at once and still defers later changes on the same node FAILED
+Expected '#336699' to be '#765432'.
+SVG point face replacement keeps the requested gradient fill after changing the face and RGBA color together FAILED
+Expected '#123456' to be '#336699'.
+Test Curve3D after removing transformations follows its source after the last translation is removed FAILED
+Expected ' M 164.76227796138244 229.21493317180207 L 164.82596731769092 229.30128688782048 L 164.88965667399935 229.3876406038389 L 164.9533460303078 229.4739943198573 L 165.01703538661624 229.5603480358757 L 165.0807247429247 229.6467017518941 L 165.14441409923316 229.73305546791252 L 165.20810345554162 229.8194091839309 L 165.27179281185005 229.9
+Board zoom updates uses the new zoom factors when redrawing for setBoundingBox FAILED
+Expected 3 to be 4.
+Board zoom updates updates the board once for zoomOut FAILED
+Expected 0 to be 1.
+Board zoom updates updates the board once for zoomIn FAILED
+Expected 0 to be 1.
+Board zoom updates updates the board once for setZoom FAILED
+Expected 0 to be 1.
+Board zoom updates updates the board once for zoomAllPoints FAILED
+Expected 0 to be 1.
+Board zoom updates updates the board once for zoom100 FAILED
+Expected 0 to be 1.
+
+Command  node --test test/*.cjs
+✔ the browser bundle parses as ES2015
+✖ a board without a container supports constructions in Node
+✔ triangulation evaluates ranges without a global JXG
+✔ rectangulation evaluates ranges without a global JXG
+✖ plot an implicit curve in Node without a global JXG
+ℹ tests 5
+ℹ suites 0
+ℹ pass 3
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+✖ failing tests:
+
+test at test/testHeadless.cjs:6:1
+✖ a board without a container supports constructions in Node
+  ReferenceError: window is not defined
+      at jxg.A.Board._updateBoard (distrib/jsxgraphsrc.js:65045:27)
+      at jxg.A.Board.update (distrib/jsxgraphsrc.js:65088:26)
+      at jxg.A.Board.fullUpdate (distrib/jsxgraphsrc.js:65122:22)
+      at jxg.A.Board.moveOrigin (distrib/jsxgraphsrc.js:63817:47)
+      at jxg.A.Board.resizeContainer (distrib/jsxgraphsrc.js:64621:22)
+      at Object._fillBoard (distrib/jsxgraphsrc.js:73560:15)
+      at Object.initBoard (distrib/jsxgraphsrc.js:73938:14)
+      at TestContext.<anonymous> (test/testHeadless.cjs:7:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+
+test at test/testImplicitNode.cjs:5:1
+✖ plot an implicit curve in Node without a global JXG
+  ReferenceError: window is not defined
+      at jxg.A.Board._updateBoard (distrib/jsxgraphsrc.js:65045:27)
+      at jxg.A.Board.update (distrib/jsxgraphsrc.js:65088:26)
+      at jxg.A.Board.fullUpdate (distrib/jsxgraphsrc.js:65122:22)
+      at jxg.A.Board.moveOrigin (distrib/jsxgraphsrc.js:63817:47)
+      at jxg.A.Board.resizeContainer (distrib/jsxgraphsrc.js:64621:22)
+      at Object._fillBoard (distrib/jsxgraphsrc.js:73560:15)
+      at Object.initBoard (distrib/jsxgraphsrc.js:73938:14)
+      at TestContext.<anonymous> (test/testImplicitNode.cjs:6:32)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)

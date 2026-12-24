@@ -1,0 +1,20 @@
+M05 on 2423592a5
+M05 rename the internal attribute element3d that links a 2D element to its 3D owner
+Clean detached checkout, npm ci, isolated fault and make core gl3d scene. Both extension bundles match the clean port.
+replacements 28
+ 6 files changed, 23 insertions(+), 23 deletions(-)
+c7ad63a46dc755391d68fe6e11dbda92e1b5b600b0194bcbd9b246a1597fc162  port-check-M05/distrib/jsxgraphcore.js
+1c08422ff3c0900e4337f8da5712be3ca1ebb62663bdea22ecd66c9c842fb83a  port-check-M05/distrib/jsxgraphsrc.js
+5bb7b0dc73b4f4889a311f97105d15637b5a4e926d7adcd8b2ab4396eaebbadf  port-check-M05/distrib/jsxgraph-gl3d.js
+f1621ebfc394c8a1955c4c8f2b05f4ddc2d75f6c18d490a7655353623ccbfbc4  port-check-M05/distrib/jsxgraph-scene.js
+
+focus exit 1
+SLOT=2 PORT_CASE=moves\ an\ explicitly\ occluded\ line flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start port-study/selected.conf.cjs --single-run --reporters dots --no-colors
+Chrome Headless 154.0.0.0 (Linux 0.0.0) GL3D in View3D moves an explicitly occluded line with its native counterpart during rotation FAILED
+	Expected -0.511514713235703 to be close to -0.13140401225582418, 5.
+	Expected 0.4516456843582185 to be close to 0.31658289185379646, 5.
+	Expected 0.33542355097632365 to be close to -0.3345569979482015, 5.
+	Expected 1.0010737084445602 to be close to 1.0012557517840848, 5.
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1 of 1017 (1 FAILED) (skipped 1016) (5.578 secs / 2.389 secs)
+
+port-check-M05 at 2423592a524091f1956e123a88bdb9a291c63d78 clean after git checkout -- src test

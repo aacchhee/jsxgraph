@@ -1,0 +1,24 @@
+base 24792d42db662a8be723eb1d433f1ed8a035ed2d 4f946e24b76e68119caecbd9a9990f437f6e6077 66df39427696b7695e0869927b4739ed2260a8ea
+  1 11ec709419b3c04ffc5652ff83a1d001975dff37 core only src/3d/polyhedron3d.js
+  1 cc11361a30e2bcdac9a4cfd9d64fa212c5a30b05 extension only extensions/surface/gl3d/cones.js, extensions/surface/gl3d/layer.js
+  2 cf4dcdd96ddef303347cb394e3258bc8a02d97e6 core only src/index.d.ts, src/renderer/svg.js
+  2 804bddbc7ccacf6fe3fd14a9815c5a72c5412be3 extension only extensions/surface/gl3d/layer.js
+  3 8777f67655a425fc735cd792094f2af86a46a6ce core only src/base/board.js
+  4 377bcdcecd7ed584d0d92e4f98b35c27f0e6f746 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js
+port 2423592a524091f1956e123a88bdb9a291c63d78 a6139f0e940f42409937cc17c8c9e27f0da01a35 00f4d3c0196997c1b7d9dde74dbcb6d8003588c7
+  1 60e43389d5d8cedea22b1a522889c1983aa34bc9 core only src/3d/polyhedron3d.js
+  2 e08d0d7ced6947a8bac9c732920e92bc6a42eee2 core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 94987a1be1876724825341fce12da1d8262afe21 core only src/base/board.js
+  4 b9a3b604e7e53c3f412a0d47cc7e77c5417fb407 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+native 3e7aa6720570fa87c55831cdab847c9bade56d9b 259523b88b63769668d1c5dff2f55265b6b831ed 4938a845dc619beb0b56676ebbc69861c1ad0f28
+  1 d3766ca58b7cd70550a9a629e78909c4903d4021 core only src/3d/polyhedron3d.js
+  2 882755e5a5600e55d37d2aae8fb4881f8573d19b core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 73534ac6a52c6c6d30bf5210be7f14afe81c35c9 core only src/base/board.js
+  4 b9a12657c5449901b4dc326ca55b1ebd912f4424 core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+hooks fd7df323e1d16b7f18c5797d44f2a0a5aa90eaf9 0a70e22071af7d9633a047fd1b5edde3d9f8a043 b15325a20674a5b96a531980b288567206f17165
+  1 9b674f1dca42dd5629ef0cddd364e2c601b72402 core only src/3d/polyhedron3d.js
+  2 3218d6b608439230b3bf285335cb3eac7fd5a3df core only src/3d/viewextension.js, src/index.d.ts, src/renderer/svg.js
+  3 66a3ea82dbb7cbf2e81802fced1e7d62fc4227fd core only src/base/board.js
+  4 158b75a15f669b2383750b627f5335059f511aab core only src/3d/face3d.js, src/3d/linspace3d.js, src/3d/point3d.js, src/3d/polygon3d.js, src/3d/text3d.js, src/3d/view3d.js, test/testViewCamera.js
+Identical test directory tree 1758056777c246e9083b7785b0a81a58b11f1973
+Author, committer, subject and ancestry checks passed

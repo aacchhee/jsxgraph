@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:05:24 UTC
+Updated: 2026-12-24 14:16:07 UTC
 
 Branch and revision: proto/port at 2423592a5
 
@@ -180,3 +180,7 @@ All [1,017 Karma cases](logs/port-three/complete-karma.txt) passed. The [resourc
 ## Third screenshot controls
 
 The [base compared with itself](logs/port-three/identity-pixels.txt) matched all ten 990,000-pixel frames. [Deliberately changing the two dragged pictures](logs/port-three/negative-pixels.txt) produced exactly two differences. The [script invocations](logs/port-three/pixels-commands.txt) include the clean comparison. The [migrated arrow check](logs/port-three/port-check-es2021-es2021.txt) caught the missing ES2021 support on the old port.
+
+## Third P4 at 2423592a5
+
+P4 passed. The [lifecycle checks](logs/port-three/lifecycle.txt) cover a failed or throwing painter, both view removal orders, clearing and reusing the board container, twenty losses and restores and the release of live resources. The isolated [owner link rename](logs/port-three/faults/M05.txt) again failed the four endpoint comparisons.

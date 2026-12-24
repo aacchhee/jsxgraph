@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:05:24 UTC
+Updated: 2026-12-24 14:16:07 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -226,3 +226,4 @@ A fresh build matched the tested core bundle before planting any fault. Both var
 | Design | Karma | Node | Build summary |
 |---|---:|---:|---|
 | native | [1028](logs/native-third-clean-karma.txt) | [5](logs/native-third-clean-node.txt) | [Build](logs/native-third-clean-suite.txt) |
+| hooks | [1027](logs/hooks-third-clean-karma.txt) | [5](logs/hooks-third-clean-node.txt) | [Build](logs/hooks-third-clean-suite.txt) |
