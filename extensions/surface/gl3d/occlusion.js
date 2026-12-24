@@ -552,7 +552,7 @@ function anchorHead(marker, cut, start, tip = 10) {
     else marker.setAttribute('orient', 'auto');
 }
 
-function arrowShaft(curve, painter, hidden) {
+function arrowShaft(view, curve, painter, hidden) {
     const write = curve.updateDataArray;
     let first, last;
     curve.updateDataArray = function () {
@@ -560,6 +560,7 @@ function arrowShaft(curve, painter, hidden) {
         if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
         const data = painter.runs();
         if (!data.source) return write.call(this);
+        view.extension('gl3d')?.trackArrow(curve, align);
         const arrow = headData(this);
         const paths = [];
         for (const run of data.source) {
@@ -584,15 +585,9 @@ function arrowShaft(curve, painter, hidden) {
         this.dataX = X;
         this.dataY = Y;
     };
-    // Highlighting changes the size of the head, so it needs a new anchor too.
-    for (const key of ['updateRenderer', 'highlight', 'noHighlight']) {
-        const draw = curve[key];
-        curve[key] = function (...args) {
-            const result = draw.apply(this, args);
-            anchorHead(this.rendNodeTriangleStart, first, true);
-            anchorHead(this.rendNodeTriangleEnd, last, false, this.visPropCalc.typeLast === 3 ? 3.33 : 10);
-            return result;
-        };
+    function align() {
+        anchorHead(curve.rendNodeTriangleStart, first, true);
+        anchorHead(curve.rendNodeTriangleEnd, last, false, curve.visPropCalc.typeLast === 3 ? 3.33 : 10);
     }
 }
 
@@ -610,7 +605,7 @@ function routeArrows(el, painter) {
         };
         curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
         curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
-        if (isSvg(curve.board)) arrowShaft(curve, painter, hidden);
+        if (isSvg(curve.board)) arrowShaft(el.view, curve, painter, hidden);
     }
 }
 

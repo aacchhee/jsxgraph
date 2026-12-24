@@ -129,6 +129,20 @@ describe("GL3D in View3D", function () {
         });
     });
 
+    it("keeps the drawing and highlighting methods of an occluded native curve", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, t, t], [-1, 1]], { lastArrow: true }),
+            child = curve.element2D,
+            draw = child.updateRenderer,
+            light = child.highlight,
+            dim = child.noHighlight;
+        gl3d.occlude(curve);
+        board.update();
+        expect(child.updateRenderer).toBe(draw);
+        expect(child.highlight).toBe(light);
+        expect(child.noHighlight).toBe(dim);
+    });
+
     it("warns once if a height function returns vectors instead of numbers", function () {
         spyOn(jxg, "warn");
         const s = surface((u, v) => [u, v, 1], 4);

@@ -1,4 +1,4 @@
-import { active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
+import { arrowHeads, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -96,9 +96,11 @@ export function registerPicture(JXG) {
     const ok = JXG.registerView3DExtension?.('gl3d', {
         api: 1,
         attach(view, host) {
+            const heads = arrowHeads(view);
             return {
-                api: host,
+                api: { ...host, trackArrow: heads.track },
                 render(camera) {
+                    heads.align();
                     const layer = view._glLayer;
                     if (!layer) return;
                     layer._update(camera);
@@ -112,6 +114,7 @@ export function registerPicture(JXG) {
                     }
                 },
                 detach(reason) {
+                    heads.remove();
                     const layer = view._glLayer;
                     if (!layer) return;
                     layer.failed = reason === 'error';
