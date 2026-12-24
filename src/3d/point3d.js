@@ -368,7 +368,7 @@ JXG.extend(
         // Already documented in JXG.GeometryElement
         update: function (drag) {
             var c3d,         // Homogeneous 3D coordinates
-                foot, res;
+                foot, res, focused, z;
 
             // A NaN distance means the projection was undefined. Re-evaluate the coordinates.
             if (
@@ -421,6 +421,14 @@ JXG.extend(
                             );
                         }
                     }
+                }
+                // The depth follows the drag. But Safari (no moveBefore) takes the keyboard focus from a node that is
+                // moved in the document. If a 3D element has the focus there, wait for the next ordinary update.
+                focused = this.board.objects[this.board.focusObjects[0]];
+                z = Mat.innerProduct(this.view.matrix3DRotShift[3], this.coords);
+                if (Number.isFinite(z) && (!focused || !Type.exists(focused.visProp.element3d) ||
+                    Type.exists(this.board.containerObj.moveBefore))) {
+                    this.zIndex = z;
                 }
             } else {
                 // Update 2D point from its 3D view, e.g. when rotating the view
