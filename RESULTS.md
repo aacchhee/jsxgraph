@@ -2,7 +2,7 @@
 
 | Gate | Result | Revision | Log |
 |---|---|---|---|
-| G2 | Passed | proto/gates e09a16b4f | [Four injected changes](logs/g2/) |
+| G2 | Passed | proto/gates 9a66022e7 | [Four controls and a missing point](logs/g2b/) |
 | G3 | Passed | proto/gates 6831002a4 | [953 cases](logs/gates-karma.txt) |
 | V1 | Passed | proto/pictures 8d060e4e8 | [78 comparisons](logs/p4/images/index.md) |
 | V2 | Passed | proto/pictures 8d060e4e8 | [Opaque and mixed surfaces, suites](4-pictures.md#gates) |

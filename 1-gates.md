@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 00:20:36 UTC
+Updated: 2026-12-24 00:30:27 UTC
 
 Branch and revision: proto/gates at 9a66022e7
 
-Next action: Complete both passes with software canvas rasterization. Check order, exception lists and repeated fault controls.
+Next action: Finish all canvas runs and repeat the 2D SVG and 3D call checks.
 
 ## Gates
 
@@ -18,7 +18,7 @@ Next action: Complete both passes with software canvas rasterization. Check orde
 | G2 | Passed | [Colour](logs/g2/colour.jsonl), [call](logs/g2/call.jsonl), [lost node](logs/g2/node.jsonl), [renumbering](logs/g2/number.jsonl) |
 | G3 | Passed | [953 Karma cases](logs/gates-karma.txt), [three planted failures](logs/g3-fault.txt), [clean rerun](logs/g3-fixed.txt) |
 
-The colour edit changed the two sphere scenes and left both point controls alone. Extra redraw calls changed only the call records in all four scenes. Dropping a node changed the two point pictures and prevented both spheres from being created. Moving the initial object counter changed only identifiers in all four cases. The first three commands exited with code 1 and the counter control exited with 0.
+The colour edit changed the two sphere scenes and left both point controls alone. Extra redraw calls changed only the call records in all four scenes. Dropping a node changed the two point pictures and prevented both spheres from being created. Moving the initial object counter changed only identifiers in all four cases. The first three commands exited with code 1 and the counter control exited with 0. After pinning the 2D rasterizer the [four repeats](logs/g2b/) produced identical rows. A fifth control dropped the circle path from the canvas point renderer. The tool reported changes at [all five drawing steps](logs/g2b/drop-circle.jsonl).
 
 The [inventory](logs/g1/identity.json) found 4 changed methods on the view prototype, 6 changed creators, then `board.updateRenderer` and `renderer.dumpToDataURI`. Three of the changed prototype methods were also visible on the existing view. These count once each. A separate explicit occlusion call guarded the projected point's attribute setter. The [source inventory](logs/g1/fields.json) identifies 38 implementation names, including the typed pixel fields and the depth row used when arranging back walls. This list is a static check of known dependencies. It can miss dynamic property names.
 

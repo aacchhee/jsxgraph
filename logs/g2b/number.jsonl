@@ -1,0 +1,4 @@
+{"id":"src/3d/point3d.js:523","dim":3,"changed":[],"idsOnly":10,"states":11,"distinct":11,"errors":[],"drag":true,"net":0}
+{"id":"src/3d/sphere3d.js:518","dim":3,"changed":[],"idsOnly":10,"states":11,"distinct":11,"errors":[],"drag":true,"net":0}
+{"id":"src/3d/sphere3d.js:590","dim":3,"changed":[],"idsOnly":10,"states":11,"distinct":11,"errors":[],"drag":true,"net":0}
+{"id":"src/base/point.js:342","dim":2,"changed":[],"idsOnly":7,"states":8,"distinct":8,"errors":[],"drag":true,"net":0}
