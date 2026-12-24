@@ -1,0 +1,21 @@
+✖ renderer advice follows the first applicable rule at three camera positions (3500.049499ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3668.896979
+
+✖ failing tests:
+
+test at out/advice/before.mjs:7:1
+✖ renderer advice follows the first applicable rule at three camera positions (3500.049499ms)
+  page.evaluate: TypeError: JXG.GL3D.suggestRenderer is not a function
+      at eval (eval at evaluate (:311:30), <anonymous>:15:45)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (./out/advice/before.mjs:17:26) {
+    log: []
+  }
