@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:45:48 UTC
+Updated: 2026-12-24 02:54:48 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 2fde6a0e6, proto/hooks 8753a2ff1
 
-Next action: Finish the centre checks, R1 comparisons, browser suites and ten isolated faults on both builds.
+Next action: Finish R1 on all branches, browser regressions and R3 on each painter.
 
 ## Gates
 
@@ -36,7 +36,9 @@ R4 passed. The common merge is now `073378507` with port `cca297204`. [Native](l
 
 [Native](logs/native-v2-suite.txt) and [hooks](logs/hooks-v2-suite.txt) each passed build, both linters, all five Node tests and all 215 unit tests. After giving both boards the same explicit id, [native passed 1,026 Karma cases](logs/r3/native-id-karma.txt) and [hooks passed 1,025](logs/r3/hooks-id-karma.txt). [Native rebuild](logs/native-id-suite.txt) and [hooks rebuild](logs/hooks-id-suite.txt) each reproduced all three bundles byte for byte.
 
-The unconnected build [failed both pixel tests](logs/r3/no-fill.txt). On [native](logs/r3/n-gl-gate.txt) 58 of 60 points were within 16. The maximum was 136. The diagnostic removing only the axes matched all 60 exactly. It is separate from the gate.
+R2 failed on both. The unconnected build [failed both pixel tests](logs/r3/no-fill.txt). Chromium 154 with WebGL 2 produced identical samples on [native](logs/r3/n-gl-gate.txt) and [hooks](logs/r3/h-gl-gate.txt). The first ten centres of the front-facing tiles were fixed for both cameras, with default walls. The solid and plane matched exactly. On the graph 18 of 20 points were within 16, giving 58 of 60 overall. At camera (0.72, 0.83) the maximum difference was 77. At (1.21, 0.67) it was 136. The same graph tile at index 7 failed both times. Switching worked throughout the 10 cycles.
+
+A separate diagnostic removing only the axes matched all 60 exactly. The axis intersects the sampled centres. Native depth order puts it below one tile, while the required layer places it above every tile in WebGL. Clipping or moving the line would change the specified placement of marks. This is a limitation of the design at this stage. It rules out automatic switching on both variants.
 
 ### Fault plan for R3
 
@@ -78,6 +80,8 @@ In the [first integration](logs/r3/joint-surface.txt) two of 36 checks failed be
 At `0ee0f1770` a [full run](logs/r3/r3-rows-karma.txt) passed 957 of 958 cases. A function may return false for a missing vertex. The record tried to copy that value as an array. I interrupted the two incomplete comparisons at 14 and 15 pairs to keep builds separate. The existing test and a new recovery test [both reproduced it](logs/r3/r3-gap-before.txt). The repair keeps the missing value for the projection's existing depth check and leaves out the invalid face. [Focused rerun](logs/r3/r3-gap-ok.txt). No original expectation changed.
 
 ## What works and how to try it
+
+For the handoff, build core, GL3D and scene, then run `node --test extensions/surface/test/gates/face-fills.mjs` in the browser test environment. It checks the composed picture and separately prints the diagnostic. To try the WebGL path, load both core and GL3D and pass `{fills: "webgl"}` as the last argument of `b.create("view3d", parents, options)`. Change the face colour in the example. Add an opaque sphere to see the native paths return and remove it to hand the view back again.
 
 Build the three bundles. Run the following in a page loading the built core with a 500 × 500 div named `box`. Inspect the two revisions, the world coordinates and the back walls in the console.
 
