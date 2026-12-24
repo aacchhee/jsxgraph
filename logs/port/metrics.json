@@ -1,0 +1,282 @@
+{
+  "base": "f633cbd58b2008cc616f2eb617b1810d3d2feea6",
+  "head": "f5a55968ecc66524e90ebbcb49239c1dcc61937e",
+  "totals": {
+    "core": {
+      "files": 10,
+      "added": 513,
+      "removed": 20
+    },
+    "extension": {
+      "files": 19,
+      "added": 614,
+      "removed": 854
+    },
+    "tests": {
+      "files": 18,
+      "added": 1599,
+      "removed": 81
+    },
+    "other": {
+      "files": 1,
+      "added": 1,
+      "removed": 0
+    }
+  },
+  "coreBytes": [
+    1017588,
+    1024918
+  ],
+  "dependencies": {
+    "element2D": {
+      "gl3d/port.js": [
+        5,
+        7,
+        165,
+        170,
+        206,
+        208,
+        243,
+        246,
+        319
+      ],
+      "navigation.js": [
+        107,
+        147
+      ]
+    },
+    "element3d": {
+      "gl3d/port.js": [
+        10,
+        244,
+        288
+      ]
+    },
+    "_set": {
+      "gl3d/port.js": [
+        11,
+        203
+      ]
+    },
+    "resolveShortcuts": {
+      "gl3d/port.js": [
+        12,
+        12
+      ]
+    },
+    "isSuspendedUpdate": {
+      "gl3d/port.js": [
+        13,
+        209,
+        241
+      ],
+      "navigation.js": [
+        134,
+        137
+      ]
+    },
+    "inUpdate": {
+      "gl3d/port.js": [
+        14,
+        241
+      ]
+    },
+    "renderer": {
+      "gl3d/port.js": [
+        15,
+        16,
+        17,
+        42,
+        340,
+        351
+      ]
+    },
+    "svgRoot": {
+      "gl3d/port.js": [
+        16
+      ]
+    },
+    "points": {
+      "gl3d/port.js": [
+        18
+      ]
+    },
+    "endpoints": {
+      "gl3d/port.js": [
+        21
+      ]
+    },
+    "getPointCoords": {
+      "gl3d/port.js": [
+        23,
+        25,
+        25
+      ]
+    },
+    "matrix3DRot": {
+      "gl3d/port.js": [
+        35
+      ]
+    },
+    "projectionType": {
+      "gl3d/port.js": [
+        37,
+        75
+      ]
+    },
+    "getCameraDistance": {
+      "gl3d/port.js": [
+        37,
+        38
+      ]
+    },
+    "layer": {
+      "gl3d/port.js": [
+        42,
+        340
+      ]
+    },
+    "matrix3D": {
+      "gl3d/port.js": [
+        65,
+        81,
+        81,
+        121,
+        134
+      ]
+    },
+    "matrix3DRotShift": {
+      "gl3d/port.js": [
+        65,
+        82,
+        82,
+        122,
+        134
+      ]
+    },
+    "viewPortTransform": {
+      "gl3d/port.js": [
+        66,
+        83,
+        83,
+        123,
+        134
+      ]
+    },
+    "unitX": {
+      "gl3d/port.js": [
+        69,
+        69,
+        93,
+        93,
+        127,
+        135,
+        141
+      ],
+      "scene.js": [
+        1173
+      ]
+    },
+    "unitY": {
+      "gl3d/port.js": [
+        69,
+        69,
+        94,
+        94,
+        127,
+        135,
+        141
+      ],
+      "scene.js": [
+        1173
+      ]
+    },
+    "canvasWidth": {
+      "gl3d/port.js": [
+        89
+      ]
+    },
+    "canvasHeight": {
+      "gl3d/port.js": [
+        90
+      ]
+    },
+    "origin": {
+      "gl3d/port.js": [
+        91,
+        92
+      ]
+    },
+    "copyPrototypeMethods": {
+      "gl3d/port.js": [
+        160
+      ]
+    },
+    "objects": {
+      "gl3d/port.js": [
+        228,
+        240,
+        257
+      ]
+    },
+    "elementsByName": {
+      "gl3d/port.js": [
+        230,
+        238,
+        238,
+        259
+      ]
+    },
+    "fullUpdate": {
+      "gl3d/port.js": [
+        272,
+        273,
+        275
+      ]
+    },
+    "defaultAxes": {
+      "gl3d/port.js": [
+        304
+      ],
+      "navigation.js": [
+        112,
+        112
+      ]
+    },
+    "angles": {
+      "navigation.js": [
+        25,
+        29,
+        145
+      ]
+    },
+    "_change3DView": {
+      "navigation.js": [
+        38,
+        42,
+        52,
+        92,
+        125,
+        126,
+        130,
+        142
+      ]
+    },
+    "_trackball": {
+      "navigation.js": [
+        70
+      ]
+    },
+    "pointerUpHandler": {
+      "navigation.js": [
+        92,
+        142
+      ]
+    },
+    "bank_slide": {
+      "navigation.js": [
+        146
+      ]
+    }
+  }
+}
