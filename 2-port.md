@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:19:57 UTC
+Updated: 2026-12-24 01:27:13 UTC
 
-Branch and revision: proto/port from 9a66022e7
+Branch and revision: proto/port at c16a0cca4
 
-Next action: Introduce and test camera snapshots, box aspect and fit on the completed gate tool revision. Then add the picture lifecycle.
+Next action: Test lifecycle and export contributions. Five camera controls failed before the changes and passed afterwards.
 
 ## Gates
 
