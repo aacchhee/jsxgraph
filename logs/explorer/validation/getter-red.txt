@@ -1,0 +1,46 @@
+✖ lesson teardown never reads a host application getter (14837.08992ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15138.588073
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/explorer-frames.browser.js:212:1
+✖ lesson teardown never reads a host application getter (14837.08992ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  +     'Host property is private',
+  -     '',
+        0,
+        0,
+        true
+      ],
+      [
+  +     'Host property is private',
+  +     2,
+  +     2,
+  -     '',
+  -     0,
+  -     0,
+        true
+      ]
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer-frames.browser.js:231:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 'Host property is private', 0, 0, true ], [ 'Host property is private', 2, 2, true ] ],
+    expected: [ [ '', 0, 0, true ], [ '', 0, 0, true ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

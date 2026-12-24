@@ -1,0 +1,15 @@
+✔ inactive parameters stay out of the layout and keyboard focus (31723.075717ms)
+✔ a browser without Object.hasOwn gets the Explorer compatibility message (3005.575271ms)
+✔ host ownership leaves an unrelated explorer field intact (18884.405475ms)
+✔ the explorer and a scene from another script release each other on one host (24289.496049ms)
+✔ a shared host releases both boards when switching between Explorer and Scene (15348.475407ms)
+✔ hidden rear planes do not construct a shaded polyhedron per wall (12107.921499ms)
+✔ a time lesson and a scene from another script release each other on one host (8742.990977ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 117422.339928

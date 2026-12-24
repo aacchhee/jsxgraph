@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 12:23:31 UTC
+Updated: 2026-12-24 12:24:43 UTC
 
 Branch and revision: proto/explorer at 93382fe84
 
@@ -90,3 +90,27 @@ The application at [047308430](https://github.com/aacchhee/jsxgraph/tree/0473084
 [The probe](logs/explorer/site/linked.cjs) serves local files, substitutes core, both application scripts and both stylesheets, opens the actual tabs and exercises interactive controls. Run `node linked.cjs <distribution-directory> <rendered-site>` and repeat with `PROBE_NOGL=1`. The rendered HTML, loader, lesson attributes and assessment code remain pinned to the existing demo. This isolates compatibility with those clients. The [release checklist](explorer-release.md) covers the remaining pin updates, Quarto synchronization, comparison and STACK changes before deployment.
 
 During calibration the driver tried to reach inactive tabs and selected both an overlay checkbox and a coordinate field. Opening the tabs and selecting only the text input fixed those mistakes. Setting the circuit range directly to 1 failed because 1 lies between slider steps. The probe now presses End and checks that the signal output changes. Early runs on the deployed version also saw timeouts during concurrent testing. The same 10-second interaction limit applies to the results above.
+
+## Review and verification
+
+Three reproducible defects emerged during independent review. [All six focused checks](logs/explorer/validation/review-green.txt) passed on the corrected code. The first local attempt at verification rebuilt the earlier checkout by mistake. [That attempt](logs/explorer/validation/review-wrong-tree.txt) mixed earlier scripts with current module sources and is excluded. I rebuilt in a separate checkout and checked its digests against a fresh installation.
+
+| Symptom | Prior evidence | Correction |
+| --- | --- | --- |
+| A page's own `explorer` getter ran during destruction. Throwing there kept both time boards alive. | [Before](logs/explorer/validation/getter-red.txt) | Check the host's own property descriptor without invoking a getter. |
+| A point-only CPU view announced a wireframe. | [Before](logs/explorer/validation/hint-red.txt) | Show the explanation only for scenes with a surface. |
+| A retained parameter set continued to call the destroyed scene. | [Before](logs/explorer/validation/retention-red.txt) | Unsubscribe on abort. Keep the external subscriber live. |
+
+Other focused checks cover [inactive slider focus and old-browser diagnostics](logs/explorer/validation/compat-red.txt), [host property isolation](logs/explorer/validation/host-property-red.txt) and [switching owners](logs/explorer/validation/compat-green.txt). Replaying the extended [lesson](logs/explorer/validation/lessons-browser-red.txt) and [scene](logs/explorer/validation/scene-red.txt) files on the first trial exposed more missing behavior. Those counts include a timeout and the gallery path problem. They are not counts of distinct production bugs.
+
+The [CI run at 047308430](https://github.com/aacchhee/jsxgraph/actions/runs/51579483648) passed 298 of 310 browser cases. Eleven map tests imported sampling from the former math module. Another expected a generic error after the lesson code had begun identifying the bad expression and parameter. The updated tests import the application helpers and require the exact message. [All 21 map and parameter tests](logs/explorer/validation/map-params.txt) then passed.
+
+### Application at 425ad1e89
+
+A fresh `npm ci` and `make core scene surface` followed by `make scene surface` produced identical [hashes](logs/explorer/validation/hashes-trial.txt) for the four extension scripts and the same core. The core and GL3D files match the port. Core and extension lint were clean. [Karma](logs/explorer/validation/ex-final-karma1.txt) passed all 1,020, [core Node](logs/explorer/validation/ex-final-coreunit.txt) all 5 and [extension Node](logs/explorer/validation/ex-final-unit.txt) all 375. The [GitHub run](https://github.com/aacchhee/jsxgraph/actions/runs/51582545682) passed all 375 extension unit tests and all 314 browser tests with no skips.
+
+The pinned demo passed 20 of 20 linked hosts on [WebGL 2](logs/explorer/validation/linked-current-0.json) and [CPU](logs/explorer/validation/linked-current-1.json). The candidate passed 20 of 20 on [WebGL 2](logs/explorer/validation/linked-final-0.json) and [CPU](logs/explorer/validation/linked-final-1.json). The final [WebGL 2](logs/explorer/validation/markers-final-webgl2.jsonl) and [CPU](logs/explorer/validation/markers-final-cpu.jsonl) probes repeated the point and marker checks with the candidate stylesheet. Physical touch devices and hardware GPU drivers remain untested.
+
+### Continuous playback
+
+One local playback test used real animation frames while expecting uninterrupted preview. [Measuring the gaps](logs/explorer/validation/real-play.txt) showed three intervals longer than the 150 ms idle threshold. Full detail and the associated reads can resume between those frames. Commit 93382fe84 brings over the lesson test's controlled frame schedule from bd0826ed3. Production code, assertions and timing thresholds stay unchanged. [All six focused tests](logs/explorer/validation/play-focused.txt) passed, including the 149 ms and 150 ms boundary.

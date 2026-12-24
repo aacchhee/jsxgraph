@@ -1,0 +1,29 @@
+✔ a full map load requests the complete set of levels once (5806.465619ms)
+✔ the heat field is a board image that export keeps (4314.232605ms)
+✔ inspect gives P and the handle in container px; handle at (1.622, 1.622) (3369.459497ms)
+✔ P drag selects clamped points; a tap teleports P (10578.878633ms)
+✔ arrow keys on the focused P select clamped points (11870.12622ms)
+✔ a handle drag turns the angle (12213.850746ms)
+✔ 35 pointermoves in one frame: at most one select per frame (10907.397267ms)
+✔ rejected selections restore P; non-movable maps never select (20622.115144ms)
+✔ board ids are free on the page; snap rounds the selection (17137.795031ms)
+✔ the profile shows ticks and the tangent, and clear() leaves no visible text (7960.971823ms)
+✔ explorer bundle: a burst of map moves notifies exactly once after flush (11760.943616ms)
+✔ the movable map point announces its current coordinates (8011.487818ms)
+✔ sliders: DOM, a slider moves z and inspect().params, gliders follow, no onChange (20888.001214ms)
+✔ play advances a, lowers the resolution to 64 and restores it; a slider input pauses (6642.063178ms)
+✔ a slider edit during playback restores full resolution at exactly 150 ms idle (11657.658139ms)
+✔ autoplay runs without reduced motion and is blocked by prefers-reduced-motion (17175.875875ms)
+✔ a 'once' animation stops at max; a parameter error is non-fatal and clears on the next success (9024.75332ms)
+✔ the auto box covers every parameter value (min, value, max), so it does not jump while playing (4672.144752ms)
+✔ a parameter change recompiles the objects that refer to a parametrised surface (curve on S, normal, intersection) (8712.44404ms)
+✔ playing never increases auto resolution, even for four surfaces (9352.792225ms)
+✔ a paused value between steps keeps its extra digits when restored (11336.187252ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 225451.065531

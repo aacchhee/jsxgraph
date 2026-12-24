@@ -1,0 +1,15 @@
+✔ orbit: motion uses fresh depth without blocking readbacks, then restores full detail (10173.407651ms)
+✔ trackball: motion uses fresh depth without blocking readbacks, then restores full detail (19804.523904ms)
+✔ play: motion uses fresh depth without blocking readbacks, then restores full detail (16248.03134ms)
+✔ a busy GL queue never blocks release and the next pose resumes GPU picking (15776.851261ms)
+✔ pausing an animated explorer with a busy GL queue restores grid and overlays in one update (19302.78454ms)
+ℹ {"reads":0,"waits":1,"updates":1,"preview":32,"full":80,"scale":1,"source":"cpu","covered":true,"z":0.2781375,"expected":0.2781375,"next":"gpu"}
+✔ a slider edit during playback restores full resolution at exactly 150 ms idle (8267.302584ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92122.936914

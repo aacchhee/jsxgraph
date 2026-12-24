@@ -1,0 +1,719 @@
+{
+  "renderedWith": [
+    "1f187ac6ceee1ee15d54c056517ce27c8bccfef8",
+    "97c90db76762c39b8cfa09af4f60c6cfcde7c6ae"
+  ],
+  "hashes": {
+    "jsxgraphcore.js": "158e7438da52877e7709e1a826e32f00eb6717307bcbaa3afe7322d35ff0392f",
+    "jsxgraph-surface.js": "b4a8d8ae63d189971fb7e69a85b2e3b532c430909e2a2ea927a9ca6ba4951eda",
+    "jsxgraph-time.js": "59618cfb5899a49e71e8860c3e55982c9a98352ebfb52c00e917197bb0f592ef",
+    "jsxgraph.css": "03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee",
+    "explorer.css": "b1a12396e34473471103c43011032f2357de61ed92744433064a0a34aafc4231"
+  },
+  "noGL": true,
+  "pages": [
+    {
+      "page": "index",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "explorer",
+          "mode": "eager",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 505,
+            "height": 435,
+            "answer": {
+              "point": [
+                0.5,
+                0.25
+              ]
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "bridge": {
+            "point": [
+              1,
+              0
+            ]
+          },
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 2,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "question",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "horizontal",
+          "mode": "eager",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 505,
+            "height": 435,
+            "answer": {
+              "point": null
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "bridge": {
+            "point": [
+              1,
+              0
+            ]
+          },
+          "grade": "Riktig.",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 2,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "lessons",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "road",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 491,
+            "height": 423,
+            "answer": {
+              "point": [
+                0.8,
+                1.2
+              ]
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "ok": true
+        },
+        {
+          "scene": "slope",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 491,
+            "height": 423,
+            "answer": {
+              "point": [
+                2,
+                -1
+              ]
+            },
+            "az": 1.1999999999999993,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": 1.0799999999999983,
+          "ok": true
+        },
+        {
+          "scene": "saddle",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 491,
+            "height": 423,
+            "answer": {
+              "point": [
+                0,
+                0
+              ]
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "ok": true
+        },
+        {
+          "scene": "plane",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 2,
+            "width": 491,
+            "height": 423,
+            "answer": {
+              "point": [
+                1,
+                1
+              ]
+            },
+            "az": 1.0999999999999996,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": 0.9800000000000004,
+          "ok": true
+        },
+        {
+          "scene": "level",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 491,
+            "height": 423,
+            "answer": {
+              "point": null
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 0,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 10,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "optimize",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "critical",
+          "mode": "inline",
+          "share": "critical",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 509,
+            "height": 439,
+            "answer": {
+              "point": [
+                0.5,
+                0.25
+              ]
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 1,
+            "critical": 4,
+            "marks": {
+              "map": 4,
+              "view": 4
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "marks": {
+            "map": 4,
+            "view": 4
+          },
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "lagrange",
+          "mode": "inline",
+          "share": "lagrange",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 1,
+            "objects": 0,
+            "surfaces": 1,
+            "width": 509,
+            "height": 439,
+            "answer": {
+              "point": [
+                1,
+                0
+              ]
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "explorer",
+            "stateVersion": 1,
+            "sharing": 1,
+            "marks": {
+              "map": 0,
+              "view": 0
+            }
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 4,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "plot3d",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "plot3d",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 3,
+            "surfaces": 1,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {}
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 0
+          },
+          "azimuth": -0.6700000000000017,
+          "ok": true
+        },
+        {
+          "scene": "parametric",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 5,
+            "surfaces": 1,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {}
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 0
+          },
+          "azimuth": -0.6700000000000017,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 2,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "gallery",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-surface.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "mobius",
+          "mode": "inline",
+          "share": "mobius",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 4,
+            "surfaces": 1,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {
+                "P": [
+                  1.2702685644478948,
+                  1.9783260746574447,
+                  0.1917702154416812
+                ]
+              },
+              "uv": {
+                "P": [
+                  1,
+                  0.4
+                ]
+              }
+            },
+            "az": -0.9000000000000004,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -1.0199999999999996,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "intersect",
+          "mode": "inline",
+          "share": "intersect",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 4,
+            "surfaces": 2,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {
+                "P": [
+                  0.5,
+                  -0.8,
+                  0.8900000000000001
+                ]
+              }
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "vectors",
+          "mode": "inline",
+          "share": "vectors",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 7,
+            "surfaces": 1,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {
+                "P": [
+                  0.6,
+                  -0.4,
+                  1.1565773787053493
+                ]
+              }
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "wave",
+          "mode": "inline",
+          "share": "wave",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 2,
+            "surfaces": 1,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {}
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "coordinates",
+          "mode": "inline",
+          "share": "coordinates",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 4,
+            "surfaces": 4,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {}
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "planes",
+          "mode": "inline",
+          "share": "planes",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 5,
+            "surfaces": 2,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {
+                "Q": [
+                  0.5,
+                  0.5,
+                  1.5
+                ]
+              }
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        },
+        {
+          "scene": "frenet",
+          "mode": "inline",
+          "share": "frenet",
+          "before": {
+            "mode": "cpu",
+            "linkedPlots": 0,
+            "objects": 2,
+            "surfaces": 0,
+            "width": 794,
+            "height": 597,
+            "answer": {
+              "points": {}
+            },
+            "az": -0.5500000000000007,
+            "stateKind": "scene",
+            "stateVersion": 1,
+            "sharing": 1
+          },
+          "azimuth": -0.6700000000000017,
+          "urlCamera": true,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 7,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    },
+    {
+      "page": "signals",
+      "served": {
+        "jsxgraph.css": 1,
+        "explorer.css": 1,
+        "jsxgraphcore.js": 1,
+        "jsxgraph-time.js": 1
+      },
+      "hosts": [
+        {
+          "scene": "clock",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "2d",
+            "plots": 2,
+            "output": "Signals = (2.00, 1.00)"
+          },
+          "output": "Signals = (0.00, 0.00)",
+          "ok": true
+        },
+        {
+          "scene": "circuit",
+          "mode": "inline",
+          "share": null,
+          "before": {
+            "mode": "2d",
+            "plots": 2,
+            "output": "(V, I) = (0.00, 0.00)"
+          },
+          "output": "(V, I) = (4.99, 0.00)",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "warnings": [],
+      "disposal": {
+        "before": {
+          "boards": 4,
+          "live": 0
+        },
+        "after": {
+          "boards": 0,
+          "live": 0
+        }
+      }
+    }
+  ],
+  "summary": {
+    "tested": 20,
+    "passed": 20,
+    "errors": 0,
+    "urlChecks": 9,
+    "bridgeChecks": 2
+  },
+  "ok": true
+}

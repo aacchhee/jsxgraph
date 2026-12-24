@@ -1,0 +1,468 @@
+✖ the explorer and a scene from another script release each other on one host (24346.824202ms)
+✖ a tap selects the point under the pointer on a scaled page (22045.801962ms)
+✖ a drag in the view or on the map ends when a dialog takes the release (20774.245059ms)
+✖ an inline explorer does not add nested slides to a Reveal deck (30363.346342ms)
+✖ height labels track the current range even at a large offset (34014.527391ms)
+✖ different parameter spans cannot collapse the map to a strip (31943.482931ms)
+✖ a throwing explorer listener cannot block later answers or shared links (27950.691496ms)
+✖ pressing the empty map preserves the initial formula error (30480.9115ms)
+✖ typing the circle centre explains that the point cannot be projected (24274.965415ms)
+✖ the examples menu supports successive arrow keys and custom formulas (17782.630766ms)
+✖ the height key follows its gradient on right-to-left pages (17396.508159ms)
+✖ Norwegian formula feedback includes the offending symbol (23172.221122ms)
+✖ editor borders and the outline of the white level curve have sufficient contrast (35035.013145ms)
+✖ A4 print refits the explorer without squeezing it and restores the screen size (21617.122645ms)
+✖ the height colour scale keeps its gradient when background printing is disabled (21933.746083ms)
+✖ the movable map point announces its current coordinates (36095.854336ms)
+✖ the scene chooser fits a 320 px screen even with long preset names (10478.608672ms)
+✖ a circuit slider step displays the time used for V and I (7054.206877ms)
+✖ remounting and destroying a stale time lesson leave only the new boards (7100.967243ms)
+✖ a time lesson and a scene from another script release each other on one host (4773.9338ms)
+✖ time axes put names by the arrowheads and leave room for tick labels (5101.928984ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 0
+ℹ fail 21
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 458313.096685
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/explorer.browser.js:143:1
+✖ the explorer and a scene from another script release each other on one host (24346.824202ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      {
+  +     leaked: 1,
+  -     leaked: 0,
+        left: [
+          0,
+          0
+        ],
+        views: 1
+      },
+      {
+  +     leaked: 2,
+  -     leaked: 0,
+        left: [
+          0,
+          0
+        ],
+  +     views: 0
+  -     views: 1
+      }
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:170:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { leaked: 1, views: 1, left: [Array] }, { leaked: 2, views: 0, left: [Array] } ],
+    expected: [ { leaked: 0, views: 1, left: [Array] }, { leaked: 0, views: 1, left: [Array] } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:327:1
+✖ a tap selects the point under the pointer on a scaled page (22045.801962ms)
+  AssertionError [ERR_ASSERTION]: x with  transform: scale(0.6): 0.9999476527735948 vs 0.5
+      at close (extensions/surface/test/browser/explorer.browser.js:60:42)
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:357:9)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:627:1
+✖ a drag in the view or on the map ends when a dialog takes the release (20774.245059ms)
+  AssertionError [ERR_ASSERTION]: does not follow the mouse: .sx-view, 20 px, then move
+  + actual - expected
+
+    [
+      {
+  +     azimuth: -1.6299998168945322,
+  +     elevation: 0.72,
+  -     azimuth: -0.7899998168945324,
+  -     elevation: 0.52,
+        projection: 'parallel',
+        zoom: 1
+      },
+      [
+        0.5,
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:659:38)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ { azimuth: -1.6299998168945322, elevation: 0.72, zoom: 1, projection: 'parallel' }, [ 0.5, 0.25 ] ],
+    expected: [ { azimuth: -0.7899998168945324, elevation: 0.52, zoom: 1, projection: 'parallel' }, [ 0.5, 0.25 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:883:1
+✖ an inline explorer does not add nested slides to a Reveal deck (30363.346342ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  2 !== 0
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:887:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:890:1
+✖ height labels track the current range even at a large offset (34014.527391ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      0,
+  +   0.1,
+  +   0.3
+  -   0.125,
+  -   0.25
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:904:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 0.1, 0.3 ],
+    expected: [ 0, 0.125, 0.25 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:911:1
+✖ different parameter spans cannot collapse the map to a strip (31943.482931ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(Math.max(width, height) <= 3 * Math.min(width, height) + 1)
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:921:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:925:1
+✖ a throwing explorer listener cannot block later answers or shared links (27950.691496ms)
+  page.evaluate: Error: answer observer failed
+      at eval (eval at evaluate (:311:30), <anonymous>:3:36)
+      at B (http://127.0.0.1:39513/distrib/jsxgraph-surface.js:1:182254)
+      at de (http://127.0.0.1:39513/distrib/jsxgraph-surface.js:1:187861)
+      at Object.restore (http://127.0.0.1:39513/distrib/jsxgraph-surface.js:1:192669)
+      at eval (eval at evaluate (:311:30), <anonymous>:7:13)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:932:13) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:949:1
+✖ pressing the empty map preserves the initial formula error (30480.9115ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + [
+  +   "TypeError: Cannot read properties of null (reading 'zAria')"
+  + ]
+  - []
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:958:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ "TypeError: Cannot read properties of null (reading 'zAria')" ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:961:1
+✖ typing the circle centre explains that the point cannot be projected (24274.965415ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /constraint/. Input:
+
+  ''
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:966:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /constraint/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:969:1
+✖ the examples menu supports successive arrow keys and custom formulas (17782.630766ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  0 !== 1
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:975:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:982:1
+✖ the height key follows its gradient on right-to-left pages (17396.508159ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(lo < hi)
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:989:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:992:1
+✖ Norwegian formula feedback includes the offending symbol (23172.221122ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /tall, en variabel eller en funksjon/. Input:
+
+  'Expected a number, variable or function.'
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:999:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Expected a number, variable or function.',
+    expected: /tall, en variabel eller en funksjon/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:1003:1
+✖ editor borders and the outline of the white level curve have sufficient contrast (35035.013145ms)
+  AssertionError [ERR_ASSERTION]: rgb(203, 215, 224)
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:1018:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:1022:1
+✖ A4 print refits the explorer without squeezing it and restores the screen size (21617.122645ms)
+  AssertionError [ERR_ASSERTION]: paper width: 540 vs 367
+      at close (extensions/surface/test/browser/explorer.browser.js:60:42)
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:1038:5)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer.browser.js:1046:1
+✖ the height colour scale keeps its gradient when background printing is disabled (21933.746083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  'economy' !== 'exact'
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:1054:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'economy',
+    expected: 'exact',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/map.browser.js:473:1
+✖ the movable map point announces its current coordinates (36095.854336ms)
+  page.waitForFunction: Timeout 30000ms exceeded.
+      at mapPage (extensions/surface/test/browser/map.browser.js:73:13)
+      at async TestContext.<anonymous> (extensions/surface/test/browser/map.browser.js:475:15) {
+    name: 'TimeoutError',
+    log: []
+  }
+
+test at extensions/surface/test/browser/pages.browser.js:342:1
+✖ the scene chooser fits a 320 px screen even with long preset names (10478.608672ms)
+  page.waitForFunction: ReferenceError: current is not defined
+      at eval (eval at predicate (eval at evaluate (:311:30)), <anonymous>:1:22)
+      at predicate (eval at evaluate (:311:30), <anonymous>:7:27)
+      at next (eval at evaluate (:311:30), <anonymous>:29:33)
+      at eval (eval at evaluate (:311:30), <anonymous>:42:13)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at ready (extensions/surface/test/browser/pages.browser.js:43:13)
+      at TestContext.<anonymous> (extensions/surface/test/browser/pages.browser.js:346:11) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/time.browser.js:219:1
+✖ a circuit slider step displays the time used for V and I (7054.206877ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(delta < 1e-6)
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/time.browser.js:228:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/time.browser.js:231:1
+✖ remounting and destroying a stale time lesson leave only the new boards (7100.967243ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      4,
+  +   0,
+      2,
+  -   2
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/time.browser.js:245:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 4, 0, 2 ],
+    expected: [ 4, 2, 2 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/time.browser.js:248:1
+✖ a time lesson and a scene from another script release each other on one host (4773.9338ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      {
+        figures: 1,
+  +     leaked: 1,
+  -     leaked: 0,
+        left: [
+          0,
+          0
+        ]
+      },
+      {
+  +     figures: 0,
+  +     leaked: 2,
+  -     figures: 1,
+  -     leaked: 0,
+        left: [
+          0,
+          0
+        ]
+      }
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/time.browser.js:277:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ { leaked: 1, figures: 1, left: [Array] }, { leaked: 2, figures: 0, left: [Array] } ],
+    expected: [ { leaked: 0, figures: 1, left: [Array] }, { leaked: 0, figures: 1, left: [Array] } ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/time.browser.js:281:1
+✖ time axes put names by the arrowheads and leave room for tick labels (5101.928984ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  +     false,
+  +     false,
+  +     false
+  -     true,
+  -     true,
+  -     true
+      ],
+      [
+  +     false,
+  +     false,
+  +     false
+  -     true,
+  -     true,
+  -     true
+      ],
+      [
+  +     false,
+  +     false,
+        true,
+  -     true,
+  -     true
+      ],
+      [
+  +     false,
+  +     false,
+        true,
+  -     true,
+  -     true
+      ]
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/time.browser.js:297:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ false, false, false ], [ false, false, false ], [ false, false, true ], [ false, false, true ] ],
+    expected: [ [ true, true, true ], [ true, true, true ], [ true, true, true ], [ true, true, true ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

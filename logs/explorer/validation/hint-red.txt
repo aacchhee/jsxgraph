@@ -1,0 +1,47 @@
+✖ CPU scenes without a surface do not announce a wireframe (5015.020347ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5732.81127
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/scene.browser.js:802:1
+✖ CPU scenes without a surface do not announce a wireframe (5015.020347ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /wireframe/i. Input:
+
+  '0\n' +
+    '0.5\n' +
+    '1\n' +
+    '1.5\n' +
+    '2\n' +
+    '-0.5\n' +
+    '0\n' +
+    '0.5\n' +
+    '1\n' +
+    '-1\n' +
+    '-0.5\n' +
+    '0\n' +
+    '0.5\n' +
+    '1\n' +
+    'x\n' +
+    'y\n' +
+    'z\n' +
+    'P\n' +
+    '\n' +
+    'Shaded surface needs WebGL. Showing a wireframe.'
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:815:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '0\n0.5\n1\n1.5\n2\n-0.5\n0\n0.5\n1\n-1\n-0.5\n0\n0.5\n1\nx\ny\nz\nP\n\nShaded surface needs WebGL. Showing a wireframe.',
+    expected: /wireframe/i,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }

@@ -1,0 +1,14 @@
+✔ lesson teardown never reads a host application getter (11847.989047ms)
+✔ a wireframe fallback explains why the shading is missing (4878.150236ms)
+✔ a camera refit paints once both directly and inside a shared state (3522.867064ms)
+✔ a tiny slider step mounts and a paused value keeps its extra decimals (3634.357546ms)
+✔ CPU scenes without a surface do not announce a wireframe (4208.877155ms)
+✔ destroy detaches scene listeners from a retained parameter set (2845.400471ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31702.509559

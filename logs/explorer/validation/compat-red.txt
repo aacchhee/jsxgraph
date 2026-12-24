@@ -1,0 +1,57 @@
+✖ inactive parameters stay out of the layout and keyboard focus (17479.676004ms)
+✖ a browser without Object.hasOwn gets the Explorer compatibility message (2801.811933ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20443.341895
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/explorer-frames.browser.js:154:1
+✖ inactive parameters stay out of the layout and keyboard focus (17479.676004ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+  +     true,
+  +     true
+  -     false,
+  -     false
+      ],
+      [
+        true,
+        true
+      ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer-frames.browser.js:165:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ true, true ], [ true, true ] ],
+    expected: [ [ false, false ], [ true, true ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/explorer-frames.browser.js:169:1
+✖ a browser without Object.hasOwn gets the Explorer compatibility message (2801.811933ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /too old.*Object\.hasOwn/. Input:
+
+  'SurfaceExplorer is not defined'
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer-frames.browser.js:187:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'SurfaceExplorer is not defined',
+    expected: /too old.*Object\.hasOwn/,
+    operator: 'match',
+    diff: 'simple'
+  }

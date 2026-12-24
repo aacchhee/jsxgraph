@@ -1,0 +1,36 @@
+✖ host ownership leaves an unrelated explorer field intact (22909.760324ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23231.109683
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/explorer-frames.browser.js:192:1
+✖ host ownership leaves an unrelated explorer field intact (22909.760324ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   false,
+  +   1,
+  -   true,
+      0,
+  -   2,
+      0
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer-frames.browser.js:208:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ false, 1, 0, 0 ],
+    expected: [ true, 0, 2, 0 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

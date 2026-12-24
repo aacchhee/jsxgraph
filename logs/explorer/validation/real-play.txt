@@ -1,0 +1,29 @@
+✖ play: motion uses fresh depth without blocking readbacks, then restores full detail (21593.857223ms)
+ℹ {"gaps":[12,1857,975,51,708],"stalled":4,"sources":["cpu","cpu","cpu"]}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22804.457332
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/motion.browser.js:19:5
+✖ play: motion uses fresh depth without blocking readbacks, then restores full detail (21593.857223ms)
+  AssertionError [ERR_ASSERTION]: no synchronous readPixels during motion
+
+  4 !== 0
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/motion.browser.js:94:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 4,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

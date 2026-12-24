@@ -1,0 +1,257 @@
+✖ index: zoom, camera changes and resize each paint only the final view (25430.616636ms)
+✖ scene: zoom, camera changes and resize each paint only the final view (8989.298212ms)
+✖ mount accepts a selector and releases the previous scene (13800.066053ms)
+✖ a wireframe fallback explains why the shading is missing (4800.069935ms)
+✖ a throwing observer cannot block answer or share notifications (5584.773379ms)
+✖ playback pauses when an ancestor hides the scene (9086.997437ms)
+✖ readouts announce the final slider value once after a pause (8585.810423ms)
+✖ forced colours use the system foreground for axis numbers (4088.234077ms)
+✔ a delayed animation frame advances by at most one tenth of a second (5454.507102ms)
+✔ destroying a scene disconnects its resize observers (3741.64152ms)
+✔ releasing the pointer after applying shared coordinates sends no answer (4786.589052ms)
+✔ graph normals point towards the positive dependent axis (4969.572976ms)
+✔ clipping surfaces also shortens the displayed intersection (5260.509371ms)
+✖ a camera refit paints once both directly and inside a shared state (3531.861736ms)
+✖ a tiny slider step mounts and a paused value keeps its extra decimals (5429.095014ms)
+✖ an imported scene type can add, update and remove a translated readout (3434.562766ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 5
+ℹ fail 11
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 120932.452807
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/motion.browser.js:438:5
+✖ index: zoom, camera changes and resize each paint only the final view (25430.616636ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+        1,
+  -     0,
+        1,
+        1,
+  +     2
+      ],
+      [
+        1,
+  -     0,
+        1,
+        1,
+  +     2
+      ],
+      [
+  +     2,
+        1,
+  +     2,
+  +     2
+  -     1,
+  -     1,
+  -     1
+      ]
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/motion.browser.js:488:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 1, 1, 1, 2 ], [ 1, 1, 1, 2 ], [ 2, 1, 2, 2 ] ],
+    expected: [ [ 1, 0, 1, 1 ], [ 1, 0, 1, 1 ], [ 1, 1, 1, 1 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/motion.browser.js:438:5
+✖ scene: zoom, camera changes and resize each paint only the final view (8989.298212ms)
+  page.waitForFunction: ReferenceError: current is not defined
+      at eval (eval at predicate (eval at evaluate (:311:30)), <anonymous>:1:26)
+      at predicate (eval at evaluate (:311:30), <anonymous>:7:27)
+      at next (eval at evaluate (:311:30), <anonymous>:29:33)
+      at eval (eval at evaluate (:311:30), <anonymous>:42:13)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (extensions/surface/test/browser/motion.browser.js:442:17) {
+    log: []
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:464:1
+✖ mount accepts a selector and releases the previous scene (13800.066053ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /needs a host element/. Input:
+
+  "Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'contains')\n" +
+    '    at http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:54242\n' +
+    '    at Array.filter (<anonymous>)\n' +
+    '    at _t (http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:54219)\n' +
+    '    at Object.mount (http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:81402)\n' +
+    '    at eval (eval at evaluate (:311:30), <anonymous>:1:24)\n' +
+    '    at UtilityScript.evaluate (<anonymous>:313:16)\n' +
+    '    at UtilityScript.<anonymous> (<anonymous>:1:44)'
+
+      at async TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:467:5)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: page.evaluate: TypeError: Cannot read properties of undefined (reading 'contains')
+        at http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:54242
+        at Array.filter (<anonymous>)
+        at _t (http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:54219)
+        at Object.mount (http://127.0.0.1:43765/distrib/jsxgraph-scene.js:1:81402)
+        at eval (eval at evaluate (:311:30), <anonymous>:1:24)
+        at UtilityScript.evaluate (<anonymous>:313:16)
+        at UtilityScript.<anonymous> (<anonymous>:1:44)
+        at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:467:28),
+    expected: /needs a host element/,
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:477:1
+✖ a wireframe fallback explains why the shading is missing (4800.069935ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /WebGL.*wireframe/. Input:
+
+  '-2\n-1\n0\n1\n2\n-1\n0\n1\n2\n-4\n-2\n0\n2\n4\nx\ny\nz'
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:490:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '-2\n-1\n0\n1\n2\n-1\n0\n1\n2\n-4\n-2\n0\n2\n4\nx\ny\nz',
+    expected: /WebGL.*wireframe/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:496:1
+✖ a throwing observer cannot block answer or share notifications (5584.773379ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + []
+  - [
+  -   'onChange',
+  -   'onShareChange'
+  - ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:513:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'onChange', 'onShareChange' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:517:1
+✖ playback pauses when an ancestor hides the scene (9086.997437ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  true !== false
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:528:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:531:1
+✖ readouts announce the final slider value once after a pause (8585.810423ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  'polite' !== null
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:541:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'polite',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:566:1
+✖ forced colours use the system foreground for axis numbers (4088.234077ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(fills.length && fills.every(Boolean))
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:576:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:687:1
+✖ a camera refit paints once both directly and inside a shared state (3531.861736ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   5,
+  +   2
+  -   1,
+  -   1
+    ]
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:717:16)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 5, 2 ],
+    expected: [ 1, 1 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:727:1
+✖ a tiny slider step mounts and a paused value keeps its extra decimals (5429.095014ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'toFixed() digits argument must be between 0 and 100'
+  - ''
+
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:736:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'toFixed() digits argument must be between 0 and 100',
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/scene.browser.js:742:1
+✖ an imported scene type can add, update and remove a translated readout (3434.562766ms)
+  page.evaluate: TypeError: Cannot read properties of undefined (reading 'contains')
+      at http://127.0.0.1:43765/extensions/surface/scene.js:134:73
+      at Array.filter (<anonymous>)
+      at mount (http://127.0.0.1:43765/extensions/surface/scene.js:134:40)
+      at eval (eval at evaluate (:311:30), <anonymous>:24:24)
+      at async <anonymous>:337:30
+      at TestContext.<anonymous> (extensions/surface/test/browser/scene.browser.js:745:13) {
+    log: []
+  }
