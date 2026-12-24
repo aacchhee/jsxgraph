@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 08:29:01 UTC
+Updated: 2026-12-24 08:54:01 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: Both sets of 3D pictures matched. Finish the 2D runs, additional 3D traces and G2 controls.
+Next action: First 2D runs passed. Finish repeats, additional 3D call traces and the final lost node control.
 
 ## Gates
 
@@ -91,3 +91,5 @@ The final [build, two style checks, 5 Node and 215 unit tests](logs/gates-final-
 The first complete [3D SVG comparison](logs/wide-a-fixed/3svg.jsonl) matched 1,075 states in all 59 runnable examples. The first [3D canvas comparison](logs/wide-b/3canvas.jsonl) matched 957. Both included 36 drags. The large triangulation matched all 19 states on SVG and 17 on canvas. The two missing inputs on the example pages remain. The [parent colour](logs/check2/checked-attrface.jsonl) and [node removal](logs/check2/checked-facenode.jsonl) controls each failed in the same three examples after the identifier correction.
 
 Both 3D [SVG](logs/wide-b/3svg.jsonl) and [canvas](logs/wide-a/3canvas.jsonl) repeats match their respective first runs row for row. No changed identifiers and no errors in the states. The [sphere colour control](logs/check2/checked-colour.jsonl) still changes the two spheres only.
+
+In 2D the first [SVG](logs/wide-a/2svg.jsonl) and [canvas](logs/wide-b/2canvas.jsonl) comparisons matched pictures and call order across 343 and 342 examples respectively. Both have five identical event or removal errors on the two sides. The chart examples at lines 1194 and 1549 try to read visibility. The transformation at 1329 reads a missing Y during removal. Both turtle examples at 90 and 966 read X on a null value. The latter three errors surfaced in the expanded tests. The [extra redraw](logs/check2/checked-call.jsonl) control changed only calls in all four examples.

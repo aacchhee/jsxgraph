@@ -1,0 +1,8 @@
+trace-native-0.72.png face 6 (223, 267) (224, 142, 42)
+trace-native-0.72.png face 7 (169, 301) (248, 248, 115)
+trace-webgl-0.72.png face 6 (223, 267) (224, 143, 42)
+trace-webgl-0.72.png face 7 (169, 301) (231, 171, 57)
+trace-native-1.21.png face 6 (237, 270) (215, 101, 5)
+trace-native-1.21.png face 7 (212, 311) (247, 247, 104)
+trace-webgl-1.21.png face 6 (237, 270) (215, 102, 5)
+trace-webgl-1.21.png face 7 (212, 311) (217, 111, 12)

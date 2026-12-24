@@ -1,0 +1,63 @@
+native
+  jsxgraphcore.js sha256 ed6adfe1ff8ba2af4348d2a61fb9f37e255ba303edbc58c36006a37ab741c88c
+  jsxgraph-gl3d.js sha256 e86eda7bc06cd335c4692faadf9ba61c1eeac808ef0d4b1d71e836061123d468
+Original browser data native-final-pixels.txt modes [ 'webgl2' ] within 16 58 of 60 max 136
+  camera [ 0.72, 0.83 ]
+    face 6 SVG [ 224, 142, 42 ] WebGL [ 224, 143, 42 ] difference 1 bare fill RGB [ 249, 249, 134 ] difference if the line is fully covered 107
+    face 7 SVG [ 248, 248, 115 ] WebGL [ 231, 171, 57 ] difference 77 bare fill RGB [ 248, 248, 115 ] difference if the line is fully covered 0
+  camera [ 1.21, 0.67 ]
+    face 6 SVG [ 215, 101, 5 ] WebGL [ 215, 102, 5 ] difference 1 bare fill RGB [ 248, 248, 116 ] difference if the line is fully covered 147
+    face 7 SVG [ 247, 247, 104 ] WebGL [ 217, 111, 12 ] difference 136 bare fill RGB [ 247, 247, 104 ] difference if the line is fully covered 0
+Geometry from the built core with renderer "no"
+  x-axis [ [ 0, 0, 0 ], [ 2, 0, 0 ] ] stroke #D55E00 width 1
+  camera [ 0.72, 0.83 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.166876024, layer 12) < x-axis (0.445002732, layer 12) < face 7 (0.500628073, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 223.305, 267.277 ] sample [ 223, 267 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 169.915, 301.832 ] sample [ 169, 301 ]
+  camera [ 1.21, 0.67 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.275008535, layer 12) < x-axis (0.733356093, layer 12) < face 7 (0.825025605, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 237.465, 270.63 ] sample [ 237, 270 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 212.395, 311.891 ] sample [ 212, 311 ]
+  camera [ 0.9, 1 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.158712501, layer 12) < x-axis (0.423233336, layer 12) < face 7 (0.476137502, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 227.928, 273.405 ] sample [ 227, 273 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 183.784, 320.215 ] sample [ 183, 320 ]
+  camera [ 5, 1 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 7 (-0.582872621, layer 12) < x-axis (-0.518108997, layer 12) < face 6 (-0.194290874, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 239.928, 221.348 ] sample [ 239, 221 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 219.783, 164.045 ] sample [ 219, 164 ]
+
+hooks
+  jsxgraphcore.js sha256 ec8abbe305279c405d7d29f040edf11200db7b8c56bffedf7c26b28dda1721a6
+  jsxgraph-gl3d.js sha256 e86eda7bc06cd335c4692faadf9ba61c1eeac808ef0d4b1d71e836061123d468
+Original browser data hooks-final-pixels.txt modes [ 'webgl2' ] within 16 58 of 60 max 136
+  camera [ 0.72, 0.83 ]
+    face 6 SVG [ 224, 142, 42 ] WebGL [ 224, 143, 42 ] difference 1 bare fill RGB [ 249, 249, 134 ] difference if the line is fully covered 107
+    face 7 SVG [ 248, 248, 115 ] WebGL [ 231, 171, 57 ] difference 77 bare fill RGB [ 248, 248, 115 ] difference if the line is fully covered 0
+  camera [ 1.21, 0.67 ]
+    face 6 SVG [ 215, 101, 5 ] WebGL [ 215, 102, 5 ] difference 1 bare fill RGB [ 248, 248, 116 ] difference if the line is fully covered 147
+    face 7 SVG [ 247, 247, 104 ] WebGL [ 217, 111, 12 ] difference 136 bare fill RGB [ 247, 247, 104 ] difference if the line is fully covered 0
+Geometry from the built core with renderer "no"
+  x-axis [ [ 0, 0, 0 ], [ 2, 0, 0 ] ] stroke #D55E00 width 1
+  camera [ 0.72, 0.83 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.166876024, layer 12) < x-axis (0.445002732, layer 12) < face 7 (0.500628073, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 223.305, 267.277 ] sample [ 223, 267 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 169.915, 301.832 ] sample [ 169, 301 ]
+  camera [ 1.21, 0.67 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.275008535, layer 12) < x-axis (0.733356093, layer 12) < face 7 (0.825025605, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 237.465, 270.63 ] sample [ 237, 270 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 212.395, 311.891 ] sample [ 212, 311 ]
+  camera [ 0.9, 1 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 6 (0.158712501, layer 12) < x-axis (0.423233336, layer 12) < face 7 (0.476137502, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 227.928, 273.405 ] sample [ 227, 273 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 183.784, 320.215 ] sample [ 183, 320 ]
+  camera [ 5, 1 ] visible rear wall tiles [ 100, 100, 100 ]
+    ascending order face 7 (-0.582872621, layer 12) < x-axis (-0.518108997, layer 12) < face 6 (-0.194290874, layer 12)
+    face 6 opacity 1 centre [ 0.375, 0, 0 ] projected [ 239.928, 221.348 ] sample [ 239, 221 ]
+    face 7 opacity 1 centre [ 1.125, 0, 0 ] projected [ 219.783, 164.045 ] sample [ 219, 164 ]
+
+Original hit probe (may omit antialiased strokes)
+  face 6 at [ 223, 267 ] face3d box_jxgBoard1G498 < face3d box_jxgBoard1G860 < line3d box_jxgBoard1L15
+  face 7 at [ 169, 301 ] face3d box_jxgBoard1G502 < face3d box_jxgBoard1G862
+  face 6 at [ 237, 270 ] face3d box_jxgBoard1G514 < face3d box_jxgBoard1G860 < line3d box_jxgBoard1L15
+  face 7 at [ 212, 311 ] face3d box_jxgBoard1G516 < line3d box_jxgBoard1L15 < face3d box_jxgBoard1G862

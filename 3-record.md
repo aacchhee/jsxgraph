@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 08:29:01 UTC
+Updated: 2026-12-24 08:54:01 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Check the remaining R3 trials and the separate finite-depth diagnostic, then repeat picture comparisons for R1 and R3.
+Next action: Keep R2 failed. The axis review brief and numerical evidence are available. Finish the fault series and expanded R1 and R3 comparisons.
 
 ## Gates
 
@@ -41,6 +41,8 @@ R4 passed. The common merge is now `073378507` with port `cca297204`. [Native](l
 R2 failed on both. The unconnected build [failed both pixel tests](logs/r3/no-fill.txt). Chromium 154 with WebGL 2 produced identical samples on [native](logs/r3/n-gl-gate.txt) and [hooks](logs/r3/h-gl-gate.txt). The first ten centres of the front-facing tiles were fixed for both cameras, with default walls. The solid and plane matched exactly. On the graph 18 of 20 points were within 16, giving 58 of 60 overall. At camera (0.72, 0.83) the maximum difference was 77. At (1.21, 0.67) it was 136. The same graph tile at index 7 failed both times. Switching worked throughout the 10 cycles.
 
 A separate diagnostic removing only the axes matched all 60 exactly. The axis intersects the sampled centres. Native depth order puts it below one tile, while the required layer places it above every tile in WebGL. Clipping or moving the line would change the specified placement of marks. This is a limitation of the design at this stage. It rules out automatic switching on both variants.
+
+A [separate check of the axis order](logs/r3/axis/order.txt) found the x-axis between faces 6 and 7 at both cameras. The [saved pixels](logs/r3/axis/screens.txt) confirm the measured colours. With the line in front of both faces, face 7 misses by 77 and 136. If both opaque fills completely covered the line, the recorded fill colours predict errors of 107 and 147 on face 6. One global placement cannot reproduce both orders. A [review brief](AXIS-REVIEW.md) asks for an independent challenge and simpler alternatives. The two additional poses are checks of geometry only.
 
 ### Updated port
 
@@ -94,6 +96,8 @@ Each trial uses a separate detached checkout of the current branch with the expa
 
 The [updated inventory](logs/r3/expanded/) finds 58 private names in record and 60 on each drawing branch. Only the explicit projected point guard replaces a method on the two drawing branches, even after mounting the scene. Of the four extra name matches compared with port, `_paint`, `_depth` and `items` are names used by the extension on its own objects. The fourth is an actual call to `view._setExternalFills(false)` during release.
 
+The finite-depth diagnostic now fails on both branches. The new [native canvas check](logs/r3/expanded/native-repeat-finite-karma.txt) identifies the reversed colour at both cameras after [exchanging two finite depths](logs/r3/expanded/native-repeat-finite-diff.txt). It is the only failure among 1,028 tests. On hooks the [same edit](logs/r3/expanded/hooks-repeat-finite-diff.txt) still [fails two record checks](logs/r3/expanded/hooks-repeat-finite-karma.txt). Both Node suites passed. After restoring the edits each build matched its original core byte for byte. The ten selected changes below remain unchanged.
+
 ### Expanded R3 counts
 
 The number in parentheses counts failing core tests. Picture comparisons cover the errors the core tests missed. A dash means the core tests already caught the error.
@@ -101,9 +105,9 @@ The number in parentheses counts failing core tests. Picture comparisons cover t
 | Fault | Native core | Only pictures | Hooks core | Only pictures |
 |---|---|---|---|---|
 | 1. Corner | [Yes (2)](logs/r3/repeat/native-repeat-1/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-1/) | — |
-| 2. Colour | Running | Pending | Running | Pending |
+| 2. Colour | [Yes (2)](logs/r3/repeat/native-repeat-2/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-2/) | — |
 | 3. Opacity | [No](logs/r3/repeat/native-repeat-3/) | Pending | [Yes (2)](logs/r3/repeat/hooks-repeat-3/) | — |
-| 4. Transform | Running | Pending | Running | Pending |
+| 4. Transform | [Yes (2)](logs/r3/repeat/native-repeat-4/) | — | [Yes (3)](logs/r3/repeat/hooks-repeat-4/) | — |
 | 5. Depth | [Yes (3)](logs/r3/repeat/native-repeat-5/) | — | [Yes (2)](logs/r3/repeat/hooks-repeat-5/) | — |
 | 6. Camera | Running | Pending | Running | Pending |
 | 7. Wall | [No](logs/r3/repeat/native-repeat-7/) | Pending | [Yes (1)](logs/r3/repeat/hooks-repeat-7/) | — |
