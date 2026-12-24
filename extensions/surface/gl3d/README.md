@@ -18,6 +18,12 @@ The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on ev
 trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
 curves, text and axes stay ordinary SVG elements with View3D depth ordering.
 
+`createSurfaceView` sorts each pair in `box3D` into ascending order. Use the native
+`view3d` creator to keep a descending interval.
+
+Set values before calling `board.update()`. By the time an `update` handler runs,
+the renderer has drawn the frame. A change there appears on the next update.
+
 ## Elements
 
 ### glsurface3d
@@ -60,7 +66,9 @@ and boxes. If `setData` throws, the previous surface and mesh remain available.
 Supply `domain` as the x and y ranges, `vertices` as rows of xyz triples (x varies
 fastest), and `triangles` as triples of zero-based vertex indices. The step count
 `n` applies to both axes. `lo` and `hi` give the height range for the colour ramp
-and automatic clipping. This grid describes one cell.
+and automatic clipping. If either limit is missing or nonfinite, the renderer
+uses the finite heights of vertices referenced by the triangles. Without
+a finite height they are `[0, 1]`. This grid describes one cell.
 
 ```js
 const grid = {
@@ -78,7 +86,7 @@ view.create('glsurface3d', [grid]);
 | `colorMap` | `'ramp'` | `'ramp'`, a CSS colour, or `(x,y,z,u,v) => [r,g,b]` (0..255, per vertex) |
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
-| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()` |
+| `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()`. With `none`, picking still detects coincident edges; `{u: 'none', v: 'none'}` switches that off too. Contours and hidden lines keep the open domain. |
 | `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
 | `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | parameter-space grid in the shader (needs derivatives) |
@@ -112,7 +120,9 @@ At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` 
 draws the floor and the two back walls (those whose outward normal points away from the camera)
 depth-tested behind everything. It never occludes. On WebGL implementations with a line
 width range of [1, 1], including Chromium and Firefox, the grid and outlines are
-one device pixel wide. Wider lines depend on browser and GPU support.
+one device pixel wide. The `strokeWidth` option controls the SVG fallback, which is
+drawn in `webglLayer` behind the wireframes unless the box has a `layer` of its own. WebGL
+clamps the requested width to the range supported by the browser and GPU.
 On WebGL 1 without `OES_element_index_uint`, boxes larger than 65536 vertices
 issue one warning and draw just the walls and edges. The floor is a back face too: z = z0 seen from above and
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
@@ -167,7 +177,7 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 ```
 
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
-(hollow). Without the attribute the creators behave exactly as before. `JXG.GL3D.occlude(el, opts)` is the
+(hollow). Internal point labels display literal text even when occlusion is off. `JXG.GL3D.occlude(el, opts)` is the
 explicit form. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
@@ -250,11 +260,14 @@ Views paint in the order they entered a group, followed by the group's SVG eleme
 Use a lower layer number to place an object behind the surface. The canvas passes
 pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
 On boards without SVG, `renderer: 'webgl'` falls back to the native surface
-creator and emits one warning per board.
+creator and emits one warning per board. Native surfaces lack `setData` and
+`mesh`. They cannot serve as a parent of `contour3d` or be picked with `view.pick`.
+Use an SVG board for those operations.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
-the canvas. Each rear plane and its grid move there only when the plane lies
-behind the box centre. This also works at `webglLayer: 0`. Ordinary lines and curves
+the canvas. A rear plane and its grid move behind the canvas when the camera
+looks at the inside of that wall. Central projection uses the eye position,
+and the order of each axis range determines the wall's inside. This also works at `webglLayer: 0`. Ordinary lines and curves
 keep their SVG layers. Explicit layers on axes, planes, meshes and plane polyhedra
 take precedence. For example, use `xPlaneRear: {polyhedron: {layer: 5}}` to set the
 layer of a shaded wall's faces. Removing the last surface restores the native order.
@@ -313,6 +326,10 @@ current pose. Both passes use the same `motionMesh` preview, normally sampled at
 per axis. Each reduced vertex has its original index in `sourceIndices`, so a custom `colorMap`
 reuses the corresponding colours without calling the function again. The full mesh and colours
 remain available through `mesh()` and `style()`.
+
+For a drag that only moves SVG overlays, call `layer.setMotion(true, { overlayOnly: true })`.
+This previews depth at quarter resolution while keeping the full colour frame.
+Call `layer.setMotion(false)` and update the board when the drag ends.
 
 For sampled graphs with up to 16 missing triangles, the preview keeps additional samples along
 hole boundaries. Graphs with more missing triangles and parametric meshes with any missing

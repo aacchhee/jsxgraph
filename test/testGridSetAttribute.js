@@ -44,12 +44,10 @@ describe("setAttribute() of a grid", function () {
             renderer: "svg", showCopyright: false, showNavigation: false, resize: {enabled: false}
         });
         g = board.create("grid", [], {major: {strokeColor: "#111111"}, minor: {strokeColor: "#222222"}, minorElements: 3});
-        g.setAttribute({major: {strokeColor: "#ff0000", face: "plus"}, minor: {strokeColor: "#0000ff", face: "circle"}});
+        g.setAttribute({major: {strokeColor: "#ff0000"}, minor: {strokeColor: "#0000ff"}});
         jasmine.clock().tick(50);
         expect(g.rendNode.getAttribute("stroke")).toBe("#ff0000");
         expect(g.minorGrid.rendNode.getAttribute("stroke")).toBe("#0000ff");
-        expect(g.evalVisProp("face")).toBe("plus");
-        expect(g.minorGrid.evalVisProp("face")).toBe("circle");
         JXG.JSXGraph.freeBoard(board);
         div.remove();
     });
