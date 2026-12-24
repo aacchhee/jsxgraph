@@ -1,7 +1,7 @@
 // WP6 browser tests: the explorer's 3D panel (panel3d.js) inside the explorer, on index.html and
 // on lessons mounted with mountSurfaceLesson. Run `make surface` first.
 // Run: node --test --test-concurrency=1 'extensions/surface/test/browser/explorer.browser.js'
-/* global figure, fig, JXG, SurfaceExplorer, mountSurfaceLesson */ // page globals, read inside page.evaluate
+/* global figure, fig, JXG, SurfaceExplorer, SurfaceScene, mountSurfaceLesson */ // page globals, read inside page.evaluate
 // index.html declares `const figure`; a top-level const cannot be reassigned from page.evaluate,
 // so the tests address the current figure as `window.fig`.
 import { test, before, after } from 'node:test';
@@ -137,6 +137,37 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
     assert.deepEqual(r.remounted, { boards: 2, live: 1, mode: 'webgl2' });
     assert.deepEqual(r.again, { boards: 0, live: 0 });
     assert.deepEqual(r.paper, [true, 0]);
+    noErrors(p);
+});
+
+test('the explorer and a scene from another script release each other on one host', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(() => {
+        fig.destroy();
+        const host = document.querySelector('#figure'),
+            spec = { objects: [{ type: 'graph', z: 'x+y' }] },
+            boards = () => Object.values(JXG.boards),
+            out = [];
+        // The scene bundle on its own does not know host.explorer, so take that away between the mounts.
+        for (const [first, second] of [
+            [() => SurfaceScene.mount(host, spec), () => SurfaceExplorer.mount(host, { preset: 'saddle' })],
+            [() => SurfaceExplorer.mount(host, { preset: 'saddle' }), () => SurfaceScene.mount(host, spec)]
+        ]) {
+            const old = first(),
+                before = boards();
+            delete host.explorer;
+            const current = second(),
+                leaked = boards().filter((b) => before.includes(b)).length;
+            old.destroy();
+            const views = host.querySelectorAll('.sx-view').length;
+            current.destroy();
+            out.push({ leaked, views, left: [boards().length, host.childElementCount] });
+        }
+        return out;
+    });
+    const clean = { leaked: 0, views: 1, left: [0, 0] };
+    assert.deepEqual(r, [clean, clean]);
     noErrors(p);
 });
 

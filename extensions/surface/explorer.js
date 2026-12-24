@@ -33,9 +33,12 @@ const SHARE_THROTTLE = 250;
 const ANNOUNCE_MS = 400;
 const MARK_VARS = { max: '--max', min: '--min', saddle: '--saddle', degenerate: '--flat', extremum: '--star' };
 
+// The key of scene.js: a scene from another script on the same host is found only by it.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
+
 export function mount(root, options = {}) {
     if (typeof root === 'string') root = document.querySelector(root);
-    root.explorer?.destroy();
+    (root[OWNER] ?? root.explorer)?.destroy?.();
     const opts = S.resolveOptions(options);
     const { domain, editable, movable, controls, slider, profile, constraint } = opts;
     const tr = S.translator(opts.labels);
@@ -790,9 +793,11 @@ export function mount(root, options = {}) {
             panel.destroy();
             map.destroy();
             root.replaceChildren();
+            delete root[OWNER];
             delete root.explorer;
         }
     };
     root.explorer = api;
+    Object.defineProperty(root, OWNER, { value: api, configurable: true });
     return api;
 }
