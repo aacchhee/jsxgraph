@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 11:27:22 UTC
+Updated: 2026-12-24 11:37:27 UTC
 
-Branch and revision: proto/explorer from proto/port 85c7856a6
+Branch and revision: proto/explorer at e073398d9
 
-Next action: Preserve the complete Explorer application as a separate candidate. Compare the deployed Explorer and nine teaching labs with the port. Keep the deployed sources unchanged.
+Next action: Verify the complete suite and compare the application with the pinned demo on WebGL and CPU.
 
 ## Scope
 
