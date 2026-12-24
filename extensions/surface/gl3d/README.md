@@ -408,7 +408,7 @@ namespace it was given (`namespace.js`): code that runs after load reads `JXG` f
 
 ## Browser support
 
-Nothing is transpiled (`config/webpack.config.surface.js`, target `es2022`). `jsxgraph-gl3d.js` needs ES2021
+Nothing is transpiled (`config/webpack.config.surface.js`, target `es2021`). `jsxgraph-gl3d.js` needs ES2021
 syntax (`??=`); `jsxgraph-surface.js` also needs the ES2022 built-ins `Object.hasOwn` and `Array.prototype.at`
 and `structuredClone`: Safari 15.4, Chrome 98, Edge 98, Firefox 94 or newer. A browser that cannot parse a
 bundle runs none of it. One that parses it but lacks a built-in gets, from every function that

@@ -266,12 +266,11 @@ test('V3D-4: setAttribute with glsurface3d and glbox3d keys warns nothing and ap
     assert.deepEqual(p.errors, []);
 });
 
-test('CRIT-7: below the baseline every surface entry point shows a readable error in the figure', async (t) => {
+for (const missing of ['Object.hasOwn', 'Array.prototype.at', 'structuredClone'])
+test('CRIT-7: without ' + missing + ' every surface entry point shows a readable error in the figure', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await page(browser, null, {
-        init: () => {
-            delete window.structuredClone;
-        }
+        init: 'delete ' + missing
     });
     t.after(() => p.context().close());
     const body =
@@ -298,9 +297,8 @@ test('CRIT-7: below the baseline every surface entry point shows a readable erro
         const explorer = run(() => window.SurfaceExplorer.mount(document.querySelector('#explorer'), {}));
         return { lesson, scene, explorer, shown: ['lesson', 'scene', 'explorer'].map(shown), gl3d: !!JXG.GL3D };
     });
-    for (const message of [r.lesson, r.scene, r.explorer, ...r.shown]) {
-        assert.match(String(message), /This browser is too old for this interactive figure\. Please use Safari 15\.4, Chrome 98, Edge 98 or Firefox 94 or newer \(missing: structuredClone\)\./);
-    }
+    const text = 'This browser is too old for this interactive figure. Please use Safari 15.4, Chrome 98, Edge 98 or Firefox 94 or newer (missing: ' + missing + ').';
+    assert.deepEqual([r.lesson, r.scene, r.explorer, ...r.shown], Array(6).fill(text));
     assert.equal(r.gl3d, true, 'JXG.GL3D is still installed');
     assert.deepEqual(p.errors, []);
 });
