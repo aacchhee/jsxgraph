@@ -1,4 +1,4 @@
-import { isSvg, headData, projected, suspended as isSuspended, shortcuts, samplesOf, hasData, endsOf, setValue } from './port.js';
+import { isSvg, headData, projected, suspended as isSuspended, projectRuns, samplesOf, hasData, endsOf, setValue } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -10,8 +10,7 @@ import { isSvg, headData, projected, suspended as isSuspended, shortcuts, sample
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
-// Each native creator is wrapped once. Internal point labels display literal
-// text even if the point has no occlusion settings.
+// Native elements opt in individually through occlude().
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 
@@ -239,9 +238,9 @@ function sameSamples(a, b) {
 /**
  * Attaches visible/hidden (and halo) curves to a 3D element whose samples come from
  * `samples()`. Paint order (DOM order in the layer): hidden halo, hidden, visible halo,
- * visible. `visibleCurve` reuses an existing curve (curve3d's element2D). `dash` is a px
+ * visible. `visibleCurve` reuses an existing curve. `dash` is a px
  * pattern [on, off], 0, or a function returning one (read on every compute).
- * @returns {{visible, hidden, halos: object[], runs: () => object}}
+ * @returns {{visible, hidden, path, halos: object[], runs: () => object}}
  */
 export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo = null, tag = null, base = {}, visibleCurve = null }) {
     const board = view.board,
@@ -351,15 +350,18 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
                 'visible'
             ))
         );
+    // The native projection already owns a sampler. Use its curve settings
+    // for a separate path while keeping events, tags and markers on the element.
+    const path = visible && el.elType === 'curve3d' ? Object.create(visible) : null;
     if (!visible) visible = make(curveBase, 'visible');
-    else visible.updateDataArray = writer('visible');
+    else (path || visible).updateDataArray = writer('visible');
     setTag(visible, tag);
     if (tag !== null && tag !== undefined && tag !== '') {
         if (hidden) setTag(hidden, tag + '-hidden');
         if (visibleHalo) setTag(visibleHalo, tag + '-halo');
         if (hiddenHalo) setTag(hiddenHalo, tag + '-halo-hidden');
     }
-    return { visible, hidden, halos, runs };
+    return { visible, hidden, path, halos, runs };
 }
 
 // --------------------------------------------------------------------------- point3d / text3d
@@ -384,53 +386,28 @@ function memoOccluded(el, view, opts) {
 
 const evaluate = (v, el) => (typeof v === 'function' ? v(el) : v);
 
-// Shortcut keys that stand only for other keys (JXG.Options.shortcuts); resolveShortcuts adds
-// the keys they stand for, so the shortcut itself is dropped before forwarding.
-const PURE_SHORTCUTS = new Set(['color', 'opacity', 'highlightcolor', 'highlightopacity']);
-
-/** '#rrggbbaa' → ['#rrggbb', a] (as JXG.rgba2rgbo); anything else → null. */
-function splitRgba(v) {
-    if (typeof v !== 'string' || !/^#[0-9a-f]{8}$/i.test(v)) return null;
-    return [v.slice(0, 7), parseInt(v.slice(7), 16) / 255];
-}
-
-/**
- * Keeps the function-valued visProps that occlusion (or a derived 2D child) installed on `e2`
- * through later setAttribute calls, which GeometryElement3D.setAttribute forwards to
- * element2D. Each key in `managed` (lower case → handler(value)) goes to its handler instead
- * of replacing the function, and is set on `e2` as well only if the handler returns true;
- * '#rrggbbaa' on a colour key whose opacity key is managed is split first. Everything else is
- * set as before, and the call still ends with the board update.
- */
+// The attribute event carries the expanded shortcuts. It runs after the native
+// setter and before the redraw, including for edits forwarded by the 3D owner.
 export function guardAttributes(e2, managed) {
-    if (!e2 || typeof e2.setAttribute !== 'function' || e2.__gl3dGuarded) return;
-    const orig = e2.setAttribute;
-    e2.__gl3dGuarded = true;
-    e2.setAttribute = function (...args) {
-        let attrs = {};
-        for (const a of args) {
-            if (typeof a === 'string') {
-                const i = a.indexOf(':');
-                if (i > 0) attrs[a.slice(0, i).trim()] = a.slice(i + 1).trim();
-            } else if (Array.isArray(a)) attrs[a[0]] = a[1];
-            else if (a && typeof a === 'object') Object.assign(attrs, a);
-        }
-        attrs = shortcuts(this, attrs);
-        const rest = {};
-        for (const [k, v0] of Object.entries(attrs)) {
-            const key = k.replace(/\s+/g, '').toLowerCase();
-            if (PURE_SHORTCUTS.has(key)) continue;
-            let v = v0;
-            const rgba = key.endsWith('color') ? splitRgba(v) : null,
-                op = key.replace('color', 'opacity');
-            if (rgba && managed[op]) {
-                v = rgba[0];
-                managed[op](rgba[1]);
+    const handlers = Object.create(null);
+    for (const [key, change] of Object.entries(managed)) {
+        const derived = e2.visProp[key];
+        handlers[key] = (value) => {
+            if (change(value) !== true) e2.visProp[key] = derived;
+        };
+    }
+    e2.on('attribute', (attrs) => {
+        for (const [name, raw] of Object.entries(attrs)) {
+            const key = name.replace(/\s+/g, '').toLowerCase();
+            // A packed colour also sets opacity, without a separate event.
+            if (key.endsWith('color') && typeof raw === 'string' && /^#[0-9a-f]{8}$/i.test(raw)) {
+                handlers[key.replace('color', 'opacity')]?.(parseInt(raw.slice(7), 16) / 255);
+                handlers[key]?.(raw.slice(0, 7));
+            } else {
+                handlers[key]?.(key === 'visible' ? e2.visProp.visible : raw);
             }
-            if (!managed[key] || managed[key](v) === true) rest[k] = v;
         }
-        return orig.call(this, rest);
-    };
+    });
 }
 
 function occludePoint(el, opts, text) {
@@ -553,9 +530,10 @@ function anchorHead(marker, cut, start, tip = 10) {
 }
 
 function arrowShaft(view, curve, painter, hidden) {
-    const write = curve.updateDataArray;
+    const path = hidden ? curve : painter.path || curve,
+        write = path.updateDataArray;
     let first, last;
-    curve.updateDataArray = function () {
+    path.updateDataArray = function () {
         first = last = null;
         if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
         const data = painter.runs();
@@ -610,15 +588,16 @@ function routeArrows(el, painter) {
 }
 
 function occludeCurve(el, opts) {
-    const view = el.view;
+    const view = el.view, curve = projected(el);
     const painter = attachRuns(view, el, {
         samples: () => curveSamples(el),
         occlusion: opts,
         tag: opts.tag,
-        visibleCurve: projected(el)
+        visibleCurve: curve
     });
     routeArrows(el, painter);
-    guardAttributes(projected(el), { firstarrow: () => {}, lastarrow: () => {} });
+    projectRuns(el, painter.path, painter.hidden);
+    guardAttributes(curve, { firstarrow: () => {}, lastarrow: () => {} });
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;

@@ -9,7 +9,6 @@ export function setProjected(el, child) {
 }
 export const projectionLink = (owner) => ({ element3d: owner });
 export const setValue = (el, k, value) => el._set(k, value);
-export const shortcuts = (el, values) => el.resolveShortcuts ? el.resolveShortcuts(values) : values;
 export const suspended = (board) => board.isSuspendedUpdate;
 export const updating = (board) => board.inUpdate;
 export const active = (board) => !!board.renderer;
@@ -323,6 +322,23 @@ export function child2D(view, el, type, parents, attrs) {
     el.inherits.push(e);
     e.setParents(el);
     return e;
+}
+
+// A native curve has its own sampler. Let it finish before the helper
+// computes the visible runs using the same 2D curve settings. Only the plot
+// data are copied back, preserving the original element and its callbacks.
+export function projectRuns(owner, path, hidden) {
+    const curve = projected(owner),
+        helper = hidden || child2D(owner.view, owner, 'curve', [[], []], { visible: false }),
+        write = helper.updateDataArray;
+    helper.updateDataArray = function () {
+        path.updateCurve();
+        curve.dataX = path.dataX;
+        curve.dataY = path.dataY;
+        curve.points = path.points;
+        curve.numberPoints = path.numberPoints;
+        write.call(this);
+    };
 }
 
 const SVGNS = 'http://www.w3.org/2000/svg';

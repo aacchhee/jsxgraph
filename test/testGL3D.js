@@ -143,6 +143,64 @@ describe("GL3D in View3D", function () {
         expect(child.noHighlight).toBe(dim);
     });
 
+    it("keeps native setters and the projected curve sampler during explicit occlusion", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, t, t], [-1, 1]], { lastArrow: true }),
+            marks = [
+                view.create("point3d", [0, 0, -0.5]),
+                view.create("text3d", [[0, 0, -0.5], "T"], { display: "internal" }),
+                view.create("line3d", [[-0.5, 0, -0.5], [0.5, 0, 0.5]]),
+                curve
+            ],
+            sample = spyOn(curve.element2D, "updateDataArray").and.callThrough();
+
+        for (const mark of marks) {
+            const child = mark.element2D, set = child.setAttribute;
+            gl3d.occlude(mark);
+            expect(mark.element2D).toBe(child);
+            expect(child.setAttribute).withContext(mark.elType).toBe(set);
+        }
+        sample.calls.reset();
+        board.update();
+        expect(curve.element2D.updateDataArray).toBe(sample);
+        expect(sample).toHaveBeenCalled();
+        expect(curve.occlusionStats.visible).toBeGreaterThan(0);
+        expect(curve.occlusionStats.hidden).toBeGreaterThan(0);
+    });
+
+    it("updates the same native projection when hidden parts have no stroke", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, 0, 0], [-0.5, 0.5]]),
+            child = curve.element2D, sample = child.updateDataArray;
+
+        gl3d.occlude(curve, { hide: true, test: () => true });
+        board.update();
+        expect(child.updateDataArray).toBe(sample);
+        expect(child.numberPoints).toBe(0);
+        expect(curve.hiddenCurve).toBeNull();
+        const helpers = Object.keys(curve.childElements);
+        view.removeObject(curve);
+        for (const id of helpers) expect(board.objects[id]).toBeUndefined();
+    });
+
+    it("keeps the latest opacity and colour through occlusion and subsequent edits", function () {
+        const plane = surface(() => 0, 8),
+            point = gl3d.occlude(view.create("point3d", [0, 0, -0.4]), { opacity: 0.25 }),
+            child = point.element2D,
+            calls = [];
+
+        child.on("attribute:fillopacity", (old, value) => calls.push(value));
+        point.setAttribute({ fillColor: "#22446680" });
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.25 * 128 / 255, 6);
+        child.setAttribute(["opacity", 0.8]);
+        expect(calls).toEqual([0.8]);
+        expect(child.evalVisProp("strokeopacity")).toBeCloseTo(0.2, 6);
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.2, 6);
+        plane.setAttribute({ occluder: false });
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.8, 6);
+        expect(child.evalVisProp("fillcolor")).toBe("#224466");
+    });
+
     it("warns once if a height function returns vectors instead of numbers", function () {
         spyOn(jxg, "warn");
         const s = surface((u, v) => [u, v, 1], 4);
