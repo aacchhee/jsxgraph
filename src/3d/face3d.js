@@ -136,18 +136,20 @@ JXG.extend(
 
         /**
          * Return data independent of the live vertices and projected curve.
+         * @param {Boolean} [geometryOnly=false] Read positions before the view
+         * calculates the shading range. Paint is available after shading.
          * @returns {Object} The face at its current position, for a painter.
          * @private
          */
-        _faceRecord: function () {
+        _faceRecord: function (geometryOnly) {
             return Object.freeze({
                 id: this.id,
                 number: this.faceNumber,
                 corners: this._corners,
                 depth: this._depth,
                 visible: !!this.element2D.visPropCalc.visible,
-                color: this._fillValue('fillcolor'),
-                opacity: this._fillValue('fillopacity')
+                color: geometryOnly ? undefined : this._fillValue('fillcolor'),
+                opacity: geometryOnly ? undefined : this._fillValue('fillopacity')
             });
         },
 
@@ -159,7 +161,7 @@ JXG.extend(
          */
         updateDataArray2D: function () {
             var j, le,
-                c3d, c2d,
+                c3d, c2d, row,
                 x = [],
                 y = [],
                 p = this.polyhedron,
@@ -173,46 +175,41 @@ JXG.extend(
                 }
             }
 
-            // Add the projected coordinates of the vertices of this face
-            // to the 2D curve.
-            // If not done yet, project the 3D vertices of this face to 2D.
+            // The depth number belongs to the record. Compute it before
+            // projection so both board renderers consume the same geometry.
             le = face.length;
             this._paint = {};
+            this._depth = 0.0;
             this._corners = [];
             for (j = 0; j < le; j++) {
                 c3d = p.coords[face[j]];
                 // A temporarily undefined vertex may be the sentinel false.
-                // The projection below invalidates the face through its depth.
                 this._corners.push(c3d && Object.freeze(c3d.slice()));
+                if (p.coords2D[face[j]].length === 0) {
+                    p.zIndex[face[j]] = Mat.innerProduct(this.view.matrix3DRotShift[3], c3d);
+                }
+                this._depth += p.zIndex[face[j]];
             }
             Object.freeze(this._corners);
+            if (le > 0) {
+                this._depth /= le;
+            }
 
-            this.zIndex = 0.0;
+            row = this._faceRecord(true);
+            this.zIndex = row.depth;
+            if (!Number.isFinite(this.zIndex)) {
+                this.zIndex = NaN;
+                return { X: [], Y: [] };
+            }
             for (j = 0; j < le; j++) {
                 c2d = p.coords2D[face[j]];
                 if (c2d.length === 0) {
-                    // if coords2D.length > 0, it has already be projected
-                    // in another face3d.
-                    c3d = p.coords[face[j]];
-                    c2d = this.view.project3DTo2D(c3d);
+                    c2d = this.view.project3DTo2D(row.corners[j]);
                     p.coords2D[face[j]] = c2d;
-                    // p.zIndex[face[j]] = Mat.matVecMult(this.view.matrix3DRotShift, c3d)[3];
-                    p.zIndex[face[j]] = Mat.innerProduct(this.view.matrix3DRotShift[3], c3d);
                 }
                 x.push(c2d[1]);
                 y.push(c2d[2]);
-
-                this.zIndex += p.zIndex[face[j]];
             }
-            // An undefined vertex invalidates the entire face, not just one edge.
-            if (!Number.isFinite(this.zIndex)) {
-                this._depth = this.zIndex = NaN;
-                return { X: [], Y: [] };
-            }
-            if (le > 0) {
-                this.zIndex /= le;
-            }
-            this._depth = this.zIndex;
             if (le !== 2) {
                 // 2D faces and points are a closed loop
                 x.push(x[0]);
@@ -452,7 +449,7 @@ JXG.createFace3D = function (board, parents, attributes) {
     // Outside an update, explicit property reads still evaluate the live value.
     el.element2D.evalVisProp = function (key) {
         if (this.board.inUpdate && el._paint && (key === 'fillcolor' || key === 'fillopacity')) {
-            return el._fillValue(key);
+            return el._faceRecord()[key === 'fillcolor' ? 'color' : 'opacity'];
         }
         return JXG.GeometryElement.prototype.evalVisProp.call(this, key);
     };
