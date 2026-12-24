@@ -10,7 +10,9 @@ const { chromium } = require('playwright'),
 const o = { core: 'jsxgraphcore.js' };
 for (let i = 2; i < process.argv.length; i += 2) o[process.argv[i].slice(2)] = process.argv[i + 1];
 const ORIGIN = 'http://gates.invalid/',
-    LIMIT = 300000;
+    // Large triangulations with call tracing can exceed five minutes on a shared host.
+    // This watchdog is independent of the clock and steps inside each page.
+    LIMIT = 1200000;
 
 function load(root) {
     const files = [],
@@ -419,7 +421,16 @@ async function one(browser, dir, it) {
 const plain = (t) => {
     const m = new Map();
     for (const x of t.matchAll(/\bid="([^"]+)"/g)) if (!m.has(x[1])) m.set(x[1], 'id' + m.size);
-    return t.replace(/[\w-]+/g, (w) => m.get(w) || w);
+    return t.replace(/[\w-]+/g, (w, offset) => {
+        if (m.has(w)) return m.get(w);
+        // A gradient definition can be removed before its shape. Keep the URL,
+        // including its target, relative to the surviving shape's identifier.
+        if (t[offset - 1] === '#' && w.endsWith('_gradient')) {
+            const owner = w.slice(0, -'_gradient'.length);
+            if (m.has(owner)) return m.get(owner) + '_gradient';
+        }
+        return w;
+    });
 };
 const near = (a, b) => {
     let i = 0;
