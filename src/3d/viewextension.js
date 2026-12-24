@@ -135,11 +135,91 @@ function render(entry) {
     }
 }
 
+/**
+ * Gather contributions while every live node is still in the document.
+ * Never leave a substitute mounted across an asynchronous boundary.
+ * @private
+ */
+function capture(board, list, ignoreTexts, mayWait) {
+    var frames = [], waiting = [], renderer = board.renderer;
+
+    function collect(mount, view) {
+        var result, frame = {mount: mount, node: null};
+
+        function missing() {
+            if (!mount.warned) {
+                mount.warned = true;
+                JXG.warn("View3D picture missing from export.");
+            }
+        }
+
+        if (!mount.node() || !mount.node().parentNode) {
+            return;
+        }
+        frames.push(frame);
+        if (!mount.exportNode) {
+            missing();
+            return;
+        }
+        try {
+            result = mount.exportNode({
+                camera: view.camera(), width: board.canvasWidth,
+                height: board.canvasHeight, mayWait: mayWait
+            });
+            if (result && typeof result.then === 'function') {
+                if (mayWait) {
+                    waiting.push(Promise.resolve(result).then(function (node) {
+                        frame.node = node;
+                    }, missing));
+                } else {
+                    missing();
+                    Promise.resolve(result).catch(missing);
+                }
+            } else {
+                frame.node = result;
+            }
+        } catch (err) {
+            missing();
+        }
+    }
+
+    function serialize() {
+        var swaps = [];
+        try {
+            list.exporting = true;
+            frames.forEach(function (frame) {
+                var root = frame.mount.node(), replacement;
+                if (root && root.parentNode) {
+                    replacement = frame.node || root.ownerDocument.createTextNode('');
+                    root.parentNode.replaceChild(replacement, root);
+                    swaps.push([root, replacement]);
+                }
+            });
+            return renderer.dumpToDataURI(ignoreTexts);
+        } finally {
+            swaps.forEach(function (pair) {
+                if (pair[1].parentNode) {
+                    pair[1].parentNode.replaceChild(pair[0], pair[1]);
+                }
+            });
+            list.exporting = false;
+        }
+    }
+
+    list.entries.forEach(function (entry) {
+        entry.mounts.slice().forEach(function (m) { collect(m, entry.view); });
+    });
+    return waiting.length ? Promise.all(waiting).then(serialize) : serialize();
+}
+
 /** @private */
 function pictures(board) {
     var list = {
         entries: [],
         creating: 0,
+        capture: function (ignoreTexts, mayWait) {
+            return capture(board, list, ignoreTexts, mayWait);
+        },
         render: function () {
             list.entries.slice().forEach(render);
         },
@@ -166,6 +246,8 @@ function pictures(board) {
 /**
  * Return the extension's public API, or null if absent. The host supplies
  * camera(), mount(node, {layer, exportNode}) and requestRender(). A mount
+ * may return an SVG node or null from exportNode({camera, width, height,
+ * mayWait}). A promise is accepted only when mayWait is true. The mount
  * returns setLayer(index) and remove(), or null without a renderer. SVG
  * pictures precede marks in their layer. Canvas boards put them below the
  * drawing canvas and omit them from exports. Detach reasons are view,
