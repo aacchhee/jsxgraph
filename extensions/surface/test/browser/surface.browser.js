@@ -853,3 +853,27 @@ test('the picture for print has the height of a zoomed board', async (t) => {
     });
     assert.deepEqual(heights, [heights[2], false, heights[2]]);
 });
+
+test('page styles for canvas and img neither move nor squeeze the surface, on the screen or in print', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    await p.addStyleTag({
+        content: 'canvas, img { max-width: 80%; max-height: 300px; margin: 1em; border: 3px solid; padding: 9px; box-sizing: border-box }'
+    });
+    const [board, ...shown] = await p.evaluate(async () => {
+        const { board, view } = window.mount();
+        view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]]);
+        const layer = view.glLayer();
+        while (layer.mode === 'pending') await new Promise(requestAnimationFrame);
+        const measure = (node) => {
+            const { x, y, width, height } = node.getBoundingClientRect(), style = getComputedStyle(node);
+            return [x, y, width, height, parseFloat(style.borderTopWidth) || 0, parseFloat(style.paddingTop) || 0];
+        };
+        const svg = measure(board.renderer.svgRoot), canvas = measure(layer.canvas);
+        window.dispatchEvent(new Event('beforeprint'));
+        return [svg, canvas, measure(layer.img)];
+    });
+    assert.deepEqual(board.slice(2), [400, 400, 0, 0]);
+    assert.deepEqual(shown, [board, board]);
+    assert.deepEqual(p.errors, []);
+});
