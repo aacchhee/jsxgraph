@@ -62,7 +62,7 @@ describe("View camera", function () {
         next = view.camera();
         expect(next.revision).toBe(c.revision);
         expect(next.matrix[0][0]).toBe(1);
-        expect(next.depthRow[0]).toBe(view.matrix3DRotShift[3][0]);
+        expect(next.depthRow[0]).toBe(view.depthMatrix[3][0]);
         expect(next.box).toEqual(box);
         expect(next.boxScale).toEqual([1, 1, 1]);
         expect(next.pixels.width).toBe(420);
@@ -94,7 +94,7 @@ describe("View camera", function () {
             projected = view.project3DTo2D(p);
             expect(q[1] / q[0]).toBeCloseTo(projected[1], 12);
             expect(q[2] / q[0]).toBeCloseTo(projected[2], 12);
-            expect(q[3]).toBeCloseTo(JXG.Math.matVecMult(view.matrix3DRotShift, p)[3], 12);
+            expect(q[3]).toBeCloseTo(JXG.Math.matVecMult(view.depthMatrix, p)[3], 12);
         });
     });
 });
