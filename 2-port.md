@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 00:39:38 UTC
+Updated: 2026-12-24 01:19:57 UTC
 
-Branch and revision: proto/port
+Branch and revision: proto/port from 9a66022e7
 
-Next action: Start from the completed comparison tools when G1 finishes. The frozen baseline is green here.
+Next action: Introduce and test camera snapshots, box aspect and fit on the completed gate tool revision. Then add the picture lifecycle.
 
 ## Gates
 
