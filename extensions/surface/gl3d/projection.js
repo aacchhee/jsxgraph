@@ -3,7 +3,7 @@
 //
 // JSXGraph's View3D keeps its camera in `matrix3D` (3×4 for parallel projection: world
 // [1,x,y,z] → board user [1,ux,uy]; 4×4 for central projection, followed by the 3×3
-// `viewPortTransform` after the division by w) and `matrix3DRotShift` (rotation · shift,
+// `viewPortTransform` after the division by w) and `depthMatrix` (rotation · shift,
 // whose row 3 is the depth toward the viewer, the zIndex). This module turns a plain
 // snapshot of those fields (a ViewState) into one GL matrix that maps world coordinates to
 // clip space of a canvas covering `board.containerObj`, so GL pixels, SVG elements, the GPU
@@ -42,7 +42,7 @@ export function viewState(view) {
     return {
         projection: central ? 'central' : 'parallel',
         matrix3D: copyRows(view.matrix3D),
-        matrix3DRotShift: copyRows(view.matrix3DRotShift),
+        matrix3DRotShift: copyRows(view.depthMatrix ?? view.matrix3DRotShift),
         viewPortTransform: central ? copyRows(view.viewPortTransform) : null,
         bbox3D: copyRows(view.bbox3D),
         // The drawn GL data may leave the box (an explicit box smaller than a surface, no zClip):

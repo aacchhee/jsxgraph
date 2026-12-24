@@ -108,7 +108,8 @@ function installBoxAspect(JXG) {
                 else {
                     const Q = aspectMatrix(this, S);
                     this.matrix3D = mul(this.matrix3D, Q);
-                    this.matrix3DRotShift = mul(this.matrix3DRotShift, Q);
+                    const key = 'depthMatrix' in this ? 'depthMatrix' : 'matrix3DRotShift';
+                    this[key] = mul(this[key], Q);
                     this._gl3dQ = Q;
                 }
             }
@@ -195,7 +196,7 @@ export function viewContext(view, screenOnly = false) {
     if (
         c &&
         sameRows(c.m3, view.matrix3D) &&
-        sameRows(c.rs, view.matrix3DRotShift) &&
+        sameRows(c.rs, view.depthMatrix ?? view.matrix3DRotShift) &&
         sameRows(c.vp, view.viewPortTransform) &&
         c.W === board.canvasWidth &&
         c.H === board.canvasHeight &&
@@ -211,7 +212,7 @@ export function viewContext(view, screenOnly = false) {
         m64 = glMatrix(state, { float64: true });
     c = {
         m3: view.matrix3D,
-        rs: view.matrix3DRotShift,
+        rs: view.depthMatrix ?? view.matrix3DRotShift,
         vp: view.viewPortTransform,
         W: board.canvasWidth,
         H: board.canvasHeight,
