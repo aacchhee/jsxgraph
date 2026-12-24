@@ -195,7 +195,7 @@ function capture(board, list, ignoreTexts, mayWait) {
                     swaps.push([root, replacement]);
                 }
             });
-            return renderer.dumpToDataURI(ignoreTexts);
+            return renderer._serializeSvg(ignoreTexts);
         } finally {
             swaps.forEach(function (pair) {
                 if (pair[1].parentNode) {
