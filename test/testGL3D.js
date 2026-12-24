@@ -820,6 +820,39 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("moves an explicitly occluded line with its native counterpart during rotation", async function () {
+        surface(() => 0, 8);
+        const create = () => view.create("line3d", [[-0.6, 0, 0.7], [0.7, 0.5, 0.7]], {
+                straightFirst: false, straightLast: false
+            }),
+            line = gl3d.occlude(create()),
+            reference = create().element2D;
+        await waitForMode(view.glLayer());
+        function check() {
+            const x = line.runCurve.dataX.filter(Number.isFinite),
+                y = line.runCurve.dataY.filter(Number.isFinite);
+            expect(x.length).toBeGreaterThan(1);
+            expect(x[0]).toBeCloseTo(reference.point1.X(), 5);
+            expect(y[0]).toBeCloseTo(reference.point1.Y(), 5);
+            expect(x[x.length - 1]).toBeCloseTo(reference.point2.X(), 5);
+            expect(y[y.length - 1]).toBeCloseTo(reference.point2.Y(), 5);
+        }
+        board.update();
+        check();
+        const first = reference.point1.X();
+        view.az_slide.setValue(view.az_slide.Value() + 0.8);
+        board._change3DView = true;
+        try {
+            board.update();
+            expect(reference.point1.X()).not.toBeCloseTo(first, 4);
+            check();
+        } finally {
+            board._change3DView = false;
+        }
+        board.fullUpdate();
+        check();
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
             line = gl3d.occlude(view.create("line3d", [[0, 0, -0.5], [0, 0, 0.5]]), { dash: [4, 3] }),
