@@ -4,17 +4,19 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 01:20:42 UTC
+Updated: 2026-12-24 01:50:40 UTC
 
 Branch and revision: proto/record at 10cef465d
 
-Next action: Complete both picture comparisons and the full suites. Check later fixes before forking the two drawing experiments.
+Next action: Review the first snapshot update, then compare native drawing and a dummy painter.
 
 ## Gates
 
 ### Shared record
 
-R1 in progress. Core Node 5/5 and extension units 212/212 passed. Both style checks passed.
+R1 passed on the first base. [All four tables](logs/r1-rec/) match the corresponding base runs byte for byte, including the same setup failures and two matched errors in each 2D run. No changes limited to identifiers. Both 3D modes matched 59 of 59 runnable scenes. There were 626 SVG states and 508 canvas states. Both included 36 drags. In 2D the pictures and call order matched in all 343 SVG and 342 canvas examples.
+
+[Build and style](logs/r3-clean-suite.txt) passed, as did [959 Karma](logs/r3/karma.txt), [5 core Node](logs/r3/node.txt), [212 extension unit](logs/r3/unit.txt) and [161 required browser tests](logs/r3/browser.txt), zero skips.
 
 R4 for the record relative to the comparison tools changes 5 core files (+297/−213) and adds 199 lines in one core test file. [Diff counts and core bytes](logs/r3/record-size.json). The extension is unchanged.
 

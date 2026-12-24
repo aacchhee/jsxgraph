@@ -5,6 +5,7 @@
 | G1 | Passed | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
 | G2 | Passed | proto/gates 9a66022e7 | [Four controls and a missing point](logs/g2b/) |
 | G3 | Passed | proto/gates 6831002a4 | [953 cases](logs/gates-karma.txt) |
+| R1, R4 shared record | Passed | proto/record 10cef465d | [Four tables and sizes](3-record.md#shared-record) |
 | V1 | Passed | proto/pictures 8d060e4e8 | [78 comparisons](logs/p4/images/index.md) |
 | V2 | Passed | proto/pictures 8d060e4e8 | [Opaque and mixed surfaces, suites](4-pictures.md#gates) |
 | V3 | Passed | proto/pictures daa53f96b | [Depth texture support](logs/p4/support.txt) |
