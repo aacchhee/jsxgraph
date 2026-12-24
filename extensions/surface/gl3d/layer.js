@@ -99,7 +99,17 @@ export function registerPicture(JXG) {
             return {
                 api: host,
                 render(camera) {
-                    view._glLayer?._update(camera);
+                    const layer = view._glLayer;
+                    if (!layer) return;
+                    layer._update(camera);
+                    // Canvas only calls updateRenderer on the projected children.
+                    // Finish the surface update here so a pick between frames
+                    // cannot consume the data key of the next board update.
+                    if (!isSvg(view.board)) {
+                        for (const d of layer.drawables) {
+                            if (d.element?.elType === 'glsurface3d') d.element.updateRenderer();
+                        }
+                    }
                 },
                 detach(reason) {
                     const layer = view._glLayer;
