@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:06:31 UTC
+Updated: 2026-12-24 07:07:12 UTC
 
-Branch and revision: proto/pictures at 645ae0c7f
+Branch and revision: proto/pictures at 87aecd922
 
-Next action: Check high-density edges, texture lifetime and recovery from oversize views.
+Next action: Check memory limits and recovery. Repeat the full edge matrix with the final build.
 
 ## Gates
 
