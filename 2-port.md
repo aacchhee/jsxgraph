@@ -1,14 +1,14 @@
 # 2. Port
 
-State: done
+State: claimed
 
-Session: s-232344-30364
+Session: s-232334-24594
 
-Updated: 2026-12-24 09:35:47 UTC
+Updated: 2026-12-24 13:28:58 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: None. P1 to P6 passed including the expanded P1 and P2 checks at 1892e583f.
+Next action: Integrate the third snapshot and repeat P1 to P6. Prior results are retained below.
 
 ## Gates
 

@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: done
+State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 10:05:43 UTC
+Updated: 2026-12-24 13:28:58 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: None. Use this comparison tool with two freshly built checkouts. G1, G2 and G3 passed on base-2.
+Next action: Integrate the third snapshot and repeat G1 to G3. Prior results are retained below.
 
 ## Gates
 

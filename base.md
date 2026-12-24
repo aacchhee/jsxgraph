@@ -36,3 +36,11 @@ All 950 Karma, 5 core Node, 212 extension unit and 161 required Chromium tests p
 Before comparing the two drawing designs, twelve [updated heads](logs/base-2/inputs.txt) qualified. All twelve merged in the original order without conflicts. The keyboard branch was unchanged. The scene branch contained a merge and was left out. The first published snapshot remains unchanged.
 
 The new snapshot is [proto/base-2 at 99b0ef43c](https://github.com/aacchhee/jsxgraph/commit/99b0ef43c8f6b4516a45e15374504a81f351b431). Its tree is `58f7784d83cb3ea08cdb68f28f3739b67c4759a0`. The remote head matched. The [build](logs/base-2/build.txt) and [both style checks](logs/base-2-suite.txt) passed. All [976 Karma](logs/base-2/karma.txt), [5 core Node](logs/base-2/node.txt), [215 extension unit](logs/base-2/unit.txt) and [178 required browser tests](logs/base-2/browser.txt) passed.
+
+## Third snapshot
+
+At the final [input check](logs/base-3/inputs.txt) before the future experiments, only the renderer qualified for another merge. The scene branch contains a merge. The other twelve heads were already present. The six new renderer commits through `ef5994b81` changed the extension, bundle settings, documentation and tests. The core source, built core, stylesheet and example inputs stayed identical to base-2.
+
+The new snapshot is [proto/base-3 at 24792d42d](https://github.com/aacchhee/jsxgraph/commit/24792d42db662a8be723eb1d433f1ed8a035ed2d), tree `fe1ee58f78891d1a23f8b82dfc4b92e351735606`. The build, both style checks, 976 Karma tests, 5 core Node tests, 215 extension unit tests and 183 browser tests passed, with zero skips. The remote head was verified after all checks.
+
+[Summary](logs/base-3-suite.txt) · [Inputs and test output](logs/base-3/)

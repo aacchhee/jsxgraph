@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:24:43 UTC
+Updated: 2026-12-24 13:28:58 UTC
 
 Branch and revision: proto/advice from the updated port
 
-Next action: Verify rule order, geometry, read-only behaviour and the scene list after the new port head is available.
+Next action: Wait for the updated port head while designing and testing the suggestion rules.
 
 ## Gates
 

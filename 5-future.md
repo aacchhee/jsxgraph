@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:24:43 UTC
+Updated: 2026-12-24 13:29:08 UTC
 
-Branch and revision: proto/future-* with samples fixed before introducing any core changes
+Branch and revision: proto/future-base 4f946e24b on base-3. Other starting revisions follow the renderer merge.
 
-Next action: Finish qualifying the third base and replay the fixed page controls on each measured branch. Keep the existing line error separate.
+Next action: Run isolated changes against the shared pages on the third base and three designs.
 
 ## Gates
 
@@ -37,3 +37,5 @@ Open the built checkout's `test/future/surface.html?page=B` to repeat this examp
 ## Failures
 
 ## What works and how to try it
+
+A [separate diagnostic](logs/future/line-diagnosis.txt) on the two original drawing branches changed only the current page's ordinary fill batches. After setting each batch's `occluder` field to `'auto'` and updating the board, the hidden length rose from zero to 218.292 pixels. Sample 4 changed from green to blue. Removing the field brought the wrong pixel back. This held for both line APIs. The measured trials leave that pre-existing behavior unchanged.

@@ -1,14 +1,14 @@
 # 3. Record
 
-State: done
+State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:14:33 UTC
+Updated: 2026-12-24 13:28:58 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Experiment complete. R1, R3 and R4 passed. R2 failed on both variants at the default axis. Keep automatic switching off.
+Next action: Integrate the third snapshot and repeat R1 to R4. Prior results are retained below.
 
 ## Gates
 

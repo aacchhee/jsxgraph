@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: done
+State: claimed
 
-Session: s-232344-30364
+Session: s-232334-24594
 
-Updated: 2026-12-24 08:20:03 UTC
+Updated: 2026-12-24 13:28:58 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
-Next action: None. V1 to V3 and the six follow-up checks passed. Review the trade-offs before integration.
+Next action: Integrate the third snapshot and repeat V1 to V3 and the follow-up checks. Prior results are retained below.
 
 ## Final gates at e98b4eb6e
 
