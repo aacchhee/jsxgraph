@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTriangles } from '../gl3d/triangles.js';
+import { GLMESH_DEFAULTS } from '../gl3d/glmesh3d.js';
+
+function build(
+    p,
+    f,
+    opts = {},
+    box = [
+        [-1, 1],
+        [-1, 1],
+        [-1, 1]
+    ]
+) {
+    return buildTriangles(p, f, box, { ...GLMESH_DEFAULTS, ...opts });
+}
+
+test('typed triangles retain source numbering across clipping and degeneracy', () => {
+    const p = new Float64Array([-2, 0, 0, 0, 1, 0, 0, -1, 0]);
+    const m = build(p, new Uint32Array([0, 0, 1, 0, 1, 2]));
+    assert.deepEqual([...m.triangle], [1, 1]);
+    assert.deepEqual([...m.face], [1, 1]);
+    assert.deepEqual(m.bounds, [
+        [-1, 0],
+        [-1, 1],
+        [0, 0]
+    ]);
+    assert.equal(Math.round(m.params[6] * 65535), 1);
+    assert.throws(() => build(p, [[2, 2, 2]]), /area/);
+    assert.throws(() => build(p, [[0, 1, 3]]), /index/);
+    assert.throws(() => build(p, [[0, 1, NaN]]), /index/);
+    assert.throws(() => build([NaN, 0, 0], [[0, 0, 0]]), /vertex/);
+    assert.throws(() => build(p, []), /faces/);
+});
+
+test('clipping at a corner produces no extra faces and a touch has no area', () => {
+    const m = build(
+        [
+            [1, 0, 0],
+            [0, 0.5, 0],
+            [2, 0.5, 0]
+        ],
+        [[0, 1, 2]],
+        { edges: true }
+    );
+    assert.equal(m.triangle.length, 1);
+    assert.equal(m.edges.length, 12);
+    assert.equal(
+        build(
+            [
+                [1, -0.5, 0],
+                [1, 0.5, 0],
+                [2, 0.5, 0]
+            ],
+            [[0, 1, 2]]
+        ).triangle.length,
+        0
+    );
+    const q = 1e18,
+        p = [
+            [-q, -q, 0],
+            [q, -q, 0],
+            [q, q, 0]
+        ];
+    assert.throws(() => build(p, [[0, 1, 2]]), /fit/);
+    assert.equal(build(p, [[0, 1, 2]], { fit: true }).triangle.length, 1);
+});
+
+test('concave polygon keeps its notch and only outlines its boundary', () => {
+    const p = [
+        [0, 0, 0],
+        [1, 0, 0],
+        [1, 1, 0],
+        [0.5, 0.25, 0],
+        [0, 1, 0]
+    ];
+    const m = build(p, [[0, 1, 2, 3, 4]], { edges: true });
+    assert.deepEqual([...m.face], [0, 0, 0]);
+    assert.equal(m.edges.length, 30);
+    let area = 0;
+    const v = m.positions;
+    for (let i = 0; i < v.length; i += 9)
+        area += Math.abs((v[i + 3] - v[i]) * (v[i + 7] - v[i + 1]) - (v[i + 4] - v[i + 1]) * (v[i + 6] - v[i])) / 2;
+    assert.equal(area, 0.625);
+});
+
+test('crease and normal groups account for a reversed triangle', () => {
+    const p = [
+            [0, 0, 0],
+            [0, 1, 0],
+            [1, 0, 0],
+            [-1, 0, 1]
+        ],
+        f = [
+            [0, 1, 2],
+            [0, 1, 3]
+        ];
+    const m = build(p, f, { edges: true, shading: 'smooth', angle: 50 });
+    assert.equal(m.edges.length, 24);
+    assert.ok(Math.abs(m.normals[0]) > 0.3);
+    assert.equal(m.normals[0], -m.normals[9]);
+    const sharp = build(p, f, { edges: true, shading: 'smooth', angle: 30 });
+    assert.equal(sharp.edges.length, 30);
+    assert.equal(sharp.normals[0], 0);
+});
+
+test('uniform fit rotates y up to z then scales and shifts in world space', () => {
+    const m = build(
+        [
+            [0, 0, 0],
+            [4, 0, 0],
+            [0, 2, 0]
+        ],
+        [[0, 1, 2]],
+        { up: 'y', fit: true, scale: 0.5, shift: [0, 0.25, 0.25] }
+    );
+    assert.deepEqual(m.bounds, [
+        [-0.5, 0.5],
+        [0.25, 0.25],
+        [0, 0.5]
+    ]);
+});
