@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 08:45:50 UTC
+Updated: 2026-12-24 09:14:45 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Complete the expanded 2D scene and method-call comparisons on SVG and canvas. The six chart examples matched in both modes.
+Next action: Finish the 2D canvas comparisons and verify every scene identifier against the prior run.
 
 ## Gates
 
@@ -154,3 +154,5 @@ The [new base scan](logs/port/expanded/base2-size.json) and [new port scan](logs
 ### Expanded P1 at 85c7856a6
 
 With proto/gates 1892e583f the 3D pictures matched at every compared state. [SVG](logs/port/expanded/3svg.jsonl) compared 1,075 states and [canvas](logs/port/expanded/3canvas.jsonl) compared 957. Both had 59 equal scenes, 36 drags, zero identifier-only differences and zero errors in the compared states. The same two examples as before needed HTML inputs absent from the script extraction on both sides, intersection_sphere_sphere.html and trackball.html. The expanded steps cover changes to the author's objects, input in progress, view motion, export, removal and board teardown.
+
+The [expanded SVG 2D run](logs/port/expanded/2svg.jsonl) matched 343 runnable examples at 3,551 states with 232 drags, including the method and page write order. Seven scripts did not initialise on either side. Five recorded errors were equal on the two builds. There were no identifier-only differences.
