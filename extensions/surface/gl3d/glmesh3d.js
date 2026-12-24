@@ -100,6 +100,18 @@ function outline(view, box, curve) {
         }
 }
 
+// A fixed light in world coordinates keeps the SVG colours stable as the
+// camera turns. Use the geometric face normal and light either winding.
+function faceLight(a, b, c) {
+    const u = b.map((x, k) => x - a[k]),
+        v = c.map((x, k) => x - a[k]);
+    const x = u[1] * v[2] - u[2] * v[1],
+        y = u[2] * v[0] - u[0] * v[2],
+        z = u[0] * v[1] - u[1] * v[0];
+    const diffuse = Math.abs(0.3 * x - 0.65 * y + z) / (Math.hypot(x, y, z) || 1);
+    return 0.5 + 0.5 * Math.min(1, diffuse);
+}
+
 function fallback(el, curve, JXG) {
     curve.dataX = [];
     curve.dataY = [];
@@ -126,10 +138,11 @@ function fallback(el, curve, JXG) {
         if (key === null || el._style !== key) return;
         const vertices = Array.from(m.indices, (i) => world(m, i));
         const faces = Array.from(m.face, (_, i) => [3 * i, 3 * i + 1, 3 * i + 2]);
-        const { color, colors: palette } = el._style;
+        const { color, colors: palette, lighting } = el._style;
         const colors = Array.from(m.face, (_, i) => {
             const rgb = palette ? palette.subarray(i * 9, i * 9 + 3) : color;
-            return 'rgb(' + Array.from(rgb, (x) => Math.round(255 * x)).join(',') + ')';
+            const light = lighting ? faceLight(vertices[3 * i], vertices[3 * i + 1], vertices[3 * i + 2]) : 1;
+            return 'rgb(' + Array.from(rgb, (x) => Math.round(255 * x * light)).join(',') + ')';
         });
         el._poly = el.view.create('polyhedron3d', [vertices, faces], {
             fillColorArray: colors,

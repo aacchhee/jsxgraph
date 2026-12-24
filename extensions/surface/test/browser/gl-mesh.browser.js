@@ -310,3 +310,26 @@ test('uniform mesh colours and lighting reuse geometry and GPU buffers', async (
     assert.deepEqual(result, [[true, 0, 0, 0, 255, 255], [true, 255, 0, 0, 255], [0, 0, 255, 255], true]);
     assert.deepEqual(p.errors, []);
 });
+
+test('native mesh faces distinguish the sides of a cube without changing layers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'cpu');
+    const result = await p.evaluate(async () => {
+        const { v } = window.scene;
+        const vertices = Array.from({ length: 8 }, (_, i) => [1, 2, 4].map((k) => (i & k ? 0.5 : -0.5)));
+        const faces = [
+            [0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]
+        ];
+        const m = v.create('glmesh3d', [vertices, faces], { fillColor: 'red' });
+        await Promise.resolve();
+        const colours = () => new Set(m._poly.faces.map((f) => f.element2D.rendNode.getAttribute('fill'))).size;
+        const lit = colours(), layer = m._poly.faces[0].element2D.visProp.layer;
+        m.setAttribute({ lighting: false });
+        await Promise.resolve();
+        return [lit, colours(), layer, m._poly.faces[0].element2D.visProp.layer];
+    });
+    assert.equal(result[0], 3);
+    assert.equal(result[1], 1);
+    assert.equal(result[2], result[3]);
+    assert.deepEqual(p.errors, []);
+});
