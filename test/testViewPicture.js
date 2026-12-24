@@ -173,6 +173,8 @@ describe("View picture", function () {
         board.update();
         expect(calls.map(function (item) { return item[0].id; })).toEqual([view.id, second.id]);
         expect(container.firstChild.nextSibling.nextSibling).toBe(canvas);
+        expect(canvas.getBoundingClientRect().top).toBe(container.getBoundingClientRect().top);
+        expect(getComputedStyle(container.firstChild).pointerEvents).toBe("none");
         expect(JXG.warn.calls.count()).toBe(1);
         if (board.renderer) {
             JXG.JSXGraph.freeBoard(board);
@@ -195,6 +197,7 @@ describe("View picture", function () {
         JXG.registerView3DExtension(name, factory);
         JXG.registerElement("testfirstpicture3d", function (b, parents) {
             parents[0].extension(name);
+            b.create("point", [1, 1]);
             throw error;
         });
         try {
@@ -203,6 +206,7 @@ describe("View picture", function () {
             caught = e;
         }
         expect(caught).toBe(error);
+        expect(calls.length).toBe(0);
         expect(ends).toEqual(["creation"]);
         expect(container.querySelector("canvas")).toBeNull();
         expect(view.extension(name)).toBe(api);
@@ -319,11 +323,75 @@ describe("View picture", function () {
         container.style.display = "";
         board.update();
         expect(ends).toEqual([]);
+        JXG.registerView3DExtension(name + "empty", {
+            api: 1,
+            attach: function () {
+                return {detach: function (reason) { ends.push(reason); }};
+            }
+        });
+        view.extension(name + "empty");
         container.textContent = "";
         window.requestAnimationFrame(function () {
-            expect(ends).toEqual(["container"]);
+            expect(ends).toEqual(["container", "container"]);
+            expect(view.extension(name)).toBeNull();
             expect(host.mount(document.createElement("canvas"))).toBeNull();
             done();
         });
+    });
+
+    it("cleans up if connecting a custom element releases the attaching picture", function () {
+        var tag = "release-on-mount";
+        if (!customElements.get(tag)) {
+            customElements.define(tag, class extends HTMLElement {
+                connectedCallback() { this.releasePicture(); }
+            });
+        }
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function (v, h) {
+                var node = document.createElement(tag);
+                node.releasePicture = h.release;
+                h.mount(node);
+                return {api: api, detach: function (reason) { ends.push(reason); }};
+            }
+        });
+        expect(view.extension(name)).toBeNull();
+        expect(container.querySelector(tag)).toBeNull();
+        expect(ends).toEqual(["release"]);
+    });
+
+    it("does not restore an SVG freed while minimizing reflow", function () {
+        board.attr.minimizereflow = "svg";
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function () {
+                return {render: function () { JXG.JSXGraph.freeBoard(board); }};
+            }
+        });
+        view.extension(name);
+        board.update();
+        expect(board.renderer).toBeUndefined();
+        expect(container.firstChild).toBeNull();
+    });
+
+    it("allows detach to free the board when removing a view", function () {
+        JXG.registerView3DExtension(name, {
+            api: 1,
+            attach: function () {
+                return {detach: function () { JXG.JSXGraph.freeBoard(board); }};
+            }
+        });
+        view.extension(name);
+        board.removeObject(view);
+        expect(board.renderer).toBeUndefined();
+    });
+
+    it("rejects first use of an old view after the container is reused", function () {
+        var old = board, oldView = view;
+        init("svg");
+        JXG.registerView3DExtension(name, factory);
+        expect(oldView.extension(name)).toBeNull();
+        expect(container.querySelector("canvas")).toBeNull();
+        JXG.JSXGraph.freeBoard(old);
     });
 });

@@ -57,11 +57,23 @@ function mount(entry, node, options) {
         setLayer(options.layer);
     } else {
         root = node;
+        root.style.position = "absolute";
+        root.style.left = root.style.top = "0";
+        root.style.pointerEvents = "none";
+        if (!renderer.canvasRoot.style.position) {
+            renderer.canvasRoot.style.position = "relative";
+            entry.list.positioned = true;
+        }
         container.insertBefore(node, container.firstChild);
         if (!renderer._pictureNotice) {
             renderer._pictureNotice = true;
             JXG.warn("Canvas board exports omit View3D pictures.");
         }
+    }
+    // Inserting a custom element can synchronously call host.release().
+    if (!entry.live) {
+        root.remove();
+        return null;
     }
     handle = {
         node: function () { return root; },
@@ -86,6 +98,7 @@ function release(entry, reason) {
         return;
     }
     entry.live = false;
+    entry.reason = reason;
     list.entries.splice(list.entries.indexOf(entry), 1);
     if (entry.frame !== null) {
         entry.win.cancelAnimationFrame(entry.frame);
@@ -103,6 +116,9 @@ function release(entry, reason) {
             list.observer.disconnect();
         }
         if (renderer && renderer._viewPictures === list) {
+            if (list.positioned) {
+                renderer.canvasRoot.style.position = "";
+            }
             delete renderer._viewPictures;
         }
     }
@@ -133,12 +149,12 @@ function draw(entry) {
 /** @private */
 function pictures(board) {
     var container = board.containerObj, win = container && container.ownerDocument.defaultView,
+        root = board.renderer.svgRoot || board.renderer.canvasRoot,
         list = {
             entries: [],
             next: 0,
-            creating: 0,
             render: function () {
-                if (!list.drawing && !list.creating && !board.isSuspendedUpdate) {
+                if (!list.drawing && !board._creatingElement && !board.isSuspendedUpdate) {
                     list.drawing = true;
                     try {
                         list.entries.slice().forEach(draw);
@@ -148,7 +164,7 @@ function pictures(board) {
                 }
             },
             end: function (reason, view, start) {
-                if (reason === "board" || reason === "reuse") {
+                if (reason === "board" || reason === "reuse" || reason === "container") {
                     board.renderer._picturesEnded = true;
                 }
                 list.entries.slice().forEach(function (entry) {
@@ -163,6 +179,10 @@ function pictures(board) {
     // detach for layout or printing ends before this notification.
     if (win && win.MutationObserver) {
         list.observer = new win.MutationObserver(function () {
+            if (root && !container.contains(root)) {
+                list.end("container");
+                return;
+            }
             list.entries.slice().forEach(function (entry) {
                 if (entry.mounts.some(function (m) { return !container.contains(m.node()); })) {
                     release(entry, "container");
@@ -216,12 +236,17 @@ function pictures(board) {
  * @returns {Object|null} The extension API, or null if unavailable
  */
 View3D.prototype.extension = function (name) {
-    var renderer = this.board.renderer, list, i, entry, host;
+    var board = this.board, renderer = board.renderer, root, list, i, entry, host;
 
     if (!renderer || renderer._picturesEnded || this._removed || !factories[name]) {
         return null;
     }
-    list = renderer._viewPictures || pictures(this.board);
+    root = renderer.svgRoot || renderer.canvasRoot;
+    if (root && board.containerObj && !board.containerObj.contains(root) &&
+            !(board.inUpdate && board.attr.minimizereflow === "svg")) {
+        return null;
+    }
+    list = renderer._viewPictures || pictures(board);
     for (i = 0; i < list.entries.length; i++) {
         entry = list.entries[i];
         if (entry.view === this && entry.name === name) {
@@ -249,6 +274,8 @@ View3D.prototype.extension = function (name) {
         entry.instance = factories[name].attach(this, host);
         if (!entry.instance) {
             release(entry, "error");
+        } else if (!entry.live && entry.instance.detach) {
+            entry.instance.detach(entry.reason);
         }
         return entry.live && entry.instance.api || null;
     } catch (err) {

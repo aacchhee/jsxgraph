@@ -315,6 +315,7 @@ JXG.Board = function (container, renderer, id,
      * @type Boolean
      */
     this.inUpdate = false;
+    this._creatingElement = false;
 
     /**
      * An associative array containing all geometric objects belonging to the board. Key is the id of the object and value is a reference to the object.
@@ -5850,9 +5851,9 @@ JXG.extend(
          * @returns {JXG.Board} Reference to the board
          */
         removeObject: function (object, saveMethod) {
-            var i;
+            var i, renderer = this.renderer;
 
-            this.renderer.suspendRedraw(this);
+            renderer.suspendRedraw(this);
             if (Type.isArray(object)) {
                 for (i = 0; i < object.length; i++) {
                     this._removeObj(object[i], saveMethod);
@@ -5860,9 +5861,10 @@ JXG.extend(
             } else {
                 this._removeObj(object, saveMethod);
             }
-            this.renderer.unsuspendRedraw();
-
-            this.update();
+            renderer.unsuspendRedraw();
+            if (this.renderer) {
+                this.update();
+            }
             return this;
         },
 
@@ -6443,7 +6445,7 @@ JXG.extend(
                 try {
                     this._updateBoard(this, drag);
                 } finally {
-                    if (insert) {
+                    if (insert && (this.renderer || this.attr.minimizereflow === 'all')) {
                         insert();
                         if (storeActiveEl) {
                             storeActiveEl.focus();
@@ -6522,7 +6524,7 @@ JXG.extend(
          * two or more elements.
          */
         create: function (elementType, parents, attributes) {
-            var el, i, renderer, pictures, start, created;
+            var el, i, renderer, pictures, start, nested, created;
 
             elementType = elementType.toLowerCase();
 
@@ -6568,10 +6570,9 @@ JXG.extend(
             // Unwind only its own attachments without intercepting the exception.
             renderer = this.renderer;
             pictures = renderer && renderer._viewPictures;
-            if (pictures) {
-                start = pictures.next;
-                pictures.creating++;
-            }
+            start = pictures && pictures.next;
+            nested = this._creatingElement;
+            this._creatingElement = true;
             try {
                 el = JXG.elements[elementType](this, parents, attributes);
                 if (!Type.exists(el)) {
@@ -6583,9 +6584,7 @@ JXG.extend(
                 }
                 created = true;
             } finally {
-                if (pictures) {
-                    pictures.creating--;
-                }
+                this._creatingElement = nested;
                 if (renderer && renderer._viewPictures) {
                     if (created) {
                         renderer._viewPictures.render();
