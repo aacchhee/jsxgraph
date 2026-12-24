@@ -366,6 +366,13 @@ function refinePick(ctx, el, uv, target) {
     if (cur === uv || !(err <= 0.75)) return uv;
     const p = el.F(cur[0], cur[1]);
     if (classify(ctx, p, { on: el, uv: cur }).occluded) return uv;
+    // Beside a cut edge the steps can lead onto the part that zClip has removed.
+    const clip = el.style().clip;
+    if (clip) {
+        const [lo, hi] = clip,
+            cut = (z) => Math.max(0, lo - z, z - hi);
+        if (cut(p[2]) - cut(el.F(uv[0], uv[1])[2]) > 1e-3 * (hi - lo)) return uv;
+    }
     return cur;
 }
 
