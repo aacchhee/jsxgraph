@@ -502,7 +502,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         viewEl.ariaLabel = tr('3D scene. Drag to rotate. Arrow keys rotate. Plus and minus zoom.');
         const setMode = (mode) => {
             if (destroyed) return;
-            if (mode === 'cpu') viewEl.after(hint);
+            if (mode === 'cpu' && s.objects.some(isSurface)) viewEl.after(hint);
             else hint.remove();
             if (viewEl.dataset.gl !== mode) viewEl.dataset.gl = mode;
         };

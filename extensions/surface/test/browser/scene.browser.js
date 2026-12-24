@@ -798,3 +798,20 @@ test('an imported scene type can add, update and remove a translated readout', a
     assert.equal(await p.locator('.sx-controls [aria-live=polite]').count(), 0);
     noErrors(p);
 });
+
+test('CPU scenes without a surface do not announce a wireframe', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        objects: [{ type: 'point', at: [1, 0, 0], name: 'P' }]
+    }, {
+        init: () => {
+            const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+                return type.includes('webgl') ? null : get.call(this, type, ...args);
+            };
+        }
+    });
+    await p.waitForFunction(() => scene.inspect().mode === 'cpu');
+    assert.doesNotMatch(await p.locator('#scene').innerText(), /wireframe/i);
+    noErrors(p);
+});
