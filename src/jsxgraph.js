@@ -149,6 +149,9 @@ JXG.JSXGraph = {
                 boxid.id = "jxgbox" + containerId;
             }
 
+            if (boxid._viewPictures) {
+                boxid._viewPictures.end('reuse');
+            }
             // Remove everything from the container before initializing the renderer and the board
             while (boxid.firstChild) {
                 boxid.removeChild(boxid.firstChild);
@@ -776,6 +779,9 @@ JXG.JSXGraph = {
             board = JXG.boards[board];
         }
 
+        if (board._viewPictures) {
+            board._viewPictures.end('board');
+        }
         this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {

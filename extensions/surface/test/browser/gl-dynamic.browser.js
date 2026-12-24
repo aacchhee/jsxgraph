@@ -31,14 +31,12 @@ test('glsurface3d dataKey keeps the mesh, contours and picks in sync with a slid
             const parents = [(x) => x / 2 + slider.Value(), [-1, 1], [-1, 1]];
             const native = view.create('functiongraph3d', parents, { type: 'wireframe', stepsU: 2, stepsV: 2 });
             // The board updates in creation order. Both lines need the new depth on the same frame.
-            const line = (v) => v.create('line3d', [[-0.3, 0, 0], [0.3, 0, 0]], { occlusion: { dash: [4, 3] } });
+            const line = (v) => JXG.GL3D.occlude(v.create('line3d', [[-0.3, 0, 0], [0.3, 0, 0]]), { dash: [4, 3] });
             const early = line(view);
             let reads = 0;
-            // On a canvas board the renderer option selects a native graph. Request
-            // glsurface3d directly to exercise its CPU dataKey and contour path here.
             const canvas = renderer === 'canvas';
-            const surface = view.create(canvas ? 'glsurface3d' : 'functiongraph3d', parents, {
-                ...(canvas ? {} : { renderer: 'webgl' }), resolution: 8, wireframe: { lines: 3 },
+            const surface = view.create('glsurface3d', parents, {
+                resolution: 8, wireframe: { lines: 3 },
                 dataKey: () => { reads++; return slider.Value(); }
             });
             const late = line(view);
@@ -96,8 +94,8 @@ test('glsurface3d dataKey keeps the mesh, contours and picks in sync with a slid
                 ? view.create('glsurface3d', [
                     (u) => u, (u, v) => v, (u, v) => vector(u, v)[2], [-1, 1], [-1, 1]
                 ], { visible: false, resolution: 4 })
-                : view.create('parametricsurface3d', [vector, [-1, 1], [-1, 1]], {
-                    renderer: 'webgl', visible: false, resolution: 4
+                : view.create('glsurface3d', [vector, [-1, 1], [-1, 1]], {
+                    parametric: true, visible: false, resolution: 4
                 });
             calls = 0;
             board.update();

@@ -2338,6 +2338,9 @@ JXG.extend(
                 svg, str, node, copies, fields, input, i;
 
             // Only convert board images, before adding inline icons from HTML text.
+            if (this._viewPictures && !this._viewPictures.exporting) {
+                return this._viewPictures.capture(ignoreTexts, false);
+            }
             this._getImgDataURL(svgRoot);
 
             // Serialize copies so that setting the current values as attributes
@@ -2466,7 +2469,9 @@ JXG.extend(
              * @ignore
              */
             tmpImg = new Image();
-            svg = this.dumpToDataURI(ignoreTexts);
+            svg = this._viewPictures ?
+                this._viewPictures.capture(ignoreTexts, "Promise" in window) :
+                this.dumpToDataURI(ignoreTexts);
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2501,7 +2506,11 @@ JXG.extend(
                         reject(e);
                     }
                 };
-                tmpImg.src = svg;
+                if (typeof svg === 'string') {
+                    tmpImg.src = svg;
+                } else {
+                    svg.then(function (url) { tmpImg.src = url; }, reject);
+                }
             });
         },
 

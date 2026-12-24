@@ -45,13 +45,13 @@ the focused control, or Ctrl and an arrow key to rotate the view.</p>
         view.setView(view.az_slide.Value() + dx * step, view.el_slide.Value() + dy * step);
     }, { capture: true });
     view.create('glbox3d', [], {});
-    const surface = view.create('functiongraph3d', [
+    const surface = view.create('glsurface3d', [
         (x, y) => 0.6 * (x * x - y * y) + height.Value(), [-1, 1], [-1, 1]
-    ], { renderer: 'webgl', resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
+    ], { resolution: 64, dataKey: () => height.Value(), colorRange: [-1, 1] });
     const probe = view.create('point3d', [0.4, -0.3, surface.Z(0.4, -0.3), surface], {
-        name: 'P', tabindex: 0, size: 6, fillColor: '#d95015', strokeColor: '#fff', strokeWidth: 2,
-        occlusion: { opacity: 0.35 }
+        name: 'P', tabindex: 0, size: 6, fillColor: '#d95015', strokeColor: '#fff', strokeWidth: 2
     });
+    JXG.GL3D.occlude(probe, { opacity: 0.35 });
     height.rendNode.setAttribute('aria-label', 'Saddle height');
     probe.element2D.rendNode.setAttribute('aria-label', 'Point P');
     const line = view.create('polyline3d', [[[-1, 0, 0], [1, 0, 0]]], {

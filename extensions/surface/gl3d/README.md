@@ -14,7 +14,17 @@ const s = view.create('glsurface3d', [(x, y) => Math.sin(x) * Math.cos(y), [-3, 
 </script>
 ```
 
-The camera is View3D's: `view.matrix3D` and `view.projectionType` are read on every draw, so the
+This build requires version 1 of `JXG.registerView3DExtension`. Installation on
+an incompatible core fails before any GL3D types are registered. The first
+request for a layer attaches the picture to the existing View3D. The core
+places, redraws, exports and detaches it. The remaining dependencies on
+native element construction and SVG decorations are in `port.js`.
+
+The projection comes from `view.camera()`. Each snapshot includes the matrix,
+depth row, projection, box, display scale, pixel mapping and a revision that
+changes with their values. The result is null before the first projection.
+The view owns `boxAspect` and `fitIsotropic`. Both are off by default.
+`createSurfaceView` enables the fit to keep the viewport centred. The
 trackball, central projection, `setView` and the sliders apply to the GL canvas unchanged. Points,
 curves, text and axes stay ordinary SVG elements with View3D depth ordering.
 
@@ -34,8 +44,12 @@ view.create('glsurface3d', [X, Y, Z, [u0, u1], [v0, v1]], attrs)   // functions 
 view.create('glsurface3d', [grid], attrs)                           // a pre-sampled grid that shares its triangles
 ```
 
-`functiongraph3d` and `parametricsurface3d` also create this element when given `renderer: 'webgl'`.
-The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and on `setData`.
+For one vector-valued function, use
+`view.create('glsurface3d', [point, uRange, vRange], {parametric: true})`.
+The same convention applies to `setData`. Without this flag a single function
+must return a numeric height. An invalid result leaves a gap and triggers a warning.
+Native `functiongraph3d` and `parametricsurface3d` ignore `renderer: 'webgl'`
+and warn once per board.
 
 Transformed copies of a WebGL surface are unsupported. Apply the transform inside
 the parameter functions or use a native surface as the source.
@@ -167,9 +181,17 @@ Contour updates apply to existing curves and to curves created later when the le
 Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
 they appear when the caller resumes updates.
 
-### occlusion attribute
+### Occlusion
 
-On `point3d`, `curve3d`, `line3d`, `text3d` (and on `polyline3d`, `arrow3d`, `contour3d`):
+For a native point, text, curve or line, enable occlusion immediately after creation.
+
+```js
+const p = view.create('point3d', [0, 0, -0.5], {name: 'P'});
+JXG.GL3D.occlude(p, {opacity: 0.35});
+```
+
+GL3D's own `polyline3d`, `arrow3d` and `contour3d` accept the same settings
+through their `occlusion` attribute.
 
 ```js
 occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill: null, hiddenStroke: null,
@@ -177,13 +199,12 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
 ```
 
 Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
-(hollow). Internal point labels display literal text even when occlusion is off. `JXG.GL3D.occlude(el, opts)` is the
-explicit form. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
+(hollow). With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
 component curve's statistics. Points and text expose the boolean `el.occluded`.
-For the four native types the option is resolved at creation, including board
-defaults. An explicit `occlusion: false` overrides a default.
+The explicit call guards changes to the chosen element's projected attributes.
+It leaves the native factories alone.
 For `line3d` and `curve3d`, each arrowhead follows the run containing its endpoint.
 A later `setAttribute` keeps the occlusion styling: opacity, colour, width and visibility keys change the base
 the fade starts from (points, texts, the arrow head), and on a `line3d` they go to the run curves while the
@@ -211,8 +232,7 @@ accuracy. By default Newton steps refine the parameters against the projected su
 periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
 the pointer by more than 0.75 CSS px.
 
-A glider created on `functiongraph3d` uses core's nearest-point projection with either
-renderer. Graphs created directly with `glsurface3d` retain vertical projection.
+A glider created on `functiongraph3d` uses core's nearest-point projection. Graphs created directly with `glsurface3d` retain vertical projection.
 Dragging a visible glider uses the frontmost pick. For a glider on a hidden sheet,
 `projectScreenCoords` starts the core screen-distance search at the glider's current
 parameters. Small drags then follow that sheet whether or not `occlusion` is enabled.
@@ -238,8 +258,6 @@ shortcuts for azimuth and elevation (Ctrl+arrow keys by default). Override them 
 `attributes.az.keyboard` and `attributes.el.keyboard`.
 With `navigation: 'own'`, native rotation is off and the default view leaves PageUp and PageDown to the page.
 Pass a non-empty `attributes.values` list to opt into the core preset shortcuts.
-On the original 1.14.4 keyboard handler, enabling native axis keys also retains the native presets
-unless you supply `attributes.values: []`.
 
 ## GLLayer
 
@@ -259,10 +277,10 @@ board update. The layer number rounds down and stays within the available SVG gr
 Views paint in the order they entered a group, followed by the group's SVG elements.
 Use a lower layer number to place an object behind the surface. The canvas passes
 pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
-On boards without SVG, `renderer: 'webgl'` falls back to the native surface
-creator and emits one warning per board. Native surfaces lack `setData` and
-`mesh`. They cannot serve as a parent of `contour3d` or be picked with `view.pick`.
-Use an SVG board for those operations.
+On canvas boards the picture sits below the board canvas and is omitted from
+exports. The first mount warns about this limitation. Without a renderer the
+host cannot mount a picture. Native surfaces lack `setData` and `mesh`.
+Use a `glsurface3d` on an SVG board for contours and surface picks.
 
 While a view displays a WebGL surface, the default coordinate axes paint behind
 the canvas. A rear plane and its grid move behind the canvas when the camera
@@ -298,8 +316,9 @@ otherwise omit nested PNGs until the next repaint. Standalone SVG files open dir
 `webgl1` uses `OES_standard_derivatives` when
 available, and uploads indices
 as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
-`OES_element_index_uint`. A layer destroys itself when its board is freed (`JXG.JSXGraph.freeBoard` deletes
-`board.renderer`); it does not consult `globalThis.JXG`, which a second `jsxgraphcore.js` loaded later replaces.
+`OES_element_index_uint`. The host releases the layer on view removal, board disposal,
+container reuse or failed creation. A failed render also releases its context
+and returns the surface to its SVG wireframe.
 A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
 it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again. Without it, shading
 uses per-vertex normals and omits the wire grid.

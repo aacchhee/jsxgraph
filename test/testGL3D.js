@@ -1,6 +1,6 @@
 /* global describe, it, beforeAll, afterAll, beforeEach, afterEach, expect */
 // Exercise the upstream View3D extension using Karma's core build. Keep the
-// element registrations and prototype wrappers out of the other Jasmine suites.
+// element registrations and additional view methods out of the other Jasmine suites.
 describe("GL3D in View3D", function () {
     let frame, jxg, gl3d, board, view;
 
@@ -100,6 +100,71 @@ describe("GL3D in View3D", function () {
         board.update();
         return layer.depth();
     }
+
+    it("refuses an unknown picture API before registering types", function () {
+        return withSecondCore(function (core) {
+            core.registerView3DExtension = undefined;
+            expect(() => gl3d.install(core)).toThrowError(/View3D.*API/);
+            expect(core.elements.glsurface3d).toBeUndefined();
+        });
+    });
+
+    it("uses the view host without replacing any registered factory or board method", function () {
+        return withSecondCore(function (core) {
+            const stock = createBoard(core, "stock"),
+                methods = Object.entries(core.elements),
+                update = stock.updateRenderer,
+                dump = stock.renderer.dumpToDataURI;
+            try {
+                gl3d.install(core);
+                const owner = core.GL3D.createSurfaceView(stock);
+                owner.glLayer();
+                for (const [key, f] of methods) expect(core.elements[key]).toBe(f);
+                expect(stock.updateRenderer).toBe(update);
+                expect(stock.renderer.dumpToDataURI).toBe(dump);
+                expect(owner.extension("gl3d")).toBeTruthy();
+            } finally {
+                core.JSXGraph.freeBoard(stock);
+            }
+        });
+    });
+
+    it("warns once if a height function returns vectors instead of numbers", function () {
+        spyOn(jxg, "warn");
+        const s = surface((u, v) => [u, v, 1], 4);
+        board.update();
+        expect(s.mesh().indices.length).toBe(0);
+        expect(jxg.warn.calls.count()).toBe(1);
+        expect(jxg.warn.calls.first().args[0]).toContain("parametric");
+    });
+
+    it("drops its context and shows the SVG wireframe after a drawing fault", async function () {
+        const s = surface(() => 0, 8), layer = view.glLayer();
+        await waitForMode(layer);
+        spyOn(jxg, "warn");
+        layer._update = () => { throw new Error("broken frame"); };
+        board.update();
+        await Promise.resolve();
+        board.update();
+        expect(jxg.warn.calls.count()).toBe(1);
+        expect(layer.gl).toBeNull();
+        expect(layer.canvas.isConnected).toBe(false);
+        expect(s.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+    });
+
+    it("cleans up the old view when its board container is reused", async function () {
+        surface(() => 0, 8);
+        const old = view.glLayer();
+        await waitForMode(old);
+        const next = createBoard(jxg, "board");
+        try {
+            expect(old.destroyed).toBe(true);
+            expect(old.gl).toBeNull();
+            expect(old.canvas.isConnected).toBe(false);
+        } finally {
+            jxg.JSXGraph.freeBoard(next);
+        }
+    });
 
     it("installs once and leaves Karma's other JSXGraph namespace untouched", function () {
         const update = jxg.View3D.prototype.update,
@@ -411,13 +476,13 @@ describe("GL3D in View3D", function () {
         let end = 1, s;
         const before = registrations(),
             id = board.numObjects,
-            attrs = { renderer: "webgl", resolution: 2 };
+            attrs = { resolution: 2 };
         for (const r of [null, [0], [0, NaN], [1, 1], () => [0, Infinity]]) {
-            expect(() => view.create("functiongraph3d", [() => 0, r, [0, 1]], attrs)).toThrow();
+            expect(() => view.create("glsurface3d", [() => 0, r, [0, 1]], attrs)).toThrow();
         }
         expect(registrations()).toEqual(before);
         expect(board.numObjects).toBe(id);
-        s = view.create("functiongraph3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
+        s = view.create("glsurface3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
         end = 2;
         board.update();
         expect(s.mesh().uRange).toEqual([0, 2]);
@@ -644,8 +709,8 @@ describe("GL3D in View3D", function () {
     it("keeps vector-valued parametric parents when replacing surface data", function () {
         view = gl3d.createSurfaceView(board);
         const r = [-1, 1],
-            s = view.create("parametricsurface3d", [(u, v) => [u, v, 0], r, r], {
-                renderer: "webgl",
+            s = view.create("glsurface3d", [(u, v) => [u, v, 0], r, r], {
+                parametric: true,
                 resolution: 4
             }),
             replacement = [(u, v) => [v, -u, 0.5], r, r],
@@ -671,11 +736,10 @@ describe("GL3D in View3D", function () {
         });
         const plane = surface(() => 0, 8),
             occlusion = { hide: true },
-            point = view.create("point3d", [[0, 0, -0.2]], { occlusion, withLabel: false }),
-            text = view.create("text3d", [[0, 0, -0.2], "label"], {
-                occlusion,
+            point = gl3d.occlude(view.create("point3d", [[0, 0, -0.2]], { withLabel: false }), occlusion),
+            text = gl3d.occlude(view.create("text3d", [[0, 0, -0.2], "label"], {
                 display: "internal"
-            }),
+            }), occlusion),
             drawn = (el) =>
                 frame.contentWindow.getComputedStyle(el.element2D.rendNode).display !== "none";
         board.update();
@@ -756,17 +820,42 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("moves an explicitly occluded line with its native counterpart during rotation", async function () {
+        surface(() => 0, 8);
+        const create = () => view.create("line3d", [[-0.6, 0, 0.7], [0.7, 0.5, 0.7]], {
+                straightFirst: false, straightLast: false
+            }),
+            line = gl3d.occlude(create()),
+            reference = create().element2D;
+        await waitForMode(view.glLayer());
+        function check() {
+            const x = line.runCurve.dataX.filter(Number.isFinite),
+                y = line.runCurve.dataY.filter(Number.isFinite);
+            expect(x.length).toBeGreaterThan(1);
+            expect(x[0]).toBeCloseTo(reference.point1.X(), 5);
+            expect(y[0]).toBeCloseTo(reference.point1.Y(), 5);
+            expect(x[x.length - 1]).toBeCloseTo(reference.point2.X(), 5);
+            expect(y[y.length - 1]).toBeCloseTo(reference.point2.Y(), 5);
+        }
+        board.update();
+        check();
+        const first = reference.point1.X();
+        view.az_slide.setValue(view.az_slide.Value() + 0.8);
+        board._change3DView = true;
+        try {
+            board.update();
+            expect(reference.point1.X()).not.toBeCloseTo(first, 4);
+            check();
+        } finally {
+            board._change3DView = false;
+        }
+        board.fullUpdate();
+        check();
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
-            attrs = { occlusion: { dash: [4, 3] } },
-            line = view.create(
-                "line3d",
-                [
-                    [0, 0, -0.5],
-                    [0, 0, 0.5]
-                ],
-                attrs
-            ),
+            line = gl3d.occlude(view.create("line3d", [[0, 0, -0.5], [0, 0, 0.5]]), { dash: [4, 3] }),
             solid = line.runCurve.rendNode,
             dashed = line.hiddenCurve.rendNode;
         // The same vertical segment projects to the same place from either elevation.
@@ -984,8 +1073,7 @@ describe("GL3D in View3D", function () {
         gl3d.GLBudget.max = 0;
         try {
             view = gl3d.createSurfaceView(board);
-            const s = view.create("functiongraph3d", [() => 0, [-1, 1], [-1, 1]], {
-                    renderer: "webgl",
+            const s = view.create("glsurface3d", [() => 0, [-1, 1], [-1, 1]], {
                     resolution: 8,
                     wireframe: { lines: 4 }
                 }),

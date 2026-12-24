@@ -7,7 +7,10 @@ Drag the view or use Ctrl and the arrow keys to rotate it.
 
 Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
 `JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
-default behavior. Opt in with `renderer: 'webgl'` on a function graph or parametric surface.
+default behavior. This build needs version 1 of the View3D picture API.
+Use `view.create('glsurface3d', [height, xRange, yRange])` for a graph. For a
+vector function add `{parametric: true}`. Call `JXG.GL3D.occlude(point)` after
+creating a native point, text, curve or line to show its hidden parts differently.
 On an SVG board, default coordinate axes sit behind the WebGL surface. Rear walls and
 grids move behind it when they are farther from the camera than the box centre. Lines and curves keep their SVG layers. Use `webglLayer` on the view to position its
 canvas among other board elements.
