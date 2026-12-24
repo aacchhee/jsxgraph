@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 03:24:54 UTC
+Updated: 2026-12-24 03:37:22 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
@@ -18,9 +18,19 @@ The [base inventory](logs/port-inventory-base.json) found ten replacements at lo
 
 ## Decisions
 
+Give the board just one optional list of picture owners. Let the view describe its own projection. Keep native gliders, SVG marks and the native label parser. Creation, redraw and highlighting have separate notifications. A core user who never creates a 3D view gets no extra renderer call. The default renderer stays SVG.
+
+The extension asks for version 1. It has one file for references to core internals. Scene navigation remains a separate user of private input state. Moving the remaining references to a single file makes them visible for review. They can still break. The next decisions are whether to support that file long term, whether to promise canvas picture export, and how to migrate existing pages using the two removed options.
+
 ## Failures
 
+The first implementation missed direct imports, picking on canvas, literal labels, the full native-surface warning and a container cleared without a board call. The comparisons below keep those failures. The second snapshot added arrowheads which also needed a change. Tests that used the old wrappers are [listed by case](logs/port/changed-tests.md).
+
 ## What works and how to try it
+
+Check out the port, run `npm ci` and `make core gl3d scene`, then serve the checkout with `python3 -m http.server 8000`. Open [the moving saddle](http://localhost:8000/extensions/surface/gl3d.html), move the height slider, drag P and turn the view to see the line pass behind the surface. [The scene example](http://localhost:8000/extensions/surface/scene.html) uses the same hooks.
+
+Use `view.create('glsurface3d', [(x,y) => x*y, [-1,1], [-1,1]], {resolution: 24})` for a height graph. Set `parametric: true` for a vector function. Pass native marks to `JXG.GL3D.occlude` explicitly. A WebGL request on a native surface warns and keeps its original drawing. Transformed copies of the explicit GL type remain unsupported. SVG exports include the picture. A synchronous export omits an asynchronous contribution with a warning. Canvas board exports omit it too.
 
 ## Core checkpoint at a39dbb628
 
@@ -81,3 +91,9 @@ The [previous suite](logs/port/final/prior-suite.txt) exposed two problems. Clea
 P2 passed. The [live inventory](logs/port/final/replaced.json) found no methods replaced on load or use. Only explicitly opting into point occlusion changes the projected point setter. See [source locations and totals](logs/port/final/metrics.json). The [two example pages](logs/port/final/pixels2.txt) still match the second baseline at all ten positions, including the cameras. The [comparison inputs](logs/port/final/sha.txt) match an independent build.
 
 P6 passed. The [size check](logs/port/final/size3.txt) gives 959 lines of picture hooks including tests and documentation, 148 of box and fit, and 65 of glider contracts. Hooks and fit total 1,107.
+
+### P4 passed at 85c7856a6
+
+[All 1,017 Karma tests and lifecycle browser checks](logs/port/final/lifecycle.txt) passed. The dummy in testViewPicture.js covers a throwing render, a failed creation, reuse before clearing, removal and canvas placement. The real layer in testGL3D.js exercises a throwing draw with one warning and wireframe recovery, container reuse and rollback. The browser cases include twenty context loss cycles, two removal orders, freed boards and direct container replacement. [Resource probes](logs/port/final/probes.txt) found no context or canvas after view removal, with or without a surface.
+
+The final [3D SVG comparison](logs/port/final/3svg.jsonl) matched all 626 states. One [chart timed out](logs/port/final/first-chart.jsonl) under load on both sides of the preceding comparison. Running [all six chart examples on both renderers](logs/port/final/isolated-charts.jsonl) by themselves succeeded at the original limit. The fourth example has the same event error in each build.

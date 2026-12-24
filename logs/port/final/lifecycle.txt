@@ -1,0 +1,13 @@
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (4 mins 32.741 secs / 4 mins 24.531 secs)
+TOTAL: 1017 SUCCESS
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered (3702.466262ms)
+✔ offscreen timeout: a view offscreen for GLBudget.offscreenMs is released (4410.660923ms)
+✔ GLRT-8: export and print redraw a released surface and return their contexts (7839.914084ms)
+✔ freeBoard: removing the board lets the layer release its context (8295.544208ms)
+✔ clearing a container without freeing its board releases the picture (5268.722702ms)
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers (10311.058037ms)
+✔ TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL (22104.59004ms)
+✔ WebGL 1 context loss and restore: back to webgl1 with the derivatives (5748.106425ms)
+✔ a lost context that is never restored recovers after the view goes offscreen and back (6408.843204ms)
+✔ SVG export follows two GL views on one board through either removal order (21959.683419ms)
+✔ native drags in the standalone example avoid synchronous reads and restore the selected scales (12406.065894ms)

@@ -1,0 +1,12 @@
+{"id":"src/base/chart.js:1033","dim":2,"changed":[],"idsOnly":0,"states":7,"distinct":6,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1096","dim":2,"changed":[],"idsOnly":0,"states":8,"distinct":7,"errors":[],"drag":true,"net":0}
+{"id":"src/base/chart.js:1143","dim":2,"changed":[],"idsOnly":0,"states":7,"distinct":6,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1194","dim":2,"changed":[],"idsOnly":0,"states":7,"distinct":7,"errors":["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"],"drag":false,"net":0}
+{"id":"src/base/chart.js:1503","dim":2,"changed":[],"idsOnly":0,"states":7,"distinct":7,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1549","dim":2,"changed":[],"idsOnly":0,"states":7,"distinct":7,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1033","dim":2,"changed":[],"idsOnly":0,"states":5,"distinct":4,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1096","dim":2,"changed":[],"idsOnly":0,"states":6,"distinct":5,"errors":[],"drag":true,"net":0}
+{"id":"src/base/chart.js:1143","dim":2,"changed":[],"idsOnly":0,"states":5,"distinct":4,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1194","dim":2,"changed":[],"idsOnly":0,"states":5,"distinct":4,"errors":["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"],"drag":false,"net":0}
+{"id":"src/base/chart.js:1503","dim":2,"changed":[],"idsOnly":0,"states":5,"distinct":5,"errors":[],"drag":false,"net":0}
+{"id":"src/base/chart.js:1549","dim":2,"changed":[],"idsOnly":0,"states":5,"distinct":5,"errors":[],"drag":false,"net":0}
