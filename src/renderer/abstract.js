@@ -1977,20 +1977,24 @@ JXG.extend(
             if (!el.evalVisProp('draft')) {
                 return;
             }
-            var draftColor = el.board.options.elements.draft.color,
-                draftOpacity = el.board.options.elements.draft.opacity;
+            var draft = el.board.options.elements.draft,
+                // A page may have set the short names color and opacity
+                strokeColor = Type.def(draft.color, draft.strokeColor),
+                strokeOpacity = Type.def(draft.opacity, draft.strokeOpacity),
+                fillColor = Type.def(draft.color, draft.fillColor),
+                fillOpacity = Type.def(draft.opacity, draft.fillOpacity);
 
                 this.setObjectTransition(el);
             if (el.type === Const.OBJECT_TYPE_POLYGON) {
-                this.setObjectFillColor(el, draftColor, draftOpacity);
+                this.setObjectFillColor(el, fillColor, fillOpacity);
             } else {
-                if (el.elementClass === Const.OBJECT_CLASS_POINT) {
-                    this.setObjectFillColor(el, draftColor, draftOpacity);
+                if (el.elementClass === Const.OBJECT_CLASS_POINT || el.type === Const.OBJECT_TYPE_IMAGE) {
+                    this.setObjectFillColor(el, fillColor, fillOpacity);
                 } else {
                     this.setObjectFillColor(el, "none", 0);
                 }
-                this.setObjectStrokeColor(el, draftColor, draftOpacity);
-                this.setObjectStrokeWidth(el, el.board.options.elements.draft.strokeWidth);
+                this.setObjectStrokeColor(el, strokeColor, strokeOpacity);
+                this.setObjectStrokeWidth(el, draft.strokeWidth);
             }
         },
 

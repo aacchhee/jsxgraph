@@ -1313,6 +1313,11 @@ JXG.extend(
                     key = i.replace(/\s+/g, "").toLowerCase();
                     value = attributes[i];
 
+                    // An object always counts as true. If the switch may be off, keep only the switch.
+                    if (key === "draft" && value && Type.exists(value.draft) && value.draft !== true) {
+                        value = value.draft;
+                    }
+
                     // This handles the subobjects, if the key:value pairs are contained in an object.
                     // Example:
                     // ticks.setAttribute({
