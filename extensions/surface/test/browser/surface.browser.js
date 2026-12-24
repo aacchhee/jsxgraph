@@ -81,7 +81,7 @@ test('a transformed copy of a GL surface is rejected before registration', async
     const p = await open(t);
     const result = await p.evaluate(() => {
         const { board, view } = window.mount();
-        const s = view.create('functiongraph3d', [(x) => x, [-1, 1], [-1, 1]], { renderer: 'webgl' });
+        const s = view.create('glsurface3d', [(x) => x, [-1, 1], [-1, 1]]);
         const up = view.create('transform3d', [0, 0, 1], { type: 'translate' });
         const before = board.objectsList.length;
         try {
@@ -199,17 +199,20 @@ test('descending pairs preserve graph winding, clipping, colours and display sca
     assert.deepEqual(result, [[0, 255, 0, 255], [2, -2], [-1, 1], [-2, 2], [1, 1, 2], [2, -2], [1, -1]]);
 });
 
-test('new graph gliders start at the same nearest point in both renderers', async (t) => {
+test('graph gliders start vertically on a GL graph and at the nearest point on a native graph', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const pairs = await p.evaluate(() => {
         const { view } = window.mount();
-        return [(x) => x, (x) => x * x / 2].map((f) => [{}, { renderer: 'webgl' }].map((attrs) => {
-            const s = view.create('functiongraph3d', [f, [-3, 3], [-3, 3]], attrs);
+        return [(x) => x, (x) => x * x / 2].map((f) => ['functiongraph3d', 'glsurface3d'].map((type) => {
+            const s = view.create(type, [f, [-3, 3], [-3, 3]]);
             return view.create('point3d', [1.5, 0, 0, s]).coords.slice(-3);
         }));
     });
-    for (const [native, gl] of pairs) assert.ok(Math.hypot(...gl.map((x, i) => x - native[i])) < 0.001);
+    for (const [[native, gl], z] of [[pairs[0], 1.5], [pairs[1], 1.125]]) {
+        assert.deepEqual(gl, [1.5, 0, z]);
+        assert.ok(Math.hypot(native[0] - 1.5, native[1], native[2]) < z);
+    }
 });
 
 test('browser CSS colours extend the core parser without accepting invalid values', async (t) => {
@@ -234,8 +237,8 @@ test('occluded arrows have one head on the run containing the tip', async (t) =>
         for (const type of ['line3d', 'curve3d']) {
             const from = [0, 0, 1.2], to = [-0.4, 1.9, -1.2];
             const path = (t) => from.map((x, i) => x + t * (to[i] - x));
-            const el = view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]],
-                { firstArrow: true, lastArrow: true, strokeWidth: 3, occlusion: true });
+            const el = JXG.GL3D.occlude(view.create(type, type === 'line3d' ? [from, to] : [path, [0, 1]],
+                { firstArrow: true, lastArrow: true, strokeWidth: 3 }));
             board.update();
             for (const c of [el.runCurve || el.element2D, el.hiddenCurve]) {
                 const node = c.rendNode, tip = node.getPointAtLength(node.getTotalLength()),
@@ -253,7 +256,7 @@ test('occluded arrows have one head on the run containing the tip', async (t) =>
     assert.deepEqual(result, [[true, false], [false, true], [true, false], [false, true]]);
 });
 
-test('board occlusion defaults apply to all four native creators and allow opt-out', async (t) => {
+test('explicit occlusion supports all four native types and allows opt-out', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const result = await p.evaluate(() => {
@@ -265,8 +268,7 @@ test('board occlusion defaults apply to all four native creators and allow opt-o
             curve3d: [(t) => t, () => 0, () => -1, [-1, 1]]
         };
         return Object.entries(parents).map(([type, args]) => {
-            board.options[type].occlusion = true;
-            const a = view.create(type, [...args]), b = view.create(type, [...args], { occlusion: false });
+            const a = JXG.GL3D.occlude(view.create(type, [...args])), b = JXG.GL3D.occlude(view.create(type, [...args]), false);
             board.update();
             const faded = (e) => e.occluded === true || e.occlusionStats?.hidden > 0;
             return [faded(a), faded(b)];
@@ -284,7 +286,7 @@ test('hidden-line work stops when no drawable can hide a curve', async (t) => {
         const layer = view.glLayer(), depth = layer.depth.bind(layer);
         let count = 0;
         layer.depth = () => { count++; return depth(); };
-        view.create('curve3d', [(t) => [t, 0, -1], [-1, 1]], { occlusion: true });
+        JXG.GL3D.occlude(view.create('curve3d', [(t) => [t, 0, -1], [-1, 1]]));
         view.setView(1.7, 1.3);
         const empty = count;
         s.setAttribute({ fillOpacity: 1 });
@@ -301,7 +303,7 @@ test('an unrelated point leaves hidden-line work cached until the camera moves',
         const { view, board } = window.mount();
         const q = board.create('point', [3, 3]);
         view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]]);
-        const line = view.create('line3d', [[-1, 0, 1], [1, 0, -1]], { occlusion: true });
+        const line = JXG.GL3D.occlude(view.create('line3d', [[-1, 0, 1], [1, 0, -1]]));
         board.update();
         const before = line.runs();
         q.setPosition(JXG.COORDS_BY_USER, [3, 2]);

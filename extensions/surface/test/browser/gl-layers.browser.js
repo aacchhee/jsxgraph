@@ -195,8 +195,8 @@ test('default View3D walls and axes paint behind WebGL while foreground lines st
         });
         const view = board.create('view3d', [[-5, -5], [10, 10], [[-3, 3], [-3, 3], [-3, 3]]], {});
         view.setView(1, 0.45);
-        view.create('functiongraph3d', [(x, y) => 1.5 * Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {
-            renderer: 'webgl', colorMap: '#2060c0', lighting: false, wire: { visible: false }
+        view.create('glsurface3d', [(x, y) => 1.5 * Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {
+            colorMap: '#2060c0', lighting: false, wire: { visible: false }
         });
         const line = view.create('line3d', [[-3, -3, 2.8], [3, 3, 2.8]], {
             strokeColor: '#ff00ff', strokeWidth: 6, point1: { visible: false }, point2: { visible: false }

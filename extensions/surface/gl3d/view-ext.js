@@ -1,11 +1,4 @@
-// View3D extensions (C8): boxAspect, view.pick / isOccluded / occlusionInfo / glLayer /
-// getDisplayScale, the shared per-camera query context, createSurfaceView and the angle
-// helpers. Owner WP3.
-//
-// Nothing here runs at import time: install(JXG) in index.js calls installViewExtensions and
-// defineElement. Projection uses public View3D fields. The legacy keyboard workaround
-// is scoped to a new view in createSurfaceView. Every prototype change is either a
-// `??=` addition or a wrapper with a marker, so a second install changes nothing.
+// View queries, setup and construction helpers for the extension’s own types.
 import { GLLayer } from './layer.js';
 import { viewState, glMatrix, meshOrigin, toScreen } from './projection.js';
 import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
@@ -328,17 +321,7 @@ const methods = {
 export function installViewExtensions(JXG) {
     const P = JXG.View3D.prototype;
     for (const name of Object.keys(methods)) P[name] ??= methods[name];
-    // Removing a view releases its GL context with it.
-    if (typeof P.remove === 'function' && !P.remove.__gl3d) {
-        const remove = P.remove;
-        const wrapped = function () {
-            const layer = this._glLayer;
-            if (layer && !layer.destroyed) layer.destroy();
-            return remove.apply(this, arguments);
-        };
-        wrapped.__gl3d = remove;
-        P.remove = wrapped;
-    }
+
 }
 
 // ------------------------------------------------------------------------------ elements
@@ -538,38 +521,9 @@ export function setTag(el2d, tag) {
 
 // ------------------------------------------------------------------------------ createSurfaceView
 
-function configurePageKeys(view, attributes) {
-    const explicit = Object.keys(attributes || {}).some((k) => k.toLowerCase() === 'values');
-    if (view.keyDownHandler) {
-        // A core with the named handler already honours an empty list.
-        if (!explicit) view.setAttribute({ values: [] });
-        return;
-    }
-    // 1.14.4 always steps through the presets and throws on an empty list.
-    // Adjust only this view's listener, leaving other views and page controls alone.
-    if (view.x_internalkeydown?.length !== 1) return;
-    const container = view.board.containerObj,
-        legacy = view.x_internalkeydown[0];
-    container.removeEventListener('keydown', legacy);
-    if (!explicit && !['az', 'el', 'bank'].some((a) => view.evalVisProp(a + '.keyboard.enabled'))) return;
-    // Keep native axis shortcuts and allow the preset list to change after creation.
-    const listener = (event) => {
-        if ((event.key === 'PageUp' || event.key === 'PageDown') && !view.evalVisProp('values')?.length) return;
-        legacy(event);
-    };
-    listener.origin = legacy.origin;
-    view.x_internalkeydown[0] = listener;
-    container.addEventListener('keydown', listener);
-    const remove = view.remove;
-    view.remove = function (...args) {
-        container.removeEventListener('keydown', listener);
-        return remove.apply(this, args);
-    };
-}
-
 /**
  * A View3D set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
- * projection, [S, S] in central projection, kept up to date by the update wrapper) centred on
+ * projection, [S, S] in central projection, kept up to date by the view) centred on
  * the board origin, boxAspect, no core axes or planes, sliders hidden unless asked for, View3D
  * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'. `boxAspect` defaults
  * to null (the box shown in its true proportions); the explorer passes state.BOX_ASPECT.
@@ -634,7 +588,8 @@ export function createSurfaceView(board, opts = {}) {
         ...(opts.attributes || {})
     };
     const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
-    if (own) configurePageKeys(view, opts.attributes);
+    if (own && !Object.keys(opts.attributes || {}).some((k) => k.toLowerCase() === 'values'))
+        view.setAttribute({ values: [] });
     const a = toViewAngles(opts.camera || {});
     view.setView(a.az, a.el);
     return view;

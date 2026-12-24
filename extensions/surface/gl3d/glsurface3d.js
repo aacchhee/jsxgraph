@@ -30,10 +30,11 @@ import {
     child2D,
     xyzOf
 } from './view-ext.js';
-import { attrValue, withoutKeys, runsToUser } from './occlusion.js';
+import { attrValue, runsToUser } from './occlusion.js';
 
 export const GLSURFACE_DEFAULTS = {
     resolution: 96,
+    parametric: false,
     // A stable value that changes when a function's inputs change, e.g. () => slider.Value().
     dataKey: null,
     colorMap: 'ramp',
@@ -174,7 +175,21 @@ function parseParents(JXG, board, parents, parametric) {
     }
     if (p.length === 3 && parametric && typeof p[0] === 'function')
         return { kind: 'parametric', vector: safe(p[0]), ranges: [p[1], p[2]] };
-    if (p.length === 3) return { kind: 'graph', f: fn(p[0], 'x, y'), ranges: [p[1], p[2]] };
+    if (p.length === 3) {
+        const height = fn(p[0], 'x, y');
+        let warned = false;
+        return {
+            kind: 'graph',
+            ranges: [p[1], p[2]],
+            f(x, y) {
+                const z = height(x, y);
+                if (typeof z === 'number') return z;
+                if (!warned) JXG.warn('glsurface3d expects a numeric height. Use parametric: true for a vector.');
+                warned = true;
+                return NaN;
+            }
+        };
+    }
     if (p.length === 5)
         return { kind: 'parametric', X: fn(p[0], 'u, v'), Y: fn(p[1], 'u, v'), Z: fn(p[2], 'u, v'), ranges: [p[3], p[4]] };
     throw Error('glsurface3d: parents are [F, [x0,x1], [y0,y1]], [X, Y, Z, [u0,u1], [v0,v1]] or [grid]');
@@ -182,7 +197,7 @@ function parseParents(JXG, board, parents, parametric) {
 
 let RAMP32 = null;
 
-/** Registers glsurface3d and wraps functiongraph3d / parametricsurface3d (renderer:'webgl'). */
+/** Registers the explicit graph, parametric and grid surface type. */
 export function registerGLSurface(JXG) {
     if (JXG.elements.glsurface3d?.__gl3dCreator) return;
     const ev = (v) => (JXG.evaluate ? JXG.evaluate(v) : typeof v === 'function' ? v() : v);
@@ -620,11 +635,9 @@ export function registerGLSurface(JXG) {
                     x = clampParameter(q[0], u0, u1),
                     y = clampParameter(q[1], v0, v1);
                 const c = this.F(x, y);
-                if (!this._nativeGraph || this.kind === 'grid' || (x === q[0] && y === q[1] && c[2] === q[2])) {
-                    params[0] = x;
-                    params[1] = y;
-                    return [1, ...c];
-                }
+                params[0] = x;
+                params[1] = y;
+                return [1, ...c];
             }
             // Already on the surface at its params: no search (gliders update on every frame).
             if (params.length === 2 && Number.isFinite(params[0]) && Number.isFinite(params[1])) {
@@ -764,7 +777,9 @@ export function registerGLSurface(JXG) {
         };
     }
 
-    function create(board, parents, attributes, parametric = false) {
+    function create(board, parents, attributes) {
+        if (parents[1]?.elType === 'glsurface3d') throw Error('Cannot transform a glsurface3d.');
+        const parametric = attrValue(attributes, 'parametric') === true;
         ensureOptions(JXG, board, 'glsurface3d');
         const view = parents[0],
             spec = checkedSpec(board, parents.slice(1), parametric),
@@ -777,7 +792,7 @@ export function registerGLSurface(JXG) {
 
     function setup(el, attr, parametric) {
         const view = el.view;
-        // [F, uRange, vRange] means a vector only for the parametricsurface3d creator.
+        // [F, uRange, vRange] means a vector with parametric: true.
         // Keep that convention for setData, even after a three-function replacement.
         el._parametricParents = parametric;
         el.layer = GLLayer.of(view);
@@ -800,7 +815,7 @@ export function registerGLSurface(JXG) {
         el.element2D.updateDataArray = function () {
             el._sync();
             const layer = el.layer,
-                mode = layer && !layer.destroyed ? layer.mode : null;
+                mode = layer?.failed ? 'cpu' : layer && !layer.destroyed ? layer.mode : null;
             el._wireOn = (mode === 'cpu' || mode === 'lost') && el.evalVisProp('visible') !== false;
             if (el._wireOn) {
                 if (el.visProp.layer == null && this.board.renderer.svgRoot) {
@@ -822,41 +837,4 @@ export function registerGLSurface(JXG) {
     }
     create.__gl3dCreator = true;
     JXG.registerElement('glsurface3d', create);
-
-    const warned = new WeakSet();
-    function useWebGL(board, attributes) {
-        if (String(attrValue(attributes, 'renderer')).toLowerCase() !== 'webgl') return false;
-        if (board.renderer?.svgRoot) return true;
-        if (!warned.has(board)) {
-            warned.add(board);
-            JXG.warn("WebGL surfaces require an SVG board. Using the native surface renderer.");
-        }
-        return false;
-    }
-    const wrap = (name, make) => {
-        const orig = JXG.elements[name];
-        if (typeof orig !== 'function' || orig.__gl3d) return;
-        const wrapper = make(orig);
-        wrapper.__gl3d = orig;
-        JXG.registerElement(name, wrapper);
-    };
-    wrap('functiongraph3d', (orig) =>
-        function (board, parents, attributes) {
-            if (!useWebGL(board, attributes)) return orig(board, parents, attributes);
-            const surface = JXG.elements.glsurface3d(board, parents.slice(0, 4), withoutKeys(attributes, ['renderer']));
-            surface._nativeGraph = true;
-            return surface;
-        }
-    );
-    wrap('parametricsurface3d', (orig) =>
-        function (board, parents, attributes) {
-            // Core's transformed surface requires the native parameter functions.
-            if (parents.length === 3 && parents[1]?.elType === 'glsurface3d') {
-                throw new Error('Cannot transform a glsurface3d. Apply the transform to the parameter functions instead.');
-            }
-            if (!useWebGL(board, attributes) || parents.length === 3) return orig(board, parents, attributes);
-            // [view, F(u,v) → [x,y,z], range_u, range_v] or the three-function form.
-            return JXG.elements.glsurface3d(board, parents, withoutKeys(attributes, ['renderer']), true);
-        }
-    );
 }

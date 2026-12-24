@@ -626,26 +626,3 @@ export function occlude(el, opts = true) {
             return el;
     }
 }
-
-/** Wraps the point3d, curve3d, line3d and text3d creators once (marker wrapper.__gl3d = orig). */
-export function wrapOcclusionCreators(JXG) {
-    for (const name of ['point3d', 'curve3d', 'line3d', 'text3d']) {
-        const orig = JXG.elements[name];
-        if (typeof orig !== 'function' || orig.__gl3d) continue;
-        const wrapper = function (board, parents, attributes) {
-            if (name === 'point3d') {
-                const label = attrValue(attributes, 'label'),
-                    display = attrValue(label, 'display') ?? board.options.point3d.label?.display ??
-                        board.options.point.label?.display ?? board.options.label?.display;
-                if (display === 'internal' && attrValue(label, 'parse') === undefined) {
-                    attributes = { ...withoutKeys(attributes, ['label']), label: { ...label, parse: false } };
-                }
-            }
-            const el = orig(board, parents, attributes);
-            const option = el?.visProp?.occlusion;
-            return option ? occlude(el, option) : el;
-        };
-        wrapper.__gl3d = orig;
-        JXG.registerElement(name, wrapper);
-    }
-}

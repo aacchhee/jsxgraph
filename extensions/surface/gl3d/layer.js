@@ -30,40 +30,6 @@ const layers = new Set();
 let maxContexts = 6;
 let dprTimer = null;
 
-// Finish the frame with the board's render pass, before public update listeners.
-// Several views can share a board and be removed in any order.
-const renderHooks = new WeakMap();
-
-function attachRedraw(layer) {
-    const board = layer.board;
-    let views = renderHooks.get(board);
-    if (!views) {
-        const original = board.updateRenderer,
-            own = Object.hasOwn(board, 'updateRenderer');
-        views = new Set();
-        function redraw(...args) {
-            const result = original.apply(this, args);
-            for (const item of views) item._update();
-            return result;
-        }
-        views.restore = () => {
-            if (board.updateRenderer !== redraw) return;
-            if (own) board.updateRenderer = original;
-            else delete board.updateRenderer;
-        };
-        board.updateRenderer = redraw;
-        renderHooks.set(board, views);
-    }
-    views.add(layer);
-    return () => {
-        views.delete(layer);
-        if (!views.size) {
-            views.restore();
-            renderHooks.delete(board);
-        }
-    };
-}
-
 // Chromium can change devicePixelRatio without firing resize or a media query
 // change. Share a slow fallback check, only while there are live contexts.
 function syncDprTimer() {
@@ -120,60 +86,32 @@ function now() {
     return globalThis.performance ? performance.now() : Date.now();
 }
 
-// A board can host several View3Ds. Share one export wrapper per renderer so
-// removing views out of creation order never restores a destroyed layer's wrapper.
-const exportHooks = new WeakMap();
-
-function exportHook(renderer) {
-    if (typeof renderer?.dumpToDataURI !== 'function') return null;
-    const existing = exportHooks.get(renderer);
-    if (existing) return existing;
-
-    const members = new Set(),
-        original = renderer.dumpToDataURI,
-        own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
-    const wrapper = function () {
-        if (!members.size) return original.apply(this, arguments);
-        // Taking a snapshot may wake a view and update the board. Finish that
-        // work before touching the tree. A canvas cannot be serialized, even
-        // when the view is using its SVG wireframe instead of a GL context.
-        const frames = [], swaps = [];
-        // A glmode listener can add another view as a pending layer wakes.
-        // Iterate the live set so the new canvas is exported as well.
-        for (const layer of members) {
-            if (layer._host?.parentNode) frames.push([layer, layer._exportImage()]);
+// Loading the extension creates no canvas. The view owns the lifetime of
+// this host, while a view may create and release several layers in turn.
+export function registerPicture(JXG) {
+    return JXG.registerView3DExtension?.('gl3d', {
+        api: 1,
+        attach(view, host) {
+            return {
+                api: host,
+                render(camera) {
+                    view._glLayer?._update(camera);
+                },
+                detach(reason) {
+                    const layer = view._glLayer;
+                    if (!layer) return;
+                    layer.failed = reason === 'error';
+                    layer.destroy();
+                    if (layer.failed) {
+                        // Change to the SVG wireframe after the current redraw.
+                        Promise.resolve().then(() => {
+                            if (view.board.renderer) view.board.update();
+                        });
+                    }
+                }
+            };
         }
-        try {
-            for (const [layer, image] of frames) {
-                if (!layer._host?.parentNode) continue;
-                const node = image || layer.document.createTextNode('');
-                layer._host.replaceWith(node);
-                swaps.push([layer, node]);
-            }
-            return original.apply(this, arguments);
-        } finally {
-            // A nested export must only restore hosts it replaced itself.
-            for (const [layer, node] of swaps) {
-                if (layer.destroyed) node.remove();
-                else node.replaceWith(layer._host);
-            }
-        }
-    };
-    const hook = {
-        members,
-        remove(layer) {
-            members.delete(layer);
-            if (members.size) return;
-            exportHooks.delete(renderer);
-            // Preserve any later third-party wrapper. Ours is now a pass-through.
-            if (renderer.dumpToDataURI !== wrapper) return;
-            if (own) renderer.dumpToDataURI = original;
-            else delete renderer.dumpToDataURI;
-        }
-    };
-    renderer.dumpToDataURI = wrapper;
-    exportHooks.set(renderer, hook);
-    return hook;
+    });
 }
 
 export class GLLayer {
@@ -237,7 +175,6 @@ export class GLLayer {
         }
         this.img = null;
 
-        this._detachRedraw = attachRedraw(this);
         // Moving between displays can change the backing size without resizing the board.
         this._onDpr = () => {
             if (this.destroyed) return;
@@ -245,8 +182,6 @@ export class GLLayer {
             this._update();
         };
         this._watchDpr();
-        this._exportHook = exportHook(this.board.renderer);
-        this._exportHook?.members.add(this);
         // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
         // print blank.
         this._beforePrint = () => {
@@ -263,15 +198,6 @@ export class GLLayer {
         this._onLost = (e) => this._lost(e);
         this._onRestored = () => this._restored();
         layers.add(this);
-
-        // JXG.JSXGraph.freeBoard empties the container: give the context back right away.
-        const MO = this.window.MutationObserver;
-        if (MO) {
-            this._mutations = new MO(() => {
-                if (!this.destroyed && !this._boardAlive()) this.destroy();
-            });
-            this._mutations.observe(container, { childList: true });
-        }
 
         const IO = this.window.IntersectionObserver;
         if (IO) {
@@ -495,19 +421,15 @@ export class GLLayer {
         if (this.destroyed) return;
         this.destroyed = true;
         if (this._observer) this._observer.disconnect();
-        if (this._mutations) this._mutations.disconnect();
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
-        this._detachRedraw();
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
-        this._exportHook?.remove(this);
-        this._exportHook = null;
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
         this._restoreBackdrop();
-        this._host?.remove();
+        this._mountHandle?.remove();
         layers.delete(this);
         syncDprTimer();
         if (this.view._glLayer === this) delete this.view._glLayer;
@@ -618,12 +540,12 @@ export class GLLayer {
         }
     }
 
-    _update() {
+    _update(camera = this.view.camera()) {
         this._settling = false;
         if (this.destroyed) return;
         if (this._host?.parentNode) {
-            this._placeHost();
-            this._syncBackdrop();
+            this._mountHandle.setLayer(this.layerIndex());
+            this._syncBackdrop(camera);
         }
         if (!this.live || this._deferOutputDraw) return;
         const dpr = this._dpr(),
@@ -678,29 +600,22 @@ export class GLLayer {
     }
 
     _mount(canvas) {
-        const { renderer, containerObj } = this.board;
-        if (!renderer?.svgRoot || !renderer.layer?.length) {
-            // Non-SVG boards have no layer groups.
-            containerObj.insertBefore(canvas, containerObj.firstChild);
-            return;
+        const host = this.view.extension('gl3d');
+        this._mountHandle = host?.mount(canvas, {
+            layer: this.layerIndex(),
+            exportNode: () => this._exportImage()
+        });
+        if (!this._mountHandle) throw Error('GL3D needs an SVG or canvas board');
+        if (canvas.parentNode !== this.board.containerObj) {
+            this._host = canvas.parentNode;
+            this._host.setAttribute('class', 'jxg-gl-layer');
         }
-        if (!this._host) {
-            const host = this.document.createElementNS(SVGNS, 'foreignObject');
-            host.setAttribute('class', 'jxg-gl-layer');
-            host.setAttribute('width', '100%');
-            host.setAttribute('height', '100%');
-            host.setAttribute('aria-hidden', 'true');
-            host.style.pointerEvents = 'none';
-            this._host = host;
-        }
-        this._host.appendChild(canvas);
-        this._placeHost();
     }
 
     // Rear planes are made of individually depth-sorted SVG faces in the
     // same layer as ordinary lines. Move only the view's own decorations,
     // leaving the canvas and all author-selected layers in place.
-    _syncBackdrop() {
+    _syncBackdrop(camera) {
         const axes = this.view.defaultAxes;
         if (!this._host || !axes) return;
         const active = (this.live || this.mode === 'released') &&
@@ -708,7 +623,7 @@ export class GLLayer {
         if (!active) return this._restoreBackdrop();
         // Each rear plane is fixed at its axis minimum. Its centre is farther
         // than the box centre when depth increases along that axis.
-        const depth = this.view.matrix3DRotShift[3];
+        const depth = camera.depthRow;
         const behind = ['x', 'y', 'z'].filter((_, i) => depth[i + 1] > 0).join('');
         if (this._backdrop?.behind === behind) return;
         this._restoreBackdrop();
@@ -760,16 +675,6 @@ export class GLLayer {
         return Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0;
     }
 
-    _placeHost() {
-        const group = this.board.renderer.layer[this.layerIndex()];
-        if (this._host.parentNode === group) return;
-        // Keep same-layer SVG elements above GL, including ones drawn first.
-        // Views in a group paint in the order in which they entered it.
-        let next = group.firstChild;
-        while (next?.classList?.contains('jxg-gl-layer')) next = next.nextSibling;
-        group.insertBefore(this._host, next);
-    }
-
     // WebKit composites an accelerated canvas over later SVG siblings even
     // inside a foreignObject. Keep the GL context for drawing and picking,
     // but present its pixels on a non-accelerated canvas in SVG paint order.
@@ -818,8 +723,11 @@ export class GLLayer {
         this._waiting = false;
         if (this._canvasUsed) {
             const fresh = this._makeCanvas();
-            if (this.canvas.parentNode) this.canvas.replaceWith(fresh);
-            else this._mount(fresh);
+            if (this._host && this.canvas.parentNode) this.canvas.replaceWith(fresh);
+            else {
+                this._mountHandle.remove();
+                this._mount(fresh);
+            }
             this.canvas = fresh;
             this._canvasUsed = false;
         }
