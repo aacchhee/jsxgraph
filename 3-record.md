@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:16:07 UTC
+Updated: 2026-12-24 14:31:53 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -227,3 +227,20 @@ A fresh build matched the tested core bundle before planting any fault. Both var
 |---|---:|---:|---|
 | native | [1028](logs/native-third-clean-karma.txt) | [5](logs/native-third-clean-node.txt) | [Build](logs/native-third-clean-suite.txt) |
 | hooks | [1027](logs/hooks-third-clean-karma.txt) | [5](logs/hooks-third-clean-node.txt) | [Build](logs/hooks-third-clean-suite.txt) |
+
+## Third R3 trials
+
+Each row compares an isolated change at the same location on both designs. Counts in parentheses give failed tests. Tests include the expanded canvas case from 08bc9bf44 on both branches. New picture comparisons are needed only when no core test detects a fault. The number of Node cases is five for every trial.
+
+| Fault | Native core | Only pictures | Hooks core | Only pictures |
+|---|---|---|---|---|
+| 1. Corner | Running | Pending | Running | Pending |
+| 2. Colour | Running | Pending | Running | Pending |
+| 3. Opacity | [No](logs/r3/third/native-third-3/) | Pending | Running | Pending |
+| 4. Transform | Running | Pending | Running | Pending |
+| 5. Depth | Running | Pending | Running | Pending |
+| 6. Camera | Running | Pending | Running | Pending |
+| 7. Wall | Running | Pending | Running | Pending |
+| 8. Removal | Running | Pending | Running | Pending |
+| 9. NaN | Running | Pending | Running | Pending |
+| 10. Revision | Running | Pending | Running | Pending |

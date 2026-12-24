@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:16:07 UTC
+Updated: 2026-12-24 14:31:53 UTC
 
-Branch and revision: proto/future-base 66df39427, proto/future-port 00f4d3c01, proto/future-native 4938a845d, proto/future-hooks b15325a20
+Branch and revision: proto/future-base 66df39427, proto/future-port 60a117561, proto/future-native 4938a845d, proto/future-hooks b15325a20
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -47,7 +47,7 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | Design | Input | Common pages | Published branch head | Control |
 |---|---|---|---|---|
 | base | 24792d42d | 4f946e24b | proto/future-base 66df39427 | [control](logs/future/base-control.txt) |
-| port | 2423592a5 | a6139f0e9 | proto/future-port 00f4d3c01 | [control](logs/future/port-control.txt) |
+| port | 2423592a5 | a6139f0e9 | proto/future-port 60a117561 | [control](logs/future/port-control.txt) |
 | native | 3e7aa6720 | 259523b88 | proto/future-native 4938a845d | [control](logs/future/native-control.txt) |
 | hooks | fd7df323e | 0a70e2207 | proto/future-hooks b15325a20 | [control](logs/future/hooks-control.txt) |
 
@@ -57,11 +57,11 @@ Each trial starts at the common page commit. The experiment branch collects thos
 | base | Promise | cf4dcdd96 | 2 +26/−11 | 0 | silent | — | silent | 1 +9/−7 at 804bddbc7 | A OK, C OK | [log](logs/future/base-2.txt) |
 | base | Frame | 8777f6765 | 1 +18/−9 | 0 | OK | — | OK | 0 | — | [log](logs/future/base-3.txt) |
 | base | Depth rename | 377bcdcec | 6 +14/−14 | 0 | test fails | — | warning + test fails | pending | — | [log](logs/future/base-4.txt) |
-| port | Cone | 60e43389d | 1 +26/−0 | 0 | silent | — | OK | pending | — | [log](logs/future/port-1.txt) |
+| port | Cone | 60e43389d | 1 +26/−0 | 0 | silent | — | OK | 2 +58/−0 at 7fc707468 | A OK, C OK | [log](logs/future/port-1.txt) |
 | port | Promise | Not run | | | | | | | | |
 | port | Frame | Not run | | | | | | | | |
 | port | Depth rename | Not run | | | | | | | | |
-| native | Cone | Not run | | | | | | | | |
+| native | Cone | d3766ca58 | 1 +26/−0 | 0 | silent | existing† | OK | pending | — | [log](logs/future/native-1.txt) |
 | native | Promise | Not run | | | | | | | | |
 | native | Frame | Not run | | | | | | | | |
 | native | Depth rename | Not run | | | | | | | | |
@@ -76,6 +76,7 @@ OK means the five foreground and colour checks passed, the export contained the 
 |---|---|---|---|
 | base | 4 | 3 | 2 |
 | port | 1 | 1 | 1 |
+| native | 1 | 1 | 1 |
 
 ## Independent trial design
 

@@ -1,0 +1,46 @@
+Port 2423592a524091f1956e123a88bdb9a291c63d78
+
+$ make core gl3d scene
+exit 0
+
+$ make eslint
+exit 0
+
+$ npx eslint extensions/surface --ignore-pattern '**/test/**'
+exit 0
+
+$ node --test test/*.cjs
+exit 0
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+$ node --test 'extensions/surface/test/*.test.js'
+exit 0
+ℹ tests 215
+ℹ pass 215
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+$ npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+exit 0
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1017 of 1017 SUCCESS (5 mins 21.042 secs / 5 mins 9.765 secs)
+
+$ JXG_REQUIRE_BROWSER=1 node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+exit 0
+✔ the bundle loads and draws an occluded arrow without the built-ins of ES2022 (8785.558324ms)
+✔ a pick beside a cut edge stays on the part that zClip keeps (8408.081124ms)
+✔ picks and hidden points survive a browser that answers readPixels with noise (5318.804767ms)
+✔ an export right after a context loss contains the wireframe (3827.100412ms)
+✔ page styles for canvas and img neither move nor squeeze the surface, on the screen or in print (2811.204935ms)
+ℹ tests 184
+ℹ pass 184
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

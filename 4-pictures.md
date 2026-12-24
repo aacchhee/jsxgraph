@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:16:07 UTC
+Updated: 2026-12-24 14:31:53 UTC
 
 Branch and revision: proto/pictures at cd8216036
 
@@ -120,3 +120,7 @@ The [third merge](logs/pictures-three/changes.txt) retains both parents and uses
 ## Third core checks
 
 All [976 core cases](logs/pictures-three/karma.txt) passed in headless Chromium on cd8216036.
+
+## Third V3 at cd8216036
+
+V3 passed [all nine support cases](logs/pictures-three/support.txt). In WebGL 2 on all three engines and WebGL 1 on Chromium and Firefox, eight passes left zero of 7,756 interior overlap pixels beyond the 16-unit threshold. WebKitGTK in WebGL 1 and the three tests without depth texture support retained the original bytes and warned once each.

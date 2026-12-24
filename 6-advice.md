@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:16:07 UTC
+Updated: 2026-12-24 14:31:53 UTC
 
 Branch and revision: proto/advice c329e2e13
 
@@ -40,3 +40,11 @@ node advice/extensions/surface/test/gates/renderer-advice.cjs --base base-3 --he
 ```
 
 The comparison uses the package 1 clock, seed, camera steps and exact body text with canvas pixels. It blocks external network requests. The complete pages use their original markup and local resources. A null rule identifies a missing view. A setup error is recorded separately from a successful page without a view.
+
+## Scene lists
+
+The 3D sets include the initial view and each of three fixed cameras. The rule counts include all view instances, also on multi-view boards. Labels beginning with html refer to complete example pages. SVG and canvas use the extracted documentation and example scripts.
+
+| Set | Listed | With views | Setup errors | Calls | Rule × count | Changed |
+|---|---:|---:|---:|---:|---|---:|
+| [html3](logs/advice/list/html3.jsonl) | 13 | 13 | 0 | 52 | 2 × 32, 3 × 20 | 0 |

@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 14:16:07 UTC
+Updated: 2026-12-24 14:31:53 UTC
 
 Branch and revision: proto/gates at 08bc9bf44
 
@@ -119,3 +119,11 @@ G3 passed on the new base. [980 Karma cases](logs/gates-3-karma.txt), [5 Node te
 ## Third G2 at 08bc9bf44
 
 G2 passed. Results match the prior controls row for row. The [lost node](logs/check3/recheck-node.jsonl) changed both points and stopped both spheres from being created. [Sphere colour](logs/check3/recheck-colour.jsonl) only changed sphere scenes. The [extra call](logs/check3/recheck-call.jsonl) changed the four traces and left every picture alone. The [number shift](logs/check3/recheck-number.jsonl) changed only ids in four scenes. The [missed colour update](logs/check3/recheck-attrface.jsonl) and [orphaned faces](logs/check3/recheck-facenode.jsonl) each changed three polyhedron scenes. Each negative control returned 1. The number shift returned 0.
+
+## Third G1 comparisons
+
+Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158. The two 2D modes include the order of calls. Errors count steps with the same error on both sides. Each table includes setup failures. The extra 3D run also compares the call order. The 3D scripts with missing inputs are intersection_sphere_sphere and trackball.
+
+| Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|
+| First | [3svg](logs/third-self-a/3svg.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
