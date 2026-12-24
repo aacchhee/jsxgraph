@@ -1,0 +1,39 @@
+Comparison tool proto/gates 1892e583f, base-2 99b0ef43c against port 85c7856a6
+Chromium 154, software rendering. Call tracing enabled for all 2D examples.
+Mode | Paths | Compared | Same | Identifier only | Changed | No board or load error on both | States | Drag | Errors
+3svg | 61 | 59 | 59 | 0 | 0 | 2 | 1075 | 36 | 0
+3canvas | 61 | 59 | 59 | 0 | 0 | 2 | 957 | 36 | 0
+2svg | 350 | 343 | 343 | 0 | 0 | 7 | 3551 | 232 | 5
+2canvas | 350 | 342 | 342 | 0 | 0 | 8 | 2856 | 231 | 5
+Total | 822 | 803 | 803 | 0 | 0 | 19 | 8439 | 535 | 10
+
+Exceptions and identical errors
+3svg {"id": "examples/intersection_sphere_sphere.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+3svg {"id": "examples/trackball.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+3canvas {"id": "examples/intersection_sphere_sphere.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+3canvas {"id": "examples/trackball.html", "dim": 3, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+2svg {"id": "src/base/chart.js:1194", "dim": 2, "changed": [], "idsOnly": 0, "states": 9, "distinct": 9, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+2svg {"id": "src/base/chart.js:1549", "dim": 2, "changed": [], "idsOnly": 0, "states": 9, "distinct": 9, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+2svg {"id": "src/base/transformation.js:1329", "dim": 2, "changed": [], "idsOnly": 0, "states": 11, "distinct": 10, "errors": ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"], "drag": true, "net": 0}
+2svg {"id": "src/base/turtle.js:90", "dim": 2, "changed": [], "idsOnly": 0, "states": 9, "distinct": 9, "errors": ["events: [\"TypeError: Cannot read properties of null (reading 'X')\"]"], "drag": false, "net": 0}
+2svg {"id": "src/base/turtle.js:966", "dim": 2, "changed": [], "idsOnly": 0, "states": 9, "distinct": 9, "errors": ["events: [\"TypeError: Cannot read properties of null (reading 'X')\"]"], "drag": false, "net": 0}
+2svg {"id": "src/element/composition.js:1458", "dim": 2, "fail": ["no board", "no board"]}
+2svg {"id": "src/jxg.js:458", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2svg {"id": "src/jxg.js:508", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2svg {"id": "src/jxg.js:590", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2svg {"id": "src/jxg.js:736", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]}
+2svg {"id": "src/renderer/svg.js:2314", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')", "ERROR Error: page.evaluate: TypeError: Cannot set properties of null (setting 'value')"]}
+2svg {"id": "src/themes/mono_thin.js:65", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2canvas {"id": "src/base/chart.js:1194", "dim": 2, "changed": [], "idsOnly": 0, "states": 7, "distinct": 6, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+2canvas {"id": "src/base/chart.js:1549", "dim": 2, "changed": [], "idsOnly": 0, "states": 7, "distinct": 7, "errors": ["events: [\"TypeError: Cannot read properties of undefined (reading 'visible')\"]"], "drag": false, "net": 0}
+2canvas {"id": "src/base/foreignobject.js:417", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'hasChildNodes')"]}
+2canvas {"id": "src/base/transformation.js:1329", "dim": 2, "changed": [], "idsOnly": 0, "states": 9, "distinct": 8, "errors": ["remove: ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'Y')"], "drag": true, "net": 0}
+2canvas {"id": "src/base/turtle.js:90", "dim": 2, "changed": [], "idsOnly": 0, "states": 7, "distinct": 7, "errors": ["events: [\"TypeError: Cannot read properties of null (reading 'X')\"]"], "drag": false, "net": 0}
+2canvas {"id": "src/base/turtle.js:966", "dim": 2, "changed": [], "idsOnly": 0, "states": 7, "distinct": 7, "errors": ["events: [\"TypeError: Cannot read properties of null (reading 'X')\"]"], "drag": false, "net": 0}
+2canvas {"id": "src/element/composition.js:1458", "dim": 2, "fail": ["no board", "no board"]}
+2canvas {"id": "src/jxg.js:458", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2canvas {"id": "src/jxg.js:508", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2canvas {"id": "src/jxg.js:590", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}
+2canvas {"id": "src/jxg.js:736", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'appendChild')"]}
+2canvas {"id": "src/renderer/svg.js:2314", "dim": 2, "fail": ["ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')", "ERROR Error: page.evaluate: TypeError: Cannot read properties of undefined (reading 'split')"]}
+2canvas {"id": "src/themes/mono_thin.js:65", "dim": 2, "fail": ["ERROR Error: page.evaluate: Error: ", "ERROR Error: page.evaluate: Error: "]}

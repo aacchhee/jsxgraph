@@ -5,7 +5,7 @@
 | G1 | First pass only | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
 | G2 | Passed | proto/gates 1892e583f | [Six controls](1-gates.md#six-controls-at-1892e583f) |
 | G3 | Passed | proto/gates 1892e583f | [980 cases](logs/gates-final-karma.txt) |
-| P1 | Expanded 3D passed, 2D running | proto/port 85c7856a6 | [2,032 states and 72 drags](2-port.md#expanded-p1-at-85c7856a6) |
+| P1 | Passed | proto/port 85c7856a6 | [8,439 states and 535 drags](logs/port/expanded/modes.txt) |
 | P2, P6 | Passed | proto/port 85c7856a6 | [Expanded inventory](2-port.md#expanded-p2-passed-at-85c7856a6) and [size](2-port.md#port-at-85c7856a6) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |

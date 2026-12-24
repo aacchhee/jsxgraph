@@ -1,14 +1,14 @@
 # 2. Port
 
-State: claimed
+State: done
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 09:14:45 UTC
+Updated: 2026-12-24 09:35:47 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Finish the 2D canvas comparisons and verify every scene identifier against the prior run.
+Next action: None. P1 to P6 passed including the expanded P1 and P2 checks at 1892e583f.
 
 ## Gates
 
@@ -156,3 +156,7 @@ The [new base scan](logs/port/expanded/base2-size.json) and [new port scan](logs
 With proto/gates 1892e583f the 3D pictures matched at every compared state. [SVG](logs/port/expanded/3svg.jsonl) compared 1,075 states and [canvas](logs/port/expanded/3canvas.jsonl) compared 957. Both had 59 equal scenes, 36 drags, zero identifier-only differences and zero errors in the compared states. The same two examples as before needed HTML inputs absent from the script extraction on both sides, intersection_sphere_sphere.html and trackball.html. The expanded steps cover changes to the author's objects, input in progress, view motion, export, removal and board teardown.
 
 The [expanded SVG 2D run](logs/port/expanded/2svg.jsonl) matched 343 runnable examples at 3,551 states with 232 drags, including the method and page write order. Seven scripts did not initialise on either side. Five recorded errors were equal on the two builds. There were no identifier-only differences.
+
+The [expanded canvas 2D run](logs/port/expanded/2canvas.jsonl) matched 342 runnable examples at 2,856 states with 231 drags and the same calls in the same order. Eight scripts failed to initialise on both builds, including the SVG foreign object case on canvas. Five recorded errors matched here too.
+
+P1 passed. [All four modes and every exception](logs/port/expanded/modes.txt) give 803 matching runs out of 822 inputs, 19 identical setup failures, 8,439 compared states, 535 drags, no changed scenes and no identifier-only differences. The 2D comparisons traced calls and page writes. The 3D comparisons checked pictures and errors. All four lists of input paths match the first pass exactly, including scripts that did not initialise. All twelve comparison jobs returned zero. The earlier 5,708-state run remains above.
