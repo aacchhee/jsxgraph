@@ -1154,6 +1154,9 @@ JXG.extend(
         // Meshes and ticks are board curves owned by this view.
         o = this.board.objects[Type.isString(object) ? object : object && object.id];
         if (o && o.view === this && !o.is3D) {
+            if (o.visProp.element3d && o.visProp.element3d.is3D) {
+                return this;
+            }
             object = o;
         } else {
             object = this.select(object);

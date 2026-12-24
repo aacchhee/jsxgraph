@@ -114,4 +114,11 @@ describe("SVG export of form elements", function () {
             expect(fields[1].hasAttribute("checked")).toBe(true);
         }
     });
+
+    it("keeps the browser's own text on buttons without a value", function () {
+        board.create("text", [-4, 4, '<input type="submit"><input type="reset" value="Again">'],
+            {display: "html", parse: false});
+        expect(exported().querySelector('input[type="submit"]').hasAttribute("value")).toBe(false);
+        expect(exported().querySelector('input[type="reset"]').getAttribute("value")).toBe("Again");
+    });
 });

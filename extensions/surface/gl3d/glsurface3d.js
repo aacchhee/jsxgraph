@@ -80,7 +80,7 @@ const OWN_KEYS = [
 const finite3 = (p) => !!p && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 
 function checkGrid(grid) {
-    for (const key of ['n', 'domain', 'vertices', 'triangles', 'lo', 'hi']) {
+    for (const key of ['n', 'domain', 'vertices', 'triangles']) {
         if (grid[key] == null) throw TypeError('glsurface3d: missing grid.' + key);
     }
     for (const key of ['domain', 'vertices', 'triangles']) {
@@ -278,8 +278,11 @@ export function registerGLSurface(JXG) {
          * §5.3). From the `seam` attribute; 'auto' detects it from F (mesh.detectWrap) once per
          * data and range. Graphs and grids are never wrapped.
          */
-        uvWrap() {
-            const seam = this.evalVisProp('seam'),
+        uvWrap({ pick = false } = {}) {
+            // A pick must avoid averaging distant parameters at coincident edges,
+            // even when contours and hidden lines use the unglued domain.
+            const configured = this.evalVisProp('seam'),
+                seam = pick && configured === 'none' ? 'auto' : configured,
                 none = { u: 'none', v: 'none' };
             if (this.kind !== 'parametric' || !seam || seam === 'none') return none;
             const ok = (w) => (w === 'periodic' || w === 'flip' ? w : 'none');
@@ -710,6 +713,7 @@ export function registerGLSurface(JXG) {
 
     function drawableOf(el) {
         const preview = () => el.layer?.motion;
+        let shifted;
         return {
             id: 0,
             element: el,
@@ -743,8 +747,13 @@ export function registerGLSurface(JXG) {
                 let style = el.style();
                 const z0 = el.mesh().origin?.[2];
                 if (z0) {
-                    style = { ...style, colorRange: style.colorRange.map((z) => z - z0),
-                        clip: style.clip?.map((z) => z - z0) ?? null };
+                    // Preserve the key for previewStyles across camera-only updates.
+                    if (shifted?.source !== style || shifted.z0 !== z0) {
+                        const value = { ...style, colorRange: style.colorRange.map((z) => z - z0),
+                            clip: style.clip?.map((z) => z - z0) ?? null };
+                        shifted = { source: style, z0, value };
+                    }
+                    style = shifted.value;
                 }
                 if (!preview() || !style.colors) return style;
                 if (previewStyles.has(style)) return previewStyles.get(style);
@@ -829,7 +838,7 @@ export function registerGLSurface(JXG) {
         if (board.renderer?.svgRoot) return true;
         if (!warned.has(board)) {
             warned.add(board);
-            JXG.warn("WebGL surfaces require an SVG board. Using the native surface renderer.");
+            JXG.warn("WebGL surfaces require an SVG board. Using a native surface without contour3d, setData, mesh or view.pick support.");
         }
         return false;
     }
