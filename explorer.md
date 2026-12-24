@@ -133,6 +133,8 @@ Compare the demo bundle at 1f187ac6c and the retained branch at 93382fe84. [Both
 
 Run the [counter](logs/explorer/validation/interactions.cjs) with Playwright on `NODE_PATH` and pass the reference `distrib` directory followed by the built candidate checkout. It writes one JSON record per interaction and build.
 
-Releasing the pointer added two reads. Zoom took two full RGBA buffers per step for depth, object IDs and surface coordinates. That is 20,736,000 bytes over the 12 zoom steps. Check whether repeated zoom can defer these reads while keeping picking and occlusion correct. The experiment counts operations only.
+A [second run](logs/explorer/validation/replay.jsonl) repeated all six active traces exactly. The only variation came after pointer release. The first run had two pixel reads for each build. The repeat had two for the reference and zero for the candidate, with the same final mesh and pose. Both builds can choose CPU depth when a WebGL fence is pending on release. The trace did not record the fence state. Exclude the release window from the active counts above.
+
+Zoom took two full RGBA buffers per step for depth, object IDs and surface coordinates. That is 20,736,000 bytes over the 12 zoom steps. Check whether repeated zoom can defer these reads while keeping picking and occlusion correct. The experiment counts operations only.
 
 The port subsequently incorporated snapshot 3 at 2423592a5. This comparison and the application tests above remain pinned to the retained branch, which uses the preceding port. Recheck browser compatibility, clipped picks and context loss when integrating those changes.
