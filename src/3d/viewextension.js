@@ -79,6 +79,7 @@ function mount(entry, node, options) {
     }
     handle = {
         node: function () { return root; },
+        exportOptions: options,
         setLayer: setLayer,
         remove: function () {
             if (root) {
@@ -88,11 +89,106 @@ function mount(entry, node, options) {
                 if (node.parentNode) {
                     node.parentNode.removeChild(node);
                 }
+                if (handle.pending) {
+                    handle.pending.forEach(function (finish) { finish(null); });
+                }
             }
         }
     };
     entry.mounts.push(handle);
     return handle;
+}
+
+/** @private */
+function exportPicture(view, handle, mayWait) {
+    var board = view.board, exportNode, result, finish;
+
+    function missing() {
+        if (!handle.warned) {
+            handle.warned = true;
+            JXG.warn("View3D picture omitted from export.");
+        }
+        return null;
+    }
+
+    function copy(node) {
+        if (!handle.node() || node === null) {
+            return null;
+        }
+        if (node && node.namespaceURI === "http://www.w3.org/2000/svg" && node.nodeType === 1) {
+            return board.containerObj.ownerDocument.importNode(node, true);
+        }
+        return missing();
+    }
+
+    if (handle.exporting || !handle.node()) {
+        return null;
+    }
+    try {
+        handle.exporting = true;
+        exportNode = handle.exportOptions.exportNode;
+        if (typeof exportNode !== "function") {
+            return missing();
+        }
+        result = exportNode({
+            camera: view.camera(), width: board.canvasWidth, height: board.canvasHeight, mayWait: mayWait
+        });
+        if (result && typeof result.then === "function") {
+            if (!mayWait || !handle.node()) {
+                result.then(null, function () {});
+                return missing();
+            }
+            // A removed picture must not hold up an export, even if its
+            // own promise never settles.
+            handle.pending = handle.pending || new Set();
+            return new Promise(function (resolve, reject) {
+                finish = resolve;
+                handle.pending.add(finish);
+                Promise.resolve(result).then(resolve, reject);
+            }).then(copy).catch(missing).then(function (node) {
+                handle.pending.delete(finish);
+                return node;
+            });
+        }
+        return copy(result);
+    } catch (err) {
+        return missing();
+    } finally {
+        handle.exporting = false;
+    }
+}
+
+// Collect while every live picture is still mounted. Replace only in this
+// export's copy, preserving SVG paint order across concurrent requests.
+function capture(list, mayWait) {
+    var frames = new Map();
+    list.entries.slice().forEach(function (entry) {
+        entry.mounts.slice().forEach(function (handle) {
+            frames.set(handle.node(), exportPicture(entry.view, handle, mayWait));
+        });
+    });
+    return function (root, encode) {
+        var copy = root.cloneNode(true), slots = copy.querySelectorAll("foreignObject"),
+            waiting = [];
+        root.querySelectorAll("foreignObject").forEach(function (node, i) {
+            var frame = frames.get(node);
+            function replace(image) {
+                if (image) {
+                    slots[i].parentNode.replaceChild(image, slots[i]);
+                } else {
+                    slots[i].remove();
+                }
+            }
+            if (node._viewPicture) {
+                if (frame && typeof frame.then === "function") {
+                    waiting.push(frame.then(replace));
+                } else {
+                    replace(frame);
+                }
+            }
+        });
+        return waiting.length ? Promise.all(waiting).then(function () { return encode(copy); }) : encode(copy);
+    };
 }
 
 /** @private */
@@ -157,6 +253,7 @@ function pictures(board) {
         root = board.renderer.svgRoot || board.renderer.canvasRoot,
         list = {
             entries: [],
+            capture: function (mayWait) { return capture(list, mayWait); },
             next: 0,
             render: function () {
                 if (!list.drawing && !board._creatingElement && !board.isSuspendedUpdate) {
@@ -206,11 +303,20 @@ function pictures(board) {
  * belongs to the extension. Rendering is synchronous and a failing instance
  * is detached. The extension must release its own resources in detach.
  *
- * host.camera() reads the projection. host.mount(node, {layer}) returns
+ * host.camera() reads the projection. host.mount(node, {layer, exportNode}) returns
  * {node(), setLayer(index), remove()} or null without a drawing container.
  * SVG pictures precede ordinary marks in that layer. Canvas boards place
- * pictures behind the drawing canvas. host.requestRender() coalesces requests
- * until the next frame. host.release() ends this instance. Detach reasons
+ * pictures behind the drawing canvas.
+ *
+ * For an SVG board, exportNode({camera, width, height, mayWait}) supplies
+ * an SVG element to copy into the same layer, or null to omit the picture.
+ * Width and height are board dimensions in CSS pixels. dumpToDataURI is
+ * synchronous and skips promises. When mayWait is true, dumpToCanvas and
+ * screenshot can also accept a promise. Removing the mount ends the wait.
+ * Missing or failing callbacks omit only that picture and warn once per mount.
+ *
+ * host.requestRender() coalesces requests until the next frame.
+ * host.release() ends this instance. Detach reasons
  * are release, view, board, reuse, container, creation and error.
  *
  * Example: draw the projected origin on a transparent canvas. The CSS

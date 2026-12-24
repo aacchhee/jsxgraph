@@ -2320,79 +2320,7 @@ JXG.extend(
          *
          */
         dumpToDataURI: function (ignoreTexts) {
-            var svgRoot = this.svgRoot,
-                btoa = window.btoa || Base64.encode,
-                svg, str, node, copies, fields, input, i;
-
-            // Only convert board images, before adding inline icons from HTML text.
-            this._getImgDataURL(svgRoot);
-
-            // Serialize copies so that setting the current values as attributes
-            // does not change the live controls or their reset defaults.
-            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.setAttribute("display", 'inline');
-                copies = this.container.ownerDocument.createDocumentFragment();
-                for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
-                    copies.appendChild(node.cloneNode(true));
-                }
-                // A copied radio button in the document would untick the live one of its group.
-                fields = copies.querySelectorAll('input[type="radio"]');
-                for (i = 0; i < fields.length; i++) {
-                    fields[i].removeAttribute("name");
-                }
-                this.foreignObjLayer.appendChild(copies);
-                fields = this.foreignObjLayer.getElementsByTagName("input");
-                for (i = 0; i < fields.length; i++) {
-                    input = fields[i];
-                    // Buttons without a value show a text of the browser. Keep it.
-                    if (input.value || input.hasAttribute("value")) {
-                        input.setAttribute("value", input.value);
-                    }
-                    if (input.checked) {
-                        input.setAttribute("checked", "checked");
-                    } else {
-                        input.removeAttribute("checked");
-                    }
-                }
-            }
-
-            // Convert the SVG graphic into a string containing SVG code
-            svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-            svg = new XMLSerializer().serializeToString(svgRoot);
-
-            // if (false) {
-            //     // Debug: use example svg image
-            //     svg = '<svg xmlns="http://www.w3.org/2000/svg" version="1.0" width="220" height="220"><rect width="66" height="30" x="21" y="32" stroke="#204a87" stroke-width="2" fill="none" /></svg>';
-            // }
-
-            // In IE we have to remove the namespace again.
-            // Since 2024 we have to check if the namespace attribute appears twice in one tag, because
-            // there might by a svg inside of the svg, e.g. the screenshot icon.
-            if (this.isIE &&
-                (svg.match(/xmlns="http:\/\/www.w3.org\/2000\/svg"\s+xmlns="http:\/\/www.w3.org\/2000\/svg"/g) || []).length > 1
-            ) {
-                svg = svg.replace(/xmlns="http:\/\/www.w3.org\/2000\/svg"\s+xmlns="http:\/\/www.w3.org\/2000\/svg"/g, "");
-            }
-
-            // Safari fails if the svg string contains a "&nbsp;"
-            // Obsolete with Safari 12+
-            svg = svg.replace(/&nbsp;/g, " ");
-            // Replacing &quot;s might be necessary for older Safari versions
-            // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
-            // svg = svg.replace(/&quot;/g, "");
-
-            if (!ignoreTexts && Type.exists(this.foreignObjLayer)) {
-                this.foreignObjLayer.textContent = "";
-                this.foreignObjLayer.setAttribute("display", 'none');
-            }
-
-            // Parameter for btoa(): Replace utf-16 chars by their numerical entity
-            // In particular, this is necessary for the coyright sign
-            // From https://stackoverflow.com/questions/23223718/failed-to-execute-btoa-on-window-the-string-to-be-encoded-contains-characte/26603875#26603875
-
-            // str = btoa(svg.replace(/[\u00A0-\u2666]/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; })); // Fails for MathJax-SVG
-            str = btoa(unescape(encodeURIComponent(svg))); // unescape is deprecated and can handle utf-16 chars only partially
-            return "data:image/svg+xml;base64," + str;
+            return svgDataURI(this, ignoreTexts, false);
         },
 
         /**
@@ -2453,7 +2381,8 @@ JXG.extend(
              * @ignore
              */
             tmpImg = new Image();
-            svg = this.dumpToDataURI(ignoreTexts);
+            svg = this._viewPictures ? svgDataURI(this, ignoreTexts, "Promise" in window) :
+                this.dumpToDataURI(ignoreTexts);
 
             // Finally, draw the HTML img in the canvas.
             if (!("Promise" in window)) {
@@ -2488,7 +2417,11 @@ JXG.extend(
                         reject(e);
                     }
                 };
-                tmpImg.src = svg;
+                if (typeof svg === "string") {
+                    tmpImg.src = svg;
+                } else {
+                    svg.then(function (url) { tmpImg.src = url; }, reject);
+                }
             });
         },
 
@@ -2517,7 +2450,7 @@ JXG.extend(
                 parent = this.container.parentNode,
                 // cPos,
                 // cssTxt,
-                canvas, id, img,
+                canvas, id, img, pending, pictures = this._viewPictures,
                 button, buttonText,
                 w, h,
                 bas = board.attr.screenshot,
@@ -2532,6 +2465,9 @@ JXG.extend(
 
             w = bas.scale * this.container.getBoundingClientRect().width;
             h = bas.scale * this.container.getBoundingClientRect().height;
+            if (pictures && !(w > 0 && h > 0)) {
+                return this;
+            }
 
             if (imgId === undefined || imgId === "") {
                 newImg = true;
@@ -2562,7 +2498,10 @@ JXG.extend(
                 // Create canvas element and add it to the DOM
                 // It will be removed after the image has been stored.
                 canvas = doc.createElement('canvas');
-                id = Math.random().toString(36).slice(2, 7);
+                id = pictures ? this.uniqName("screenshot") : Math.random().toString(36).slice(2, 7);
+                while (pictures && doc.getElementById(id)) {
+                    id += "_";
+                }
                 canvas.setAttribute("id", id);
                 canvas.setAttribute("width", w);
                 canvas.setAttribute("height", h);
@@ -2601,22 +2540,42 @@ JXG.extend(
             }
 
             _copyCanvasToImg = function () {
-                // Show image in img tag
-                img.src = canvas.toDataURL("image/png");
+                // The board may have gone away while waiting for a picture.
+                if (pictures && (!board.renderer || board.renderer._picturesEnded)) {
+                    if (newImg) {
+                        node.remove();
+                    }
+                } else {
+                    img.src = canvas.toDataURL("image/png");
+                }
 
                 // Remove canvas node
-                if (!isDebug) {
+                if (!isDebug && !pictures) {
                     parent.removeChild(canvas);
                 }
             };
 
             // Create screenshot in image element
             if ("Promise" in window) {
-                this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
+                pending = this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
+                if (pictures) {
+                    pending.catch(function () {
+                        if (newImg) {
+                            node.remove();
+                        }
+                        JXG.warn("Could not create screenshot.");
+                    });
+                }
             } else {
                 // IE
                 this.dumpToCanvas(id, w, h, ignoreTexts);
                 window.setTimeout(_copyCanvasToImg, 200);
+            }
+
+            // dumpToCanvas already has the context. Keep the temporary canvas
+            // out of the document while a picture is pending.
+            if (pictures && !isDebug) {
+                canvas.remove();
             }
 
             // Reinsert navigation bar in board
@@ -2629,6 +2588,91 @@ JXG.extend(
         }
     }
 );
+
+/** @private */
+function svgDataURI(renderer, ignoreTexts, mayWait) {
+    var svgRoot = renderer.svgRoot,
+        pictures = renderer._viewPictures && renderer._viewPictures.capture(mayWait),
+        node, copies, fields, input, i;
+
+    // Only convert board images, before adding inline icons from HTML text.
+    renderer._getImgDataURL(svgRoot);
+
+    // Serialize copies so that setting the current values as attributes
+    // does not change the live controls or their reset defaults.
+    if (!ignoreTexts && Type.exists(renderer.foreignObjLayer)) {
+        renderer.foreignObjLayer.setAttribute("display", 'inline');
+        copies = renderer.container.ownerDocument.createDocumentFragment();
+        for (node = svgRoot.nextSibling; node; node = node.nextSibling) {
+            copies.appendChild(node.cloneNode(true));
+        }
+        // A copied radio button in the document would untick the live one of its group.
+        fields = copies.querySelectorAll('input[type="radio"]');
+        for (i = 0; i < fields.length; i++) {
+            fields[i].removeAttribute("name");
+        }
+        renderer.foreignObjLayer.appendChild(copies);
+        fields = renderer.foreignObjLayer.getElementsByTagName("input");
+        for (i = 0; i < fields.length; i++) {
+            input = fields[i];
+            // Buttons without a value show a text of the browser. Keep it.
+            if (input.value || input.hasAttribute("value")) {
+                input.setAttribute("value", input.value);
+            }
+            if (input.checked) {
+                input.setAttribute("checked", "checked");
+            } else {
+                input.removeAttribute("checked");
+            }
+        }
+    }
+
+    // Convert the SVG graphic into a string containing SVG code
+    svgRoot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    try {
+        return pictures ? pictures(svgRoot, encodeSVG.bind(null, renderer)) : encodeSVG(renderer, svgRoot);
+    } finally {
+        if (!ignoreTexts && Type.exists(renderer.foreignObjLayer)) {
+            renderer.foreignObjLayer.textContent = "";
+            renderer.foreignObjLayer.setAttribute("display", 'none');
+        }
+    }
+}
+
+/** @private */
+function encodeSVG(renderer, svgRoot) {
+    var btoa = window.btoa || Base64.encode,
+        svg = new XMLSerializer().serializeToString(svgRoot), str;
+
+    // if (false) {
+    //     // Debug: use example svg image
+    //     svg = '<svg xmlns="http://www.w3.org/2000/svg" version="1.0" width="220" height="220"><rect width="66" height="30" x="21" y="32" stroke="#204a87" stroke-width="2" fill="none" /></svg>';
+    // }
+
+    // In IE we have to remove the namespace again.
+    // Since 2024 we have to check if the namespace attribute appears twice in one tag, because
+    // there might by a svg inside of the svg, e.g. the screenshot icon.
+    if (renderer.isIE &&
+        (svg.match(/xmlns="http:\/\/www.w3.org\/2000\/svg"\s+xmlns="http:\/\/www.w3.org\/2000\/svg"/g) || []).length > 1
+    ) {
+        svg = svg.replace(/xmlns="http:\/\/www.w3.org\/2000\/svg"\s+xmlns="http:\/\/www.w3.org\/2000\/svg"/g, "");
+    }
+
+    // Safari fails if the svg string contains a "&nbsp;"
+    // Obsolete with Safari 12+
+    svg = svg.replace(/&nbsp;/g, " ");
+    // Replacing &quot;s might be necessary for older Safari versions
+    // svg = svg.replace(/url\(&quot;(.*)&quot;\)/g, "url($1)"); // Bug: does not replace matching &quot;s
+    // svg = svg.replace(/&quot;/g, "");
+
+    // Parameter for btoa(): Replace utf-16 chars by their numerical entity
+    // In particular, this is necessary for the coyright sign
+    // From https://stackoverflow.com/questions/23223718/failed-to-execute-btoa-on-window-the-string-to-be-encoded-contains-characte/26603875#26603875
+
+    // str = btoa(svg.replace(/[\u00A0-\u2666]/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; })); // Fails for MathJax-SVG
+    str = btoa(unescape(encodeURIComponent(svg))); // unescape is deprecated and can handle utf-16 chars only partially
+    return "data:image/svg+xml;base64," + str;
+}
 
 // A custom two-argument setLayer still appends in forward order.
 JXG.SVGRenderer.prototype.setLayer._supportsBefore = true;

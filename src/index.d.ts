@@ -3756,6 +3756,12 @@ declare namespace JXG {
 
     export interface View3DMountOptions {
         layer?: number;
+        exportNode?(context: {
+            camera: View3DCamera | null;
+            width: number;
+            height: number;
+            mayWait: boolean;
+        }): SVGElement | null | Promise<SVGElement | null>;
     }
 
     export interface View3DPictureHost {
