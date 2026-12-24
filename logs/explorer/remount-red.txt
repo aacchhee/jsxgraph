@@ -1,0 +1,66 @@
+✖ a shared host releases both boards when switching between Explorer and Scene (32381.782508ms)
+✖ hidden rear planes do not construct a shaded polyhedron per wall (9264.09831ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 44285.427684
+
+✖ failing tests:
+
+test at extensions/surface/test/browser/explorer.browser.js:766:1
+✖ a shared host releases both boards when switching between Explorer and Scene (32381.782508ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      [
+        1,
+        2
+      ],
+      [
+  +     2,
+  +     3
+  -     1,
+  -     1
+      ],
+      [
+  +     0,
+        1,
+  -     1
+      ],
+      [
+        1,
+  +     3
+  -     2
+      ],
+      [
+        1,
+        2
+      ],
+  
+      at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:785:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 1, 2 ], [ 2, 3 ], [ 0, 1 ], [ 1, 3 ], [ 1, 2 ], [ 0, 0 ] ],
+    expected: [ [ 1, 2 ], [ 1, 1 ], [ 1, 1 ], [ 1, 2 ], [ 1, 2 ], [ 0, 0 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/browser/motion.browser.js:189:1
+✖ hidden rear planes do not construct a shaded polyhedron per wall (9264.09831ms)
+  page.evaluate: ReferenceError: current is not defined
+      at eval (eval at evaluate (:311:30), <anonymous>:2:22)
+      at Array.map (<anonymous>)
+      at eval (eval at evaluate (:311:30), <anonymous>:1:23)
+      at UtilityScript.evaluate (<anonymous>:313:16)
+      at UtilityScript.<anonymous> (<anonymous>:1:44)
+      at TestContext.<anonymous> (extensions/surface/test/browser/motion.browser.js:193:28) {
+    log: []
+  }

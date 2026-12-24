@@ -1,0 +1,602 @@
+✔ gradient and hessian: central differences, null for non-finite values (22.827755ms)
+✔ classify: D, the degenerate threshold and the signs (2.585236ms)
+✔ changing height units preserves the second-derivative test (435.869363ms)
+✔ x^3-3x-y^3+3y on [−2, 2]²: two saddles, a max and a min within 1e-6 (235.93739ms)
+✔ 7xy/e^(x^2+y^2): a saddle at the origin, max where xy > 0, min where xy < 0 (286.227086ms)
+✔ sin(x)cos(y) on [−3, 3]²: max, min and two saddles (80.868581ms)
+✔ x^4+y^4 and the monkey saddle: one degenerate point at the origin (±1e-2) (380.525812ms)
+✔ x^2-y^2: one saddle; x^2: a line of critical points is not complete (232.893188ms)
+✔ a critical circle leaves room for the isolated maximum at its centre (281.465316ms)
+✔ criticalPoints: no points for a plane, at most 32, and the time budget (170.624946ms)
+✔ Fold family x^3-3a·x+y^2: min and saddle for a > 0, degenerate at a = 0, none for a < 0 (71.846972ms)
+✔ Lagrange: xy on the circle x² + y² = 1, λ = ±½ (1e-8) (45.339563ms)
+✔ Lagrange: x + y on the unit circle; x² + y² on the line x + y = 1 (38.507833ms)
+✔ lagrangeAt: λ, residual and parallel (4.000928ms)
+✔ a singular constraint on the sampling grid prevents a complete Lagrange answer (47.468931ms)
+✔ projectToConstraint: onto the circle and the line; null without a gradient (0.576155ms)
+✔ preset searches finish on slow devices and still respect an explicit time budget (96.417753ms)
+✔ criticalPoints: flat tails are not critical points; a large offset gives one root (359.919395ms)
+✔ analysis results: round-off at exact zeros is reported as 0 (1141.707173ms)
+✔ constrainedExtrema: f constant on the constraint is reported, not guessed (31.832938ms)
+✖ unmatched turns on a constraint make the extrema list incomplete (4.025515ms)
+✖ an inflection along the constraint is no extremum: x³ on the unit circle at (0, 1) (122.822212ms)
+✖ an inflection along the constraint is no extremum: x³ on the unit circle at (0, −1) (82.99273ms)
+✖ an inflection along the constraint is no extremum: xy + x on the unit circle at (0, −1) (14.90876ms)
+✖ an inflection along the constraint is no extremum: x³ on y = 0 at (0, 0) (22.903098ms)
+✔ control: the extrema of x³ on the unit circle are (±1, 0) (47.18036ms)
+✔ the derivative in y does not depend on the size of x (28.643937ms)
+✖ critical points are the same at every length scale: 0.000001 (46.300369ms)
+✖ critical points are the same at every length scale: 0.00001 (144.17304ms)
+✔ critical points are the same at every length scale: 0.001 (70.274457ms)
+✔ critical points are the same at every length scale: 1 (107.200684ms)
+✔ critical points are the same at every length scale: 1000 (114.015266ms)
+✔ restricted grammar, implicit factors and right-associated powers (11.19967ms)
+✔ bowl height, plane and signed slopes (1.066432ms)
+✔ angles can cross a full turn in either direction (59.529104ms)
+✔ saddle sections and the fixed slope preset (332.966086ms)
+✔ opposite sine sections stay connected through the minimum between mesh samples (90.488373ms)
+✔ hemisphere slope per parameter differs from the unit slope (1.190568ms)
+✔ no invented derivative at a cusp or a boundary (1.021464ms)
+✔ no triangles or section chords through missing regions (249.572267ms)
+✔ clipping and midpoint checks keep mesh edges and sections on one side of a pole (96.6081ms)
+✔ a section breaks at a jump between two valid heights (12.456938ms)
+✔ parse takes a variable list and rejects other letters (1.585611ms)
+✔ sample accepts n or {n}, caps it at 250 and keeps the legacy grid (267.447573ms)
+✔ sample(f, d, {n: 250}).mesh() fits 16-bit indices (1159.205184ms)
+✔ contour() is chained: one run for the bowl at level 1, same points as before (757.965166ms)
+✔ map contours in one pass match separate cuts including duplicates, gaps and unsorted levels (509.12261ms)
+✔ contours never cross a gap of the shared grid (43.6128ms)
+✔ parameters are live getters and `uses` lists the ones that occur (31.771556ms)
+✔ pi, function names and asin win over parameter letters (6.896868ms)
+✔ zero variables compile constants; Greek variables and their aliases (7.67015ms)
+✔ error strings with parameters and with zero variables (9.617844ms)
+✔ PARAM_NAMES and freeParameters (9.194298ms)
+✔ default behaviour is unchanged without parameters (1.143317ms)
+✔ parse accepts up to 256 characters, nested or not, and rejects 257 (5.251266ms)
+✖ scientific notation stays a single number in formulas and constants (15.263433ms)
+✖ the bottom of a valley gets the same level line as a ridge (47.496197ms)
+✔ a step of one third of the height range still breaks the mesh (7.887716ms)
+✔ contour levels and steps follow EM §4.7 (3.449436ms)
+✔ label digits: max(2, 1 − ⌊log10 step⌋) (0.184917ms)
+✔ labels stay in the inset box, ≥ .16 apart, on the longest run (0.681884ms)
+✔ handle placement: (1.622, 1.622) for P = (1, 1), θ = 45° (0.375164ms)
+✔ handle flips to −u at the boundary (0.158117ms)
+✔ handle shrinks ×.85 while outside and above .075·length (0.16022ms)
+✔ no handle without a point or direction keeps the previous side (0.137437ms)
+✔ gradient glyph: segment, right angle, arrow length (3.03002ms)
+✔ gradient label moves off the handle along the normal (0.590667ms)
+✔ profile transform maps the range and heights onto [−1, 1] (0.433591ms)
+✔ profile tangent is clipped to the labelled heights (0.963046ms)
+✔ placeLabels keeps clear of P, the handle and the road and rim curves (0.588154ms)
+✖ wide and tall maps preserve vector directions and a usable handle length (4.320559ms)
+✔ implicit products use the same precedence as explicit products (2.983851ms)
+✔ printing a formula preserves nested subtraction, division and powers (8.149439ms)
+✔ only a touch starting horizontally is passed to the orbit handler (7.763239ms)
+✖ a horizontal cut of a translated or rescaled bowl stays closed (155.26969ms)
+✖ shrinking a sphere does not remove its normal (36.652436ms)
+✔ scene keys are the surface presets plus the time scenes (9.120908ms)
+✔ A9: Norwegian descriptions and live readouts cover the original explorer lessons (120.80241ms)
+✔ every attrs key is accepted by lessonOptions (4.643804ms)
+✔ attributes take effect (1.421024ms)
+✔ lessonOptions errors (2.734537ms)
+✔ unknown names fall back to the default explorer (4.964616ms)
+✔ lessonOptions is pure (1.124959ms)
+✔ every lang has messages, with the English load error (16.099198ms)
+✔ descriptions are non-empty and templates use declared placeholders (1.977099ms)
+✔ print and screen-reader descriptions use plain language for powers and subscripts (1.811901ms)
+✔ titles belong to the time scenes (4.064744ms)
+✔ labels.nb and i18n.nb cover the time scenes (1.140403ms)
+✔ every horizontal label key is a literal of the explorer sources (2.953505ms)
+✔ every scene spec preset normalizes with the real parser, also in nb (235.848677ms)
+✔ the explorer presets critical and lagrange resolve and start (9.077413ms)
+✔ every scene has a description; new scenes have nb descriptions in i18n (1.563088ms)
+✔ labels.nb covers every UI string of the scene sources (fix c) (16.909024ms)
+✔ labels.nb covers every UI string of the explorer, map and state sources (41.04972ms)
+✔ lessonOptions(name, {lang: 'nb'}) translates the UI and keeps the preset's own labels (6.953523ms)
+✔ parameter attributes set the initial value (10.890145ms)
+✔ wave: fixed level heights, and the description says the floor curves move (0.477357ms)
+✖ gallery scenes illustrating perpendicular vectors use the same scale on all axes (7.27787ms)
+✖ the road restores the exact path point at all 41 shared positions (379.712972ms)
+✖ rounding a shared domain endpoint outwards restores the endpoint (1.539452ms)
+✔ encode/decode round trip, 6 significant digits, non-finite numbers dropped (43.575744ms)
+✔ decodeState returns null for every bad payload (never throws) (69.087979ms)
+✔ __proto__, constructor and prototype keys are dropped (0.331477ms)
+✔ readShare / writeShare keep foreign parts in order; null removes; limits (10.245246ms)
+✔ attachShare reads the hash, applies it, and writes debounced changes with replaceState only (195.398262ms)
+✔ attachShare: initial null/object, bad hash ignored, spec option, post for frames (68.508709ms)
+✔ attachShare: an encode error removes the entry and warns once (51.070821ms)
+✔ every payload encodeState returns decodes; past the reader limits it throws (62.040455ms)
+✔ attachShare: a state past the key limit is not shared: link() is empty and onError is told (3.458785ms)
+✔ hash navigation restores valid entries and preserves state across anchor jumps (23.000193ms)
+✔ only a matching parent can supply a frame URL or restore frame state, until detach (3.438844ms)
+✖ the authored scene keeps its exact numbers when shared (3.908049ms)
+✔ decodeState rejects oversized payloads even when the encoded JSON is valid (0.376626ms)
+✔ resolveOptions fills the EM §1.1 defaults without touching the input (85.218755ms)
+✔ fmt: −0, no grouping, scientific tiny values, nb decimal comma (51.099684ms)
+✔ rotating the view reuses the number formats for axis ticks and readouts (1.989207ms)
+✔ initial state and the default explorer (105.215953ms)
+✔ a formula error at mount leaves no answer and rejects selection (1.288115ms)
+✔ draft: the first keystroke clears and notifies once; a failed apply keeps editing (159.806984ms)
+✔ restore is strict and never coerces (192.723956ms)
+✔ path scenes accept only the current path point (road) (62.934378ms)
+✔ a formula change that loses P clears the answer and notifies (222.795037ms)
+✔ formula errors are sticky until a successful plot (77.479546ms)
+✔ bowl at (1,1): notes, slope snapping and note order (exercise) (140.220427ms)
+✔ tangent plane radius and tangent reach stay inside the box (704.318887ms)
+✔ signed angles, E-4 slopes and the 525° direction (authoring) (85.508815ms)
+✔ a cusp has no derivative: Cone at (0,0) (26.284389ms)
+✔ slope profile at θ = −45 (slider 315) and clear (13.157843ms)
+✔ level scene: singleton point, rim and describe without P (39.472507ms)
+✔ plane scene: path point, tangent plane and the describe text (46.820156ms)
+✔ setParameter, toggleOverlay and setAngle are pure (42.62676ms)
+✔ resolution reaches the grid (8.266378ms)
+✔ translated notes use the labels (59.766329ms)
+✔ ANALYSIS_KEYS: valid controls and overlays; constraint keys need the constraint option (0.3791ms)
+✔ constraint option parsing (1.158291ms)
+✔ formulaParameters: declared params, autoParams for free letters, at most 4 automatic (0.88476ms)
+✔ applyFormula with live parameters, replot keeps P and never notifies (46.116466ms)
+✔ constraint state: paths, snapping, the c level (46.478663ms)
+✔ derive: critical marks and readout (17.282233ms)
+✔ derive: λ readout, gradient pair, constrained extrema (96.66946ms)
+✔ share state: the pure fields and their checks (30.75551ms)
+✖ a missing derivative rules out a Lagrange multiplier (18.84238ms)
+✖ the explorer rejects invalid ranges before creating a board (0.610438ms)
+✖ small multipliers and selected coordinates remain distinguishable from zero (12.229748ms)
+ℹ tests 144
+ℹ suites 0
+ℹ pass 125
+ℹ fail 19
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9201.065088
+
+✖ failing tests:
+
+test at extensions/surface/test/analysis.test.js:357:1
+✖ unmatched turns on a constraint make the extrema list incomplete (4.025515ms)
+  AssertionError [ERR_ASSERTION]: x+2y
+  
+  true !== false
+  
+      at TestContext.<anonymous> (extensions/surface/test/analysis.test.js:364:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/constraint-turns.test.js:12:5
+✖ an inflection along the constraint is no extremum: x³ on the unit circle at (0, 1) (122.822212ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'max'
+  - 'degenerate'
+  
+      at TestContext.<anonymous> (extensions/surface/test/constraint-turns.test.js:14:67)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'max',
+    expected: 'degenerate',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/constraint-turns.test.js:12:5
+✖ an inflection along the constraint is no extremum: x³ on the unit circle at (0, −1) (82.99273ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'max'
+  - 'degenerate'
+  
+      at TestContext.<anonymous> (extensions/surface/test/constraint-turns.test.js:14:67)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'max',
+    expected: 'degenerate',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/constraint-turns.test.js:12:5
+✖ an inflection along the constraint is no extremum: xy + x on the unit circle at (0, −1) (14.90876ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'max'
+  - 'degenerate'
+  
+      at TestContext.<anonymous> (extensions/surface/test/constraint-turns.test.js:14:67)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'max',
+    expected: 'degenerate',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/constraint-turns.test.js:12:5
+✖ an inflection along the constraint is no extremum: x³ on y = 0 at (0, 0) (22.903098ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'max'
+  - 'degenerate'
+  
+      at TestContext.<anonymous> (extensions/surface/test/constraint-turns.test.js:14:67)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'max',
+    expected: 'degenerate',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/critical-scale.test.js:14:5
+✖ critical points are the same at every length scale: 0.000001 (46.300369ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + []
+  - [
+  -   [
+  -     -1,
+  -     'saddle'
+  -   ],
+  -   [
+  -     1,
+  -     'min'
+  -   ]
+  - ]
+  
+      at TestContext.<anonymous> (extensions/surface/test/critical-scale.test.js:16:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ [ -1, 'saddle' ], [ 1, 'min' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/critical-scale.test.js:14:5
+✖ critical points are the same at every length scale: 0.00001 (144.17304ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      [
+  +     -0.816,
+  +     'degenerate'
+  -     -1,
+  -     'saddle'
+      ],
+      [
+  +     0.816,
+  +     'degenerate'
+  -     1,
+  -     'min'
+      ]
+    ]
+  
+      at TestContext.<anonymous> (extensions/surface/test/critical-scale.test.js:16:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ -0.816, 'degenerate' ], [ 0.816, 'degenerate' ] ],
+    expected: [ [ -1, 'saddle' ], [ 1, 'min' ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/explorer-math.test.js:366:1
+✖ scientific notation stays a single number in formulas and constants (15.263433ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + -0.2817181715409549
+  - 0.001
+  
+      at TestContext.<anonymous> (extensions/surface/test/explorer-math.test.js:367:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: -0.2817181715409549,
+    expected: 0.001,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/explorer-math.test.js:372:1
+✖ the bottom of a valley gets the same level line as a ridge (47.496197ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(path.length >= 40)
+  
+      at TestContext.<anonymous> (extensions/surface/test/explorer-math.test.js:375:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/map-geometry.test.js:241:1
+✖ wide and tall maps preserve vector directions and a usable handle length (4.320559ms)
+  AssertionError [ERR_ASSERTION]: 0.006599999999999966 ≠ 0.22
+      at close (extensions/surface/test/map-geometry.test.js:19:44)
+      at TestContext.<anonymous> (extensions/surface/test/map-geometry.test.js:248:9)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/scene-scale.test.js:6:1
+✖ a horizontal cut of a translated or rescaled bowl stays closed (155.26969ms)
+  AssertionError [ERR_ASSERTION]: 43,35,1
+      at TestContext.<anonymous> (extensions/surface/test/scene-scale.test.js:18:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/scene-scale.test.js:23:1
+✖ shrinking a sphere does not remove its normal (36.652436ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(n)
+  
+      at TestContext.<anonymous> (extensions/surface/test/scene-scale.test.js:30:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/scenes.test.js:370:1
+✖ gallery scenes illustrating perpendicular vectors use the same scale on all axes (7.27787ms)
+  AssertionError [ERR_ASSERTION]: vectors
+  
+  'box' !== 'equal'
+  
+      at TestContext.<anonymous> (extensions/surface/test/scenes.test.js:378:45)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'box',
+    expected: 'equal',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/share-points.test.js:11:1
+✖ the road restores the exact path point at all 41 shared positions (379.712972ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   0.5,
+  +   0.25
+  -   1.1,
+  -   0.8999999999999999
+    ]
+  
+      at TestContext.<anonymous> (extensions/surface/test/share-points.test.js:20:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.start (node:internal/test_runner/test:1242:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0.5, 0.25 ],
+    expected: [ 1.1, 0.8999999999999999 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/share-points.test.js:25:1
+✖ rounding a shared domain endpoint outwards restores the endpoint (1.539452ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      0,
+  +   6.28319
+  -   6.283185307179586
+    ]
+  
+      at TestContext.<anonymous> (extensions/surface/test/share-points.test.js:28:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 0, 6.28319 ],
+    expected: [ 0, 6.283185307179586 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/share.test.js:322:1
+✖ the authored scene keeps its exact numbers when shared (3.908049ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+      box: [
+        [
+          1000000,
+  +       1000000
+  -       1000001
+        ],
+        [
+  +       -3.14159,
+  +       3.14159
+  -       -3.141592653589793,
+  -       3.141592653589793
+        ],
+        [
+          -1,
+          1
+        ]
+  
+      at TestContext.<anonymous> (extensions/surface/test/share.test.js:325:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { box: [ [Array], [Array], [Array] ] },
+    expected: { box: [ [Array], [Array], [Array] ] },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/state.test.js:915:1
+✖ a missing derivative rules out a Lagrange multiplier (18.84238ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== null
+  
+      at TestContext.<anonymous> (extensions/surface/test/state.test.js:919:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/state.test.js:923:1
+✖ the explorer rejects invalid ranges before creating a board (0.610438ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (extensions/surface/test/state.test.js:925:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /domain/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at extensions/surface/test/state.test.js:929:1
+✖ small multipliers and selected coordinates remain distinguishable from zero (12.229748ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /5E-5/. Input:
+  
+  'λ = 0.000 (∇f = λ ∇g)'
+  
+      at TestContext.<anonymous> (extensions/surface/test/state.test.js:931:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'λ = 0.000 (∇f = λ ∇g)',
+    expected: /5E-5/,
+    operator: 'match',
+    diff: 'simple'
+  }

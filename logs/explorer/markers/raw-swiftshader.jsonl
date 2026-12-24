@@ -1,0 +1,5 @@
+{"dist":"raw","flags":[],"explorer":true,"pictures":true,"gl3d":"0.1.0"}
+{"name":"bowl","mode":"webgl2","n":5,"depth":"10000","p":"00000","hollow":"00000","hint":"00000","ring":"00000","firstHiddenPaint":["rgb(219, 40, 93)","rgb(255, 255, 255)","1","1"],"pTagged":0,"pStyleOK":4,"pAligned":5,"labelOK":5,"dropOK":4,"rayDisagree":0,"pickOK":5,"clickErr":0,"tapChanges":1,"linked":5,"sections":5,"arrow":5,"plane":5,"marks":5,"expected":5,"markHidden":3,"markReported":0,"markMismatch":3,"markTagged":0,"markAligned":5,"markFadeOK":2,"exported":{"image":true,"label":true}}
+{"name":"critical","mode":"webgl2","n":5,"depth":"01010","p":"00000","hollow":"00000","hint":"00000","ring":"00000","firstHiddenPaint":["rgb(219, 40, 93)","rgb(255, 255, 255)","1","1"],"pTagged":0,"pStyleOK":3,"pAligned":5,"labelOK":5,"dropOK":3,"rayDisagree":0,"pickOK":5,"clickErr":0,"tapChanges":1,"linked":5,"sections":5,"arrow":5,"plane":5,"marks":20,"expected":20,"markHidden":5,"markReported":0,"markMismatch":5,"markTagged":0,"markAligned":20,"markFadeOK":15,"exported":{"image":true,"label":true}}
+{"boardsAfter":0,"contextsAfter":0}
+{"pageErrors":0}

@@ -1,0 +1,12 @@
+✔ A9: hollow P contrasts with the lit surface while occluded (31354.499126ms)
+ℹ P at 0,0 had at least 4.74:1 contrast in each octant
+ℹ P at 0,1 had at least 3.46:1 contrast in each octant
+✔ a critical marker follows the bowl depth when the camera moves above the rim (18853.940656ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51432.027487

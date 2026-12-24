@@ -1,0 +1,17 @@
+24 12 2026 11:44:14.269:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 11:44:14.515:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+Chrome Headless 154.0.0.0 (Linux 0.0.0) SurfaceScene stops turning when a second finger lands, wherever the first one goes FAILED
+	Expected '[[1,0,0,0],[0,-0.5226872289306597,-0.8525245220595055,0],[0,0.42360250203609284,-0.259712902360227,0.8678191796776499],[0,-0.7398371313887605,0.45359800223858904,0.49688013784373675]]' to equal '[[1,0,0,0],[0,0.38247898174045825,-0.9239641922319188,0],[0,0.4590994551988727,0.19004620916953097,0.8678191796776499],[0,-0.8018338473542262,-0.3319225961779473,0.49688013784373675]]'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testSurfaceScene.js:141:28)
+	    at <Jasmine>
+	Expected '[[1,0,0,0],[0,0.08266691781265365,-0.5954252443730281,0.7991463940121831],[0,0.1844762151951329,0.7971754364854089,0.574873768310554],[0,-0.9793542294423581,0.09990045959662686,0.17574183180377878]]' to equal '[[1,0,0,0],[0,0.6326513291000436,-0.6786428106926197,0.3730901114786738],[0,0.1666998851384243,0.5897988578968222,0.7901572346808199],[0,-0.7562826482756195,-0.437699945989059,0.48626670994258936]]'.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testSurfaceScene.js:141:28)
+	    at <Jasmine>
+Chrome Headless 154.0.0.0 (Linux 0.0.0) SurfaceScene mounts again after the page has freed the board FAILED
+	Unhandled promise rejection: TypeError: Cannot read properties of undefined (reading 'split')
+	    at <Jasmine>
+	Error: Timeout - Async function did not complete within 5000ms (set by jasmine.DEFAULT_TIMEOUT_INTERVAL)
+	    at <Jasmine>
+TOTAL: 2 FAILED, 33 SUCCESS
