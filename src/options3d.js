@@ -1740,6 +1740,16 @@ JXG.extend(Options, {
          */
 
         /**
+         * Painter for the view's filled faces. Set to 'webgl' at creation to
+         * ask an installed painter to draw them together, including the rear
+         * planes. Marks and wireframes keep their board renderer. A missing
+         * painter or a refused frame leaves the whole view on that renderer.
+         * @type String
+         * @default 'native'
+         */
+        fills: 'native',
+
+        /**
          * Relative display lengths of the three sides of the bounding box.
          * Positive values scale the box around its centre before rotation.
          * By default, keep the distances in world coordinates.

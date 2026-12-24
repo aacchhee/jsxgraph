@@ -259,6 +259,97 @@ JXG.extend(
     },
 
     /**
+     * Find the first visible fill for which the view has no polygonal mesh.
+     * @returns {String} The unsupported type or an empty string.
+     * @private
+     */
+    _unsupportedFill: function () {
+        var id, el, curve, color, name;
+
+        for (id in this.objects) {
+            if (this.objects.hasOwnProperty(id)) {
+                el = this.objects[id];
+                name = el.elType;
+                if (name !== 'sphere3d' && name !== 'circle3d' && name !== 'polygon3d' &&
+                    !(name === 'plane3d' && (!isFinite(el.range_u[0]) || !isFinite(el.range_u[1]) ||
+                        !isFinite(el.range_v[0]) || !isFinite(el.range_v[1])))) {
+                    continue;
+                }
+                curve = el.curve ? el.curve.element2D : el.element2D;
+                if (curve && curve.visPropCalc.visible && curve.evalVisProp('fillopacity') > 0) {
+                    color = curve.evalVisProp('fillcolor');
+                    if (color && color !== 'none' && color !== 'transparent') {
+                        return name;
+                    }
+                }
+            }
+        }
+        return '';
+    },
+
+    /**
+     * Keep the native curves live for events, picking and the next refusal.
+     * Only suppress paint. In particular never rewrite the visible attribute.
+     * @param {Boolean} active True when the painter accepted this frame.
+     * @private
+     */
+    _setExternalFills: function (active) {
+        var id, face, curve, node;
+
+        for (id in this.objects) {
+            if (this.objects.hasOwnProperty(id)) {
+                face = this.objects[id];
+                if (face.type !== Const.OBJECT_TYPE_FACE3D || !face._corners || face._corners.length < 3) {
+                    continue;
+                }
+                curve = face.element2D;
+                if (!!curve._externalFill === active) {
+                    continue;
+                }
+                curve._externalFill = active;
+                node = curve.rendNode;
+                if (node && this.board.renderer.type === 'svg') {
+                    if (active) {
+                        curve._nativeOpacity = node.getAttribute('opacity');
+                        node.setAttribute('opacity', '0');
+                    } else if (curve._nativeOpacity === null) {
+                        node.removeAttribute('opacity');
+                    } else {
+                        node.setAttribute('opacity', curve._nativeOpacity);
+                    }
+                }
+            }
+        }
+    },
+
+    /**
+     * Offer a whole frame to an attached painter. A null set list tells it
+     * to withdraw the previous frame. Return true only for a completed draw.
+     * @param {Function} draw Consumer of the current read-only face sets.
+     * @returns {Boolean} Whether the painter accepted.
+     */
+    paintFills: function (draw) {
+        var unsupported, accepted = false;
+
+        try {
+            if (this._fillMode === 'webgl') {
+                // The picture callback precedes ordinary rendering. Settle
+                // shading and the depth range before handing out colours.
+                this.updateRenderer();
+                unsupported = this._unsupportedFill();
+                if (unsupported && !this._warnedFill) {
+                    this._warnedFill = true;
+                    JXG.warn("Using native fills for this view. No triangles for " + unsupported + ".");
+                }
+                accepted = draw(unsupported ? null : this.faceSets()) === true && !unsupported;
+            }
+        } finally {
+            this._setExternalFills(accepted);
+        }
+        return accepted;
+    },
+
+    /**
      * Read the filled meshes in creation order, including tiled back walls.
      * Wireframes, points and segments are drawn separately.
      * @returns {Array} Read-only face sets, one per registered polyhedron.
@@ -3405,6 +3496,10 @@ JXG.createView3D = function (board, parents, attributes) {
     // override angle slider bounds when trackball navigation is enabled
     view.updateAngleSliderBounds();
 
+    view._fillMode = attr.fills === 'webgl' ? 'webgl' : 'native';
+    if (view._fillMode === 'webgl') {
+        view.extension('fills');
+    }
     view.board.update();
 
     return view;

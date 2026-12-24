@@ -6412,6 +6412,7 @@ JXG.extend(
             for (el = 0; el < olen; el++) {
                 if (
                     objects_sorted[el].visPropCalc.visible &&
+                    !objects_sorted[el]._externalFill &&
                     objects_sorted[el].type !== Const.OBJECT_TYPE_FACE3D // For these, updateRenderer is triggered in polyhedron3d.updateRenderer
                 ) {
                     objects_sorted[el].prepareUpdate().updateRenderer();
