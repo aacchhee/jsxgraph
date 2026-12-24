@@ -19,6 +19,32 @@ If WebGL is unavailable the same construction uses an
 SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
 the API, the limits of picking near folds, and context management.
 
+## Surface Explorer and lessons
+
+Run `make core surface` and serve the repository root over HTTP. Open
+[Surface Explorer](index.html), [linked lessons](lessons.html),
+[the scene gallery](gallery.html) or [time plots](time.html).
+The Explorer combines a graph with a map and a linked point. Rotate the graph
+until the surface hides the point. Its marker becomes a ring and the vertical
+drop disappears. Rotate back to restore both.
+
+For an embedded Explorer, include `distrib/jsxgraph.css` and `explorer.css`, then
+load `distrib/jsxgraphcore.js` and `distrib/jsxgraph-surface.js` from the same
+build. The application already includes GL3D and the scene builder. The smaller
+`jsxgraph-time.js` needs just the core for its two-dimensional lessons.
+The separate `make scene` target still builds the standalone scene example.
+
+```js
+const figure = SurfaceExplorer.mount('#figure', {
+    expression: 'x^2+y^2',
+    domain: [[-2, 2], [-2, 2]],
+    point: [0, 1],
+    controls: ['critical'],
+    overlays: ['critical']
+});
+// When removing the host, call figure.destroy().
+```
+
 ## Tests
 
 `npm run test` builds core and runs the normal Jasmine suite through Karma. The
@@ -27,7 +53,7 @@ They also run when the browser lacks a WebGL context.
 
 The additional job in [gl3d.yaml](../../.github/workflows/gl3d.yaml) compares two builds,
 checks the module boundary and exercises the built script and source modules in Chromium.
-To reproduce it locally with Node 24 after building, run the following from the repository root.
+To reproduce it locally with Node 24 after building with `make core scene surface`, run the following from the repository root.
 
 ```sh
 npx eslint extensions/surface

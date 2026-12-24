@@ -20,6 +20,8 @@ distrib/jsxgraphsrc.js*
 distrib/jsxgraphcore.mjs*
 distrib/jsxgraphsrc.mjs*
 distrib/jsxgraph-gl3d.js*
+distrib/jsxgraph-surface.js*
+distrib/jsxgraph-time.js*
 distrib/jsxgraph-scene.js*
 distrib/jsxgraph.zip
 JSXCompressor/jsxcompressor.min.js

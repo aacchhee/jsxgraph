@@ -20,8 +20,6 @@ const names = Object.keys(functions).sort((a, b) => b.length - a.length);
 const GREEK = { theta: 'θ', phi: 'φ', rho: 'ρ' };
 const ALIASES = { θ: 'theta', φ: 'phi', ϕ: 'phi', ρ: 'rho' };
 const MAX_PARAMETERS = 6; // params.js MAX_PARAMS (kept here so math.js imports nothing from it)
-// Reserve the scene variables x, y, z, u, v, t, r and the constant e.
-const PARAM_NAMES = Object.freeze('abcdfghijklmnopqsw'.split(''));
 function listed(variables) {
     return variables.length > 1
         ? variables.slice(0, -1).join(', ') + ' and ' + variables.at(-1)
@@ -29,8 +27,8 @@ function listed(variables) {
 }
 const printed = (name) => GREEK[name] ?? name;
 
-// `parameters` maps names to live getters.
-function compile(source, variables, parameters) {
+// The parser behind parse() and freeParameters(): `parameters` maps names to live getters.
+function compile(source, variables, parameters, forDisplay = false) {
     if (
         !Array.isArray(variables) ||
         variables.length > 3 ||
@@ -76,6 +74,7 @@ function compile(source, variables, parameters) {
     function expression(min = 0) {
         const t = tokens[i++];
         let f,
+            tree,
             text = t,
             strength = 5;
         const wrap = (a, level) => (a.strength < level ? '(' + a.text + ')' : a.text);
@@ -86,11 +85,13 @@ function compile(source, variables, parameters) {
             f = a.f;
             text = a.text;
             strength = a.strength;
+            tree = a.tree;
         } else if (t === '-' || t === '+') {
             const a = expression(3);
             f = (x, y, z) => (t === '-' ? -a.f(x, y, z) : a.f(x, y, z));
             text = t + wrap(a, 3);
             strength = 3;
+            if (forDisplay) tree = { token: t, strength, left: a.tree };
         } else if (variables.includes(t)) {
             f = argument[variables.indexOf(t)];
             text = printed(t);
@@ -111,7 +112,9 @@ function compile(source, variables, parameters) {
             close();
             f = (x, y, z) => fn(a.f(x, y, z));
             text = t + '(' + a.text + ')';
+            if (forDisplay) tree = { token: t, strength, left: a.tree };
         } else throw unknown(t);
+        if (forDisplay && !tree) tree = { token: text, strength };
         while (i < tokens.length && tokens[i] !== ')') {
             const next = tokens[i],
                 implicit = !Object.hasOwn(ops, next);
@@ -127,12 +130,15 @@ function compile(source, variables, parameters) {
                 (op === '*' ? '·' : op) +
                 wrap(b, prec + (op === '-' || op === '/' ? 1 : 0));
             strength = prec;
+            if (forDisplay) tree = { token: op, strength, left: tree, right: b.tree };
         }
-        return { f, text, strength };
+        return { f, text, strength, tree };
     }
     const result = expression();
     if (i !== tokens.length) throw Error('Unexpected closing parenthesis.');
-    return { ...result, uses: [...uses].sort() };
+    const parsed = { f: result.f, text: result.text, strength: result.strength, uses: [...uses].sort() };
+    if (forDisplay) parsed.tree = result.tree;
+    return parsed;
 }
 
 /**
@@ -143,7 +149,14 @@ function compile(source, variables, parameters) {
  *   order. parameters: live getters named with PARAM_NAMES letters (at most 6, none a variable).
  * @returns {{f: Function, text: string, strength: number, uses: string[]}}
  */
-function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
+function parse(source, { variables = ['x', 'y'], parameters = null } = {}, purpose) {
+    // Discover names before the Explorer has created the parameter sliders.
+    // Only declared values are accepted when evaluating a formula.
+    if (purpose === 'discover') {
+        const free = PARAM_NAMES.filter((n) => !variables.includes(n)),
+            getters = Object.fromEntries(free.map((n) => [n, () => NaN]));
+        return compile(source, variables, getters);
+    }
     if (parameters !== null && parameters !== undefined) {
         const keys = typeof parameters === 'object' && !Array.isArray(parameters) ? Object.keys(parameters) : null;
         if (
@@ -155,8 +168,12 @@ function parse(source, { variables = ['x', 'y'], parameters = null } = {}) {
             throw Error('Use at most 6 parameters named with the letters a–d, f–q, s or w.');
         if (!keys.length) parameters = null;
     } else parameters = null;
-    return compile(source, variables, parameters);
+    return compile(source, variables, parameters, purpose === 'display');
 }
+
+// Parameter names (U1, FEATURES §3.1): single letters that are never a variable of any object
+// type (x y z u v t r) and not the constant e.
+const PARAM_NAMES = Object.freeze('abcdfghijklmnopqsw'.split(''));
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 function at(f, [x, y], domain = null) {
