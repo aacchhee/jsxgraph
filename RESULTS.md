@@ -12,7 +12,7 @@
 | P5 | Passed | proto/port 2423592a5 | [Suites](logs/port-three/suites.txt) and [ten frames](logs/port-three/actual-pixels.txt) |
 | R1 shared record | Passed | proto/record f1c06c3de | [Four repeats](3-record.md#expanded-r1-and-r3-comparisons) and [sizes](3-record.md#second-snapshot) |
 | R1 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Repeated checks](3-record.md#expanded-r1-and-r3-comparisons) |
-| R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis and adjacent faces](AXIS-REVIEW.md) |
+| R2 | Failed | proto/native 3e7aa6720, proto/hooks fd7df323e | [58 of 60](3-record.md#third-r2-comparison) and [axis](AXIS-REVIEW.md) |
 | R3 | Passed, hooks 10/10 and native 8/10 | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
 | R4 all three | Passed | proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e | [Sizes](3-record.md#third-r4-at-111698e17-3e7aa6720-and-fd7df323e) |
 | V1 | Passed | proto/pictures cd8216036 | [78 comparisons](logs/pictures-three/images/index.md) and [finished colours](logs/pictures-three/colors-head/index.md) |

@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:37:04 UTC
+Updated: 2026-12-24 17:37:49 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
-Next action: Complete the picture comparisons for all three branches and both missed faults. R4 and all 20 planted core trials are recorded.
+Next action: Complete R1 across the three drawing branches and repeat scene checks for the two faults missed by native. R2 failed identically on both branches.
 
 ## Gates
 
@@ -258,5 +258,6 @@ R2 failed. The ten refusal and recovery cycles passed as part of the branch Karm
 | Design | Within 16 | Camera one maximum | Camera two maximum | Exact without axes |
 |---|---:|---:|---:|---:|
 | [native 3e7aa6720](logs/native-3-r2.txt) | 58/60 | 77 | 136 | 60/60 |
+| [hooks fd7df323e](logs/hooks-3-r2.txt) | 58/60 | 77 | 136 | 60/60 |
 
 The [axis review](AXIS-REVIEW.md) separates these results from the [crossing line](AXIS-CROSSING.md). Automatic fill selection is excluded.
