@@ -40,10 +40,61 @@ The latter accepts `[(u, v) => [x, y, z], uRange, vRange]` both on creation and 
 Transformed copies of a WebGL surface are unsupported. Apply the transform inside
 the parameter functions or use a native surface as the source.
 
-For a translucent closed surface, the sign of its enclosed volume determines
-which faces to draw first, so reversing the winding preserves the blend.
-Two passes and sorting by centre depth are approximate for a torus seen
-from the side, nested balls and other surfaces with overlapping layers.
+## Translucent surfaces
+
+Opaque scenes use the ordinary canvas depth buffer. With a translucent
+surface, depth peeling draws up to eight translucent fragments per sample,
+nearest first, over a separate opaque backdrop. Each pass rejects fragments
+already drawn and stops at the opaque depth. A small depth offset orders
+coincident triangles. Very close surfaces can exchange places, especially
+on WebGL 1 without fragment depth writes. This affects colour rendering.
+Picking still uses the occluder rules below.
+
+The renderer checks the eighth layer once after a change in visible data,
+outside motion previews. If more than 0.01% of samples reach that layer,
+it warns once per board. This check estimates the risk of truncation.
+Exactly eight layers may fit, and a later change of camera alone can expose
+an overlap that the earlier check missed.
+
+A 4 × 4 grid of samples per device pixel preserves coverage at edges.
+Horizontal bands share five textures with a limit of 8,388,608 samples
+per band (up to 160 MiB for three colour and two depth textures at four
+bytes per sample each, plus up to 32 MiB for the readback). A viewport
+or texture side limit can reduce the grid to 2 × 2 or one sample per pixel.
+Textures are released when the last translucent surface disappears.
+
+If the canvas itself exceeds the sample or side limit, a smaller view
+can use peeling again. An oversized view, missing depth textures or an
+unavailable framebuffer cause one warning per board and a fallback to
+sorting by centre depth. For closed surfaces the fallback uses the sign
+of the enclosed volume to choose which faces to blend first. Overlapping
+layers such as nested balls and a torus seen from the side can blend in
+the wrong order. WebGL 1 requires WEBGL_depth_texture for peeling.
+
+## Flat fills
+
+These primitives use triangle meshes and share depth with GL surfaces.
+Use a CSS colour and a single opacity. Both can change after construction.
+
+```js
+const centre = view.create('point3d', [0, 0, 0]);
+const paint = {fillColor: '#2050d0', fillOpacity: 0.5};
+const ball = view.create('glsphere3d', [centre, 0.8], paint);
+view.create('glplane3d', [centre, [1, 0, 0], [0, 1, 0]], paint);
+view.create('glcircle3d', [centre, [0, 0, 1], 1.2], paint);
+view.create('glpolygon3d', [[0, 0, 0], [2, 0, 0], [1, 1, 0]], paint);
+ball.setAttribute({fillColor: '#d02020', fillOpacity: 0.75});
+```
+
+A sphere also accepts two points. A plane accepts a point and two directions
+or three points and is clipped to the view box. For three coordinate arrays
+that denote points set `threePoints: true`. The filled circle takes a centre,
+a normal and a radius and uses 96 triangles. Polygons may be concave.
+Self-intersections are rejected. Moving a parent updates the mesh.
+These fills provide no gradients, individual face strokes or analytic
+glider geometry. Use native elements for those constructions.
+
+## Sampling
 
 For boxes far from zero, mesh positions are relative to `mesh.origin`, the
 box centre. The layer matrix includes this offset. Surface callbacks, contour

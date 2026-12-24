@@ -220,7 +220,7 @@ export function registerGLSurface(JXG) {
         this.drawable = null;
     };
 
-    defineElement(JXG, GLSurface3D, OWN_KEYS, {
+    const methods = {
         _setSpec(spec) {
             this.kind = spec.kind;
             this.grid = spec.grid || null;
@@ -426,7 +426,7 @@ export function registerGLSurface(JXG) {
         /** The C7 style, rebuilt only when an input changes. */
         style() {
             const m = this.mesh(),
-                cm = this.visProp.colormap,
+                cm = this instanceof GLFill3D ? this.evalVisProp('fillcolor') : this.visProp.colormap,
                 cr = this.evalVisProp('colorrange'),
                 bc = this.evalVisProp('backcolor'),
                 zc = this.evalVisProp('zclip'),
@@ -706,7 +706,15 @@ export function registerGLSurface(JXG) {
             this.view.__gl3dCtx = null;
             return this;
         }
-    });
+    };
+
+    // A filled primitive owns its flat colour. Ordinary surfaces keep
+    // fillColor on their fallback curve and use colorMap for the mesh.
+    const GLFill3D = function () {
+        GLSurface3D.call(this);
+    };
+    defineElement(JXG, GLSurface3D, OWN_KEYS, methods);
+    defineElement(JXG, GLFill3D, [...OWN_KEYS, 'fillcolor'], methods);
 
     // Each full style belongs to one mesh and is replaced when the callback changes.
     const previewStyles = new WeakMap();
@@ -778,7 +786,8 @@ export function registerGLSurface(JXG) {
         const view = parents[0],
             spec = checkedSpec(board, parents.slice(1), parametric),
             attr = JXG.copyAttributes(attributes, board.options, 'glsurface3d');
-        return constructDrawable(JXG, new GLSurface3D(), view, attr, type, (el) => {
+        const surface = type === 'glsurface3d' ? new GLSurface3D() : new GLFill3D();
+        return constructDrawable(JXG, surface, view, attr, type, (el) => {
             el._setSpec(spec);
             setup(el, attr, parametric);
         });

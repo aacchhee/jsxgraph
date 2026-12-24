@@ -81,7 +81,7 @@ export function registerFills(JXG) {
         JXG.registerElement(name, (board, [view, ...parents], attributes) => {
             const attrs = lowerKeys(attributes), { grid, dataKey, input } = source(JXG, view, name, parents, attrs);
             const el = JXG.elements.glsurface3d(board, [view, grid], {
-                ...attrs, datakey: dataKey, colormap: attrs.fillcolor ?? attrs.colormap ?? '#2050d0',
+                ...attrs, datakey: dataKey, fillcolor: attrs.fillcolor ?? attrs.colormap ?? '#2050d0',
                 lighting: false, wire: { visible: false }
             }, false, name);
             for (const p of input) if (p?.is3D) p.addChild(el);
