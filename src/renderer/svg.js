@@ -2233,7 +2233,7 @@ JXG.extend(
         // },
 
         _getImgDataURL: function (svgRoot) {
-            var images, len, canvas, ctx, ur, i,
+            var images, len, canvas, ctx, ur, i, node,
                 str;
 
             images = svgRoot.getElementsByTagName('image');
@@ -2242,6 +2242,17 @@ JXG.extend(
                 canvas = document.createElement('canvas');
 
                 for (i = 0; i < len; i++) {
+                    // The live contents of a mounted picture never go into
+                    // the export. Only its supplied replacement does.
+                    if (this._viewPictures) {
+                        node = images[i].parentNode;
+                        while (node && node !== svgRoot && !node._viewPicture) {
+                            node = node.parentNode;
+                        }
+                        if (node && node._viewPicture) {
+                            continue;
+                        }
+                    }
                     if (images[i].attributes.getNamedItem('href') !== null) {
                         str = images[i].attributes.getNamedItem('href').value;
                     } else {
@@ -2539,9 +2550,14 @@ JXG.extend(
                 insert = this.removeToInsertLater(navbar);
             }
 
+            function retired() {
+                return pictures && (!board.renderer || board.renderer._picturesEnded ||
+                    board.renderer.svgRoot.parentNode !== board.containerObj);
+            }
+
             _copyCanvasToImg = function () {
                 // The board may have gone away while waiting for a picture.
-                if (pictures && (!board.renderer || board.renderer._picturesEnded)) {
+                if (retired()) {
                     if (newImg) {
                         node.remove();
                     }
@@ -2555,33 +2571,38 @@ JXG.extend(
                 }
             };
 
-            // Create screenshot in image element
-            if ("Promise" in window) {
-                pending = this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
-                if (pictures) {
-                    pending.catch(function () {
-                        if (newImg) {
-                            node.remove();
-                        }
-                        JXG.warn("Could not create screenshot.");
-                    });
+            try {
+                // Create screenshot in image element
+                if ("Promise" in window) {
+                    pending = this.dumpToCanvas(id, w, h, ignoreTexts).then(_copyCanvasToImg);
+                    if (pictures) {
+                        pending.catch(function () {
+                            if (newImg) {
+                                node.remove();
+                            }
+                            JXG.warn("Could not create screenshot.");
+                        });
+                    }
+                } else {
+                    // IE
+                    this.dumpToCanvas(id, w, h, ignoreTexts);
+                    window.setTimeout(_copyCanvasToImg, 200);
                 }
-            } else {
-                // IE
-                this.dumpToCanvas(id, w, h, ignoreTexts);
-                window.setTimeout(_copyCanvasToImg, 200);
-            }
-
-            // dumpToCanvas already has the context. Keep the temporary canvas
-            // out of the document while a picture is pending.
-            if (pictures && !isDebug) {
-                canvas.remove();
-            }
-
-            // Reinsert navigation bar in board
-            if (Type.exists(navbar)) {
-                navbar.style.display = navbarDisplay;
-                insert();
+            } catch (err) {
+                if (pictures && newImg) {
+                    node.remove();
+                }
+                throw err;
+            } finally {
+                // dumpToCanvas already has the context. A pending picture
+                // need not keep the temporary canvas in the document.
+                if (pictures && !isDebug) {
+                    canvas.remove();
+                }
+                if (Type.exists(navbar) && !retired()) {
+                    navbar.style.display = navbarDisplay;
+                    insert();
+                }
             }
 
             return this;

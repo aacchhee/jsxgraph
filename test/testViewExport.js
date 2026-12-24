@@ -222,4 +222,56 @@ describe("View3D picture export", function () {
             container.nextSibling.remove();
         }
     });
+
+    it("does not restore navigation after the exporter frees its board", async function () {
+        var renderer, next = container.nextSibling, overlay;
+        JXG.JSXGraph.freeBoard(board);
+        board = JXG.JSXGraph.initBoard(container, {renderer: "svg", showNavigation: true});
+        view = makeView();
+        renderer = board.renderer;
+        expect(document.getElementById(renderer.uniqName("navigationbar"))).not.toBeNull();
+        picture(view, function () {
+            JXG.JSXGraph.freeBoard(board);
+            return null;
+        });
+        spyOn(renderer, "dumpToCanvas").and.callThrough();
+        renderer.screenshot(board, "", true);
+        overlay = container.nextSibling;
+        await renderer.dumpToCanvas.calls.mostRecent().returnValue;
+        expect(container.firstChild).toBeNull();
+        expect(container.nextSibling).toBe(next);
+        if (overlay !== next) {
+            overlay.remove();
+        }
+    });
+
+    it("uses the replacement instead of converting images in a live widget", function () {
+        var host = picture(view, function () { return null; }), widget = document.createElement("div"),
+            image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+        widget.appendChild(image);
+        host.mount(widget, {exportNode: function () { return rect("#28515d"); }});
+        expect(svg()).toContain("#28515d");
+        expect(image.parentNode).toBe(widget);
+        expect(image.attributes.length).toBe(0);
+    });
+
+    it("closes a waiting screenshot on reuse even if its last picture was released", async function () {
+        var host = picture(view, function () { return new Promise(function () {}); }),
+            renderer = board.renderer, next = container.nextSibling, overlay, replacement;
+        spyOn(renderer, "dumpToCanvas").and.callThrough();
+        renderer.screenshot(board, "", true);
+        overlay = container.nextSibling;
+        host.release();
+        replacement = JXG.JSXGraph.initBoard(container, {renderer: "svg"});
+        try {
+            await renderer.dumpToCanvas.calls.mostRecent().returnValue;
+            expect(container.nextSibling).toBe(next);
+            expect(replacement.renderer.svgRoot.isConnected).toBe(true);
+        } finally {
+            if (overlay !== next) {
+                overlay.remove();
+            }
+            JXG.JSXGraph.freeBoard(replacement);
+        }
+    });
 });
