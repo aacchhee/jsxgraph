@@ -14,6 +14,7 @@
 // For a lines drawable `color` is the fill colour of `triangles`, `lineColor` the line colour.
 import { link, SHADERS } from './programs.js';
 import { rampFloat32 } from './colors.js';
+import { meshProgram, drawCorners, drawEdges } from './mesh-draw.js';
 import { vertexNormals } from './mesh.js';
 
 // Light direction of the legacy surface shader, in display space.
@@ -177,7 +178,7 @@ export function createRenderer(gl, caps = {}) {
     }
 
     function free(rec) {
-        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill']) {
+        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill', 'edges']) {
             if (rec[key]) gl.deleteBuffer(rec[key]);
             rec[key] = null;
         }
@@ -231,6 +232,15 @@ export function createRenderer(gl, caps = {}) {
             rec.param = null;
         }
         rec.lit = true;
+        if (mesh.corners) {
+            rec.corners = true;
+            rec.count = rec.vertices;
+            rec.normal = buffer(gl.ARRAY_BUFFER, mesh.normals, rec.normal);
+            rec.edgeCount = mesh.edges.length / 3;
+            rec.edges = buffer(gl.ARRAY_BUFFER, mesh.edges, rec.edges);
+            rec.version = drawable.version;
+            return rec;
+        }
         if (rec.kind === 'surface' && !derivatives) {
             const normals = vertexNormals(mesh);
             if (normals) rec.normal = buffer(gl.ARRAY_BUFFER, normals, rec.normal);
@@ -343,6 +353,7 @@ export function createRenderer(gl, caps = {}) {
             ['aNormal', rec.normal, 3],
             ['aColor', colorBuffer, 3]
         ]);
+        if (rec.corners) return drawCorners(gl, rec.count, uint32);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.index);
         gl.drawElements(gl.TRIANGLES, rec.count, rec.indexType, 0);
     }
@@ -378,6 +389,14 @@ export function createRenderer(gl, caps = {}) {
             style = d.style() || {},
             opacity = Math.max(0, Math.min(1, d.opacity ?? 1));
         if (rec.kind === 'lines') return drawLines(d, rec, style, matrix, opacity, dpr);
+        if (rec.corners) {
+            if (rec.edgeCount) drawEdges(gl, programs.lines, attributes, rec, style, matrix);
+            surface = derivatives ? meshProgram(gl, programs, opts) : surface;
+            if (surface.u.uHalfViewport) {
+                gl.useProgram(surface.program);
+                gl.uniform2f(surface.u.uHalfViewport, gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2);
+            }
+        }
         if (!cull) return drawSurface(surface, rec, style, matrix, display, opacity, dpr);
         gl.enable(gl.CULL_FACE);
         for (const face of rec.inward ? [gl.BACK, gl.FRONT] : [gl.FRONT, gl.BACK]) {
@@ -500,8 +519,11 @@ export function createRenderer(gl, caps = {}) {
                 ['aPosition', rec.position, 3],
                 ['aParam', rec.param, 2]
             ]);
-            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.index);
-            gl.drawElements(gl.TRIANGLES, rec.count, rec.indexType, 0);
+            if (rec.corners) drawCorners(gl, rec.count, uint32);
+            else {
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.index);
+                gl.drawElements(gl.TRIANGLES, rec.count, rec.indexType, 0);
+            }
         }
         offset(0);
     }

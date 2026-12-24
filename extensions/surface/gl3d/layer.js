@@ -465,7 +465,10 @@ export class GLLayer {
         // can classify the current frame without a fence or one-frame picking lag.
         // A backlogged queue can also stall release. In that case rasterise
         // the restored mesh at full size and cache it for this pose only.
-        if (!this.previewDepth && !this._settling && this.live && this.caps.highp &&
+        // Free meshes have no smaller grid for the CPU preview. Keep their
+        // triangle work on the GPU during drags and on release.
+        if (((!this.previewDepth && !this._settling) || this.drawables.some(d => d.pickTriangle && isOccluder(d))) &&
+            this.live && this.caps.highp &&
             this.caps.readback && !this.gl.isContextLost() && this.drawables.some(isOccluder)) {
             const w = Math.max(1, Math.round(W * scale)),
                 h = Math.max(1, Math.round(H * scale));

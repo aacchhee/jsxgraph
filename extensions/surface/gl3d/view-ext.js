@@ -416,6 +416,7 @@ const methods = {
         const d = layer.drawable(hit.id),
             element = d && d.element;
         if (!element || (opts.element && opts.element !== element)) return null;
+        if (d.pickTriangle) return d.pickTriangle(ctx, sx, sy);
         if (hit.u === null || hit.u === undefined || Number.isNaN(hit.u))
             return { element, uv: null, xyz: null, screen: [sx, sy], depth: hit.depth };
         const [[u0, u1], [v0, v1]] = element.paramRange();
