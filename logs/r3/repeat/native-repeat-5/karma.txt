@@ -1,0 +1,77 @@
+24 12 2026 07:58:38.528:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 07:58:38.549:INFO [framework.detect-browsers]: which.sync(process.env[browser.ENV_CMD]):  ./chrome
+24 12 2026 07:58:38.550:INFO [framework.detect-browsers]: The following browsers will be used: [ 'ChromeHeadless' ]
+24 12 2026 07:58:38.987:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/
+24 12 2026 07:58:38.988:INFO [launcher]: Launching browsers ChromeHeadless with concurrency unlimited
+24 12 2026 07:58:38.996:INFO [launcher]: Starting browser ChromeHeadless
+24 12 2026 07:58:41.252:INFO [Chrome Headless 154.0.0.0 (Linux 0.0.0)]: Connected
+....................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Drawing and exporting a 3D view shows the nearer opaque face on canvas and clears the old position FAILED
+	Expected $[0] = 26 to equal 192.
+	Expected $[1] = 111 to equal 35.
+	Expected $[2] = 219 to equal 36.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:138:33)
+	    at <Jasmine>
+	Expected $[0] = 192 to equal 26.
+	Expected $[1] = 35 to equal 111.
+	Expected $[2] = 36 to equal 219.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/testView3DOutput.js:142:33)
+	    at <Jasmine>
+.........
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+...
+LOG: 'MathJax (not yet) loaded'
+.
+LOG: 'MathJax (not yet) loaded'
+...
+LOG: 'MathJax (not yet) loaded'
+LOG: 'MathJax (not yet) loaded'
+..
+LOG: 'MathJax (not yet) loaded'
+......
+WARN: 'WARNING:', 'Element.hideElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+WARN: 'WARNING:', 'Element.showElement() is deprecated. Please use Element.setDisplayRendNode() instead.'
+..........................................................24 12 2026 07:58:54.102:WARN [web-server]: 404: /icon.png
+......................
+................................................................................
+..............
+WARN: 'WARNING:', 'Group.setProperty is deprecated. Please use Group.setAttribute() instead.'
+................................................................................
+...........................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Surface faces and mesh spacing hides only faces touching NaN and restores them on update FAILED
+	Expected 5 to be 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DMeshGeometry.js:34:53)
+	    at <Jasmine>
+.
+Chrome Headless 154.0.0.0 (Linux 0.0.0) Surface faces and mesh spacing hides only faces touching Infinity and restores them on update FAILED
+	Expected 5 to be 0.
+	    at <Jasmine>
+	    at UserContext.<anonymous> (test/test3DMeshGeometry.js:34:53)
+	    at <Jasmine>
+......................................................
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+WARN: 'WARNING:', 'Statistics.divide() is deprecated. Please use Statistics.div() instead.'
+............................................................
+WARN: 'WARNING:', 'Geometry.circumcenterMidpoint() is deprecated. Please use Geometry.circumcenter() instead.'
+................................................................................
+................................................................................
+................................................................................
+.................
+WARN: 'WARNING:', 'JSXGraph: JXG.Math.gcd requires integer parameters'
+........................................................................
+WARN: 'WARNING:', 'getProperty() is deprecated. Please use getAttribute() instead.'
+WARN: 'WARNING:', 'setProperty() is deprecated. Please use setAttribute() instead.'
+................................................................................
+..............................................................
+LOG: 'removeEvent: no such type: contextmenu'
+..
+LOG: 'removeEvent: no such type: contextmenu'
+...............................................................
+Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 1028 of 1028 (3 FAILED) (4 mins 36.208 secs / 4 mins 28.28 secs)

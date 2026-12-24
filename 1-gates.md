@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 08:00:21 UTC
+Updated: 2026-12-24 08:29:01 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: Complete both G1 runs, including method traces, and the four initial controls at the final revision.
+Next action: Both sets of 3D pictures matched. Finish the 2D runs, additional 3D traces and G2 controls.
 
 ## Gates
 
@@ -89,3 +89,5 @@ The earlier interactive controls also caught a changed [hover colour](logs/check
 The final [build, two style checks, 5 Node and 215 unit tests](logs/gates-final-suite.txt) and [980 Karma cases](logs/gates-final-karma.txt) all passed at `1892e583f`.
 
 The first complete [3D SVG comparison](logs/wide-a-fixed/3svg.jsonl) matched 1,075 states in all 59 runnable examples. The first [3D canvas comparison](logs/wide-b/3canvas.jsonl) matched 957. Both included 36 drags. The large triangulation matched all 19 states on SVG and 17 on canvas. The two missing inputs on the example pages remain. The [parent colour](logs/check2/checked-attrface.jsonl) and [node removal](logs/check2/checked-facenode.jsonl) controls each failed in the same three examples after the identifier correction.
+
+Both 3D [SVG](logs/wide-b/3svg.jsonl) and [canvas](logs/wide-a/3canvas.jsonl) repeats match their respective first runs row for row. No changed identifiers and no errors in the states. The [sphere colour control](logs/check2/checked-colour.jsonl) still changes the two spheres only.

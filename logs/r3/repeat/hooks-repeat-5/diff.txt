@@ -1,0 +1,17 @@
+diff --git a/src/3d/face3d.js b/src/3d/face3d.js
+index 678667cd7..9561196ea 100644
+--- a/src/3d/face3d.js
++++ b/src/3d/face3d.js
+@@ -144,7 +144,11 @@ JXG.extend(
+                 id: this.id,
+                 number: this.faceNumber,
+                 corners: this._corners,
+-                depth: this._depth,
++                depth: this.faceNumber < 2 && this.polyhedron.faces.length > 1 ?
++                    this.polyhedron.faces[1 - this.faceNumber].reduce(function (sum, i, _, face) {
++                        return sum + Mat.innerProduct(this.view.matrix3DRotShift[3],
++                            this.polyhedron.coords[i]) / face.length;
++                    }.bind(this), 0) : this._depth,
+                 visible: !!this.element2D.visPropCalc.visible,
+                 color: this._fillValue('fillcolor'),
+                 opacity: this._fillValue('fillopacity')
