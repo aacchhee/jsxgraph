@@ -241,7 +241,7 @@ JXG.SVGRenderer = function (container, dim) {
      * // url("#xxx_bbbTriangleEnd")
      */
     this.toURL = function () {
-        return 'url("#' + this.toStr.apply(this, arguments) + '")';
+        return 'url("#' + this.toStr.apply(this, arguments).replace(/(%[89A-F][0-9A-F])+/g, decodeURIComponent) + '")';
     };
 
     /* Default shadow filter */
