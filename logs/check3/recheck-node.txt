@@ -1,0 +1,15 @@
+{"id":"src/3d/point3d.js:523","dim":3,"changed":["created","camera 0.3,0.2","camera 2.5,0.9","camera 5.1,1.4","hover","drag","turn with the mouse","turn with keys","colour 3D","colour","hide","page after export","file","remove 3D","remove"],"idsOnly":0,"states":19,"distinct":19,"errors":[],"drag":true,"net":0,"first":["(&quot;#id2&quot;); visibility: hidden; fill: url(&quot;#id22&quot;);\"></ellipse><ellipse id=\"id591\" stroke=\"#D55E00\" st","(&quot;#id2&quot;); visibility: hidden; fill: url(&quot;#id25&quot;);\"></ellipse><ellipse id=\"id591\" stroke=\"#D55E00\" st"],"calls":{"created":{"DOM.appendChild":[756,755]},"remove view":{"DOM.removeChild":[538,537]}}}
+{"id":"src/3d/sphere3d.js:518","dim":3,"fail":["runs","ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'insertBefore')"]}
+{"id":"src/3d/sphere3d.js:590","dim":3,"fail":["runs","ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'insertBefore')"]}
+{"id":"src/base/point.js:342","dim":2,"changed":["created","hover","drag","colour","hide","page after export","file","remove"],"idsOnly":0,"states":11,"distinct":10,"errors":[],"drag":true,"net":0,"first":["ath: url(&quot;#id2&quot;); visibility: hidden;\"></ellipse><ellipse id=\"id28\" stroke=\"#D55E00\" stroke-opacity=\"1\" stroke","ath: url(&quot;#id2&quot;); visibility: hidden;\"></ellipse><text id=\"id28\" fill=\"#000000\" pointer-events=\"visiblePainted"],"calls":{"created":{"DOM.appendChild":[92,91]},"free":{"DOM.removeChild":[47,46]}}}
+{
+  scenes: 4,
+  compared: 2,
+  equal: 0,
+  'other ids only': 0,
+  changed: 4,
+  'not run': 0,
+  states: 30,
+  'states with an error': 0,
+  'with a drag': 2
+}

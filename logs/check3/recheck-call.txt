@@ -1,0 +1,15 @@
+{"id":"src/3d/point3d.js:523","dim":3,"changed":[],"idsOnly":0,"states":19,"distinct":19,"errors":[],"drag":true,"net":0,"calls":{"created":{"SVGRenderer.suspendRedraw":[11,22],"SVGRenderer.unsuspendRedraw":[11,22]},"camera 0.3,0.2":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 2.5,0.9":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 5.1,1.4":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"drag":{"SVGRenderer.suspendRedraw":[3,6],"SVGRenderer.unsuspendRedraw":[3,6]},"turn with the mouse":{"SVGRenderer.suspendRedraw":[5,10],"SVGRenderer.unsuspendRedraw":[5,10]},"turn with keys":{"SVGRenderer.suspendRedr
+{"id":"src/3d/sphere3d.js:518","dim":3,"changed":[],"idsOnly":0,"states":19,"distinct":19,"errors":[],"drag":true,"net":0,"calls":{"created":{"SVGRenderer.suspendRedraw":[11,22],"SVGRenderer.unsuspendRedraw":[11,22]},"camera 0.3,0.2":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 2.5,0.9":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 5.1,1.4":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"drag":{"SVGRenderer.suspendRedraw":[2,4],"SVGRenderer.unsuspendRedraw":[2,4]},"turn with the mouse":{"SVGRenderer.suspendRedraw":[5,10],"SVGRenderer.unsuspendRedraw":[5,10]},"turn with keys":{"SVGRenderer.suspendRed
+{"id":"src/3d/sphere3d.js:590","dim":3,"changed":[],"idsOnly":0,"states":19,"distinct":19,"errors":[],"drag":true,"net":0,"calls":{"created":{"SVGRenderer.suspendRedraw":[11,22],"SVGRenderer.unsuspendRedraw":[11,22]},"camera 0.3,0.2":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 2.5,0.9":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"camera 5.1,1.4":{"SVGRenderer.suspendRedraw":[1,2],"SVGRenderer.unsuspendRedraw":[1,2]},"drag":{"SVGRenderer.suspendRedraw":[3,6],"SVGRenderer.unsuspendRedraw":[3,6]},"turn with the mouse":{"SVGRenderer.suspendRedraw":[5,10],"SVGRenderer.unsuspendRedraw":[5,10]},"turn with keys":{"SVGRenderer.suspendRed
+{"id":"src/base/point.js:342","dim":2,"changed":[],"idsOnly":0,"states":11,"distinct":10,"errors":[],"drag":true,"net":0,"calls":{"created":{"SVGRenderer.suspendRedraw":[4,8],"SVGRenderer.unsuspendRedraw":[4,8]},"drag":{"SVGRenderer.suspendRedraw":[3,6],"SVGRenderer.unsuspendRedraw":[3,6]},"colour":{"SVGRenderer.suspendRedraw":[44,88],"SVGRenderer.unsuspendRedraw":[44,88]},"hide":{"SVGRenderer.suspendRedraw":[15,30],"SVGRenderer.unsuspendRedraw":[15,30]},"remove":{"SVGRenderer.suspendRedraw":[2,3],"SVGRenderer.unsuspendRedraw":[2,3]}}}
+{
+  scenes: 4,
+  compared: 4,
+  equal: 0,
+  'other ids only': 0,
+  changed: 4,
+  'not run': 0,
+  states: 68,
+  'states with an error': 0,
+  'with a drag': 4
+}

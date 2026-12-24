@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:40:48 UTC
+Updated: 2026-12-24 13:48:36 UTC
 
 Branch and revision: proto/pictures at cd8216036
 
@@ -112,3 +112,7 @@ Run these checks from extensions/surface/test/pictures with BASE pointing to the
 ## Independent review before integration
 
 [Review scope, reproduction commands and alternatives to test](TRANSPARENCY-REVIEW.md)
+
+## Third snapshot at cd8216036
+
+The [third merge](logs/pictures-three/changes.txt) retains both parents and uses the same core and scene bundles as 24792d42d. The GL3D bundle grew from 133,068 to 145,807 bytes. The [build and style checks](logs/pictures-three/tests.txt), [5 core Node tests](logs/pictures-three/coreunit.txt), [217 extension unit tests](logs/pictures-three/unit.txt) and [ordering checks](logs/pictures-three/order.txt) passed. The [environment record](logs/pictures-three/runtime.txt) explains the restricted first invocation.

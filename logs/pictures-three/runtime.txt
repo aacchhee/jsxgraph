@@ -1,0 +1,16 @@
+Test environment
+
+The branch and base were built with make core gl3d scene before evaluating their bundles.
+The order test loaded the source and built core in Node. The face colour checks used BASE as DIST.
+The other picture checks loaded the branch bundle and compared with BASE where applicable.
+
+An initial sandboxed run could not use the Chromium process socket.
+  crashpad/util/linux/socket.cc:45] setsockopt: Operation not permitted (1)
+The sandboxed test runner reported only file counts. The file extensions/surface/test/review-g1-require-browser.test.js failed there.
+The same Node unit commands ran with child process access and reported 5 core and 217 GL3D and scene tests, all passed.
+The queued Karma job was stopped before it acquired its lock and requeued with local socket access.
+
+Chromium uses Playwright and SwiftShader. Firefox ESR uses WebDriver BiDi and WebKitGTK uses WebKitWebDriver under Xvfb with software GL.
+The local adapters serialize page results as JSON to preserve repeated colour entries.
+Firefox uses a screenshot clip. The WebKit driver verifies the board bounds against the viewport before extracting the 500 by 500 board.
+The WebGL readbacks run inside the original page scripts. Only the launcher is adapted.

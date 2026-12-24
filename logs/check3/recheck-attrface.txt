@@ -1,0 +1,14 @@
+{"id":"src/3d/polyhedron3d.js:284","dim":3,"changed":["colour 3D"],"idsOnly":0,"states":17,"distinct":17,"errors":[],"drag":false,"net":0,"first":["round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#654321\" stroke-opacity=\"1\" stroke-width=\"1px\" fill=\"#fedcba\"","round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#0072B2\" stroke-opacity=\"1\" stroke-width=\"1px\" fill=\"blue\" po"],"calls":{"colour 3D":{"GeometryElement._set":[150,117],"GeometryElement.setAttribute":[25,19],"GeometryElement.resolveShortcuts":[25,19],"GeometryElement.evalVisProp":[261812,198968],"Board.update":[25,19],"Board._updateBoard":[25,19],"Board.prepareUpdate":[25,19],"Board.updateEl
+{"id":"src/3d/polyhedron3d.js:381","dim":3,"changed":["colour 3D"],"idsOnly":0,"states":19,"distinct":19,"errors":[],"drag":true,"net":0,"first":["round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#654321\" stroke-opacity=\"1\" stroke-width=\"3px\" fill=\"#fedcba\"","round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#0072B2\" stroke-opacity=\"1\" stroke-width=\"3px\" fill=\"blue\" po"],"calls":{"colour 3D":{"GeometryElement._set":[150,117],"GeometryElement.setAttribute":[25,19],"GeometryElement.resolveShortcuts":[25,19],"GeometryElement.evalVisProp":[268437,204003],"Board.update":[25,19],"Board._updateBoard":[25,19],"Board.prepareUpdate":[25,19],"Board.updateEle
+{"id":"src/3d/polyhedron3d.js:497","dim":3,"changed":["colour 3D"],"idsOnly":0,"states":17,"distinct":17,"errors":[],"drag":false,"net":0,"first":["round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#654321\" stroke-opacity=\"1\" stroke-width=\"0.1px\" fill=\"hsl(60","round\" stroke-linejoin=\"round\" fill-rule=\"evenodd\" stroke=\"#0072B2\" stroke-opacity=\"1\" stroke-width=\"0.1px\" fill=\"hsl(60"],"calls":{"colour 3D":{"GeometryElement._set":[234,117],"GeometryElement.setAttribute":[39,19],"GeometryElement.resolveShortcuts":[39,19],"GeometryElement.evalVisProp":[431692,210292],"Board.update":[39,19],"Board._updateBoard":[39,19],"Board.prepareUpdate":[39,19],"Board.updateElem
+{
+  scenes: 3,
+  compared: 3,
+  equal: 0,
+  'other ids only': 0,
+  changed: 3,
+  'not run': 0,
+  states: 53,
+  'states with an error': 0,
+  'with a drag': 1
+}

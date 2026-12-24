@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:40:48 UTC
+Updated: 2026-12-24 13:48:36 UTC
 
 Branch and revision: proto/gates at 08bc9bf44
 
-Next action: Repeat G1 twice in all five modes and record G2 and G3 on the third snapshot.
+Next action: Finish both runs of the five modes in G1. G2 and G3 passed on 08bc9bf44.
 
 ## Gates
 
@@ -115,3 +115,7 @@ All five pairs of tables match exactly in Chromium 158 on the second snapshot. I
 ## Third G3 at 08bc9bf44
 
 G3 passed on the new base. [980 Karma cases](logs/gates-3-karma.txt), [5 Node tests](logs/gates-3-node.txt) and [215 extension unit tests](logs/gates-3-unit.txt) passed with no skips. Both [style checks and the build](logs/gates-3-suite.txt) passed. The third snapshot and the second have identical core bundles, CSS, source and examples. All five visual and call comparisons are repeated twice.
+
+## Third G2 at 08bc9bf44
+
+G2 passed. Results match the prior controls row for row. The [lost node](logs/check3/recheck-node.jsonl) changed both points and stopped both spheres from being created. [Sphere colour](logs/check3/recheck-colour.jsonl) only changed sphere scenes. The [extra call](logs/check3/recheck-call.jsonl) changed the four traces and left every picture alone. The [number shift](logs/check3/recheck-number.jsonl) changed only ids in four scenes. The [missed colour update](logs/check3/recheck-attrface.jsonl) and [orphaned faces](logs/check3/recheck-facenode.jsonl) each changed three polyhedron scenes. Each negative control returned 1. The number shift returned 0.

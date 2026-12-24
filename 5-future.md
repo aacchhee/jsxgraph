@@ -4,9 +4,9 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:40:48 UTC
+Updated: 2026-12-24 13:48:36 UTC
 
-Branch and revision: proto/future-base 06de10782, proto/future-port a6139f0e9, proto/future-native 259523b88, proto/future-hooks 0a70e2207
+Branch and revision: proto/future-base 66df39427, proto/future-port 60e43389d, proto/future-native d3766ca58, proto/future-hooks 0a70e2207
 
 Next action: Run the remaining independent changes against each design and save each repair and trial separately.
 
@@ -46,16 +46,18 @@ Each trial starts at the common page commit. The experiment branch collects thos
 
 | Design | Input | Common pages | Published branch head | Control |
 |---|---|---|---|---|
-| base | 24792d42d | 4f946e24b | proto/future-base eaa3bfc92 | [control](logs/future/base-control.txt) |
-| port | 2423592a5 | a6139f0e9 | proto/future-port a6139f0e9 | [control](logs/future/port-control.txt) |
+| base | 24792d42d | 4f946e24b | proto/future-base 66df39427 | [control](logs/future/base-control.txt) |
+| port | 2423592a5 | a6139f0e9 | proto/future-port 60e43389d | [control](logs/future/port-control.txt) |
+| native | 3e7aa6720 | 259523b88 | proto/future-native d3766ca58 | [control](logs/future/native-control.txt) |
+| hooks | fd7df323e | 0a70e2207 | proto/future-hooks 0a70e2207 | [control](logs/future/hooks-control.txt) |
 
 | Design | Change | Trial | Core | Tests | A | B | C | Extension repair | After repair | Log |
 |---|---|---|---|---|---|---|---|---|---|---|
 | base | Cone | 11ec70941 | 1 +26/−0 | 0 | silent | — | OK | 2 +58/−0 at cc11361a3 | A OK, C OK | [log](logs/future/base-1.txt) |
-| base | Promise | cf4dcdd96 | 2 +26/−11 | 0 | silent | — | silent | 0 | — | [log](logs/future/base-2.txt) |
-| base | Frame | Not run | | | | | | | | |
+| base | Promise | cf4dcdd96 | 2 +26/−11 | 0 | silent | — | silent | 1 +9/−7 at 804bddbc7 | A OK, C OK | [log](logs/future/base-2.txt) |
+| base | Frame | 8777f6765 | 1 +18/−9 | 0 | OK | — | OK | 0 | — | [log](logs/future/base-3.txt) |
 | base | Depth rename | Not run | | | | | | | | |
-| port | Cone | Not run | | | | | | | | |
+| port | Cone | 60e43389d | 1 +26/−0 | 0 | silent | — | OK | pending | — | [log](logs/future/port-1.txt) |
 | port | Promise | Not run | | | | | | | | |
 | port | Frame | Not run | | | | | | | | |
 | port | Depth rename | Not run | | | | | | | | |
@@ -72,4 +74,5 @@ OK means the five foreground and colour checks passed, the export contained the 
 
 | Design | Changes run | New silent page failures | Changes with a new silent failure |
 |---|---|---|---|
-| base | 2 | 3 | 2 |
+| base | 3 | 3 | 2 |
+| port | 1 | 1 | 1 |

@@ -1,0 +1,15 @@
+{"id":"src/3d/point3d.js:523","dim":3,"changed":[],"idsOnly":16,"states":19,"distinct":19,"errors":[],"drag":true,"net":0}
+{"id":"src/3d/sphere3d.js:518","dim":3,"changed":[],"idsOnly":16,"states":19,"distinct":19,"errors":[],"drag":true,"net":0}
+{"id":"src/3d/sphere3d.js:590","dim":3,"changed":[],"idsOnly":16,"states":19,"distinct":19,"errors":[],"drag":true,"net":0}
+{"id":"src/base/point.js:342","dim":2,"changed":[],"idsOnly":8,"states":11,"distinct":10,"errors":[],"drag":true,"net":0}
+{
+  scenes: 4,
+  compared: 4,
+  equal: 0,
+  'other ids only': 4,
+  changed: 0,
+  'not run': 0,
+  states: 68,
+  'states with an error': 0,
+  'with a drag': 4
+}

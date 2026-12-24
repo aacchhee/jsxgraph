@@ -1,0 +1,19 @@
+--- out/advice/unswapped.js	2026-12-24 13:37:26.695988496 +0000
++++ advice/extensions/surface/gl3d/advice.js	2026-12-24 13:37:27.011326956 +0000
+@@ -165,12 +165,12 @@
+     if (!inputs.areas && !inputs.unsupported.length) return answer(2, 'native', 'no visible fills');
+     if (inputs.unsupported.length) return answer(3, 'native', 'no triangles for this type');
+     if (inputs.mapped || inputs.gradient || inputs.border > 0.1) return answer(4, 'as written', 'the pictures differ');
+-    if (inputs.translucentCrossings || inputs.maxTranslucentLayers >= 3)
+-        return answer(5, 'native', 'translucent layers need at least 10 by 10 cells');
+-    if (inputs.opaqueCrossings) return answer(6, 'webgl', 'crossing fills need at least 20 steps');
+-    if (inputs.pathOverlap) return answer(7, 'webgl', 'a path overlaps a fill, use at least 20 steps');
+     if (inputs.overlap && inputs.largestFaceShare > LARGE_FACE_SHARE)
+         return answer(8, 'webgl', 'large overlapping faces, or use smaller faces');
++    if (inputs.opaqueCrossings) return answer(6, 'webgl', 'crossing fills need at least 20 steps');
++    if (inputs.pathOverlap) return answer(7, 'webgl', 'a path overlaps a fill, use at least 20 steps');
++    if (inputs.translucentCrossings || inputs.maxTranslucentLayers >= 3)
++        return answer(5, 'native', 'translucent layers need at least 10 by 10 cells');
+     if (inputs.faces >= MANY_FACES) return answer(9, 'webgl', 'many filled faces');
+     return answer(10, 'native', 'ordinary fills');
+ }

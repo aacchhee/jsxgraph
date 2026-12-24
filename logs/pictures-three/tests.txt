@@ -1,0 +1,35 @@
+proto/base-3 24792d42db662a8be723eb1d433f1ed8a035ed2d
+proto/pictures cd82160369d622a7568d86b8b59da8f3cfb4251d
+
+make core gl3d scene
+Exit 0
+The core build reported the existing size warnings.
+1016612 distrib/jsxgraphcore.js
+145807 distrib/jsxgraph-gl3d.js
+80849 distrib/jsxgraph-scene.js
+
+make eslint
+Exit 0
+
+npx eslint extensions/surface --ignore-pattern '**/test/**'
+Exit 0
+
+node --test test/*.cjs
+Exit 0
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+node --test 'extensions/surface/test/*.test.js'
+Exit 0
+ℹ tests 217
+ℹ suites 0
+ℹ pass 217
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

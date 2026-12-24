@@ -1,0 +1,10 @@
+--- out/advice/renderer-advice.cjs	2026-12-24 13:38:50.383024626 +0000
++++ out/advice/broken.cjs	2026-12-24 13:39:47.352467414 +0000
+@@ -55,6 +55,7 @@
+     const results = await page.evaluate(() =>
+         Object.values(JXG.boards).flatMap(b =>
+             b.objectsList.filter(e => e.elType === 'view3d').map(view => JXG.GL3D.suggestRenderer(view))));
++    await page.evaluate(() => document.body.appendChild(document.createElement("hr")));
+     const after = await page.evaluate(PAGE.pixels);
+     return { camera, unchanged: before === after, results };
+ }

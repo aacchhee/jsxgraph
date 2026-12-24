@@ -1,0 +1,22 @@
+Port 2423592a524091f1956e123a88bdb9a291c63d78.
+First parent 85c7856a6. Second parent 24792d42d.
+All builds use npm ci in their own worktree and make core gl3d scene.
+The merged branch uses make eslint and npx eslint extensions/surface --ignore-pattern '**/test/**'.
+Karma command:
+flock -o /tmp/proto-karma.lock timeout -k 30 30m npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
+Node and browser commands:
+node --test test/*.cjs
+node --test 'extensions/surface/test/*.test.js'
+JXG_REQUIRE_BROWSER=1 flock -o /tmp/proto-browser-2.lock timeout -k 30 60m node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+Browser probes, demos and inventories share the same lock.
+The first restricted Node process reported only files. We stopped the restricted suite and repeated it with child processes available. Only full case counts are used.
+
+Integration
+The conflict in extensions/surface/gl3d/layer.js affected only updateRenderer. The port uses the view host and has no replacement to change. Preserve the new context loss handling, noise detection, clip checks, ES2021 code and styles.
+The browser test in extensions/surface/test/browser/bundles.browser.js uses explicit occlusion at 78 and 82 in place of the retired option for a line and a curve. Expected results and the disabled ES2022 built-ins are unchanged.
+Scene code equals 85c7856a6. Explicit occlusion is in scene-objects/frame.js:97 and point.js:84. The navigation helpers are imported in scene.js:21-24 and used at 363, 376, 383, 627, 663, 712, 881 and 1247. Pixels come from view.camera() at 1173-1174. navigation.js keeps _change3DView at 38-52, 92 and 125-142, _trackball at 70, pointerUpHandler at 92 and 142, and isSuspendedUpdate at 134-137.
+
+P3 procedure
+Each fault starts in a separate detached checkout of 2423592a5. Run the named mutation alone and rebuild. Check both extension bundles against the clean port. For a previously detected fault, start with the failing test. One real failure ends that trial. Check all surviving trials with the complete suites, two probes and both real demo pages on load, at (0.2,0.6), (1.4,1.2), (4.9,0.3) and after turning by dragging the background. Compare decoded RGBA pixels and cameras exactly.
+M04 uses the internal serializer on the fallback path in src/renderer/svg.js and the capture path in src/3d/viewextension.js. M12 includes the renamed fields in test/testViewCamera.js. The link probe opts the segment into occlusion explicitly. The composite probe still passes the old point option, which is ignored on the clean port.
+Undo each with git checkout -- src test in its own disposable worktree. No mutations are committed.

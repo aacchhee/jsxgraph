@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 13:40:48 UTC
+Updated: 2026-12-24 13:48:36 UTC
 
 Branch and revision: proto/port at 2423592a5
 
@@ -172,3 +172,7 @@ The [merge](logs/port-three/merge.txt) keeps the old board wrapper retired. Both
 P2 passed. At load, first use, explicit occlusion and scene creation the [inventory](logs/port-three/inventories.txt) measured 10/2/1/3 on the base and 0/0/1/0 on the port. The sole remaining method change is the projected point setter on explicit request. Both sets contain 56 private name matches and 80 other field matches. See the [base inventory](logs/port-three/base-3-size.json), [port inventory](logs/port-three/port-size.json), [base methods](logs/port-three/base-3-methods.json) and [port methods](logs/port-three/port-methods.json).
 
 The [first unit invocation](logs/port-three/port-unit.txt) was interrupted after reporting files as tests. The unrestricted reruns counted [215 unit](logs/port-three/complete-unit.txt) and [5 Node tests](logs/port-three/complete-node.txt), all passed. [Input checks](logs/port-three/inputs.txt) compare both snapshots before the independent P1 repeat.
+
+## Third port checks
+
+All [1,017 Karma cases](logs/port-three/complete-karma.txt) passed. The [resource and projection probes](logs/port-three/probes.txt) match the earlier port, including zero remaining canvases and live contexts after removal. The [procedure](logs/port-three/method.txt) lists the exact migration points and isolated changes.

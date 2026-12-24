@@ -1,0 +1,47 @@
+proto/pictures cd82160369d622a7568d86b8b59da8f3cfb4251d
+Parents e98b4eb6e6249c054f31349dcbe93e08562b3912 24792d42db662a8be723eb1d433f1ed8a035ed2d
+No changes in extensions/surface/test/pictures since e98b4eb6e.
+Core and scene bundles match proto/base-3 byte for byte.
+
+proto/base-3
+1016612 distrib/jsxgraphcore.js
+ 133068 distrib/jsxgraph-gl3d.js
+  80849 distrib/jsxgraph-scene.js
+1230529 total
+
+proto/pictures
+1016612 distrib/jsxgraphcore.js
+ 145807 distrib/jsxgraph-gl3d.js
+  80849 distrib/jsxgraph-scene.js
+1243268 total
+
+ extensions/surface/gl3d/README.md                  |  59 ++++-
+ extensions/surface/gl3d/fill-grid.js               | 153 ++++++++++++
+ extensions/surface/gl3d/fills.js                   |  91 +++++++
+ extensions/surface/gl3d/glsurface3d.js             |  19 +-
+ extensions/surface/gl3d/index.js                   |   2 +
+ extensions/surface/gl3d/peel.js                    | 266 +++++++++++++++++++++
+ extensions/surface/gl3d/programs.js                |  64 ++++-
+ extensions/surface/gl3d/renderer.js                |  76 +++++-
+ .../surface/test/browser/gl-fills.browser.js       | 108 +++++++++
+ extensions/surface/test/fill-grid.test.js          |  49 ++++
+ extensions/surface/test/picture-reference.test.js  |  39 +++
+ extensions/surface/test/pictures/box-lines.mjs     |  44 ++++
+ extensions/surface/test/pictures/browser.mjs       |  55 +++++
+ extensions/surface/test/pictures/colors.mjs        | 222 +++++++++++++++++
+ extensions/surface/test/pictures/hires.mjs         |  52 ++++
+ extensions/surface/test/pictures/order.mjs         |  70 ++++++
+ extensions/surface/test/pictures/overflow.mjs      |  52 ++++
+ extensions/surface/test/pictures/overlap.mjs       | 105 ++++++++
+ extensions/surface/test/pictures/png.mjs           |  78 ++++++
+ extensions/surface/test/pictures/recolor.mjs       |  54 +++++
+ extensions/surface/test/pictures/ref.mjs           | 225 +++++++++++++++++
+ extensions/surface/test/pictures/run.mjs           | 129 ++++++++++
+ extensions/surface/test/pictures/scenes.js         | 172 +++++++++++++
+ extensions/surface/test/pictures/storage.mjs       |  84 +++++++
+ 24 files changed, 2244 insertions(+), 24 deletions(-)
+src
+extensions/surface/gl3d
+ 8 files changed, 706 insertions(+), 24 deletions(-)
+extensions/surface/test
+ 16 files changed, 1538 insertions(+)
