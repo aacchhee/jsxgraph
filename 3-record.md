@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:41:16 UTC
+Updated: 2026-12-24 08:00:21 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Both controls passed. Repeat ten core faults for each drawing branch and run fresh picture comparisons.
+Next action: Repeat the remaining core faults. Native needs picture comparisons for the opacity and wall edits.
 
 ## Gates
 
@@ -91,6 +91,23 @@ Each link contains the edit, build summary, Node and Karma output for one clean 
 ### Second fault trial
 
 Each trial uses a separate detached checkout of the current branch with the expanded canvas test copied into the test directory. The ten edits remain the same. A clean control compares built core bytes to the original branch. The [native control](logs/native-repeat-clean-karma.txt) passed [1,028 Karma and 5 Node tests](logs/native-repeat-clean-suite.txt). The [hooks control](logs/hooks-repeat-clean-karma.txt) passed [1,027 Karma and 5 Node tests](logs/hooks-repeat-clean-suite.txt). Both built core files matched the originals byte for byte.
+
+### Expanded R3 counts
+
+The number in parentheses counts failing core tests. Picture comparisons cover the errors the core tests missed. A dash means the core tests already caught the error.
+
+| Fault | Native core | Only pictures | Hooks core | Only pictures |
+|---|---|---|---|---|
+| 1. Corner | Running | Pending | Running | Pending |
+| 2. Colour | Running | Pending | Running | Pending |
+| 3. Opacity | [No](logs/r3/repeat/native-repeat-3/) | Pending | [Yes (2)](logs/r3/repeat/hooks-repeat-3/) | — |
+| 4. Transform | Running | Pending | Running | Pending |
+| 5. Depth | Running | Pending | Running | Pending |
+| 6. Camera | Running | Pending | Running | Pending |
+| 7. Wall | [No](logs/r3/repeat/native-repeat-7/) | Pending | [Yes (1)](logs/r3/repeat/hooks-repeat-7/) | — |
+| 8. Removal | Running | Pending | Running | Pending |
+| 9. NaN | Running | Pending | Running | Pending |
+| 10. Revision | Running | Pending | Running | Pending |
 
 ## Decisions
 

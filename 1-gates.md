@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 07:41:16 UTC
+Updated: 2026-12-24 08:00:21 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: The first complete SVG table with the earlier timeout is saved. Both fresh G1 passes and final G2 controls are running.
+Next action: Complete both G1 runs, including method traces, and the four initial controls at the final revision.
 
 ## Gates
 
@@ -87,3 +87,5 @@ At `1892e583f`, a URL ending in `_gradient` follows the identifier of the surviv
 The earlier interactive controls also caught a changed [hover colour](logs/check2/wide-hover.jsonl), disabled [mouse](logs/check2/wide-rotate.jsonl) and [keyboard](logs/check2/wide-keys.jsonl) rotation, [warnings](logs/check2/wide-warn.jsonl) and [uncaught exceptions](logs/check2/wide-handler.jsonl). A [new listener](logs/check2/wide-listener.jsonl) appeared in the call trace only.
 
 The final [build, two style checks, 5 Node and 215 unit tests](logs/gates-final-suite.txt) and [980 Karma cases](logs/gates-final-karma.txt) all passed at `1892e583f`.
+
+The first complete [3D SVG comparison](logs/wide-a-fixed/3svg.jsonl) matched 1,075 states in all 59 runnable examples. The first [3D canvas comparison](logs/wide-b/3canvas.jsonl) matched 957. Both included 36 drags. The large triangulation matched all 19 states on SVG and 17 on canvas. The two missing inputs on the example pages remain. The [parent colour](logs/check2/checked-attrface.jsonl) and [node removal](logs/check2/checked-facenode.jsonl) controls each failed in the same three examples after the identifier correction.

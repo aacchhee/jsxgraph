@@ -1,0 +1,16 @@
+diff --git a/src/3d/view3d.js b/src/3d/view3d.js
+index 367cb8f6e..f9f5f4c42 100644
+--- a/src/3d/view3d.js
++++ b/src/3d/view3d.js
+@@ -362,7 +362,10 @@ JXG.extend(
+             if (this.objects.hasOwnProperty(id)) {
+                 el = this.objects[id];
+                 if (el.type === Const.OBJECT_TYPE_POLYHEDRON3D && this.board.objects[id] === el) {
+-                    sets.push(el.faceSet());
++                    if (!this.defaultAxes || !this.defaultAxes.xPlaneRear ||
++                        this.defaultAxes.xPlaneRear.polyhedron !== el) {
++                        sets.push(el.faceSet());
++                    }
+                 }
+             }
+         }
