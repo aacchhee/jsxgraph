@@ -16,6 +16,8 @@ const POINT = {
 };
 const TEAL = '#077479';
 const TEXT = { display: 'internal' };
+// The key of scene.js: a scene from another script on the same host is found only by it.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
 
 function curve(b, data) {
     const c = b.create('curve', [[0], [0]], {
@@ -71,6 +73,7 @@ export function mountTimeLesson(root, name, attrs = {}) {
         });
     const titles = scenes.scenes[clock ? 'clock' : 'circuit'].titles.map(tr);
     root.explorer?.destroy?.();
+    root[OWNER]?.destroy?.();
     root.className = 'sx';
     root.innerHTML = '<div class="sx-pair"></div><div class="sx-controls"></div>';
     const inputs = {};
@@ -155,12 +158,14 @@ export function mountTimeLesson(root, name, attrs = {}) {
     draw();
     const handle = {
         destroy() {
-            if (root.explorer !== handle) return;
-            delete root.explorer;
+            if (root[OWNER] !== handle) return;
+            delete root[OWNER];
+            if (root.explorer === handle) delete root.explorer;
             plots.forEach((g) => g.destroy());
             root.replaceChildren();
         }
     };
     root.explorer = handle;
+    Object.defineProperty(root, OWNER, { value: handle, configurable: true });
     return handle;
 }

@@ -245,6 +245,39 @@ test('remounting and destroying a stale time lesson leave only the new boards', 
     assert.deepEqual(counts, [4, 2, 2]);
 });
 
+test('a time lesson and a scene from another script release each other on one host', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await modulePage();
+    t.after(() => p.context().close());
+    await p.addScriptTag({ url: '/distrib/jsxgraph-surface.js' });
+    const r = await p.evaluate(async () => {
+        const { mountTimeLesson } = await import('/extensions/surface/time.js');
+        window.lessons.circuit.destroy();
+        window.lessons.clock.destroy();
+        const host = document.querySelector('[data-test=clock]'),
+            time = () => mountTimeLesson(host, 'clock'),
+            scene = () => window.SurfaceScene.mount(host, { objects: [{ type: 'graph', z: 'x+y' }] }),
+            boards = () => Object.values(window.JXG.boards),
+            out = [];
+        // The scene bundle on its own does not know host.explorer, so take that away between the mounts.
+        for (const [first, second] of [[scene, time], [time, scene]]) {
+            const old = first(),
+                before = boards();
+            delete host.explorer;
+            const current = second(),
+                leaked = boards().filter((b) => before.includes(b)).length;
+            old.destroy();
+            const figures = host.querySelectorAll('.sx-pair, .sx-view').length;
+            current.destroy();
+            out.push({ leaked, figures, left: [boards().length, host.childElementCount] });
+        }
+        return out;
+    });
+    const clean = { leaked: 0, figures: 1, left: [0, 0] };
+    assert.deepEqual(r, [clean, clean]);
+    assert.deepEqual(p.errors, []);
+});
+
 test('time axes put names by the arrowheads and leave room for tick labels', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await modulePage();
