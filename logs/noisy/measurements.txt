@@ -1,0 +1,12 @@
+src/base/board.js:7653, hide, 1000 by 1000 canvas
+mode pair changed RGB pixels largest channel difference different call traces
+normal 1 51091 170 false
+normal 2 51091 170 false
+normal 3 51091 170 false
+normal 4 51091 170 false
+normal 5 51091 170 false
+cpu 1 0 0 false
+cpu 2 0 0 false
+cpu 3 0 0 false
+cpu 4 0 0 false
+cpu 5 0 0 false
