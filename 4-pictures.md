@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 08:15:51 UTC
+Updated: 2026-12-24 08:16:48 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
@@ -104,10 +104,4 @@ Run these checks from extensions/surface/test/pictures with BASE pointing to the
 
 ## Independent review before integration
 
-Can the transparency problem be solved with less code and less GPU storage on the existing GL3D API? Try to disprove the need for this implementation. A smaller approach that fails a case is useful if the loss is measured.
-
-1. Compare [base-2](https://github.com/aacchhee/jsxgraph/tree/99b0ef43c8f6b4516a45e15374504a81f351b431) with [the picture prototype](https://github.com/aacchhee/jsxgraph/tree/e98b4eb6e6249c054f31349dcbe93e08562b3912) in extensions/surface/gl3d. Inspect peel.js, programs.js and renderer.js. Exclude the four new element types from the implementation cost. Target offer/gl3d-view3d at 5ab121943. Its line drawing differs from the prototype base. Leave core and the application layers unchanged.
-2. Construct an independent reference for a crossing of two planes. Check both cameras, swapped creation order, opposite winding, nearly coincident sheets, a fold within one mesh, an opaque backdrop behind eight layers, and a ninth translucent layer. Vary near and far depth, opacity, clipping, resize and device pixel ratio. Look for incorrect ordering due to tie offsets, sample seams between bands, missing strokes, and preview versus settled frames. Test with and without writable fragment depth and depth textures.
-3. Try one simpler solution. For example, split triangles only at actual intersections or use two passes for a scene proven to have at most two layers. Check the saddle with a single coarse sheet before accepting triangle ordering. Weighted blends can be useful approximations. Measure their colour error against actual ordered composition. Count GPU bytes, allocations, render passes, readbacks and changed lines. Include combinations of two boards, hidden surfaces and context loss. State any cases the proposed method cannot recognise or handle.
-4. Repeat the tests in extensions/surface/test/pictures with unchanged criteria. Check byte equality for opaque scenes, mixed interior error at most 2, both edge measures no worse than base at both densities, and at most 0.1% wrong interiors for the overlap cases. For the eighth-layer check, vary the camera without changing the data. Check the benefit and limits of the warning policy. Include a deliberately broken control. Verify that the CPU reference itself is sensitive to the defect.
-5. Give the smallest reproducible counterexample for each finding, expected and observed values, severity, browser and WebGL mode. Recommend one of keeping current blending, offering an explicit quality option, or enabling a new implementation on supported views. State the minimum independent change and open questions. No changes to shared branches.
+[Review scope, reproduction commands and alternatives to test](TRANSPARENCY-REVIEW.md)
