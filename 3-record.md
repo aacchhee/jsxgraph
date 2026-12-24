@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 03:27:18 UTC
+Updated: 2026-12-24 03:45:25 UTC
 
-Branch and revision: proto/record f1c06c3de, proto/native 2fde6a0e6, proto/hooks 8753a2ff1
+Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Run remaining R1 comparisons on both drawing paths and measure picture changes for faults that pass core tests.
+Next action: Complete the remaining faults, the 2D comparisons with tracing and browser tests.
 
 ## Gates
 
@@ -42,9 +42,15 @@ R2 failed on both. The unconnected build [failed both pixel tests](logs/r3/no-fi
 
 A separate diagnostic removing only the axes matched all 60 exactly. The axis intersects the sampled centres. Native depth order puts it below one tile, while the required layer places it above every tile in WebGL. Clipping or moving the line would change the specified placement of marks. This is a limitation of the design at this stage. It rules out automatic switching on both variants.
 
+### Updated port
+
+The two variants include the port through `85c7856a6` at the new common merge `50ecc3f37`. This adds cleanup on direct container removal and a core test for the surface warning. The warning already named all four operations here, so its extra description of the board renderer stayed. Neither branch changed core sources in this merge. The [native](logs/r3/native-same.txt) and [hooks](logs/r3/hooks-same.txt) R1 inputs matched complete fresh builds. Both [native canvas](logs/r1-native/3canvas.jsonl) and [hooks canvas](logs/r1-hooks/3canvas.jsonl) matched 508 states. [Repeated callback counts on record](logs/r3/record2-calls.jsonl) are unchanged.
+
+R4 on [native](logs/r3/native-final-size.json) and [hooks](logs/r3/hooks-final-size.json) gives the same counts as before. Totals from the updated snapshot are separate for [native](logs/r3/native-final-base-size.json) and [hooks](logs/r3/hooks-final-base-size.json).
+
 ### Fault plan for R3
 
-These changes are fixed before inspecting the tests for this package. [Plant one at a time](logs/r3/plant.py) to the same producer in both variants and rebuild. Count a failure of the core suites separately from a change visible only to the scene comparisons.
+The trials use the same fixed pair of commits throughout, `2fde6a0e6` and `8753a2ff1`. The later warning test and extension cleanup are outside this comparison. These changes are fixed before inspecting the tests for this package. [Plant one at a time](logs/r3/plant.py) to the same producer in both variants and rebuild. Count a failure of the core suites separately from a change visible only to the scene comparisons.
 
 | Case | Single fault |
 |---|---|
@@ -69,7 +75,7 @@ Each link contains the edit, build summary, Node and Karma output for one clean 
 | 2. Colour | [Yes (2)](logs/r3/faults/native-fault-2/) | — | [Yes (3)](logs/r3/faults/hooks-fault-2/) | — |
 | 3. Opacity | [No](logs/r3/faults/native-fault-3/) | Pending | [Yes (2)](logs/r3/faults/hooks-fault-3/) | — |
 | 4. Transform | [Yes (2)](logs/r3/faults/native-fault-4/) | — | [Yes (3)](logs/r3/faults/hooks-fault-4/) | — |
-| 5. Depth | Running | Pending | Running | Pending |
+| 5. Depth | [Yes (2)](logs/r3/faults/native-fault-5/) | — | [Yes (2)](logs/r3/faults/hooks-fault-5/) | — |
 | 6. Camera | Running | Pending | Running | Pending |
 | 7. Wall | Running | Pending | Running | Pending |
 | 8. Removal | Running | Pending | Running | Pending |
@@ -89,6 +95,8 @@ On the second snapshot I repeated the callback measurement [immediately](logs/r3
 I used the published port `f5a55968e`, whose picture API was already present. Both experiments include the same record and port merge `8eadfa5f2` for size comparisons. Six files conflicted. The resolution uses the public camera for the later renderer's size cache and wall calculations, keeps explicit occlusion and retains the later arrow corrections. Four newer tests for native curves, lines or points now call the explicit occlusion API. They still check head routing, dashes, overlay-only motion and highlighting with their original assertions. The warning for a native surface mentions the unavailable operations.
 
 The [updated common build](logs/joint2-suite.txt) passed both style checks, Node and unit tests. Four overlapping renderer edits in the second merge use the port version throughout. The two painter branches combine its arrow placement with their own handoff in the layer imports. The WebGL canvas starts before native faces in layer 12, moving down for lower visible point or text layers. Convex faces use a triangle fan. Equal opacity within one set shares a draw batch. Refusal removes the batches. No step to clip marks is included.
+
+The opacity fault passed all core tests on native, yet changed [every runnable 3D SVG example](logs/r3-native-fault-3/3svg.jsonl). Both the independent painter and the SVG reconstruction caught it on hooks.
 
 ## Failures
 
