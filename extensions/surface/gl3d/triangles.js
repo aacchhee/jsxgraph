@@ -37,11 +37,16 @@ function place(vertices, box, { fit, up, scale, shift }) {
         mid = ([a, b]) => a + (b - a) / 2;
     const factor = fit ? Math.min(...range.map((r, k) => span(box[k]) / span(r))) : 1;
     if (!Number.isFinite(factor) || factor <= 0) throw Error('glmesh3d: cannot fit vertex range');
-    const before = range.map((r) => (fit ? mid(r) : 0)),
-        after = box.map((r) => (fit ? mid(r) : 0));
+    const after = box.map((r) => (fit ? mid(r) : 0)),
+        tolerance = box.map((r) => r.map((wall) => 1e-12 * Math.max(span(r), Math.abs(wall))));
     for (let i = 0; i < p.length; i++) {
         const k = i % 3;
-        p[i] = (p[i] - before[k]) * factor * scale + after[k] + shift[k];
+        // Subtract the lower bound first to centre a small, distant model accurately.
+        const x = fit ? p[i] - range[k][0] - span(range[k]) / 2 : p[i];
+        p[i] = x * factor * scale + after[k] + shift[k];
+        // A rounding error at a wall would clip away a whole coplanar face.
+        const side = Math.abs(p[i] - box[k][0]) < Math.abs(p[i] - box[k][1]) ? 0 : 1;
+        if (Math.abs(p[i] - box[k][side]) <= tolerance[k][side]) p[i] = box[k][side];
         // Beyond this range a cut can lose even the location of the
         // opposite box wall to cancellation. Fail before writing depth.
         if (!Number.isFinite(Math.fround(p[i])) || Math.abs(p[i] - box[k][0]) > 1e12 * span(box[k]))

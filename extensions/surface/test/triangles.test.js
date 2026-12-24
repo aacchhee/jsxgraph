@@ -121,3 +121,24 @@ test('uniform fit rotates y up to z then scales and shifts in world space', () =
         [0, 0.5]
     ]);
 });
+
+for (const radius of [1, 5]) {
+    test('fit keeps all sides of a decimal box at radius ' + radius, () => {
+        const low = [-1.3, 2.7, 0.6], high = [1.5, 3.1, 1.4];
+        const p = Array.from({ length: 8 }, (_, i) => low.map((x, k) => (i & (1 << k) ? high[k] : x)));
+        const sides = [
+            [0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]
+        ];
+        const faces = sides.flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]);
+        const m = build(p, faces, { fit: true }, Array(3).fill([-radius, radius]));
+        assert.deepEqual([...m.triangle], faces.map((_, i) => i));
+        assert.deepEqual(m.bounds[0], [-radius, radius]);
+    });
+}
+
+test('roundoff at a wall keeps a face but a real displacement clips it', () => {
+    const p = [[0, 0, 0.1 + 0.2], [1, 0, 0.1 + 0.2], [0, 1, 0.1 + 0.2]];
+    const box = [[0, 1], [0, 1], [0, 0.3]];
+    assert.deepEqual(build(p, [[0, 1, 2]], {}, box).bounds?.[2], [0.3, 0.3]);
+    assert.equal(build(p, [[0, 1, 2]], { shift: [0, 0, 1e-9] }, box).triangle.length, 0);
+});
