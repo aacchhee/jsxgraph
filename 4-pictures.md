@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 06:56:30 UTC
+Updated: 2026-12-24 07:00:20 UTC
 
-Branch and revision: proto/pictures at a0ad5ef81
+Branch and revision: proto/pictures at 645ae0c7f
 
-Next action: Verify ties in Firefox and WebKitGTK and restore box widths on drivers limited to one sample.
+Next action: Overlap and line checks running across the three engines. Measure high-density edges against the 4 by 4 reference.
 
 ## Gates
 
