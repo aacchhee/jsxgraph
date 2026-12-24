@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Surface, glider and crossing line</title>
+<link rel="stylesheet" href="../../distrib/jsxgraph.css">
+<style>
+    body { margin: 0; background: white }
+    #board { width: 600px; height: 600px; position: relative; border: none }
+</style>
+<div id="board" class="jxgbox"></div>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="../../distrib/jsxgraph-gl3d.js"></script>
+<script>
+    const query = new URLSearchParams(location.search);
+    const ordinary = query.get('page') === 'B';
+    const board = JXG.JSXGraph.initBoard('board', {
+        boundingbox: [-1.5, 1.5, 1.5, -1.5],
+        showNavigation: false, showCopyright: false, resize: { enabled: false }
+    });
+    const view = JXG.GL3D.createSurfaceView(board, {
+        box3D: [[-1.5, 1.5], [-1.5, 1.5], [-1.5, 1.5]],
+        size: 3, camera: { azimuth: 0, elevation: Math.PI / 3 },
+        attributes: ordinary ? { fills: 'webgl' } : {}
+    });
+    const sheet = '#276bb2';
+    const surface = view.create(ordinary ? 'functiongraph3d' : 'glsurface3d', [
+        () => 0, [-1.4, 1.4], [-1.4, 1.4]
+    ], ordinary ? {
+        type: 'colorarray', stepsU: 8, stepsV: 8, fillOpacity: 1,
+        polyhedron: { fillColorArray: [sheet], fillOpacity: 1, strokeWidth: 0 }
+    } : {
+        resolution: 8, colorMap: sheet, lighting: false, wire: { visible: false }, fillOpacity: 1
+    });
+    const glider = view.create('point3d', [1.1, 1.1, 0, surface], {
+        name: '', size: 9, fillColor: '#ffae20', strokeColor: '#fff'
+    });
+    const ends = [[-1.1, -1.1, -0.25], [1.1, -1.1, 0.25]];
+    const stroke = { layer: 12, strokeColor: '#113015', strokeWidth: 8 };
+    const line = query.has('explicit') ?
+        JXG.GL3D.occlude(view.create('line3d', ends, stroke), { hide: true }) :
+        view.create('polyline3d', [ends], { ...stroke, occlusion: { hide: true } });
+
+    // Reference for the crossing. Draw the same solid as triangles in the
+    // sheet's depth buffer before the new type is available in core.
+    function triangles() {
+        const vertices = [[0, 0, 1]], faces = [];
+        for (let i = 0; i < 24; i++) {
+            const angle = i * Math.PI / 12;
+            vertices.push([Math.cos(angle), Math.sin(angle), -1]);
+            faces.push([0, i + 1, 1 + (i + 1) % 24]);
+            if (i > 0 && i < 23) faces.push([1, i + 2, i + 1]);
+        }
+        return { n: 4, vertices, triangles: faces, lo: -1, hi: 1, domain: [[-1, 1], [-1, 1]] };
+    }
+    const red = '#d13035';
+    if (query.has('mesh')) {
+        view.create('glsurface3d', [triangles()], {
+            fillOpacity: 1, colorMap: red, lighting: false, wire: { visible: false }
+        });
+    }
+    const cone = query.has('cone') && view.create('cone3d', [], {
+        fillColorArray: [red], fillOpacity: 1, strokeWidth: 0, shader: { enabled: false }
+    });
+    board.update();
+</script>
+</html>
