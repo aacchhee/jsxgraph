@@ -48,7 +48,7 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
     const info = { passes: 0 },
         targets = [],
         programs = {};
-    let quad = null, width = 0, height = 0, reason = null, last = null;
+    let quad = null, width = 0, height = 0, reason = null, last = null, limit = 0;
 
     function clearTargets() {
         for (const t of targets) {
@@ -110,8 +110,6 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         }
         if (width === w && height === h) return;
         clearTargets();
-        const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-        if (Math.max(w, h) > limit) throw Error('depth texture too large');
         width = w;
         height = h;
         target(true);
@@ -133,10 +131,21 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
     }
 
     function draw(layer, opaque, list, matrix, display, dpr, w, h) {
+        if (!limit) {
+            const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+            limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), viewport[0], viewport[1]);
+        }
+        // Size failures are local to this draw. A smaller view can peel again.
+        const side = Math.max(w, h);
+        if (w * h > MAX_SAMPLES || side > limit) {
+            clearTargets();
+            warnOnce(unsupported, layer.board, 'GL3D: view too large. Blending translucent surfaces by centre.');
+            return false;
+        }
         gl.activeTexture(gl.TEXTURE0);
         // Render horizontal bands on the same 4 by 4 sample grid as
         // smaller views. Only the final resolve writes to the canvas.
-        const scale = 4,
+        const scale = side * 4 <= limit ? 4 : side * 2 <= limit ? 2 : 1,
             rows = Math.max(1, Math.floor(MAX_SAMPLES / (w * scale * scale))),
             bands = Math.ceil(h / rows),
             band = Math.ceil(h / bands);
@@ -232,5 +241,5 @@ export function createPeeler(gl, opts, { attributes, buffer, colorTexture, drawO
         copy(acc.color, null, scale === 4);
     }
 
-    return { info, draw, destroy };
+    return { info, draw, release: clearTargets, destroy };
 }

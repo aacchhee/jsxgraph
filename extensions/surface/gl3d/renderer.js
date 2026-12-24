@@ -465,8 +465,9 @@ export function createRenderer(gl, caps = {}) {
             gl.useProgram(surface.program);
             gl.uniform2f(surface.u.uHalfViewport, w / 2, h / 2);
         }
-        if (translucent.some((d) => d.kind !== 'lines') &&
-            peeler.draw(layer, opaque, translucent, matrix, ds, dpr, w, h)) {
+        const peel = translucent.some((d) => d.kind !== 'lines');
+        if (!peel) peeler.release();
+        if (peel && peeler.draw(layer, opaque, translucent, matrix, ds, dpr, w, h)) {
             offset(0);
             return;
         }
