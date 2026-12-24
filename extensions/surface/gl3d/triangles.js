@@ -57,9 +57,16 @@ function place(vertices, box, { fit, up, scale, shift }) {
 
 // Ear clipping in the dominant projection of a simple planar polygon.
 function polygon(p, row, emit, face) {
-    const ring = Array.from(row),
+    const ring = [],
         normal = [0, 0, 0];
-    if (ring[0] === ring[ring.length - 1]) ring.pop();
+    function same(a, b) {
+        return p[3 * a] === p[3 * b] && p[3 * a + 1] === p[3 * b + 1] && p[3 * a + 2] === p[3 * b + 2];
+    }
+    for (const id of row) {
+        if (!ring.length || !same(id, ring[ring.length - 1])) ring.push(id);
+    }
+    if (same(ring[0], ring[ring.length - 1])) ring.pop();
+    if (ring.length < 3) return;
     for (let i = 0; i < ring.length; i++) {
         const a = ring[i] * 3,
             b = ring[(i + 1) % ring.length] * 3;
@@ -73,6 +80,7 @@ function polygon(p, row, emit, face) {
         x = (axis + 1) % 3,
         y = (axis + 2) % 3,
         sign = Math.sign(normal[axis]);
+    if (!sign) return;
     function turn(a, b, c) {
         return (
             sign *

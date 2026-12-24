@@ -142,3 +142,10 @@ test('roundoff at a wall keeps a face but a real displacement clips it', () => {
     assert.deepEqual(build(p, [[0, 1, 2]], {}, box).bounds?.[2], [0.3, 0.3]);
     assert.equal(build(p, [[0, 1, 2]], { shift: [0, 0, 1e-9] }, box).triangle.length, 0);
 });
+
+test('polygons join adjacent coincident corners and omit collapsed faces', () => {
+    const p = [[0, 0, 0], [0, 0, 0], [1, 0, 0], [0, 1, 0], [0.5, 0, 0], [0.25, 0, 0]];
+    const m = build(p, [[0, 1, 2, 3], [0, 2, 3, 1], [0, 1, 1, 2], [0, 5, 4, 2], [0, 2, 3]]);
+    assert.deepEqual([...m.face], [0, 1, 4]);
+    assert.equal(m.count, 5);
+});
