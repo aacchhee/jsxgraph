@@ -114,7 +114,7 @@ function fallback(el, curve, JXG) {
         }
         outline(el.view, m.bounds, curve);
     }
-    const key = small ? el.version : null;
+    const key = small ? el._style : null;
     if (el._fallbackKey === key) return;
     el._fallbackKey = key;
     // Native polyhedron construction unsuspends the board. Let the current
@@ -123,7 +123,7 @@ function fallback(el, curve, JXG) {
         if (!el.layer || el.layer.destroyed || el._fallbackKey !== key || !el.board.renderer) return;
         if (el._poly) el.view.removeObject(el._poly);
         el._poly = null;
-        if (key === null || el.version !== key) return;
+        if (key === null || el._style !== key) return;
         const vertices = Array.from(m.indices, (i) => world(m, i));
         const faces = Array.from(m.face, (_, i) => [3 * i, 3 * i + 1, 3 * i + 2]);
         const { color, colors: palette } = el._style;
@@ -206,13 +206,16 @@ export function registerGLMesh(JXG) {
                     stroke = read('strokecolor'),
                     lighting = read('lighting');
                 const palette = this.visProp.fillcolorarray || NO_COLORS;
-                const key = JSON.stringify([options, this.view.bbox3D, fill, stroke, lighting]);
+                const geometryKey = JSON.stringify([options, this.view.bbox3D]),
+                    key = JSON.stringify([geometryKey, fill, stroke, lighting]);
                 if (!parents && this._key === key && this._palette === palette) return;
                 if (!parents && this._failedKey === key && this._failedPalette === palette) return;
                 this._failedKey = key;
                 this._failedPalette = palette;
                 const input = parents || this._input;
-                const m = buildTriangles(input[0], input[1], this.view.bbox3D, options);
+                const m = parents || geometryKey !== this._geometryKey
+                    ? buildTriangles(input[0], input[1], this.view.bbox3D, options)
+                    : this._mesh;
                 const style = {
                     lighting,
                     color: rgb01(JXG, fill) || [0, 0, 0],
@@ -232,9 +235,12 @@ export function registerGLMesh(JXG) {
                 this._input = input;
                 this._key = key;
                 this._palette = palette;
+                // Uniform edits need a redraw only. The renderer tracks palette
+                // uploads by reference and releases a cleared palette on upload.
+                if (m !== this._mesh || (this._style?.colors && !style.colors)) this.version++;
+                this._geometryKey = geometryKey;
                 this._mesh = m;
                 this._style = style;
-                this.version++;
                 this.layer?.invalidate();
             },
             // Attribute callbacks run inside Board.update. Leave a working

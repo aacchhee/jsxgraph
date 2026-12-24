@@ -278,3 +278,35 @@ test('reversed faces take equal light and a concave crease survives the fill', a
     assert.ok(result.crease > 80 && result.flat === 0);
     assert.deepEqual(p.errors, []);
 });
+
+test('uniform mesh colours and lighting reuse geometry and GPU buffers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'webgl2');
+    const result = await p.evaluate(() => {
+        const { v, l, quad } = window.scene, gl = l.gl;
+        const m = v.create('glmesh3d', quad, { fillColor: 'red' });
+        l.render();
+        const original = m.mesh(), upload = gl.bufferData.bind(gl);
+        let uploads = 0;
+        gl.bufferData = (...args) => {
+            uploads++;
+            return upload(...args);
+        };
+        m.setAttribute({ fillColor: 'blue', strokeColor: 'green', lighting: false });
+        l.render();
+        const pixel = new Uint8Array(4);
+        gl.readPixels(200, 160, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        const uniform = [original === m.mesh(), uploads, ...pixel];
+        m.setAttribute({ fillColorArray: ['red', 'red'] });
+        l.render();
+        gl.readPixels(200, 160, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        const palette = [original === m.mesh(), ...pixel];
+        m.setAttribute({ fillColorArray: [] });
+        l.render();
+        gl.readPixels(200, 160, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        m.setAttribute({ shift: [0, 0, 0.1] });
+        return [uniform, palette, [...pixel], original !== m.mesh()];
+    });
+    assert.deepEqual(result, [[true, 0, 0, 0, 255, 255], [true, 255, 0, 0, 255], [0, 0, 255, 255], true]);
+    assert.deepEqual(p.errors, []);
+});
