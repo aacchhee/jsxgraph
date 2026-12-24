@@ -14,9 +14,9 @@
 | R1 variants | First pass only | proto/native 162fb3e51, proto/hooks 44492cc8d | [All four modes](3-record.md#updated-port) |
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis above a filled tile](3-record.md#drawing-paths) |
 | R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |
-| V1 | Passed | proto/pictures d89152ecd | [78 comparisons](logs/p4b/images/index.md) |
-| V2 | First pass only | proto/pictures d89152ecd | [Opaque and mixed surfaces, suites](4-pictures.md#second-snapshot) |
-| V3 | Passed | proto/pictures d89152ecd | [Depth texture support](logs/p4b/support.txt) |
+| V1 | Passed | proto/pictures e98b4eb6e | [Pictures](logs/p4c/images/index.md) and [colours](logs/p4c/colors/index.md) |
+| V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |
+| V3 | Passed | proto/pictures e98b4eb6e | [Depth texture support](logs/p4c/support.txt) |
 
 ## What changed
 
@@ -39,4 +39,4 @@ The [baseline](base.md) passed all four suites. Repeated comparisons matched 59 
 
 [Picture tests](4-pictures.md) found zero overlapping interior pixels beyond the threshold in the fixed scenes when depth peeling was available. Sorting triangles still missed 19.12% for the saddle with a one-cell sheet. Copying finished face colours matched within one channel unit across three browsers. Passing the same style options alone missed more than 97% of interior pixels.
 
-The eight-pass cap is visible in the warning checks. A single sampled ray hit eleven layers near a tangent. Large buffers reduce the number of edge samples. Both limits need a maintainer decision.
+All 78 high-density comparisons passed. Eight translucent layers can miss deeper fragments. The full grid can require 160 MiB in textures plus 32 MiB for readback. Decide whether to make this an explicit quality option after [independent review](TRANSPARENCY-REVIEW.md).

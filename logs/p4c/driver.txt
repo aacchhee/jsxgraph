@@ -1,0 +1,44 @@
+Firefox ESR 153.5.1, BiDi through a local launcher. No change to colors.mjs or its assertions.
+The first launcher did not implement element screenshots.
+TypeError: p.locator(...).screenshot is not a function
+After using native element screenshots, the inputs to the face grid were wrong. The return value references the same RGB array at all four corners. A four-reference probe with no board reproduced the loss.
+const c = [217, 28, 39], result = { C: [c, c, c, c] }
+False means return the object directly. True means serialize in the page and parse at the receiving end.
+
+Original transport
+serialized false {"C":[[217,28,39],null,null,null]}
+serialized true {"C":[[217,28,39],[217,28,39],[217,28,39],[217,28,39]]}
+
+Revised transport with serialization of page results
+serialized false {"C":[[217,28,39],[217,28,39],[217,28,39],[217,28,39]]}
+serialized true {"C":[[217,28,39],[217,28,39],[217,28,39],[217,28,39]]}
+
+First colour results with the repeated references lost
+style opacity mode pixels same-attrs(%>2 %>16 max mean) face-colours(%>2 %>16 max mean)
+colorarray 1 webgl2 57516 100.0000 100.0000 253 146.2605 100.0000 99.9774 240 138.6982
+colorarray 0.8 webgl2 57516 99.9513 97.3451 229 132.5399 100.0000 99.8522 191 110.0735
+colormap 1 webgl2 57516 100.0000 98.9533 181 82.5346 100.0000 99.9983 217 147.3499
+colormap 0.8 webgl2 57516 100.0000 99.9513 186 97.6165 100.0000 99.9461 173 117.1440
+zindex 1 webgl2 57516 100.0000 100.0000 226 168.1083 100.0000 100.0000 238 158.8662
+zindex 0.8 webgl2 57516 100.0000 100.0000 227 171.5801 100.0000 99.9826 190 126.4227
+angle-1 1 webgl2 57516 100.0000 100.0000 225 168.4660 100.0000 100.0000 237 160.0988
+angle-1 0.8 webgl2 57516 100.0000 100.0000 226 171.4851 100.0000 99.9896 189 127.4614
+angle-2 1 webgl2 57516 100.0000 100.0000 226 165.7973 100.0000 100.0000 238 159.5960
+angle-2 0.8 webgl2 57516 100.0000 100.0000 227 168.7337 100.0000 99.9896 190 127.0344
+angle-3 1 webgl2 57516 100.0000 100.0000 226 172.3365 100.0000 100.0000 238 161.0349
+angle-3 0.8 webgl2 57516 100.0000 100.0000 227 175.2143 100.0000 99.9913 190 128.3578
+
+Repeated colour results with all four values
+style opacity mode pixels same-attrs(%>2 %>16 max mean) face-colours(%>2 %>16 max mean)
+colorarray 1 webgl2 57516 100.0000 100.0000 253 146.2605 0.0000 0.0000 0 0.0000
+colorarray 0.8 webgl2 57516 99.9513 97.3451 229 132.5399 0.0000 0.0000 0 0.0000
+colormap 1 webgl2 57516 100.0000 98.9533 181 82.5346 0.0000 0.0000 0 0.0000
+colormap 0.8 webgl2 57516 100.0000 99.9513 186 97.6165 0.0000 0.0000 0 0.0000
+zindex 1 webgl2 57516 100.0000 100.0000 226 168.1083 0.0000 0.0000 0 0.0000
+zindex 0.8 webgl2 57516 100.0000 100.0000 227 171.5801 0.0000 0.0000 0 0.0000
+angle-1 1 webgl2 57516 100.0000 100.0000 225 168.4660 0.0000 0.0000 0 0.0000
+angle-1 0.8 webgl2 57516 100.0000 100.0000 226 171.4851 0.0000 0.0000 0 0.0000
+angle-2 1 webgl2 57516 100.0000 100.0000 226 165.7973 0.0000 0.0000 0 0.0000
+angle-2 0.8 webgl2 57516 100.0000 100.0000 227 168.7337 0.0000 0.0000 0 0.0000
+angle-3 1 webgl2 57516 100.0000 100.0000 226 172.3365 0.0000 0.0000 0 0.0000
+angle-3 0.8 webgl2 57516 100.0000 100.0000 227 175.2143 0.0000 0.0000 0 0.0000

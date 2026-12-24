@@ -1,16 +1,23 @@
 # 4. Pictures
 
-State: claimed
+State: done
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 08:16:48 UTC
+Updated: 2026-12-24 08:20:03 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
-Next action: Finish the 500-pixel repeat and face colour checks on Firefox and WebKitGTK. Keep all pictures and measurements.
+Next action: None. V1 to V3 and the six follow-up checks passed. Review the trade-offs before integration.
 
-## Gates
+## Final gates at e98b4eb6e
+
+- V1 passed. [78 cases and 312 images](logs/p4c/images/index.md) plus [36 colour comparisons and 108 images](logs/p4c/colors/index.md). The engine logs give overlapping interior, edge and whole interior measurements. Matching the finished SVG colours gave a maximum channel error of one. The earlier results below remain available.
+- V2 passed. [Coverage and fallback](logs/p4c/support.txt), [126 overlap and support checks plus line, resource and colour tests](logs/p4c/checks.txt), [78 additional high-density comparisons](logs/p4c/high.txt) and [full suites](logs/p4c/tests.txt). All 21 opaque comparisons were byte-identical, mixed surface interiors met the two-unit bound and the nine-sheet stack triggered a warning. See [order and subsample counts](logs/p4c/order.txt).
+- V3 passed. All three WebGL 2 engines and WebGL 1 on Chromium and Firefox peeled. WebKitGTK WebGL 1 and all three forced missing-extension cases matched the base exactly with one warning each.
+- The Firefox screenshot launcher needed native element screenshots and [lossless transfer of repeated RGB values](logs/p4c/driver.txt). The WebKitGTK element screenshot included overflow, returning 552 pixels in width. The viewport screenshot was sampled at the [measured 500 × 500 board bounds](logs/p4c/colors-webkit.txt) without rescaling. The original test files and thresholds were unchanged.
+
+## First gates
 
 - V1 passed. [All 78 comparisons and pictures](logs/p4/images/index.md) and the detailed numbers for [Chromium](logs/p4/chromium.txt), [Firefox](logs/p4/firefox.txt) and [WebKitGTK](logs/p4/webkit.txt). Each engine ran 26 cases. Where depth textures were available the eight passes brought the share of wrong overlapping interior pixels to 0% for the fixed translucent scenes and all four new fills. Both measures of edge error stayed at or below the baseline. [Face colour comparisons and pictures](logs/p4/colors/index.md) cover 12 style and opacity pairs per engine.
 - V2 passed. [Build, style and tests](logs/p4/tests.txt) passed, including all 214 unit tests and 163 browser tests in 23 files. Full [unit](logs/p4/unit.txt) and [browser](logs/p4/browser.txt) logs include every case. Seven opaque cases per engine had identical canvas bytes. In both projections the mixed planes changed by 0 inside. The [first 2×2 trial](logs/p4/first-edges.txt) explains the need for more edge samples.
@@ -50,7 +57,7 @@ The colour test uses the baseline. Its default native wireframe has no faces, so
 
 ## Failures
 
-The 2×2 resolve took the central mixed scene from 0 to 59 edge pixels above 48 in Firefox and WebKitGTK. Four bilinear reads of a 4×4 sample grid brought that back to 0. Wire widths scale with the sample grid. Above 8,388,608 samples the prototype reduces the factor to 2 or 1. Those resolutions have no edge guarantee.
+The 2×2 resolve took the central mixed scene from 0 to 59 edge pixels above 48 in Firefox and WebKitGTK. Four bilinear reads of a 4×4 sample grid brought that back to 0. Wire widths scale with the sample grid. The earlier prototype reduced the factor above 8,388,608 samples. The final build draws in bands and reduces the factor only at a side limit.
 
 [Counting shared edges twice](logs/p4/broken-reference.txt), [forcing every face red and disabling the depth passes](logs/p4/broken-colours-peel.txt), [keeping a stale camera](logs/p4/broken-order.txt) and [changing the sphere mesh, freezing parents and using one pass](logs/p4/broken-shapes.txt) all failed checks. The restored code passed.
 
@@ -86,7 +93,7 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 
 ## What remains open
 
-- The budget is eight layers, including opaque fragments. On an idle draw the renderer reads the eighth buffer and warns once if a sample reached the limit. A nine-sheet stack warned in all engines. This is a conservative warning on rasterised fragments. [Exact subsample counts](logs/p4/order.txt) found one 11-hit ray on the central saddle even though pixel centres had at most three hits. Firefox and WebKitGTK warned there. Chromium warned on the sphere where the CPU found six layers at most. The warning needs a decision about precision at nearly tangent triangles. A full-size readback and three colour plus two depth textures also need a memory budget.
+- Eight translucent layers plus an opaque backdrop are supported. A changing camera can reveal more layers without a new data check. The full sample grid can need 160 MiB of texture storage and a further 32 MiB for readback. Decide whether this quality should require explicit selection. Close depths and almost tangent rays need particular care.
 - The new types supply fills. They do not reproduce native constructions such as analytic glider hosts. Matching gradients needs interpolated paint coordinates and stops. Matching strokes needs edge geometry, width and paint order. SVG seams come from separate antialiasing of neighbouring paths, which would require separate coverage per face. Highlighting needs a face hit and a refreshed colour. Camera-dependent shaders need fresh colours whenever the camera changes.
 
 ## 24 December follow-up
@@ -99,7 +106,7 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 - [Live fill colour](logs/p4c/recolor.txt) passed on e98b4eb6e. Previously the attribute changed while the pixels remained red on all four types. With the fix both the getter and centre pixel turn blue. See gl3d/README.md for examples and limits.
 
 Run these checks from extensions/surface/test/pictures with BASE pointing to the built base distrib directory and ENGINE set to chromium, firefox or webkit. Run node followed by overlap.mjs, box-lines.mjs, hires.mjs, storage.mjs, overflow.mjs or recolor.mjs. The ordinary suite uses run.mjs, colors.mjs and order.mjs. The Debian runs used Chromium 154 with software ANGLE, Firefox ESR 153.5.1 through BiDi and WebKitGTK 2.52.6 through WebDriver. The latter two used local launcher adapters and software rendering. These are browser checks, with no hardware measurements.
-- [Full suites on e98b4eb6e](logs/p4c/tests.txt) passed. Core Node [5](logs/p4c/coreunit.txt), extension unit [217](logs/p4c/unit.txt), Karma 976 and [180 browser cases](logs/p4c/browser.txt). All 26 high-density cases passed in Chromium. The other two engines and the original comparisons are running.
+- [Full suites on e98b4eb6e](logs/p4c/tests.txt) passed. Core Node [5](logs/p4c/coreunit.txt), extension unit [217](logs/p4c/unit.txt), Karma 976 and [180 browser cases](logs/p4c/browser.txt). The expanded results are above.
 - [High-density edges](logs/p4c/high.txt) passed at e98b4eb6e on all three engines. Each ran 26 pairs at DPR 2, with 500 and 725 CSS pixels. The sum over comparisons was 808,971 covered edge pixels. Of those, 24,437 had channel error above 48 on base-2 and none did after the change. The mean error stayed below base-2 in each comparison. The largest of the new means was 0.81685. The measured bundle matched the full build byte for byte.
 
 ## Independent review before integration
