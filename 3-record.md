@@ -1,14 +1,14 @@
 # 3. Record
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232334-24594
 
-Updated: 2026-12-24 07:13:16 UTC
+Updated: 2026-12-24 07:14:41 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: Repeat R1 and R3 once the expanded comparison tool is available. The original fault tables are complete.
+Next action: Keep the first pass. Repeat R1 and R3 with the updated gates once available.
 
 ## Gates
 

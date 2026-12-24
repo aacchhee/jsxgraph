@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: open
+State: claimed
 
-Session: unassigned
+Session: s-232334-24594
 
-Updated: 2026-12-24 07:13:16 UTC
+Updated: 2026-12-24 07:14:41 UTC
 
 Branch and revision: proto/gates at dd6eca56e
 
-Next action: Expand the comparison tool and canvas coverage, then repeat the gates. Keep the original evidence.
+Next action: Expand coverage of scene interactions, build freshness, canvas faces and extension dependencies. Repeat G1 to G3.
 
 ## Gates
 
