@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 02:44:57 UTC
+Updated: 2026-12-24 03:19:26 UTC
 
-Branch and revision: proto/port at cca297204
+Branch and revision: proto/port at 85c7856a6
 
-Next action: Second snapshot integrated. Use cca297204 or newer for both painters. Repeat full comparisons and mutation checks.
+Next action: Integrate the lifecycle and warning commits into the painter experiments. Final suite and fault checks in progress.
 
 ## Gates
 
