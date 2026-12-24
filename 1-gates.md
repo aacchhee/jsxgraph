@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 02:02:16 UTC
+Updated: 2026-12-24 02:40:46 UTC
 
 Branch and revision: proto/gates at dd6eca56e
 
-Next action: Complete the repeated comparisons on proto/base-2.
+Next action: Complete the two self-comparisons on the second snapshot, including all 2D calls.
 
 ## Gates
 
@@ -38,7 +38,7 @@ Two 3D scripts read a missing field in the intersection of two spheres and track
 
 ## Second snapshot
 
-At `dd6eca56e` G3 [passed 979 cases](logs/gates2-karma.txt) and the [build, styles and non-browser tests](logs/gates2-suite.txt) passed. G2 [passed all four controls](logs/g2c/). The colour edit affected the two sphere pictures only. A new call changed four traces without changing pictures. The missing node broke the two sphere setups and changed the point pictures. Shifting the initial counter affected identifiers alone in all four examples. G1 is running.
+At `dd6eca56e` G3 [passed 979 cases](logs/gates2-karma.txt) and the [build, styles and non-browser tests](logs/gates2-suite.txt) passed. G2 [passed all four controls](logs/g2c/). The colour edit affected the two sphere pictures only. A new call changed four traces without changing pictures. The missing node broke the two sphere setups and changed the point pictures. Shifting the initial counter affected identifiers alone in all four examples. G1 is running. The [first 3D SVG comparison](logs/g1c/3svg.jsonl) and [first 3D canvas comparison](logs/g1c/3canvas.jsonl) each matched all 59 runnable scenes. The same two examples needed form inputs. The two 2D runs and the repeat checks are pending.
 
 ## Decisions
 
