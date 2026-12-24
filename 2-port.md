@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 01:27:13 UTC
+Updated: 2026-12-24 01:29:44 UTC
 
-Branch and revision: proto/port at c16a0cca4
+Branch and revision: proto/port at 0ac7bce2d
 
-Next action: Test lifecycle and export contributions. Five camera controls failed before the changes and passed afterwards.
+Next action: Migrate the extension to the tested host API and add the glider protocol tests.
 
 ## Gates
 
