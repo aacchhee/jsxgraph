@@ -127,7 +127,7 @@ JXG.JSXGraph = {
      * @private
      */
     initRenderer: function (box, dim, doc, attrRenderer) {
-        var boxid, renderer, containerId;
+        var boxid, renderer, containerId, id, previous;
 
         // Former version:
         // doc = doc || document
@@ -147,6 +147,15 @@ JXG.JSXGraph = {
                     containerId += 1;
                 }
                 boxid.id = "jxgbox" + containerId;
+            }
+
+            if (boxid.firstChild) {
+                for (id in JXG.boards) {
+                    previous = JXG.boards[id];
+                    if (previous.containerObj === boxid && previous.renderer && previous.renderer._viewPictures) {
+                        previous.renderer._viewPictures.end("reuse");
+                    }
+                }
             }
 
             // Remove everything from the container before initializing the renderer and the board
@@ -776,6 +785,9 @@ JXG.JSXGraph = {
             board = JXG.boards[board];
         }
 
+        if (board.renderer && board.renderer._viewPictures) {
+            board.renderer._viewPictures.end("board");
+        }
         this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {

@@ -76,6 +76,7 @@ import './element/smartlabel.js';
 import './base/foreignobject.js';
 import './options3d.js';
 import './3d/view3d.js';
+import './3d/viewextension.js';
 import './3d/element3d.js';
 import './3d/box3d.js';
 import './3d/circle3d.js';
@@ -132,6 +133,7 @@ export const Ticks = JXG.Ticks;
 export const Transformation = JXG.Transformation;
 export const Turtle = JXG.Turtle;
 export const View3D = JXG.View3D;
+export const registerView3DExtension = JXG.registerView3DExtension;
 
 // Functions
 export const LMS2rgb = JXG.LMS2rgb;

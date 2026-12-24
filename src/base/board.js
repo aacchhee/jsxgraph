@@ -6171,6 +6171,14 @@ JXG.extend(
             });
             */
 
+            if (this.renderer._viewPictures) {
+                this.renderer._viewPictures.render();
+                // A picture may have removed a view or freed the board.
+                if (!this.renderer) {
+                    return;
+                }
+                len = this.objectsList.length;
+            }
             if (this.renderer.type === 'canvas') {
                 this.updateRendererCanvas();
             } else {
@@ -6514,7 +6522,7 @@ JXG.extend(
          * two or more elements.
          */
         create: function (elementType, parents, attributes) {
-            var el, i;
+            var el, i, renderer, pictures, start, created;
 
             elementType = elementType.toLowerCase();
 
@@ -6552,19 +6560,39 @@ JXG.extend(
                 }
             }
 
-            if (Type.isFunction(JXG.elements[elementType])) {
-                el = JXG.elements[elementType](this, parents, attributes);
-            } else {
+            if (!Type.isFunction(JXG.elements[elementType])) {
                 throw new Error('JSXGraph: create: Unknown element type given: ' + elementType);
             }
 
-            if (!Type.exists(el)) {
-                JXG.debug('JSXGraph: create: failure creating ' + elementType);
-                return el;
+            // A creator can attach the first picture, or nest further creations.
+            // Unwind only its own attachments without intercepting the exception.
+            renderer = this.renderer;
+            pictures = renderer && renderer._viewPictures;
+            if (pictures) {
+                start = pictures.next;
+                pictures.creating++;
             }
-
-            if (el.prepareUpdate && el.update && el.updateRenderer) {
-                el.fullUpdate();
+            try {
+                el = JXG.elements[elementType](this, parents, attributes);
+                if (!Type.exists(el)) {
+                    JXG.debug('JSXGraph: create: failure creating ' + elementType);
+                    return el;
+                }
+                if (el.prepareUpdate && el.update && el.updateRenderer) {
+                    el.fullUpdate();
+                }
+                created = true;
+            } finally {
+                if (pictures) {
+                    pictures.creating--;
+                }
+                if (renderer && renderer._viewPictures) {
+                    if (created) {
+                        renderer._viewPictures.render();
+                    } else {
+                        renderer._viewPictures.end("creation", null, renderer._viewPictures === pictures ? start : 0);
+                    }
+                }
             }
             return el;
         },

@@ -1067,6 +1067,12 @@ JXG.extend(
 
     // Documented in GeometryElement.
     remove: function () {
+        var renderer = this.board.renderer;
+
+        this._removed = true;
+        if (renderer && renderer._viewPictures) {
+            renderer._viewPictures.end("view", this);
+        }
         this.stopAzimuth();
         this.pointerUpHandler();
         Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);

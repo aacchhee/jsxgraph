@@ -3754,7 +3754,32 @@ declare namespace JXG {
         };
     }
 
+    export interface View3DMountOptions {
+        layer?: number;
+    }
+
+    export interface View3DPictureHost {
+        camera(): View3DCamera | null;
+        mount(node: HTMLElement, options?: View3DMountOptions): {
+            node(): Element | null;
+            setLayer(index: number): void;
+            remove(): void;
+        } | null;
+        requestRender(): void;
+        release(): void;
+    }
+
+    export function registerView3DExtension(name: string, factory: {
+        api: 1;
+        attach(view: View3D, host: View3DPictureHost): {
+            api?: object;
+            render?(camera: View3DCamera): void;
+            detach?(reason: string): void;
+        };
+    }): boolean;
+
     export class View3D extends GeometryElement {
+        extension(name: string): object | null;
         /**
          * Constructs a new View3D object.
          * @param board
