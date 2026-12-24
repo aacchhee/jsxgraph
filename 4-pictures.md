@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:12:27 UTC
+Updated: 2026-12-24 07:13:25 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
@@ -93,3 +93,9 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 
 - V2 overlap extension passed on a0ad5ef81. [Original failure on 8d060e4e8](logs/p4c/before.txt), [first trials](logs/p4c/initial.txt) and [all three engines](logs/p4c/ties.txt). The first reference ordered a third hit on a folded sheet as though the three depths were equal. Corrected the reference to break only actual ties and repeated the negative control. Seven scenes, two poses and three modes per engine. With no depth texture the test checks the warning and fallback. Separate the opaque backdrop from the eight translucent layers. A small depth offset for ties can change the order of very close surfaces, especially without fragment depth writes.
 - [Box line coverage](logs/p4c/lines.txt) passed on 645ae0c7f. Width now affects a rectangle in screen space. The first trial covered too little of the wall where the rectangle crossed it.
+- [DPR 2 reproductions](logs/p4c/examples.txt) passed on 87aecd922, CSS widths 500 and 725. The mixed plane view at 725 had 1,024 edge samples over 48 on all three engines before the change and zero afterwards. The WebKit driver initially had its port in use. Retried after the other check and assigned separate ports.
+- [Memory](logs/p4c/storage.txt) passed on 5024833f3. Triples are pass count, widest new texture and live texture count. All five textures freed on hide, opacity 1 and removal. Simulated limits checked both lower sampling factors and oversized canvases, with recovery.
+- [Eight-layer warning](logs/p4c/overflow.txt) passed on 615883437. Pairs are cumulative reads and warnings. Of 250,000 samples, 1 and 25 gave no warning, 26 gave one. The test controls the read result. The stack comparison checks an actual nine-layer scene. Motion and unchanged data do not cause another read. A camera move alone can expose a new overlap without a warning.
+- [Live fill colour](logs/p4c/recolor.txt) passed on e98b4eb6e. Previously the attribute changed while the pixels remained red on all four types. With the fix both the getter and centre pixel turn blue. See gl3d/README.md for examples and limits.
+
+Run these checks from extensions/surface/test/pictures with BASE pointing to the built base distrib directory and ENGINE set to chromium, firefox or webkit. Run node followed by overlap.mjs, box-lines.mjs, hires.mjs, storage.mjs, overflow.mjs or recolor.mjs. The ordinary suite uses run.mjs, colors.mjs and order.mjs. The Debian runs used Chromium 154 with software ANGLE, Firefox ESR 153.5.1 through BiDi and WebKitGTK 2.52.6 through WebDriver. The latter two used local launcher adapters and software rendering. These are browser checks, with no hardware measurements.

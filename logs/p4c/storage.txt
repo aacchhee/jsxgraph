@@ -1,0 +1,15 @@
+mem-red-chromium exit 1
+chromium 154.0.8037.57 {"live":5,"hidden":[0,0,5],"opaque":[0,0,5],"sizes":[[0,0,0],[0,0,0]],"refused":[0,0,0],"shrunk":[0,0,0],"attempted":false,"removed":[0,0,0],"warnings":["GL3D: depth texture too large. Blending translucent surfaces by centre."],"error":0}
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+mem-chromium exit 0
+chromium 154.0.8037.57 {"live":5,"hidden":[0,0,0],"opaque":[0,0,0],"sizes":[[8,600,5],[8,600,5]],"refused":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0],"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"error":0}
+chromium 154.0.8037.57 {"live":5,"hidden":[0,0,0],"opaque":[0,0,0],"sizes":[],"refused":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0],"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"error":0}
+
+mem-firefox exit 0
+firefox firefox/153.5.1 {"live":5,"hidden":[0,0,0],"opaque":[0,0,0],"sizes":[[8,600,5],[8,600,5]],"refused":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0],"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"error":0}
+firefox firefox/153.5.1 {"live":5,"hidden":[0,0,0],"opaque":[0,0,0],"sizes":[],"refused":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0],"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"error":0}
+
+mem-webkit exit 0
+webkit 2.52.6 {"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"sizes":[[8,600,5],[8,600,5]],"refused":[0,0,0],"hidden":[0,0,0],"live":5,"error":0,"opaque":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0]}
+webkit 2.52.6 {"warnings":["GL3D: view too large. Blending translucent surfaces by centre."],"sizes":[],"refused":[0,0,0],"hidden":[0,0,0],"live":5,"error":0,"opaque":[0,0,0],"shrunk":[8,640,5],"attempted":false,"removed":[0,0,0]}

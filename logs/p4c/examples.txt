@@ -1,0 +1,32 @@
+edge-red-chromium exit 1
+chromium 154.0.8037.57 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 114 5.18270 87 4.43686
+725 mixed parallel 8 9964 164 5.11647 1024 12.86352
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+
+edge-red-firefox exit 1
+firefox firefox/153.5.1 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 0 4.52369 88 4.42537
+725 mixed parallel 8 9964 1 4.49447 1024 12.86332
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+
+edge-red-webkit exit 1
+webkit 2.52.6 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 0 4.52369 88 4.42537
+725 mixed parallel 8 9964 1 4.49447 1024 12.86332
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+
+stripe-chromium exit 0
+chromium 154.0.8037.57 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 114 5.18270 0 0.47738
+725 mixed parallel 8 9964 164 5.11647 0 0.46886
+
+stripe-firefox exit 0
+firefox firefox/153.5.1 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 0 4.52369 0 0.36582
+725 mixed parallel 8 9964 1 4.49447 0 0.36221
+
+stripe-webkit exit 0
+webkit 2.52.6 DPR 2, CSS size, case, projection, steps, counted, base (>48, mean), head (>48, mean)
+500 mixed parallel 8 6854 0 4.52369 0 0.36454
+725 mixed parallel 8 9964 1 4.49447 0 0.36251
