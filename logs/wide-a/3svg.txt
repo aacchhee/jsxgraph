@@ -1,0 +1,14 @@
+{"id":"src/math/tiling.js:102","dim":3,"fail":["timeout","timeout"]}
+{"id":"examples/intersection_sphere_sphere.html","dim":3,"fail":["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')","ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+{"id":"examples/trackball.html","dim":3,"fail":["ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')","ERROR Error: page.evaluate: TypeError: Cannot read properties of null (reading 'value')"]}
+{
+  scenes: 61,
+  compared: 58,
+  equal: 58,
+  'other ids only': 0,
+  changed: 1,
+  'not run': 2,
+  states: 1056,
+  'states with an error': 0,
+  'with a drag': 35
+}
