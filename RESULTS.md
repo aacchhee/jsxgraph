@@ -2,7 +2,7 @@
 
 | Gate | Result | Revision | Log |
 |---|---|---|---|
-| G1 | First pass only | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
+| G1 | Passed | proto/gates 1892e583f | [Two runs in all five modes](1-gates.md#expanded-g1-at-1892e583f) |
 | G2 | Passed | proto/gates 1892e583f | [Six controls](1-gates.md#six-controls-at-1892e583f) |
 | G3 | Passed | proto/gates 1892e583f | [980 cases](logs/gates-final-karma.txt) |
 | P1 | Passed | proto/port 85c7856a6 | [8,439 states and 535 drags](logs/port/expanded/modes.txt) |

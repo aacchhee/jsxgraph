@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 09:20:53 UTC
+Updated: 2026-12-24 10:05:43 UTC
 
 Branch and revision: proto/gates at 1892e583f
 
-Next action: G2 and G3 passed. G1 has four matching pairs of tables. Verify both additional 3D SVG traces.
+Next action: None. Use this comparison tool with two freshly built checkouts. G1, G2 and G3 passed on base-2.
 
 ## Gates
 
@@ -99,3 +99,15 @@ In 2D the first [SVG](logs/wide-a/2svg.jsonl) and [canvas](logs/wide-b/2canvas.j
 G2 passed. The [lost node](logs/check2/checked-node.jsonl) changed both points and prevented construction of both spheres. [Sphere colour](logs/check2/checked-colour.jsonl) changed only the two spheres. [Redraw](logs/check2/checked-call.jsonl) changed four call traces without changing any pictures. [Renumbering](logs/check2/checked-number.jsonl) produced four identifier differences only. [Parent colour](logs/check2/checked-attrface.jsonl) and [orphaned faces](logs/check2/checked-facenode.jsonl) each changed all three polyhedron examples. Every fault command exited with 1 except renumbering, which exited with 0.
 
 The [second SVG](logs/wide-b/2svg.jsonl) and [second canvas](logs/wide-a/2canvas.jsonl) runs in 2D match the first runs row for row, including calls, the five error entries and the scripts that could not run.
+
+### Expanded G1 at 1892e583f
+
+All five pairs of tables match exactly in Chromium 158 on the second snapshot. In each pass the four picture modes covered 8,439 states and 535 drags. The additional traced run covered the same 1,075 3D SVG states. No identifiers, calls or pictures changed. The same input failures and five matching 2D errors are retained in both rounds.
+
+| Mode | Ran | States | Drags | Matching error entries | Tables |
+|---|---:|---:|---:|---:|---|
+| 3D SVG | 59/61 | 1,075 | 36 | 0 | [First](logs/wide-a-fixed/3svg.jsonl) · [Second](logs/wide-b/3svg.jsonl) |
+| 3D canvas | 59/61 | 957 | 36 | 0 | [First](logs/wide-a/3canvas.jsonl) · [Second](logs/wide-b/3canvas.jsonl) |
+| 2D SVG, traced | 343/350 | 3,551 | 232 | 5 | [First](logs/wide-a/2svg.jsonl) · [Second](logs/wide-b/2svg.jsonl) |
+| 2D canvas, traced | 342/350 | 2,856 | 231 | 5 | [First](logs/wide-a/2canvas.jsonl) · [Second](logs/wide-b/2canvas.jsonl) |
+| 3D SVG, traced | 59/61 | 1,075 | 36 | 0 | [First](logs/wide-a/3calls.jsonl) · [Second](logs/wide-b/3calls.jsonl) |

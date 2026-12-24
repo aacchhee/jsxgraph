@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 09:41:13 UTC
+Updated: 2026-12-24 10:05:43 UTC
 
 Branch and revision: proto/record f1c06c3de, proto/native 162fb3e51, proto/hooks 44492cc8d
 
-Next action: All twenty repeated core trials are complete. Run R1 on all three branches and R3 on the two missed native edits.
+Next action: Compare all three branches and the two missed faults with the verified gates. Keep the axis failure separate.
 
 ## Gates
 
