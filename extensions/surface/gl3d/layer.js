@@ -478,6 +478,11 @@ export class GLLayer {
                 this.caps.readback = false;
                 this.error = e;
             }
+            // Firefox with resistFingerprinting answers with random bytes: ids that no drawable has.
+            if (raw?.rgbaDepthId.subarray(0, 1024).some((id, i) => i % 4 === 3 && id && !this._ids.has(id))) {
+                this.caps.readback = false;
+                raw = null;
+            }
             if (raw && !this.gl.isContextLost()) buf = unpackGPU(raw.rgbaDepthId, raw.rgbaUV, w, h, scale, key, { W, H });
         }
         if (!buf) buf = rasterize(this._cpuItems(), m, W, H, scale, key);

@@ -529,3 +529,21 @@ test('a pick beside a cut edge stays on the part that zClip keeps', async (t) =>
     assert.ok(n > 1000, 'picks: ' + n);
     assert.ok(worst < 2e-3, 'outside by ' + worst);
 });
+
+test('picks and hidden points survive a browser that answers readPixels with noise', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const r = await p.evaluate(async () => {
+        const read = WebGL2RenderingContext.prototype.readPixels;
+        WebGL2RenderingContext.prototype.readPixels = function (...args) {
+            read.apply(this, args);
+            for (let i = 0; i < args[6].length; i++) args[6][i] = (i * 1103515245 + 12345) >>> 16;
+        };
+        const view = make(),
+            s = view.create('glsurface3d', [(x, y) => (x * x - y * y) / 4, [-2, 2], [-2, 2]]);
+        await live();
+        const seen = (z) => view.isOccluded([0, 0, z]);
+        return [view.pick([250, 200])?.element === s, seen(0.5), seen(-0.5), view.glLayer().mode];
+    });
+    assert.deepEqual(r, [true, false, true, 'webgl2']);
+});
