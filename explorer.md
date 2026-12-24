@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 11:52:23 UTC
+Updated: 2026-12-24 11:53:44 UTC
 
-Branch and revision: proto/explorer at ddf0ca5c2
+Branch and revision: proto/explorer at 047308430
 
-Next action: Check the updated lessons, direct and shared camera changes, browser compatibility and site integration.
+Next action: Finish the full browser run and verify the generated demo hosts with the rebuilt application and stylesheet.
 
 ## Scope
 
