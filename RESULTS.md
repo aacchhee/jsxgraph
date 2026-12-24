@@ -5,8 +5,8 @@
 | G1 | Passed | proto/gates 9a66022e7 | [Two runs per mode](1-gates.md#repeat-checks) |
 | G2 | Passed | proto/gates dd6eca56e | [Four controls](logs/g2c/) |
 | G3 | Passed | proto/gates dd6eca56e | [979 cases](logs/gates2-karma.txt) |
-| P1 | Passed | proto/port 85c7856a6 | [5,708 states and 535 drags](2-port.md#p1-passed-at-85c7856a6) |
-| P2, P6 | Passed | proto/port 85c7856a6 | [Method inventory and size](2-port.md#port-at-85c7856a6) |
+| P1 | First pass only | proto/port 85c7856a6 | [5,708 states and 535 drags](2-port.md#p1-passed-at-85c7856a6) |
+| P2, P6 | First inventory and size passed | proto/port 85c7856a6 | [Method inventory and size](2-port.md#port-at-85c7856a6) |
 | P3 | Passed | proto/port 85c7856a6 | [17 changes](2-port.md#p3-passed-at-85c7856a6) |
 | P4 | Passed | proto/port 85c7856a6 | [Lifetime and recovery](2-port.md#p4-passed-at-85c7856a6) |
 | P5 | Passed | proto/port 85c7856a6 | [Suites and exact screenshots](2-port.md#p5-passed-at-85c7856a6) |
@@ -15,12 +15,12 @@
 | R2 | Failed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Axis above a filled tile](3-record.md#drawing-paths) |
 | R4 variants | Passed | proto/native 162fb3e51, proto/hooks 44492cc8d | [Sizes](3-record.md#updated-port) |
 | V1 | Passed | proto/pictures d89152ecd | [78 comparisons](logs/p4b/images/index.md) |
-| V2 | Passed | proto/pictures d89152ecd | [Opaque and mixed surfaces, suites](4-pictures.md#second-snapshot) |
+| V2 | First pass only | proto/pictures d89152ecd | [Opaque and mixed surfaces, suites](4-pictures.md#second-snapshot) |
 | V3 | Passed | proto/pictures d89152ecd | [Depth texture support](logs/p4b/support.txt) |
 
 ## What changed
 
-Counts are relative to base-2. Each change cell gives files, added lines and removed lines. The [inventory](logs/port/counts/) counts matching names, including public names and recorded camera inputs. Method counts separate loading, first use and explicit point occlusion. The port and painter experiments plant different faults.
+Counts are relative to base-2. Each change cell gives files, added lines and removed lines. The [inventory](logs/port/counts/) counts matching names, including public names and recorded camera inputs. Method counts exclude the scene and separate loading, first use and explicit point occlusion. The port and painter experiments plant different faults.
 
 | Branch | Core | Extension | Tests | Replaced | Names | Core bytes | Tests caught | Silent pictures in future trials |
 |---|---|---|---|---|---:|---:|---|---|

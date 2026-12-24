@@ -1,14 +1,14 @@
 # 2. Port
 
-State: done
+State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 06:36:01 UTC
+Updated: 2026-12-24 06:36:50 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: All six checks passed. Use 85c7856a6 for the comparison with later core changes.
+Next action: Repeat P1 and refresh P2 on the revised comparison tools after the package 1 owner publishes them. The 24 December changes affect R1 and R3 too. Working on picture follow-up meanwhile.
 
 ## Gates
 
@@ -140,3 +140,7 @@ The two failed 3D setups are intersection_sphere_sphere.html and trackball.html.
 M09 broke three checks that inspect or call the old camera distance method directly in view3d.browser.js at lines 101, 197 and 218. In the first run the playback check also failed. [In isolation](logs/port/faults/M09-isolated.txt) playback passed and the three method dependencies still failed. Ten extra demo comparisons matched. Counting test failures alone would overstate the risk to pictures.
 
 For M17 the [first run](logs/port/faults/M17-loaded.txt) saw only one readout change during playback. The [complete repeat](logs/port/faults/M17.txt) passed in isolation with the same code, time limits and assertions. Neither playback failure counts as a detection.
+
+### Additional checks
+
+The preceding P1 result is for dd6eca56e. The new controls for author edits, removal and pointer input require the updated tools in package 1, currently held by the session also running R1 and R3. P1 will run again. The counts in the first inventory are for GL3D alone and exclude scene installation. They use the earlier fixed name list.

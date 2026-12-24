@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: done
+State: claimed
 
-Session: s-232334-24594
+Session: s-232344-30364
 
-Updated: 2026-12-24 02:35:43 UTC
+Updated: 2026-12-24 06:36:50 UTC
 
 Branch and revision: proto/pictures at d89152ecd
 
-Next action: No further checks on this snapshot.
+Next action: Follow-up opened on 24 December. Check coincident fragments and the opaque backdrop first, then lines, edges, memory, diagnostics and colour updates.
 
 ## Gates
 
