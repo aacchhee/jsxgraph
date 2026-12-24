@@ -121,12 +121,15 @@ draws the floor and the two back walls (those whose outward normal points away f
 depth-tested behind everything. It never occludes. On WebGL implementations with a line
 width range of [1, 1], including Chromium and Firefox, the grid and outlines are
 one device pixel wide. The `strokeWidth` option controls the SVG fallback, which is
-drawn in `webglLayer` behind the wireframes unless the box has a `layer` of its own. WebGL
+drawn in `webglLayer` behind the wireframes unless the box has a `layer` of its own. On a board
+without SVG the fallback follows the order of creation, so create the box before the surfaces. WebGL
 clamps the requested width to the range supported by the browser and GPU.
 On WebGL 1 without `OES_element_index_uint`, boxes larger than 65536 vertices
 issue one warning and draw just the walls and edges. The floor is a back face too: z = z0 seen from above and
 z = z1 (the ceiling) seen from below, so a camera below the box does not look through an opaque floor.
 `createBoxAxes` puts the x and y labels on the edges of that face.
+The box draws one wall per axis. In central projection with a small camera distance `r` both walls of an
+axis can face the camera, and a strip of the box then stays open.
 
 SVG names on box axes, arrows and internal point labels display literally,
 including underscores, carets and angle brackets.
@@ -142,6 +145,9 @@ Labels go through `fmt`, so the locale decides the decimal separator.
 `view.create('polyline3d', [path], attrs)` accepts an array of `[x,y,z]`, `[x,y,z,t]`, or
 `[x,y,z,u,v]` entries, or a function returning that array. A `null` entry or non-finite position
 breaks the path. `el.setPath(path)` replaces the data.
+On a surface with a periodic `seam`, let `u` and `v` run on across it, for example past 2π. A jump back to 0
+is read as a segment around the whole surface and can be drawn as hidden. With `seam: 'none'` keep `u` and `v`
+inside the parameter ranges: samples beyond them are drawn as hidden.
 
 `zClip: [lo, hi]` clips each segment to the closed slab before projection. At each crossing
 the renderer interpolates the position and the shared `t` or `u,v` parameters. Set `zClip` to
@@ -162,6 +168,8 @@ Marching triangles on the surface mesh, chained into polylines. Levels are recom
 A surface contour follows the surface's inclusive `zClip`. Explicit levels keep their array
 indices when clipped, with an empty surface path. An explicit floor projection shows the
 level on the underlying mesh even when the surface at that height has been cut away.
+A level that only touches the surface along a grid line is not reliable: `z = x²` has no line at level 0,
+and `z = -x²` has a double one. Use a level just inside the range.
 Both `polyline3d` and `contour3d` accept `setAttribute({occlusion, halo, tag})` after creation.
 Contour updates apply to existing curves and to curves created later when the level count grows.
 Changing `levels` or `position` draws the new curves in the same update. If the board is suspended,
@@ -194,6 +202,15 @@ hidden sample. Call `isOccluded(sample.p, { on: surface, uv: sample.uv })` insid
 to query the current depth pass. For an intersection, return true only when both surfaces hide
 the point. The query is local to the pass, so do not cache it across updates.
 
+A curve along the open edge of a surface, such as the upper rim of a cylinder, can show short gaps where
+the far side of the same surface lies behind it. Hide a sample of such a curve only if both tests agree:
+
+```js
+view.create('polyline3d', [rim], {   // [x, y, z, u, v] samples
+    occlusion: {test: (context, s, hidden) => hidden(s.p) && hidden(s.p, {on: surface, uv: s.uv})}
+});
+```
+
 ## View methods
 
 ```js
@@ -208,8 +225,8 @@ view.getDisplayScale()                      // [sx, sy, sz] from boxAspect
 perspective-correct parameters at pixel centres. A raw pick (`{refine: false}`) interpolates bilinearly
 within a smooth patch and otherwise uses a nearby pixel, so grazing angles and seams can reduce its
 accuracy. By default Newton steps refine the parameters against the projected surface, following
-periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden or misses
-the pointer by more than 0.75 CSS px.
+periodic and flipped seams. Refinement falls back to the buffer if the candidate is hidden, lies on
+the part that `zClip` removed, or misses the pointer by more than 0.75 CSS px.
 
 A glider created on `functiongraph3d` uses core's nearest-point projection with either
 renderer. Graphs created directly with `glsurface3d` retain vertical projection.
@@ -257,7 +274,9 @@ view.setAttribute({webglLayer: 4});
 The default is 0. A number or function returning a number selects the group on each
 board update. The layer number rounds down and stays within the available SVG groups.
 Views paint in the order they entered a group, followed by the group's SVG elements.
-Use a lower layer number to place an object behind the surface. The canvas passes
+Use a lower layer number to place an object behind the surface. Images are on layer 0 by default,
+so a background image needs `webglLayer: 1`. The image still covers the rear planes of the view's own axes.
+A CSS background of the board does not. The canvas passes
 pointer events through to the board. CPU wireframes follow `webglLayer` unless the surface has an explicit `layer`.
 On boards without SVG, `renderer: 'webgl'` falls back to the native surface
 creator and emits one warning per board. Native surfaces lack `setData` and
@@ -291,6 +310,11 @@ SVG export (`dumpToDataURI`), canvas export, screenshots and print keep the sele
 The exporter temporarily replaces each canvas host with a fresh PNG in the same group.
 Printing shows a snapshot while the live drawing is hidden. If the print layout changes the
 board's dimensions, GL3D redraws the snapshot at the new size to keep it aligned with SVG.
+Printing needs a context for every figure on the page at the same time. Figures beyond `GLBudget.max`
+print as a wireframe, so raise it on a page with more than six figures that will be printed.
+Browsers limit the number of contexts too, often to 16 and to fewer on some phones.
+With `resistFingerprinting`, Firefox replaces the picture in exports and print with noise. The
+figure on the screen, picking and hidden lines still work.
 When embedding an exported
 SVG in HTML, set `img.src`, await `img.decode()`, then append the image. WebKit can
 otherwise omit nested PNGs until the next repaint. Standalone SVG files open directly.
@@ -349,4 +373,4 @@ readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 `programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
 namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
 
-Use a modern browser with ES2022 support. WebGL is optional.
+Use a browser with ES2021 support. WebGL is optional.

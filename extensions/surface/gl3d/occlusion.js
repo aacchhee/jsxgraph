@@ -573,7 +573,7 @@ function arrowShaft(curve, painter, hidden) {
         for (const run of data.source) {
             if (run.hidden !== hidden) continue;
             const start = arrow.evFirst && run === data.source[0],
-                end = arrow.evLast && run === data.source.at(-1),
+                end = arrow.evLast && run === data.source[data.source.length - 1],
                 points = run.points.slice();
             if (start) first = shorten(points, arrow.offFirst);
             if (end) {
@@ -585,7 +585,7 @@ function arrowShaft(curve, painter, hidden) {
             // If the marker falls in a dash gap, extend the adjacent dash up to its base.
             if (!parts.length && (start || end)) parts.push(shaft);
             if (start && parts[0] !== shaft) parts[0].points.unshift(points[0]);
-            if (end && parts[0] !== shaft) parts.at(-1).points.push(points.at(-1));
+            if (end && parts[0] !== shaft) parts[parts.length - 1].points.push(points[points.length - 1]);
             paths.push(...parts);
         }
         const { X, Y } = runsToUser(data.ctx, paths);
