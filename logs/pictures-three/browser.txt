@@ -1,0 +1,207 @@
+✔ the standalone example uses stock core, one renderer and a live slider
+✔ the saddle example gives keyboard access to the slider, point and camera
+✔ the bundle loads and draws an occluded arrow without the built-ins of ES2022
+✔ webgl2 unavailable: mode webgl1 renders and reads back
+ℹ WebGL1 two-pass readback vs CPU: same id 99.99 %, max |Δuv| 1.14e-3
+✔ webgl1 without OES_standard_derivatives: NO_DERIVATIVES path renders
+✔ no WebGL at all: mode cpu, no throw, no export image, CPU depth
+✔ a shader that fails to compile degrades to cpu without throwing
+✔ context loss: lost → CPU depth, restore → webgl2 and re-rendered
+✔ highp missing: drawing stays on GL, depth() uses the CPU raster
+✔ lazy: a view 3000 px below the fold stays pending until scrolled into view
+✔ budget: 8 views with GLBudget.max = 6 keep at most 6 live contexts; offscreen ones show snapshots
+ℹ modes per step (p pending, w webgl2, r released): wwwppppp wwwwpppp wwwwwppp wwwwwwpp rwwwwwwp rrwwwwww rrwwwwww rrwwwwww
+✔ GLRT-3: 12 visible surfaces respect the budget, show wireframes and regain freed slots
+✔ GLRT-7: device scale changes resize a live canvas without a board update
+✔ offscreen timeout: a view offscreen for GLBudget.offscreenMs is released
+✔ GLRT-8: export and print redraw a released surface and return their contexts
+✔ print refreshes the snapshot when paper changes the board aspect ratio
+✔ print: beforeprint shows a fresh snapshot, afterprint hides it
+✔ freeBoard: removing the board lets the layer release its context
+✔ TEST-4: release, destroy and freeBoard dispose real contexts, listeners, observers and timers
+✔ TEST-4: twenty losses and restores retain one set of handlers and switch between wireframe and GL
+✔ WebGL 1 context loss and restore: back to webgl1 with the derivatives
+✔ a lost context that is never restored recovers after the view goes offscreen and back
+✔ decimal z clipping agrees in colour, GPU picking and motion depth
+✔ glsurface3d dataKey keeps the mesh, contours and picks in sync with a slider
+✔ each filled element follows a parent point, rejects crossings and leaves the view on removal
+✔ peeled layers survive resize, export and context restoration, including a translucent wall
+✔ chromium webgl2 paints View3D layers in SVG order on screen, export and print
+✔ chromium webgl1 paints View3D layers in SVG order on screen, export and print
+✔ chromium webgl2 via 2D canvas paints View3D layers in SVG order on screen, export and print
+✔ default View3D walls and axes paint behind WebGL while foreground lines stay above
+✔ only unassigned View3D decorations move, only while the view has a GL surface
+✔ SVG export follows two GL views on one board through either removal order
+✔ webgl2 colour, picks and overlays agree in both draw orders through motion
+✔ webgl1 colour, picks and overlays agree in both draw orders through motion
+✔ native drags in the standalone example avoid synchronous reads and restore the selected scales
+✔ the near side of the saddle follows a right drag even after a long vertical drag
+▶ GL3D applies style changes on the first board update
+  ✔ replacing a callback updates only the colour buffer
+  ✔ only filled walls draw triangles and only restoration uploads indices
+✔ GL3D applies style changes on the first board update
+✔ hidden edits leave the GL frame alone, then reveal current data and respect occluder changes
+✔ alignment: GL point sprites vs SVG point3d (experiment port, 7 cameras, parallel + central, dpr 1 and 2)
+ℹ dpr 1 parallel: max |GL − SVG| = 0.205 px (webgl2)
+ℹ dpr 1 central: max |GL − SVG| = 0.204 px (webgl2)
+ℹ dpr 2 parallel: max |GL − SVG| = 0.104 px (webgl2)
+ℹ dpr 2 central: max |GL − SVG| = 0.103 px (webgl2)
+✔ readback alignment: the uv pass under each SVG point3d on the surface is that point (parallel + central, dpr 1 and 2)
+ℹ dpr 1 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 1 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+ℹ dpr 2 parallel: 41 visible points, max |Δuv| = 2.71e-3, hidden 9
+ℹ dpr 2 central: 41 visible points, max |Δuv| = 6.08e-3, hidden 9
+✔ high-DPI picks and overlays follow the nearer of two differently sampled sloping planes
+✔ WebGL 2 draws and picks the final triangle of a 65536-vertex grid
+✔ GPU vs CPU: layer.depth() agrees with depth.rasterize on a Hills mesh
+ℹ parallel: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.91 %, worst |Δdepth|/slope 0.1170 px, sheet changes 0.015 %, max |Δuv| 4.43e-4
+ℹ central: same id 99.99 % (covered 99.97 %), |Δdepth| ≤ 1e-4 on 99.96 %, worst |Δdepth|/slope 0.0806 px, sheet changes 0.019 %, max |Δuv| 1.80e-3
+✔ canvas: backing store is round(W·dpr) × round(H·dpr), rechecked on board update
+✔ program cache: getUniformLocation is never called after the first draw
+✔ export: dumpToDataURI contains the GL frame as an <image> PNG with an opaque centre
+✔ renderer: opaque/translucent passes, z clip, occluder rule, lines with fill, events and destroy
+✔ a free point on a surface is shown and one 0.001 behind it is hidden and the attribute agrees with view.isOccluded
+✔ a point that is moved while the camera rests changes its hidden state at once
+✔ a hidden point stays faded while it is highlighted
+✔ a new fillOpacity is drawn
+✔ contour colours follow a new colorRange of the surface
+✔ the SVG wireframe follows a new zClip of a surface that hides nothing
+✔ a refined pick stays on the visible sheet and within 0.75 px of the pointer, or keeps the buffer value
+✔ translucent surfaces: the near one is blended over the far one, in both creation orders
+✔ a translucent closed surface: its near side is blended over its far side
+✔ the depth range covers a surface again after its zClip was removed
+✔ removing coloured surfaces gives their GPU buffers back
+✔ createBoxAxes().remove() takes its update listener with it
+✔ a full budget takes the context of the view that was seen longest ago
+✔ a lost context keeps its slot in the budget
+✔ a surface is lit alike on both sides
+✔ a surface is drawn on a board whose updates are suspended while the context arrives
+✔ a pick beside a cut edge stays on the part that zClip keeps
+✔ picks and hidden points survive a browser that answers readPixels with noise
+✔ an export right after a context loss contains the wireframe
+✔ V3D-5: setAttribute keeps the occlusion fade of points, the line3d runs and the arrow head
+✔ GLRT-4: a second jsxgraphcore.js loaded after the mount leaves the GL layer alive
+✔ GLRT-6: WebGL 1 without OES_element_index_uint draws glbox3d and keeps GPU readback
+✔ V3D-4: setAttribute with glsurface3d and glbox3d keys warns nothing and applies them
+✔ scene script requires GL3D, reuses its namespace and owns only its own mounts
+✔ a scene host has one owner across source, compiled scripts and a second core
+✔ the scene script rejects incompatible GL3D exports before board allocation
+✔ the example moves the level set to the other axis
+✔ a scene glider is a tab stop; the arrow keys move it and change the answer
+✔ a parameter edit and an empty click stay silent, a glider drag reports one answer
+✔ shareState carries the trackball bank; the shared view draws the box where it was
+✔ applying a shared state keeps each surface’s own resolution
+✔ during Play the readout changes at most 4 times a second and intersections run at the play resolution
+✔ with trackball:false a drag keeps rotating after a pause and during Play
+✔ Ctrl/Cmd/Alt keys on the view are left to the browser
+✔ a mount that throws in its build phase frees the board and shows the error
+✔ a second finger during a one-finger rotation does not leave the GL layer at low resolution
+✔ two intersecting graphs: pick returns the front-most surface from two cameras; hidden parts of each fade
+✔ intersection curves: every vertex lies on both surfaces within 1e-6 (graph–graph, graph–plane, plane–plane)
+✔ planes and lines: polygon area, a plane outside the box is empty, a size square, the line cut to the box
+✔ coordinate graphs: cylindrical, spherical, x = f(y, z) and y = f(x, z) lie in their analytic extent and the box; distinct colours
+✔ Möbius strip: back colour drawn on the far side of each patch; edge classification equal for t and t + 2π with v → −v
+✔ vectors: gradient and normal match the analytic values to 1e-6, follow the glider, occluded heads fade (≤ 0.35), labels
+✔ frame on a helix: κ and τ readout, orthonormal frame, osculating circle; degenerate on a line
+✔ sliders: DOM, a slider moves z and inspect().params, gliders follow, no onChange
+✔ play advances a, lowers the resolution to 64 and restores it; a slider input pauses
+✔ a slider edit during playback restores full resolution at exactly 150 ms idle
+✔ autoplay runs without reduced motion and is blocked by prefers-reduced-motion
+✔ a 'once' animation stops at max; a parameter error is non-fatal and clears on the next success
+✔ the auto box covers every parameter value (min, value, max), so it does not jump while playing
+✔ a parameter change recompiles the objects that refer to a parametrised surface (curve on S, normal, intersection)
+✔ playing never increases auto resolution, even for four surfaces
+✔ an invalid spec translates its errors only with labels that are an object of strings
+✔ reserved ids are spec errors; answer, share state and inspect maps have no prototype
+✔ a locale that Intl rejects is a spec error, not an exception
+✔ a shared state and the scene controls update the board once, not once per element
+✔ a mixed scene renders with keyboard navigation and releases board and GL resources
+✔ scene keys and pointer move the near point together (trackball false, bank 0)
+✔ scene keys and pointer move the near point together (trackball true, bank 0)
+✔ scene keys and pointer move the near point together (trackball true, bank 2.1)
+✔ scene keys and pointer move the near point together (trackball true, bank -3.0915926535897933)
+✔ the resolution control changes the vertex count
+✔ z clip: a pick above the clip returns null; the control sets the clip
+✔ the opacity control makes surfaces translucent (no longer occluders); setVisible
+✔ floor levels fade under the surface; surface levels stay on it
+✔ answer, restore and onChange; projection control and setCamera
+✔ a bad spec shows its errors in role=alert and creates no board
+✔ phone width: tick labels stay inside the view and do not overlap (label pad, label stride)
+✔ nice ticks: inspect().ticks, the axis labels (nb decimal comma) and the auto box
+✔ drags lower the GL render and pick scales; a glider dragged at low scales ends on the surface
+✔ scene axes preserve fractional steps at large offsets
+✔ scene sliders expose clip height, off state and opacity percentage
+✔ CPU motion bounds wireframe samples and restores the full path
+✔ scene sliders distinguish every year, including the spoken value
+✔ turning a view brings each near wall back in front of the surface
+✔ non-SVG boards use native surfaces and warn only once per board
+✔ a transformed copy of a GL surface is rejected before registration
+✔ redraw survives removed or throwing public update handlers
+✔ translucent spheres blend the near side last for both windings
+✔ mesh and camera stay aligned with SVG in distant boxes
+✔ descending pairs preserve graph winding, clipping, colours and display scale
+✔ new graph gliders start at the same nearest point in both renderers
+✔ browser CSS colours extend the core parser without accepting invalid values
+✔ occluded arrows have one head on the run containing the tip
+✔ board occlusion defaults apply to all four native creators and allow opt-out
+✔ hidden-line work stops when no drawable can hide a curve
+✔ an unrelated point leaves hidden-line work cached until the camera moves
+✔ CSS enlargement increases the colour buffer without changing board coordinates
+✔ CPU wireframes follow webglLayer unless given a layer of their own
+✔ an oversized box warns once on WebGL 1 and leaves board updates working
+✔ SVG names for arrows, axes and points are literal text
+✔ motion restores the page scales even after repeated start and stop calls
+✔ missing sampled grid fields are named before a surface is registered
+✔ a filled box stays below the CPU wireframe in either creation order
+✔ the central eye sees the surface in front of a nearly edge-on rear wall
+✔ a descending box range puts the rear plane on the opposite side
+✔ the first redraw after a turn sorts returning walls with the other faces and lines
+✔ minimizing reflow keeps the scaled colour buffer stable during rotation
+✔ a zoomed SVG gives its canvas an explicit board height, including after resize
+✔ unchanged sampled paths reuse hidden lines across unrelated point moves
+✔ changing arrow attributes keeps a single head on each end of an occluded curve
+✔ point labels honour inherited internal text display
+✔ sampled grid colour limits default to finite heights of used vertices
+✔ a torus pick detects both seams without wrapping contours or hidden lines
+✔ a shifted colour ramp reuses preview colours across camera frames
+✔ occluded arrow shafts stop at the head while dashed tips reach their targets
+✔ an overlay-only drag keeps the full colour frame while previewing depth
+✔ the bar of arrow type 3 ends at its target, and highlighting does not move a head
+✔ camera frames do not read the size of the canvas on the page
+✔ the picture for print has the height of a zoomed board
+✔ page styles for canvas and img neither move nor squeeze the surface, on the screen or in print
+✔ install: JXG.GL3D API; a second install changes nothing; the standalone bundle draws
+✔ creator wrappers: without `occlusion` (and without renderer:"webgl") the result equals the original creator
+✔ view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers
+✔ createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections
+✔ lifecycle: glsurface3d create/update/remove cleans view and board, removes the drawable, the last removal destroys the layer
+✔ pick: 50 visible Hills points (96², boxAspect) return the surface and xyz within 1e-2, parallel and central; A4 sub-pixel precision
+ℹ parallel: 50 picks, worst |Δxyz| 2.04e-7, SVG vs GL 4.16e-6 px; A4 raw normalised uv 2.56e-4 (100 picks), refined 5.67e-13
+ℹ central: 50 picks, worst |Δxyz| 8.36e-8, SVG vs GL 9.76e-6 px; A4 raw normalised uv 3.26e-4 (100 picks), refined 2.06e-7
+✔ isOccluded: points in front of and behind a plane; front vs back sheet of a sphere by the uv test (parallel + central)
+✔ occlusion attribute: point3d and text3d fade after one frame; curve3d, polyline3d and line3d split into visible and hidden paths
+✔ occlusion dashes: the dash phase is continuous across visible/hidden transitions (polyline dash and hidden-only dash)
+✔ a 5 px drag stays on the back sheet with occlusion false
+✔ a 5 px drag stays on the back sheet with occlusion true
+✔ glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet
+✔ boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme scales keep NDC z in [−1, 1] and GL aligned with SVG
+✔ createBoxAxes: labels sit on the front edges and move when az changes by π; texts follow bbox3D; aria-hidden; remove()
+✔ glbox3d: the back walls switch sides with the camera; depth-tested lines, not an occluder; SVG in cpu/lost mode
+✔ contour3d: levels on surface and floor; floor curves fade under the surface; levels follow the data
+✔ arrow3d: shaft and head; the head fades when the tip is hidden; vector mode and point3d ends
+✔ glsurface3d: renderer:"webgl" aliases, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire
+✔ glsurface3d: backColor (front = side of F_u × F_v, from above and below), seam/uvWrap, colorRange in the ramp
+✔ glider and polyline3d on a Möbius strip: seam-aware uv test, the same class for (u, v) and (u + 2π, −v)
+✔ arrow3d name: a label beyond the tip that fades with the head
+✔ context loss → SVG hidden-line wireframe (mode lost), restore → GL; no WebGL → cpu wireframe, picks and occlusion still answer
+✔ A3.2: picks cross both sides of periodic and flipped seams, including the CPU twin
+✔ GEO-4: the front torus contour stays visible across its parameter seam
+✔ V3D-6: automatic resolution tracks live surfaces, including additions and removals
+✔ V3D-7: polyline and contour painter attributes update existing and new curves
+ℹ tests 185
+ℹ suites 0
+ℹ pass 185
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

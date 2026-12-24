@@ -37,3 +37,14 @@ Exit 0
 npx karma start karma/karma.conf.js --single-run --reporters dots --no-colors
 Exit 0
 Chrome Headless 154.0.0.0 (Linux 0.0.0): Executed 976 of 976 SUCCESS
+
+node --test --test-concurrency=1 'extensions/surface/test/browser/*.browser.js'
+Exit 0
+23 browser test files
+ℹ tests 185
+ℹ suites 0
+ℹ pass 185
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

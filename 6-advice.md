@@ -1,14 +1,14 @@
 # 6. Advice
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:20:05 UTC
+Updated: 2026-12-24 17:37:06 UTC
 
 Branch and revision: proto/advice 74e74a765
 
-Next action: Verify the remaining 2D canvas inventory. All renderer rule, control and suite checks passed after the exact API expectation was extended.
+Next action: None. A1 passed. Automatic fills were excluded by the R2 failure.
 
 ## Gates
 
@@ -17,10 +17,6 @@ The [eleven-rule fixture](logs/advice/before.txt) first failed on the unchanged 
 ## Decisions
 
 The renderer choice is advice only. Both ordinary fill variants failed the axis check, so automatic selection is excluded.
-
-## Failures
-
-## What works and how to try it
 
 ## Third snapshot at 2423592a5
 
@@ -52,6 +48,7 @@ The 3D sets include the initial view and each of three fixed cameras. The rule c
 | [canvas3](logs/advice/list/canvas3.jsonl) | 61 | 59 | 2 | 236 | 0 × 236 | 0 |
 | [html2](logs/advice/list/html2.jsonl) | 184 | 0 | 32 | 0 | — | 0 |
 | [svg2](logs/advice/list/svg2.jsonl) | 350 | 0 | 7 | 0 | — | 0 |
+| [canvas2](logs/advice/list/canvas2.jsonl) | 350 | 0 | 8 | 0 | — | 0 |
 
 ## Advice branch checks
 
@@ -72,3 +69,11 @@ The [first full browser run](logs/advice/original-api.txt) passed 185 of 186 cas
 ## Pages without a view
 
 The [184 other complete examples](logs/advice/list/html2.jsonl) had no 3D view to inspect. 152 created a board and 32 produced no board in the offline runner. 48 pages recorded an uncaught error, including missing external libraries. These rows have no suggestion. All thirteen pages containing a 3D view loaded and were measured.
+
+## A1 at 74e74a765
+
+A1 passed. All 524 calls on finished example views left the picture unchanged. These include 59 runnable scripts in each renderer at four views and 13 full pages at four views. All 411 scripts are listed twice and all 197 HTML files once. The exact setup failures agree with the first gate run for each mode. In 2D, 343 SVG and 342 canvas scripts ran without a 3D view.
+
+Each of the 11 rule fixtures returned the expected answer at all three camera positions. The priority reversal failed, the original order passed and an extra visible element was detected. The [final browser suite](logs/advice-3-browser.txt) passed all 186 cases after the exact public API assertion was extended. The first failed run is retained. Neither ordinary fill design passed R2. No automatic selection was added.
+
+The function is useful as a way to explain unsupported paint or a risky overlap in a finished view. On this small sample it never recommended WebGL outside the purpose-built fixtures. The observations do not justify automatic switching.

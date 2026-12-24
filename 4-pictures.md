@@ -1,14 +1,14 @@
 # 4. Pictures
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:20:05 UTC
+Updated: 2026-12-24 17:37:06 UTC
 
-Branch and revision: proto/pictures at cd8216036
+Branch and revision: proto/pictures cd8216036
 
-Next action: Finish the browser suite. The high-density and standard cases, colour checks and support checks passed.
+Next action: None. V1, V2, V3 and all six follow-up checks passed on the third snapshot.
 
 ## Final gates at e98b4eb6e
 
@@ -136,3 +136,9 @@ V1 passed. All [78 comparisons](logs/pictures-three/images/index.md) and [312 PN
 ## Third high-density repeat
 
 All [78 cases at device scale 2](logs/pictures-three/high.txt) passed at the two CSS sizes of 500 and 725. Across 808,971 edge samples, 24,437 exceeded the 48-unit threshold on the base. None did on the pictures branch. The highest new scene mean was 0.81685.
+
+## Third V2 and suites at cd8216036
+
+V2 passed. All 21 opaque buffers matched byte for byte and all six mixed interiors were unchanged. All six follow-up checks passed, including the [overlap and resource cases](logs/pictures-three/checks.txt) and [high-density edges](logs/pictures-three/high.txt). The [suite summary](logs/pictures-three/tests.txt) records 976 Karma, 5 Node, 217 extension unit and [185 required Chromium cases in 23 files](logs/pictures-three/browser.txt). Both style checks passed.
+
+The 528 images in this run include 312 scene frames and two sets of 108 colour comparisons. The [runtime notes](logs/pictures-three/runtime.txt) document the launcher differences, initial socket restriction and one Firefox retry before a driver was ready. The page tests were unchanged.

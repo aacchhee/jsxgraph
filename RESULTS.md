@@ -16,9 +16,10 @@
 | R3 | Passed, hooks 10/10 and native 8/10 | proto/native 162fb3e51, proto/hooks 44492cc8d | [20 repeated trials](3-record.md#expanded-r3-counts) |
 | R4 all three | Passed | proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e | [Sizes](3-record.md#third-r4-at-111698e17-3e7aa6720-and-fd7df323e) |
 | V1 | Passed | proto/pictures cd8216036 | [78 comparisons](logs/pictures-three/images/index.md) and [finished colours](logs/pictures-three/colors-head/index.md) |
-| V2 | Passed | proto/pictures e98b4eb6e | [Opacity, overlaps, high density and suites](4-pictures.md#final-gates-at-e98b4eb6e) |
+| V2 | Passed | proto/pictures cd8216036 | [Opacity, overlaps, high density and suites](4-pictures.md#third-v2-and-suites-at-cd8216036) |
 | V3 | Passed | proto/pictures cd8216036 | [Nine support cases](logs/pictures-three/support.txt) |
 | F1 | Passed | proto/future-base f674ef167, port 60a117561, native fb66ca075, hooks 5ad7d8f79 | [16 trials](5-future.md#f1-measurements) and [40 comparisons](logs/future/verification.txt) |
+| A1 | Passed | proto/advice 74e74a765 | [524 calls and all 11 rules](6-advice.md#a1-at-74e74a765) |
 
 ## What changed
 
@@ -37,7 +38,7 @@ The new cone crossed the explicit sheet incorrectly on all four designs. Only th
 
 The port adds 7,362 bytes of core and needs 1,107 changed lines for hooks and fit including tests. Moving the picture into the view removed twelve automatic replacements plus the scene’s change of pointer release handler. It did not eliminate private dependencies. Three camera renames broke browser checks while all thirty image pairs matched. A broken test can overstate the effect of a change on users. The [Surface Explorer candidate](explorer.md) keeps the port and restores the lessons. All 20 linked hosts worked in both rendering modes. The labs and comparison need [demo changes](explorer-release.md) before deployment.
 
-Keep explicit surfaces and the SVG default for now. Decide whether to promise picture export on canvas and whether to support the projected point setter used by explicit occlusion. I would not make either fill path the default while the axis can disappear.
+Keep explicit surfaces and the SVG default for now. Decide whether to promise picture export on canvas and whether to support the projected point setter used by explicit occlusion. The axis failure rules out automatic selection. No surveyed example triggered a WebGL recommendation.
 
 The [baseline](base.md) passed all four suites. Repeated comparisons matched 59 examples in 3D, 343 in 2D SVG and 342 in 2D canvas. Repeated canvas reads needed a consistent software rasterizer.
 
