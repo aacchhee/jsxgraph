@@ -44,6 +44,7 @@ describe("A view with an optional fill painter", function () {
 
     function init(mode) {
         board = JXG.JSXGraph.initBoard(box.id, {
+            id: "fillSwitchBoard",
             boundingbox: [-5, 5, 5, -5], showNavigation: false, showCopyright: false,
             resize: { enabled: false }, keyboard: { enabled: true }
         });
