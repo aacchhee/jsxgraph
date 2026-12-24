@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:37:49 UTC
+Updated: 2026-12-24 18:24:02 UTC
 
 Branch and revision: proto/record 111698e17, proto/native 3e7aa6720, proto/hooks fd7df323e
 
@@ -261,3 +261,12 @@ R2 failed. The ten refusal and recovery cycles passed as part of the branch Karm
 | [hooks fd7df323e](logs/hooks-3-r2.txt) | 58/60 | 77 | 136 | 60/60 |
 
 The [axis review](AXIS-REVIEW.md) separates these results from the [crossing line](AXIS-CROSSING.md). Automatic fill selection is excluded.
+
+## Third R1 and R3 comparisons
+
+Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158. The two 2D modes include the order of calls. Errors count steps with the same error on both sides. Each table includes setup failures. Only the two fault copies contain deliberate changes.
+
+| Run | Mode | Ran | States | Drags | Changed | Only ids | Errors |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Native wall fault | [2svg](logs/third-native-third-7/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
+| Native wall fault | [2canvas](logs/third-native-third-7/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |

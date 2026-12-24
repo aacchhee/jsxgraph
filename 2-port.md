@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:37:48 UTC
+Updated: 2026-12-24 18:24:03 UTC
 
 Branch and revision: proto/port at 2423592a5
 
-Next action: Complete the isolated port trials and P1 against base-3. P2, P4, P5 and P6 passed.
+Next action: Finish M08 and M17, then verify their probes and screenshots. P1 is running with the second baseline repeat complete.
 
 ## Gates
 

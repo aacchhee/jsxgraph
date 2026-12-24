@@ -1,14 +1,14 @@
 # 1. Gates
 
-State: claimed
+State: done
 
 Session: s-232334-24594
 
-Updated: 2026-12-24 17:37:48 UTC
+Updated: 2026-12-24 18:24:03 UTC
 
-Branch and revision: proto/gates at 08bc9bf44
+Branch and revision: proto/gates 08bc9bf44
 
-Next action: Finish both runs of the five modes in G1. G2 and G3 passed on 08bc9bf44.
+Next action: None. Both runs matched in all five modes, all six controls passed and the core suite passed.
 
 ## Gates
 
@@ -135,3 +135,8 @@ Comparisons used the third base 24792d42d and tools 08bc9bf44 with Chromium 158.
 | Second | [3canvas](logs/third-self-b/3canvas.jsonl) | 59/61 | 957 | 36 | 0 | 0 | 0 |
 | Second | [2svg](logs/third-self-b/2svg.jsonl) | 343/350 | 3,551 | 232 | 0 | 0 | 5 |
 | Second | [2canvas](logs/third-self-b/2canvas.jsonl) | 342/350 | 2,856 | 231 | 0 | 0 | 5 |
+| Second | [3calls](logs/third-self-b/3calls.jsonl) | 59/61 | 1,075 | 36 | 0 | 0 | 0 |
+
+## Final repeat on base-3
+
+G1 passed. All five pairs of complete comparison logs agree row for row. Each pass produced 8,439 ordinary states and 535 drags. The extra call-order comparison covered another 1,075 3D states. No picture, call order or identifier changed. See the linked tables above for each setup failure and matched error. G2 and G3 also passed.
