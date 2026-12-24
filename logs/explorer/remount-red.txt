@@ -15,7 +15,7 @@ test at extensions/surface/test/browser/explorer.browser.js:766:1
 ✖ a shared host releases both boards when switching between Explorer and Scene (32381.782508ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
-  
+
     [
       [
         1,
@@ -41,7 +41,7 @@ test at extensions/surface/test/browser/explorer.browser.js:766:1
         1,
         2
       ],
-  
+
       at TestContext.<anonymous> (extensions/surface/test/browser/explorer.browser.js:785:12)
       at async Test.run (node:internal/test_runner/test:1389:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {

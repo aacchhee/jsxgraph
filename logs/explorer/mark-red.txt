@@ -14,13 +14,13 @@ test at extensions/surface/test/browser/optimize.browser.js:370:1
 ✖ a critical marker follows the bowl depth when the camera moves above the rim (11651.214933ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
-  
+
     [
       true,
   +   false
   -   true
     ]
-  
+
       at check (extensions/surface/test/browser/optimize.browser.js:387:16)
       at async TestContext.<anonymous> (extensions/surface/test/browser/optimize.browser.js:393:5)
       at async Test.run (node:internal/test_runner/test:1389:7)

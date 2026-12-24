@@ -4,7 +4,7 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 11:48:20 UTC
+Updated: 2026-12-24 11:52:23 UTC
 
 Branch and revision: proto/explorer at ddf0ca5c2
 
@@ -49,3 +49,26 @@ The newer lesson tests found [19 failures in 144 unit cases](logs/explorer/lesso
 ## How to try it
 
 Run `npm ci` and `make core scene surface`, then serve the repository over HTTP. Open `extensions/surface/index.html` for the Explorer, `lessons.html` for linked plots, `scene.html` for the gallery, `time.html` for 2D lessons and `intersection.html` for the standalone scene. The core and scripts must come from one build.
+
+### Nine physics labs
+
+[Reproduction scripts and observations](logs/explorer/labs/) compare the generated lab pages at 866fc54ef with the same pages receiving the port's core and standalone GL3D. A third run added one in-memory change in `_jsx-3d/labs/view.js`. On creation of each pooled point, pass the point and its current depth options to `GL3D.occlude`. Leave the coordinate function and label options unchanged. Keep the point array copy. The polyline and arrow creators still handle their own depth options.
+
+The study covered 22 scene states and 12 poses per state. Each backend produced the following [per-lab counts](logs/explorer/labs/per-lab.csv).
+
+| Lab | Hidden point observations | Total |
+| --- | ---: | ---: |
+| Pendulums | 0 | 120 |
+| Valley | 9 | 24 |
+| Bifurcation | 13 | 24 |
+| Springs | 4 | 12 |
+| Flood | 18 | 36 |
+| Waves | 36 | 72 |
+| Scan | 0 | 36 |
+| Knot | 16 | 24 |
+| Railway | 72 | 180 |
+| Total | 168 | 528 |
+
+The direct swap showed all 168 hidden markers at full opacity. The helper restored all of them to 0.45 and left the visible markers at 1. Both WebGL 2 and CPU fallback matched the pinned points, labels, 972 polyline observations and 72 arrows per backend. The CPU run also checked 348 active surface wireframes per variant. The first CPU navigation to Scan timed out and passed on retry at the original limit. The kit retains the first pass and the earlier pilot that read CSS before its transitions settled.
+
+The public pages have not changed. Adopting the smaller standalone bundle for the labs would also require changing the script tag in `scripts/labs/pages.mjs` and its guard in `scripts/build-jsx-3d.py`. Keeping the combined application bundle is another option. In both cases, the shared point factory needs explicit registration.
