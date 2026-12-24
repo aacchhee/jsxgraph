@@ -76,6 +76,7 @@ import './element/smartlabel.js';
 import './base/foreignobject.js';
 import './options3d.js';
 import './3d/view3d.js';
+import './3d/viewextension.js';
 import './3d/element3d.js';
 import './3d/box3d.js';
 import './3d/circle3d.js';

@@ -118,3 +118,30 @@ export function quietDefaultAxes(view) {
         }
     return n;
 }
+
+// Compatibility with the core rotation and update state. Keep the scene's
+// access here so a future input API has one place to replace it.
+export function withFullUpdate(board, update, dragging) {
+    const navigating = board._change3DView;
+    board._change3DView = false;
+    try {
+        update();
+    } finally {
+        if (dragging() && navigating) board._change3DView = true;
+    }
+}
+
+export const updatesSuspended = (board) => board.isSuspendedUpdate;
+
+export function resumeScene(board, refresh) {
+    board.isSuspendedUpdate = false;
+    refresh();
+}
+
+export function endOrbit(view, event) {
+    if (view.board._change3DView) view.pointerUpHandler(event);
+}
+
+export const rotationAngles = (view) => view.angles;
+export const setRoll = (view, bank) => view.bank_slide?.setValue(bank);
+export const projectedNode = (point) => point.element2D?.rendNode;

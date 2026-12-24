@@ -1,15 +1,5 @@
-// Upstream candidate: installs JXG.GL3D (C8). Owner WP3.
-//
-// install(JXG) is idempotent: a second call (or a second bundle on the same page) returns the
-// JXG.GL3D that is already there and changes nothing in JXG. Each successful call binds JXG as this
-// bundle's namespace (namespace.js, GLRT-4). Nothing in this module or the modules it imports
-// touches JXG, window or document at import time (A1).
-//
-// Install steps (C8): 1. defaults in JXG.Options; 2. registerElement for glsurface3d, glbox3d,
-// polyline3d, contour3d, arrow3d; 3. View3D methods (??=); 4. boxAspect wrappers; 5. creator
-// wrappers of point3d, curve3d, line3d, text3d (occlusion) and functiongraph3d,
-// parametricsurface3d (renderer: 'webgl').
-import { GLLayer, GLBudget } from './layer.js';
+// The extension uses the versioned picture API and registers only its own types.
+import { GLLayer, GLBudget, registerPicture } from './layer.js';
 import { RAMP, rampColor } from './colors.js';
 import * as mesh from './mesh.js';
 import * as contour from './contour.js';
@@ -17,7 +7,7 @@ import * as projection from './projection.js';
 import * as depth from './depth.js';
 import * as runs from './runs.js';
 import { installViewExtensions, createSurfaceView, toViewAngles, fromViewAngles } from './view-ext.js';
-import { occlude, wrapOcclusionCreators } from './occlusion.js';
+import { occlude } from './occlusion.js';
 import { registerGLSurface, GLSURFACE_DEFAULTS } from './glsurface3d.js';
 import { registerGLBox, GLBOX_DEFAULTS } from './glbox3d.js';
 import { registerPolyline, POLYLINE_DEFAULTS } from './polyline3d.js';
@@ -40,10 +30,8 @@ function installDefaults(JXG) {
     set('polyline3d', POLYLINE_DEFAULTS);
     set('contour3d', CONTOUR_DEFAULTS);
     set('arrow3d', ARROW_DEFAULTS);
-    if (O.view3d && !('boxaspect' in O.view3d) && !('boxAspect' in O.view3d)) O.view3d.boxAspect = null;
     if (O.view3d && !('webgllayer' in O.view3d) && !('webglLayer' in O.view3d)) O.view3d.webglLayer = 0;
-    for (const type of ['point3d', 'curve3d', 'line3d', 'text3d'])
-        if (O[type] && !('occlusion' in O[type])) O[type].occlusion = false;
+
 }
 
 /**
@@ -57,6 +45,7 @@ export function install(JXG) {
         bindNamespace(JXG);
         return JXG.GL3D;
     }
+    if (!registerPicture(JXG)) throw Error('GL3D requires View3D picture API version 1');
     installDefaults(JXG);
     registerGLSurface(JXG);
     registerGLBox(JXG);
@@ -64,7 +53,6 @@ export function install(JXG) {
     registerContour(JXG);
     registerArrow(JXG);
     installViewExtensions(JXG);
-    wrapOcclusionCreators(JXG);
     JXG.GL3D = Object.assign(JXG.GL3D && typeof JXG.GL3D === 'object' ? JXG.GL3D : {}, {
         version: VERSION,
         install,

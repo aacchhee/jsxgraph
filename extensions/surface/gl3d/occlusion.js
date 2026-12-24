@@ -1,3 +1,4 @@
+import { projected, suspended as isSuspended, shortcuts, samplesOf, hasData, endsOf, setValue, isSvg, arrowOffsets, attachAnchors } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -9,8 +10,6 @@
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
-// Each native creator is wrapped once. Internal point labels display literal
-// text even if the point has no occlusion settings.
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 
@@ -215,7 +214,7 @@ const asVisible = (runs) => runs.map((r) => ({ ...r, hidden: false }));
 // Creating or removing auxiliary curves triggers board updates. Batch the whole change, and
 // leave an existing suspension to its owner (e.g. all curves of a contour).
 export function batchCurves(board, change) {
-    const suspended = board.isSuspendedUpdate;
+    const suspended = isSuspended(board);
     if (!suspended) board.suspendUpdate();
     try {
         change();
@@ -414,7 +413,7 @@ export function guardAttributes(e2, managed) {
             } else if (Array.isArray(a)) attrs[a[0]] = a[1];
             else if (a && typeof a === 'object') Object.assign(attrs, a);
         }
-        if (typeof this.resolveShortcuts === 'function') attrs = this.resolveShortcuts(attrs);
+        attrs = shortcuts(this, attrs);
         const rest = {};
         for (const [k, v0] of Object.entries(attrs)) {
             const key = k.replace(/\s+/g, '').toLowerCase();
@@ -434,7 +433,7 @@ export function guardAttributes(e2, managed) {
 
 function occludePoint(el, opts, text) {
     const view = el.view,
-        e2 = el.element2D,
+        e2 = projected(el),
         vp = e2.visProp,
         test = memoOccluded(el, view, opts),
         base = {
@@ -485,7 +484,7 @@ function occludePoint(el, opts, text) {
 // --------------------------------------------------------------------------- curve3d / line3d
 
 function curveSamples(el) {
-    const pts = el.points || [],
+    const pts = samplesOf(el),
         out = new Array(pts.length);
     let t0 = NaN,
         dt = NaN;
@@ -497,7 +496,7 @@ function curveSamples(el) {
             t0 = Number(s);
             // Core accumulates the parameter step. Rounding can skip the
             // last sample when that sum is just above the upper bound.
-            if (el.evalVisProp('lastarrow') && !el.dataX && !Array.isArray(el._X) &&
+            if (el.evalVisProp('lastarrow') && !hasData(el) &&
                 pts.length + 1 === el.evalVisProp('numberpointshigh')) {
                 const tip = sampleOf(el.F(Number(e)));
                 if (tip) out.push({ ...tip, t: Number(e) });
@@ -516,16 +515,7 @@ function curveSamples(el) {
 }
 
 function lineSamples(el) {
-    const e = el.endpoints;
-    if (e && e[0] && e[1]) return [sampleOf(xyzOf(e[0].coords)), sampleOf(xyzOf(e[1].coords))];
-    if (typeof el.getPointCoords === 'function') {
-        try {
-            return [sampleOf(el.getPointCoords(0)), sampleOf(el.getPointCoords(1))];
-        } catch (err) {
-            return [];
-        }
-    }
-    return [];
+    return endsOf(el).map((p) => sampleOf(xyzOf(p)));
 }
 
 // Cut the shaft in screen coordinates, before applying its dash pattern.
@@ -568,7 +558,7 @@ function arrowShaft(curve, painter, hidden) {
         if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
         const data = painter.runs();
         if (!data.source) return write.call(this);
-        const arrow = this.board.renderer.getArrowHeadData(this, this.evalVisProp('strokewidth'), '');
+        const arrow = arrowOffsets(this);
         const paths = [];
         for (const run of data.source) {
             if (run.hidden !== hidden) continue;
@@ -592,16 +582,10 @@ function arrowShaft(curve, painter, hidden) {
         this.dataX = X;
         this.dataY = Y;
     };
-    // Highlighting changes the size of the head, so it needs a new anchor too.
-    for (const key of ['updateRenderer', 'highlight', 'noHighlight']) {
-        const draw = curve[key];
-        curve[key] = function (...args) {
-            const result = draw.apply(this, args);
-            anchorHead(this.rendNodeTriangleStart, first, true);
-            anchorHead(this.rendNodeTriangleEnd, last, false, this.visPropCalc.typeLast === 3 ? 3.33 : 10);
-            return result;
-        };
-    }
+    attachAnchors(curve, (start, end, type) => {
+        anchorHead(start, first, true);
+        anchorHead(end, last, false, type === 3 ? 3.33 : 10);
+    });
 }
 
 // SVG markers belong to the ends of the original path. Crossing a surface
@@ -618,7 +602,7 @@ function routeArrows(el, painter) {
         };
         curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
         curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
-        if (curve.board.renderer.svgRoot) arrowShaft(curve, painter, hidden);
+        if (isSvg(curve.board)) arrowShaft(curve, painter, hidden);
     }
 }
 
@@ -628,10 +612,10 @@ function occludeCurve(el, opts) {
         samples: () => curveSamples(el),
         occlusion: opts,
         tag: opts.tag,
-        visibleCurve: el.element2D
+        visibleCurve: projected(el)
     });
     routeArrows(el, painter);
-    guardAttributes(el.element2D, { firstarrow: () => {}, lastarrow: () => {} });
+    guardAttributes(projected(el), { firstarrow: () => {}, lastarrow: () => {} });
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;
@@ -639,7 +623,7 @@ function occludeCurve(el, opts) {
 
 function occludeLine(el, opts) {
     const view = el.view,
-        seg = el.element2D,
+        seg = projected(el),
         vp = seg.visProp;
     const base = {
         strokeColor: vp.strokecolor,
@@ -668,10 +652,10 @@ function occludeLine(el, opts) {
     // segment keeps strokeOpacity 0, or it would draw the whole line over the runs.
     const run = painter.visible,
         runOnly = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
         },
         both = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
             return true;
         };
     guardAttributes(seg, {
@@ -705,30 +689,7 @@ export function occlude(el, opts = true) {
         case 'line3d':
             return occludeLine(el, o);
         default:
-            if (el.element2D && el.element2D.elementClass === 1) return occludePoint(el, o, false);
+            if (projected(el) && projected(el).elementClass === 1) return occludePoint(el, o, false);
             return el;
-    }
-}
-
-/** Wraps the point3d, curve3d, line3d and text3d creators once (marker wrapper.__gl3d = orig). */
-export function wrapOcclusionCreators(JXG) {
-    for (const name of ['point3d', 'curve3d', 'line3d', 'text3d']) {
-        const orig = JXG.elements[name];
-        if (typeof orig !== 'function' || orig.__gl3d) continue;
-        const wrapper = function (board, parents, attributes) {
-            if (name === 'point3d') {
-                const label = attrValue(attributes, 'label'),
-                    display = attrValue(label, 'display') ?? board.options.point3d.label?.display ??
-                        board.options.point.label?.display ?? board.options.label?.display ?? board.options.text?.display;
-                if (display === 'internal' && attrValue(label, 'parse') === undefined) {
-                    attributes = { ...withoutKeys(attributes, ['label']), label: { ...label, parse: false } };
-                }
-            }
-            const el = orig(board, parents, attributes);
-            const option = el?.visProp?.occlusion;
-            return option ? occlude(el, option) : el;
-        };
-        wrapper.__gl3d = orig;
-        JXG.registerElement(name, wrapper);
     }
 }

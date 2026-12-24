@@ -18,7 +18,10 @@ import { objectType } from './scene-objects/index.js';
 import { BOUNDS_N } from './scene-objects/common.js';
 import { translator, BOX_ASPECT } from './scene-shared.js';
 import { board as makeBoard } from './boards.js';
-import { orbitKeys, quietDefaultAxes, touchOrbit } from './navigation.js';
+import {
+    orbitKeys, quietDefaultAxes, touchOrbit, withFullUpdate, updatesSuspended,
+    resumeScene, endOrbit, rotationAngles, setRoll, projectedNode
+} from './navigation.js';
 import { createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
 import { niceRange, niceTicks, niceGrid } from './ticks.js';
@@ -356,15 +359,8 @@ export function mount(root, spec = {}, JXG = namespace()) {
         let frame = 0,
             // A pointer is down on the view (a rotation or a glider drag in progress).
             activePointer = null;
-        // A full update (not a navigation frame). View3D's az/el pointer handlers (trackball off)
-        // act only while board._change3DView is set, which its pointerdown sets and its pointerup
-        // clears: a drag in progress keeps the flag, or it would stop rotating after the first
-        // IDLE refresh or play frame (V3D-2).
         function quietly(update) {
-            const navigating = board._change3DView;
-            board._change3DView = false;
-            update();
-            if (activePointer !== null && navigating) board._change3DView = true;
+            withFullUpdate(board, update, () => activePointer !== null);
         }
         function refresh() {
             if (destroyed) return;
@@ -377,15 +373,14 @@ export function mount(root, spec = {}, JXG = namespace()) {
             wasSuspended = false;
         function batch(fn) {
             if (batching++ === 0) {
-                wasSuspended = board.isSuspendedUpdate;
+                wasSuspended = updatesSuspended(board);
                 board.suspendUpdate();
             }
             try {
                 return fn();
             } finally {
                 if (--batching === 0 && !wasSuspended) {
-                    board.isSuspendedUpdate = false;
-                    refresh();
+                    resumeScene(board, refresh);
                 }
             }
         }
@@ -629,7 +624,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         // without the roll reopens the figure rotated (CRIT-1). An elevation beyond ±π/2 (the
         // trackball's atan2) is reported as the same orientation with |elevation| ≤ π/2.
         function camera() {
-            let { az, el, bank = 0 } = view.angles;
+            let { az, el, bank = 0 } = rotationAngles(view);
             if (Math.abs(el) > Math.PI / 2) {
                 el = Math.sign(el) * Math.PI - el;
                 az += Math.PI;
@@ -665,7 +660,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
                 a = G.toViewAngles({ azimuth, elevation });
             quietly(() => {
                 // setView keeps the bank slider: set it first, View3D rebuilds the rotation from all three.
-                view.bank_slide?.setValue(bank);
+                setRoll(view, bank);
                 view.setView(a.az, a.el);
             });
             shareChanged();
@@ -712,16 +707,9 @@ export function mount(root, spec = {}, JXG = namespace()) {
             },
             { signal }
         );
-        // Older View3D attaches a document listener to this method without a
-        // pointer filter. Scope it to this view, leaving other boards' events alone.
-        const pointerUp = view.pointerUpHandler;
-        view.pointerUpHandler = function (e) {
-            if (e && activePointer !== null && e.pointerId !== activePointer) return;
-            return pointerUp.call(this, e);
-        };
         const release = (e) => {
             if (activePointer !== e.pointerId) return;
-            if (e.type === 'pointercancel' && board._change3DView) view.pointerUpHandler(e);
+            if (e.type === 'pointercancel') endOrbit(view, e);
             activePointer = null;
             // After JSXGraph's own pointerup handling (the glider's last position).
             queueMicrotask(fullGL);
@@ -890,7 +878,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
         }
         const keyGliders = [];
         for (const id of pointIds) {
-            const node = elements.get(id)?.slide ? elements.get(id).element2D?.rendNode : null;
+            const node = elements.get(id)?.slide ? projectedNode(elements.get(id)) : null;
             if (!node) continue;
             keyGliders.push(id);
             node.setAttribute('tabindex', '0');
@@ -1182,8 +1170,8 @@ export function mount(root, spec = {}, JXG = namespace()) {
         // ------------------------------------------------------------------ test hooks
         function project(p) {
             const q = view.project3DTo2D([p[0], p[1], p[2]]),
-                o = board.origin.scrCoords;
-            return [o[1] + (q[1] / q[0]) * board.unitX, o[2] - (q[2] / q[0]) * board.unitY];
+                { originX, originY, unitX, unitY } = view.camera().pixels;
+            return [originX + (q[1] / q[0]) * unitX, originY - (q[2] / q[0]) * unitY];
         }
         function idOf(el) {
             for (const [id, e] of elements) if (e === el) return id;
@@ -1256,7 +1244,7 @@ export function mount(root, spec = {}, JXG = namespace()) {
             destroy() {
                 if (destroyed) return;
                 destroyed = true;
-                if (activePointer !== null && board._change3DView) view.pointerUpHandler();
+                if (activePointer !== null) endOrbit(view);
                 controls?.destroy();
                 controller.abort();
                 listeners.clear();

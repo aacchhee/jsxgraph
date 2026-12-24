@@ -91,10 +91,10 @@ export default {
                 strokeOpacity: () => (shown('point') ? 1 : 0),
                 highlight: false,
                 fixed: true,
-                layer: 9,
-                occlusion: { hiddenFill: 'none', hiddenStroke: o.colors.point, hiddenStrokeWidth: 1.5, tag: o.id }
+                layer: 9
             }
         );
+        ctx.G.occlude(main, { hiddenFill: 'none', hiddenStroke: o.colors.point, hiddenStrokeWidth: 1.5, tag: o.id });
         const on = () => main.evalVisProp('visible') !== false;
         const parts = {};
         for (const key of ['T', 'N', 'B']) {
