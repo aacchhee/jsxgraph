@@ -1490,6 +1490,9 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
         out.edge = edge.occlusionStats;
         // Without the wrap the second turn is never on the surface: all of it reads hidden.
         M.setAttribute({ seam: 'none' });
+        board.update();
+        await T.settle();
+        out.seamChangeOnly = edge.occlusionStats;
         edge.setPath(path.slice());
         board.update();
         await T.settle();
@@ -1500,6 +1503,7 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
     assert.equal(r.mismatch, 0);
     assert.ok(r.edge.visible > 2 * r.edge.hidden, JSON.stringify(r.edge));
     assert.ok(r.edgeNoSeam.hidden > r.edge.hidden + 200, JSON.stringify(r.edgeNoSeam));
+    assert.deepEqual(r.seamChangeOnly, r.edgeNoSeam);
     noErrors(p);
 });
 
