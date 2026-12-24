@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:47:28 UTC
+Updated: 2026-12-24 08:00:37 UTC
 
 Branch and revision: proto/port at 85c7856a6
 
-Next action: Repeat P1 using 1892e583f against the second snapshot. Keep both sets of scene comparisons.
+Next action: Expanded P1 in progress with 1892e583f. Check ordinary 3D scenes and the 2D call traces separately.
 
 ## Gates
 

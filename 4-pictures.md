@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 07:40:18 UTC
+Updated: 2026-12-24 08:00:37 UTC
 
 Branch and revision: proto/pictures at e98b4eb6e
 
-Next action: Repeat the picture gates and full suites. Compare 26 high-density edge cases in each engine.
+Next action: Finish the 500-pixel repeat and face colour checks on Firefox and WebKitGTK. Keep all pictures and measurements.
 
 ## Gates
 
@@ -100,3 +100,4 @@ view.create('glsurface3d', [(x,y)=>(x*x-y*y)/3,[-2,2],[-2,2]], {
 
 Run these checks from extensions/surface/test/pictures with BASE pointing to the built base distrib directory and ENGINE set to chromium, firefox or webkit. Run node followed by overlap.mjs, box-lines.mjs, hires.mjs, storage.mjs, overflow.mjs or recolor.mjs. The ordinary suite uses run.mjs, colors.mjs and order.mjs. The Debian runs used Chromium 154 with software ANGLE, Firefox ESR 153.5.1 through BiDi and WebKitGTK 2.52.6 through WebDriver. The latter two used local launcher adapters and software rendering. These are browser checks, with no hardware measurements.
 - [Full suites on e98b4eb6e](logs/p4c/tests.txt) passed. Core Node [5](logs/p4c/coreunit.txt), extension unit [217](logs/p4c/unit.txt), Karma 976 and [180 browser cases](logs/p4c/browser.txt). All 26 high-density cases passed in Chromium. The other two engines and the original comparisons are running.
+- [High-density edges](logs/p4c/high.txt) passed at e98b4eb6e on all three engines. Each ran 26 pairs at DPR 2, with 500 and 725 CSS pixels. The sum over comparisons was 808,971 covered edge pixels. Of those, 24,437 had channel error above 48 on base-2 and none did after the change. The mean error stayed below base-2 in each comparison. The largest of the new means was 0.81685. The measured bundle matched the full build byte for byte.
