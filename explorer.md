@@ -4,11 +4,11 @@ State: claimed
 
 Session: s-232344-30364
 
-Updated: 2026-12-24 12:24:43 UTC
+Updated: 2026-12-24 12:37:25 UTC
 
 Branch and revision: proto/explorer at 93382fe84
 
-Next action: Confirm the final CI run after bringing the continuous playback clock in line with the other lesson tests.
+Next action: Archive the independent local run of all 314 browser cases. Keep the branch available for further development.
 
 ## Scope
 
@@ -114,3 +114,7 @@ The pinned demo passed 20 of 20 linked hosts on [WebGL 2](logs/explorer/validati
 ### Continuous playback
 
 One local playback test used real animation frames while expecting uninterrupted preview. [Measuring the gaps](logs/explorer/validation/real-play.txt) showed three intervals longer than the 150 ms idle threshold. Full detail and the associated reads can resume between those frames. Commit 93382fe84 brings over the lesson test's controlled frame schedule from bd0826ed3. Production code, assertions and timing thresholds stay unchanged. [All six focused tests](logs/explorer/validation/play-focused.txt) passed, including the 149 ms and 150 ms boundary.
+
+### Retained head
+
+[93382fe84](https://github.com/aacchhee/jsxgraph/tree/93382fe843fffeb2e0d86f2dc55c21daed961925) differs from 425ad1e89 only in the motion test. The [final GitHub run](https://github.com/aacchhee/jsxgraph/actions/runs/51584259912) passed reproducibility, lint, 375 unit tests and 314 browser tests, with zero skips. The [16 focused scene checks](logs/explorer/validation/scene-green.txt) also passed locally. Rebuilding from the retained branch produced the same five hashes as the clean checkout. The original Explorer, lesson and deployment branches are unchanged.

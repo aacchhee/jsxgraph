@@ -1,0 +1,24 @@
+✔ index: zoom, camera changes and resize each paint only the final view (9626.097324ms)
+✔ scene: zoom, camera changes and resize each paint only the final view (14242.181262ms)
+✔ mount accepts a selector and releases the previous scene (10223.882243ms)
+✔ a wireframe fallback explains why the shading is missing (3548.472413ms)
+✔ a throwing observer cannot block answer or share notifications (3843.873607ms)
+✔ playback pauses when an ancestor hides the scene (2705.327802ms)
+✔ readouts announce the final slider value once after a pause (5540.089168ms)
+✔ forced colours use the system foreground for axis numbers (3701.483716ms)
+✔ a delayed animation frame advances by at most one tenth of a second (2888.14596ms)
+✔ destroying a scene disconnects its resize observers (2792.16046ms)
+✔ releasing the pointer after applying shared coordinates sends no answer (2669.399535ms)
+✔ graph normals point towards the positive dependent axis (1762.247774ms)
+✔ clipping surfaces also shortens the displayed intersection (2130.187869ms)
+✔ a camera refit paints once both directly and inside a shared state (2369.482055ms)
+✔ a tiny slider step mounts and a paused value keeps its extra decimals (2680.341409ms)
+✔ an imported scene type can add, update and remove a translated readout (3606.638788ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77332.412829
