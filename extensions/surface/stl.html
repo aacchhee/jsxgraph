@@ -43,7 +43,7 @@
 <main>
     <header><h1>STL viewer</h1><span>JSXGraph / View3D</span></header>
     <section>
-        <div id="board" aria-label="Drag to rotate the model. Click to pick a triangle."></div>
+        <div id="board" tabindex="0" aria-label="Drag or use Ctrl and arrow keys to rotate. Click to pick a triangle."></div>
         <aside>
             <h2>Model</h2>
             <h3 id="name">Spur gear</h3>
@@ -65,7 +65,7 @@
             <p>Move the plane through the part. Dashes mark the hidden line.</p>
         </aside>
     </section>
-    <footer><span>Drag to rotate. Click to inspect.</span><output id="pick"></output></footer>
+    <footer><span>Drag or use Ctrl and arrow keys to rotate. Click to inspect.</span><output id="pick"></output></footer>
 </main>
 <script src="../../distrib/jsxgraphcore.js"></script>
 <script src="../../distrib/jsxgraph-gl3d.js"></script>
@@ -78,6 +78,17 @@
     const view = JXG.GL3D.createSurfaceView(board, {
         camera: {azimuth: 0.75, elevation: 0.69}, navigation: 'view3d', trackball: true, webglLayer: 2
     });
+    // Some core versions only enable the built-in orbit shortcuts during a drag.
+    board.containerObj.addEventListener('keydown', (event) => {
+        if (!event.ctrlKey) return;
+        const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+        const dy = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown');
+        if (!dx && !dy) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const step = Math.PI / 18;
+        view.setView(view.az_slide.Value() + dx * step, view.el_slide.Value() + dy * step);
+    }, { capture: true });
     function gear() {
         const vertices = [], faces = [], teeth = 16;
         // Each radial section runs around the rim, across the end faces
@@ -165,7 +176,20 @@
             field('error').textContent = error.message;
         }
     };
-    field('board').addEventListener('click',event => {
+    let press, dragged = false;
+    const canvas = field('board');
+    canvas.addEventListener('pointerdown', event => {
+        press = event;
+        dragged = false;
+    }, true);
+    function track(event) {
+        if (!press || event.pointerId !== press.pointerId) return;
+        if (Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 4) dragged = true;
+        if (event.type !== 'pointermove') press = null;
+    }
+    for (const type of ['pointermove','pointerup','pointercancel']) document.addEventListener(type, track, true);
+    canvas.addEventListener('click',event => {
+        if (dragged) return;
         const hit = view.pick(event);
         field('pick').textContent = hit ? 'Triangle '+hit.triangle+'  ·  ('+hit.xyz.map(x=>x.toFixed(3)).join(', ')+')' : '';
     });
