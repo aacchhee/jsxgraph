@@ -53,3 +53,28 @@ test('canvas fallback follows the view layer unless a layer was specified', (t) 
     });
     assert.deepEqual(result, [[1, 1, 0, false], [3, 3, 0, true], [1, 1, 0, false]]);
 }));
+
+test('each surface warns once about its first sampling exception and accepts deliberate holes', (t) => withView(t, async (p) => {
+    const warnings = await p.evaluate(() => {
+        const messages = [], original = JXG.warn;
+        JXG.warn = (message) => messages.push(message);
+        try {
+            const ranges = [[-1, 1], [-1, 1]];
+            const create = (f, options) => view.create('glsurface3d', [f, ...ranges], { resolution: 8, ...options });
+            const fail = (message) => () => { throw new TypeError(message); };
+            create(() => NaN);
+            const graph = create(fail('Mat.sin is not a function'));
+            graph.setData([fail('second error'), ...ranges]);
+            create(fail('bad vector'), { parametric: true });
+            view.create('glsurface3d', [fail('bad X'), fail('bad Y'), fail('bad Z'), ...ranges], { resolution: 8 });
+            view.board.fullUpdate();
+        } finally {
+            JXG.warn = original;
+        }
+        return messages;
+    });
+    assert.equal(warnings.length, 3);
+    assert.match(warnings[0], /glsurface3d.*Mat\.sin is not a function/);
+    assert.match(warnings[1], /bad vector/);
+    assert.match(warnings[2], /bad X/);
+}));
