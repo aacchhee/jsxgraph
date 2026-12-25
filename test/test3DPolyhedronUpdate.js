@@ -48,6 +48,39 @@ describe("Polyhedron3D updates", function () {
         container.remove();
     });
 
+    it("propagates inherited face visibility only when a visit has work to do", function () {
+        var graph = view.create("functiongraph3d", [function (x, y) {
+                return x * y;
+            }, [-1, 1], [-1, 1]], {type: "shader", stepsU: 2, stepsV: 2}),
+            face = graph.polyhedron.faces[0],
+            curve = face.element2D,
+            visible = curve.visPropCalc.visible,
+            writes = 0;
+
+        Object.defineProperty(curve.visPropCalc, "visible", {
+            get: function () { return visible; },
+            set: function (value) { writes++; visible = value; }
+        });
+        board.update();
+        expect(writes).toBe(0);
+
+        graph.setAttribute({visible: false});
+        expect(curve.visPropCalc.visible).toBeFalse();
+        graph.setAttribute({visible: true});
+        expect(curve.visPropCalc.visible).toBeTrue();
+        view.setAttribute({visible: false});
+        expect(curve.visPropCalc.visible).toBeFalse();
+        view.setAttribute({visible: true});
+        expect(curve.visPropCalc.visible).toBeTrue();
+
+        curve.needsUpdate = false;
+        face.prepareUpdate().updateVisibility();
+        expect(curve.needsUpdate).toBeTrue();
+        spyOn(curve, "updateVisibility").and.callThrough();
+        face.updateVisibility();
+        expect(curve.updateVisibility).toHaveBeenCalledWith(true);
+    });
+
     it("samples each vertex of a tiled graph once on regular and full updates", function () {
         var slope = 0,
             height = jasmine.createSpy("height").and.callFake(function (x, y) {

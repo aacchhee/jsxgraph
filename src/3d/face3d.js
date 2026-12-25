@@ -101,6 +101,11 @@ JXG.Face3D = function (view, polyhedron, faceNumber, attributes) {
     }
 };
 
+// A custom evaluator or update hook must still see each visit.
+var evaluate = JXG.GeometryElement.prototype.evalVisProp,
+    propagate = JXG.GeometryElement.prototype.updateVisibility,
+    prepare = JXG.GeometryElement.prototype.prepareUpdate;
+
 JXG.Face3D.prototype = new JXG.GeometryElement();
 
 Type.copyPrototypeMethods(JXG.Face3D, JXG.GeometryElement3D, 'constructor3D');
@@ -315,6 +320,28 @@ JXG.extend(
                 this.d = Mat.innerProduct(p1, this.normal, 4);
             }
             return this;
+        },
+
+        // The board, surface and solid visit the same inherited pair. Once both
+        // are scheduled and agree, propagating the same value does nothing.
+        updateVisibility: function (parent) {
+            var curve = this.element2D,
+                visible = this.visPropCalc.visible;
+
+            if (this.needsUpdate && curve && curve.needsUpdate && curve.view === this.view &&
+                (parent === undefined || parent === visible) &&
+                this.visProp.visible === 'inherit' && curve.visProp.visible === 'inherit' &&
+                curve.visPropCalc.visible === visible && !this.hiddenByParent &&
+                !this.label && !curve.label && this.inherits.length === 1 &&
+                this.inherits[0] === curve && curve.inherits.length === 0 &&
+                this.evalVisProp === evaluate && curve.evalVisProp === evaluate &&
+                curve.updateVisibility === propagate &&
+                curve.prepareUpdate === prepare &&
+                this.view.evalVisProp === evaluate &&
+                !Type.isFunction(this.view.visProp.visible) && this.view.visProp.visible !== false) {
+                return this;
+            }
+            return JXG.GeometryElement.prototype.updateVisibility.call(this, parent);
         },
 
         updateRenderer: function () {
