@@ -117,12 +117,12 @@ const redOnTop = [128, 0, 64, 192],
 test('A translucent colour map stays within its vertex values at partial samples', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const result = await scene(t, ({ graph, gl, layer, view }) => {
-        graph((x) => 0.25 * x, null, {
+        const surface = graph((x) => 0.25 * x, null, {
             resolution: 72,
             colorMap: (x, y) => x + 0.3 * y > 0 ? [192, 64, 64] : [64, 64, 192]
         });
         let worst = 0, samples = 0;
-        for (const a of [0.18, 0.51, 1.09]) {
+        const check = (a) => {
             view.setView(a, 0.33);
             layer.invalidate();
             layer.render();
@@ -134,10 +134,17 @@ test('A translucent colour map stays within its vertex values at partial samples
                 samples++;
                 for (const c of [buf[i], buf[i + 2]]) worst = Math.max(worst, c - 192 * opacity, 64 * opacity - c);
             }
-        }
-        return { worst, samples };
+        };
+        const angles = [0.18, 0.51, 1.09];
+        angles.forEach(check);
+        // Leave out all four corners, including the first and last vertex.
+        const full = samples;
+        surface.setData([(x, y) => Math.abs(x) > 0.8 && Math.abs(y) > 0.8 ? NaN : 0.25 * x, [-1, 1], [-1, 1]]);
+        angles.forEach(check);
+        return { worst, samples: full, withHoles: samples - full };
     }, 0.33);
     assert.ok(result.samples > 1000);
+    assert.ok(result.withHoles > 1000);
     assert.ok(result.worst <= 2, 'colour outside the two endpoints by ' + result.worst);
 });
 
@@ -953,4 +960,26 @@ test('GL3D preserves a row covered by eight adjoining narrow panels', async (t) 
     });
     if (result.samples !== 4) return t.skip('Requires four samples per pixel');
     assert.ok(result.min >= 125 && result.max <= 130, 'premultiplied blue across the row: ' + JSON.stringify(result));
+});
+
+test('outer walls behind a graph keep their order at partially covered pixels', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const counts = await scene(t, ({ graph, view, work }) => {
+        const hill = (x, y) => 1.8 - 0.3 * x * x - 0.2 * y * y,
+            style = { resolution: 1, colorMap: '#2050d0', fillOpacity: 0.5, wire: { visible: false } };
+        graph(hill, null, { resolution: 64, colorMap: '#d02020' }, [-2, 2]);
+        for (let x = -2; x < 2; x++) for (let y = -2; y < 2; y++) {
+            const X = [x, x + 1], Y = [y, y + 1], top = hill(x + 0.5, y + 0.5), Z = [-2, top];
+            for (const a of X) view.create('glsurface3d', [() => a, u => u, (u, v) => v, Y, Z], style);
+            for (const b of Y) view.create('glsurface3d', [u => u, () => b, (u, v) => v, X, Z], style);
+            graph(() => top, null, style, X, Y);
+        }
+        return { draws: [0.9, 0.9 + Math.PI].map(a => {
+            view.setView(a, 0.55);
+            return work().draws;
+        }) };
+    }, 0.55, { box3D: [[-3, 3], [-3, 3], [-3, 3]] });
+    // Four draws for the hill. The sixteen outside walls need only one
+    // draw each, even where a sample sees the hill but the pixel centre misses it.
+    for (const n of counts.draws) assert.ok(n > 80 && n <= 4 + 16 + 64 * 3, n + ' draws');
 });

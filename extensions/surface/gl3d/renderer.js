@@ -36,11 +36,16 @@ function unit(values, length) {
 
 // Component bounds for interpolation at a partially covered pixel. A surface
 // with vertex colours has no height ramp, so its first two stops are available.
-function colorBounds(data) {
+function colorBounds(data, positions) {
     const stops = new Float32Array(15);
-    stops.set(data.subarray(0, 3));
-    stops.set(data.subarray(0, 3), 3);
-    for (let i = 3; i < data.length; i += 3) {
+    // The sampler marks unused vertices with NaNs. Their zero-filled colours
+    // must not lower the bounds, even when the first vertex is missing.
+    let first = 0;
+    while (first < data.length && !Number.isFinite(positions[first])) first += 3;
+    stops.set(data.subarray(first, first + 3));
+    stops.set(data.subarray(first, first + 3), 3);
+    for (let i = first + 3; i < data.length; i += 3) {
+        if (!Number.isFinite(positions[i])) continue;
         for (let k = 0; k < 3; k++) {
             const v = data[i + k];
             if (v < stops[k]) stops[k] = v;
@@ -1190,7 +1195,7 @@ export function createRenderer(gl, caps = {}) {
             if (rec.colorsRef !== style.colors) {
                 const data = unit(style.colors, rec.vertices * 3);
                 rec.color = buffer(gl.ARRAY_BUFFER, data, rec.color);
-                rec.bounds = colorBounds(data);
+                rec.bounds = colorBounds(data, rec.positions);
                 rec.colorsRef = style.colors;
                 rec.sent.color = ++changes;
             }
@@ -1198,6 +1203,13 @@ export function createRenderer(gl, caps = {}) {
         } else if (style.color) {
             c = rgb(style.color, c);
             source = 1;
+        }
+        // A woven group copies a full grid from each colour buffer it finds.
+        // Discard the old vertex map before a solid or ramp graph can grow.
+        if (source < 2 && rec.color) {
+            gl.deleteBuffer(rec.color);
+            rec.color = rec.colorsRef = rec.bounds = null;
+            rec.sent.color = ++changes;
         }
         return {
             rec,
@@ -1353,6 +1365,22 @@ export function createRenderer(gl, caps = {}) {
     const waits = (e, f) =>
         e.after.includes(f.rec) || (e.near === 1 && (e.holds.includes(f.rec) || (f.near === 0 && f.rec === e.rec))) || (f.near === 0 && f.holds.includes(e.rec));
 
+    // An axis-aligned wall can stay whole when the other plane is entirely on
+    // the required side. At a partially covered pixel the divider can miss the
+    // centre, so cutting such a wall would also lose its known drawing order.
+    function wallFits(e, f, behind) {
+        if (!e.plane || !f.plane) return false;
+        const wall = e.rec.shape, other = f.rec.shape;
+        for (let i = 0; i < 3; i++) {
+            const x = wall.lo[i];
+            if (wall.hi[i] !== x) continue;
+            const side = (eye[i] - eye[3] * x) * (behind ? 1 : -1);
+            if (side > 0) return other.lo[i] >= x && other.hi[i] > x;
+            if (side < 0) return other.hi[i] <= x && other.lo[i] < x;
+        }
+        return false;
+    }
+
     /**
      * Returns the bodies in painting order, from far to near. `bodies` is in the order of their centres. One body after the other
      * divides the rest into parts, which are ordered in the same way:
@@ -1428,7 +1456,7 @@ export function createRenderer(gl, caps = {}) {
                     all = two ? [0, 1, 2] : [0, 2],
                     // Where the divider is not on the line of sight, all of a divided body is painted at one of the places. Which ones
                     // of the bodies that are painted whole at another place have no order with it there?
-                    fits = (e, f, place, k) => f.apart.has(e.rec) || (place < k ? waits(f, e) : waits(e, f)),
+                    fits = (e, f, place, k) => f.apart.has(e.rec) || (place < k ? waits(f, e) : waits(e, f)) || wallFits(e, f, place < k),
                     misfits = (k) => others.filter(({ e, lines, place }) => !lines && (place ?? k) !== k && others.some((f) => f.place === null && !fits(e, f.e, place, k))),
                     free = (two ? [2, 0, 1] : [2, 0]).reduce((a, b) => (misfits(b).length < misfits(a).length ? b : a)),
                     // The rule for uPart and uSide (see programs.js), and where the divider is on the canvas

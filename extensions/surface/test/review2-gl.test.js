@@ -185,3 +185,39 @@ test('bodies with an opening keep the drawing order of closed bodies', () => {
     }).inward;
     for (const to of [2 * Math.PI, 6, 5]) assert.deepEqual([inward(to, 1), inward(to, -1)], [true, false], 'u up to ' + to);
 });
+
+test('a solid graph in a larger woven grid does not copy its old vertex colours', () => {
+    const { gl } = webgl1Stub(),
+        bound = new Map(),
+        matrix = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    // Add WebGL 2 copies to the stub and check both byte ranges.
+    let copies = 0;
+    gl.COPY_READ_BUFFER = 36662;
+    gl.COPY_WRITE_BUFFER = 36663;
+    gl.bindBuffer = (target, buffer) => bound.set(target, buffer);
+    gl.bufferData = (target, data) => {
+        bound.get(target).bytes = data.byteLength ?? data;
+    };
+    gl.copyBufferSubData = (src, dst, read, write, bytes) => {
+        copies++;
+        assert.ok(read + bytes <= bound.get(src).bytes, 'reading ' + bytes + ' bytes from ' + bound.get(src).bytes);
+        assert.ok(write + bytes <= bound.get(dst).bytes);
+    };
+    const renderer = createRenderer(gl, { webgl2: true }),
+        graph = (f, n) => sampleGraph(f, [-1, 1], [-1, 1], { nu: n }),
+        bowl = (x, y) => x * x + y * y - 0.5,
+        draw = (...drawables) => renderer.drawColor({ drawables }, matrix, 80, 80);
+    let mesh = graph((x) => x, 2), style = { colors: new Float32Array(mesh.positions.length) };
+    const a = { id: 1, version: 1, kind: 'surface', opacity: 0.5, mesh: () => mesh, style: () => style };
+    draw(a);
+    style = { color: [1, 0, 0] };
+    draw(a);
+    mesh = graph(bowl, 4);
+    a.version++;
+    const dome = graph((x, y) => -bowl(x, y), 4),
+        blue = { colors: new Float32Array(dome.positions.length) },
+        b = { ...a, id: 2, mesh: () => dome, style: () => blue };
+    draw(a, b);
+    assert.ok(copies > 0, 'the two curved graphs share one draw');
+    renderer.destroy();
+});
