@@ -3732,6 +3732,21 @@ declare namespace JXG {
         zPlaneRearYAxis?: Plane3DAttributes;
     }
 
+    export interface View3DCamera {
+        projection: "parallel" | "central";
+        /** Maps [1, x, y, z] to [w, w*u, w*v, depth] in board coordinates. */
+        matrix: number[][];
+        box: [[number, number], [number, number], [number, number]];
+        pixels: {
+            width: number;
+            height: number;
+            originX: number;
+            originY: number;
+            unitX: number;
+            unitY: number;
+        };
+    }
+
     export class View3D extends GeometryElement {
         /**
          * Constructs a new View3D object.
@@ -3803,6 +3818,8 @@ declare namespace JXG {
         add(el: unknown): void;
         update(): this;
         updateRenderer(): this;
+        /** A copy of the projection and pixel mapping, or null before the first projection. */
+        camera(): View3DCamera | null;
         project3DTo2D(x: number, y: number, z: number): [number, number, number];
         project3DToCube(c3d: number[]): number[];
         intersectionLineCube(p: number[], d: number[], r: number): number;
