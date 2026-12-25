@@ -463,7 +463,9 @@ export function restoreBackdrop(layer) {
     const { group, moved } = layer._backdrop;
     for (const [el, level] of moved) {
         // setAttribute({layer}) or removal may already have moved it out.
-        if (el.rendNode?.parentNode !== group) continue;
+        const node = el.rendNode, clipGroup = layer._lineClips?.get(node)?.group;
+        if (node?.parentNode !== group &&
+            !(clipGroup && node?.parentNode === clipGroup && clipGroup.parentNode === group)) continue;
         el.visProp.layer = level;
         layer.board.renderer.setLayer(el, level);
     }
