@@ -31,6 +31,7 @@ function installDefaults(JXG) {
     set('contour3d', CONTOUR_DEFAULTS);
     set('arrow3d', ARROW_DEFAULTS);
     if (O.view3d && !('webgllayer' in O.view3d) && !('webglLayer' in O.view3d)) O.view3d.webglLayer = 0;
+    if (O.view3d && !('webgllines' in O.view3d) && !('webglLines' in O.view3d)) O.view3d.webglLines = false;
 }
 
 /**

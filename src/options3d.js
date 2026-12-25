@@ -27,6 +27,17 @@ JXG.extend(Options, {
          */
         axesPosition: "center", // Possible values: 'center', 'border', 'none'
 
+        /**
+         * Draw the six box planes and create the axes on them. Set to false
+         * at construction for a view with only the main axes. The geometric
+         * planes remain available for intersections.
+         * @type Boolean
+         * @name View3D#drawAxisPlanes
+         * @attribute
+         * @default true
+         */
+        drawAxisPlanes: true,
+
         // Main axes
         /**
          * Attributes of the centered 3D x-axis.

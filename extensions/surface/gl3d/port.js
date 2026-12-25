@@ -409,7 +409,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 // Rear planes are made of individually depth-sorted SVG faces in the
 // same layer as ordinary lines. Move only the view's own decorations,
 // leaving the canvas and all author-selected layers in place.
-export function syncBackdrop(layer, camera) {
+export function syncBackdrop(layer, camera, geometric = false) {
     const axes = layer.view.defaultAxes;
     if (!layer._host || !axes) return;
     const active = (layer.live || layer.mode === 'released') &&
@@ -426,7 +426,7 @@ export function syncBackdrop(layer, camera) {
         const side = Math.sign(half) || 1;
         return side * depth[i + 1] > (central ? -Math.abs(half) * scale[i] ** 2 / r : 0);
     }).join('');
-    if (layer._backdrop?.behind === behind) return;
+    if (layer._backdrop?.behind === behind && layer._backdrop.geometric === geometric) return;
     restoreBackdrop(layer);
 
     const group = layer.document.createElementNS(SVGNS, 'g'),
@@ -450,11 +450,12 @@ export function syncBackdrop(layer, camera) {
         if (attr.mesh3d?.layer === undefined) move(plane.mesh3d, 1);
     }
     for (const [name, axis] of Object.entries(axes)) {
+        if (geometric && ['xAxis', 'yAxis', 'zAxis'].includes(name)) continue;
         if (!name.endsWith('Axis') || name.includes('Front')) continue;
         if (layer.view.visProp[name.toLowerCase()]?.layer === undefined) move(axis, 12);
     }
     layer.board.renderer.layer[0].before(group);
-    layer._backdrop = { group, moved, behind };
+    layer._backdrop = { group, moved, behind, geometric };
 }
 
 export function restoreBackdrop(layer) {

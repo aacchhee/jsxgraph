@@ -309,6 +309,32 @@ keep their SVG layers. Explicit layers on axes, planes, meshes and plane polyhed
 take precedence. For example, use `xPlaneRear: {polyhedron: {layer: 5}}` to set the
 layer of a shaded wall's faces. Removing the last surface restores the native order.
 
+The experimental view option `webglLines: true` clips native layer 12
+segments and centre axes against a single opaque `glsurface3d` on the default
+layer of an SVG board. It also works in `createSurfaceView`. It leaves the
+stroke, arrows, animation, focus and JSXGraph's geometric picking on the
+original elements. A segment on a plane stays visible. At a fold a nearer
+part of the mesh can hide it.
+
+Use only for ordinary strokes and markers extending at most 32 CSS pixels
+from the segment. This option costs a mesh sweep per line. On a curved
+surface the depth of the stroke away from its centre is approximate.
+Clipped parts no longer receive native DOM pointer events, even though
+JSXGraph still picks them. Use the explicit export method below. The option
+is off by default. A second drawable, transparent surface, depth offset,
+z clipping, non-occluder, shifted mesh or vertices outside the depth range
+select the existing layer order. Other marks, including curves, keep their
+existing behaviour.
+
+For a figure with only the three native centre axes, set
+`{axesPosition: 'center', drawAxisPlanes: false, webglLines: true}` when
+creating the View3D. The creation option `drawAxisPlanes` defaults to true.
+Setting it to false keeps the box planes for geometry but omits their
+drawings and the twelve auxiliary axes in `view.defaultAxes`. Leave the
+default in place if the lesson uses any of these objects. For interactive
+motion use `layer.setMotion(true)` before the first change, then
+`layer.setMotion(false)` and `board.update()` on release or cancellation.
+
 WebKit composites a hardware-accelerated canvas over later SVG siblings. On that
 engine, a second canvas in the same host displays a copy of the current frame.
 WebGL still renders the geometry and supplies depth for picking. This copy costs
