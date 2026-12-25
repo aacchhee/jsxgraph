@@ -1049,46 +1049,25 @@ JXG.extend(
                 ownerDoc = this.document.ownerDocument || this.document,
                 docElement = ownerDoc.documentElement || this.document.body.parentNode,
                 docBody = ownerDoc.body,
-                container = this.containerObj,
-                zoom,
-                o;
+                container = this.containerObj;
 
-            /**
-             * During drags and origin moves the container element is usually not changed.
-             * Check the position of the upper left corner at most every 1000 msecs
-             */
-            if (
-                this.cPos.length > 0 &&
-                (this.mode === this.BOARD_MODE_DRAG ||
-                    this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
-                    new Date().getTime() - this.positionAccessLast < 1000)
-            ) {
-                return this.cPos;
-            }
-            this.positionAccessLast = new Date().getTime();
-
-            // Check if getBoundingClientRect exists. If so, use this as this covers *everything*
-            // even CSS3D transformations etc.
-            // Supported by all browsers but IE 6, 7.
+            // Scrolling or a layout shift can move the board even during a drag.
+            // Reuse the border and padding calculation only at the same position.
             if (container.getBoundingClientRect) {
                 crect = container.getBoundingClientRect();
-
-                zoom = 1.0;
-                // Recursively search for zoom style entries.
-                // This is necessary for reveal.js on webkit.
-                // It fails if the user does zooming
-                o = container;
-                while (o && Type.exists(o.parentNode)) {
-                    if (
-                        Type.exists(o.style) &&
-                        Type.exists(o.style.zoom) &&
-                        o.style.zoom !== ''
-                    ) {
-                        zoom *= parseFloat(o.style.zoom);
-                    }
-                    o = o.parentNode;
+                if (this.cPos.length > 0 && this._containerRect &&
+                    crect.left === this._containerRect.left && crect.top === this._containerRect.top &&
+                    (this.mode === this.BOARD_MODE_DRAG ||
+                        this.mode === this.BOARD_MODE_MOVE_ORIGIN ||
+                        Date.now() - this.positionAccessLast < 1000)
+                ) {
+                    return this.cPos;
                 }
-                cPos = [crect.left * zoom, crect.top * zoom];
+                this._containerRect = crect;
+                this.positionAccessLast = Date.now();
+
+                // The client rectangle already includes CSS zoom.
+                cPos = [crect.left, crect.top];
 
                 // add border width
                 cPos[0] += Env.getProp(container, 'border-left-width');
@@ -2888,6 +2867,10 @@ JXG.extend(
                 // this._pointerClearTouches();
             }
 
+            if (evt.pointerType === 'mouse') {
+                this._pressedMouse = evt.buttons > 0 ? evt : null;
+            }
+
             if (!this.hasPointerUp) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
@@ -2957,8 +2940,8 @@ JXG.extend(
                 num: evt.pointerId,
                 X: pos[0],
                 Y: pos[1],
-                Xprev: NaN,
-                Yprev: NaN,
+                Xprev: pos[0],
+                Yprev: pos[1],
                 Xstart: [],
                 Ystart: [],
                 Zstart: []
@@ -3211,11 +3194,6 @@ JXG.extend(
          * @returns {Boolean}
          */
         pointerMoveListener: function (evt) {
-            var i, j, pos,
-                eps,
-                touchTargets,
-                type = 'mouse'; // in case of no browser
-
             if (
                 this._getPointerInputDevice(evt) === 'touch' &&
                 !this._isPointerRegistered(evt)
@@ -3226,9 +3204,35 @@ JXG.extend(
                 return this.BOARD_MODE_NONE;
             }
 
+            // A dialog can swallow pointerup. End at the last pressed position,
+            // before throttling, without treating missing button data as a release.
+            if (this._pressedMouse && evt.pointerType === 'mouse' &&
+                evt.pointerId === this._pressedMouse.pointerId) {
+                if (evt.buttons === 0) {
+                    return this.pointerUpListener(this._pressedMouse);
+                }
+                this._pressedMouse = evt;
+            }
+
             if (!this.checkFrameRate(evt)) {
+                if (this.mode === this.BOARD_MODE_DRAG || this.mode === this.BOARD_MODE_MOVE_ORIGIN) {
+                    this._pendingMoves = this._pendingMoves || {};
+                    this._pendingMoves[evt.pointerId] = evt;
+                }
                 return false;
             }
+            if (this._pendingMoves) {
+                delete this._pendingMoves[evt.pointerId];
+            }
+            return this._handlePointerMove(evt);
+        },
+
+        /** @private */
+        _handlePointerMove: function (evt) {
+            var i, j, pos,
+                eps,
+                touchTargets,
+                type = 'mouse'; // in case of no browser
 
             if (this.mode !== this.BOARD_MODE_DRAG) {
                 this.dehighlightAll();
@@ -3330,7 +3334,15 @@ JXG.extend(
         pointerUpListener: function (evt) {
             var i, j, found, eh,
                 touchTargets,
+                pending = evt && this._pendingMoves && this._pendingMoves[evt.pointerId],
                 updateNeeded = false;
+
+            this._pressedMouse = null;
+            this._pendingMoves = null;
+            // Apply the final throttled move before up handlers see the object.
+            if (pending && evt.type !== 'pointercancel') {
+                this._handlePointerMove(pending);
+            }
 
             this.triggerEventHandlers(['touchend', 'up', 'pointerup', 'MSPointerUp'], [evt]);
             this.displayInfobox(false);
@@ -3352,6 +3364,11 @@ JXG.extend(
 
             this.finalizeSketchCurve(evt);
             this.originMoveEnd();
+            // View3D's document listener runs after this one. Include dependent
+            // 2D elements in the existing release update of the owning pointer.
+            if (evt && this._view3DPointer && evt.pointerId === this._view3DPointer.id) {
+                this._change3DView = false;
+            }
             this.update();
 
             // selection
@@ -3399,7 +3416,8 @@ JXG.extend(
                 }
             }
 
-            if (this.hasPointerUp) {
+            // Another pointer may lift before the one rotating the view.
+            if (this.hasPointerUp && (!this._view3DPointer || this._view3DPointer.id === evt.pointerId)) {
                 if (window.navigator.msPointerEnabled) {
                     // IE10-
                     Env.removeEvent(this.document, 'MSPointerUp', this.pointerUpListener, this);
@@ -3577,8 +3595,8 @@ JXG.extend(
                             num: i,
                             X: evtTouches[i].screenX,
                             Y: evtTouches[i].screenY,
-                            Xprev: NaN,
-                            Yprev: NaN,
+                            Xprev: pos[0],
+                            Yprev: pos[1],
                             Xstart: [],
                             Ystart: [],
                             Zstart: []
@@ -4018,8 +4036,8 @@ JXG.extend(
                         {
                             X: pos[0],
                             Y: pos[1],
-                            Xprev: NaN,
-                            Yprev: NaN
+                            Xprev: pos[0],
+                            Yprev: pos[1]
                         }
                     ]
                 };
@@ -5208,11 +5226,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getUsrCoordsOfMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                x = absPos[0] - cPos[0],
-                y = absPos[1] - cPos[1],
-                newCoords = new Coords(Const.COORDS_BY_SCREEN, [x, y], this);
+            var newCoords = new Coords(Const.COORDS_BY_SCREEN, this.getMousePosition(evt), this);
 
             return newCoords.usrCoords.slice(1);
         },
@@ -5238,10 +5252,7 @@ JXG.extend(
          * @see JXG.Board#getAllUnderMouse
          */
         getAllObjectsUnderMouse: function (evt) {
-            var cPos = this.getCoordsTopLeftCorner(),
-                absPos = Env.getPosition(evt, null, this.document),
-                dx = absPos[0] - cPos[0],
-                dy = absPos[1] - cPos[1],
+            var pos = this.getMousePosition(evt),
                 elList = [],
                 el,
                 pEl,
@@ -5249,7 +5260,7 @@ JXG.extend(
 
             for (el = 0; el < len; el++) {
                 pEl = this.objectsList[el];
-                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(dx, dy)) {
+                if (pEl.visPropCalc.visible && pEl.hasPoint && pEl.hasPoint(pos[0], pos[1])) {
                     elList[elList.length] = pEl;
                 }
             }
@@ -5610,7 +5621,7 @@ JXG.extend(
                 this.keepaspectratio,
                 'update'
             );
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5651,7 +5662,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5679,7 +5690,7 @@ JXG.extend(
                     'reset'
                 );
             }
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5725,7 +5736,7 @@ JXG.extend(
                 'update'
             );
 
-            return this.applyZoom();
+            return this.calculateSnapSizes();
         },
 
         /**
@@ -5852,17 +5863,26 @@ JXG.extend(
             }
 
             try {
-                // remove all children.
-                for (el in object.childElements) {
-                    if (object.childElements.hasOwnProperty(el)) {
-                        object.childElements[el].board._removeObj(object.childElements[el]);
+                // Remove all children.
+                if (object.type === Const.OBJECT_TYPE_VIEW3D) {
+                    // Remove all 3D elements in a view3d
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.removeObject(object.objects[el]);
+                        }
                     }
-                }
+                } else {
+                    for (el in object.childElements) {
+                        if (object.childElements.hasOwnProperty(el)) {
+                            object.childElements[el].board._removeObj(object.childElements[el]);
+                        }
+                    }
 
-                // Remove all children in elements like turtle
-                for (el in object.objects) {
-                    if (object.objects.hasOwnProperty(el)) {
-                        object.objects[el].board._removeObj(object.objects[el]);
+                    // Remove all children in elements like turtle
+                    for (el in object.objects) {
+                        if (object.objects.hasOwnProperty(el)) {
+                            object.objects[el].board._removeObj(object.objects[el]);
+                        }
                     }
                 }
 
@@ -7092,8 +7112,6 @@ JXG.extend(
                 this.keepaspectratio = false;
             }
 
-            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
-
             if (setZoom === 'update') {
                 this.zoomX *= this.unitX / ux;
                 this.zoomY *= this.unitY / uy;
@@ -7101,6 +7119,9 @@ JXG.extend(
                 this.zoomX = Type.exists(this.attr.zoomx) ? this.attr.zoomx : 1.0;
                 this.zoomY = Type.exists(this.attr.zoomy) ? this.attr.zoomy : 1.0;
             }
+
+            // moveOrigin redraws elements that depend on the zoom factors.
+            this.moveOrigin(-this.unitX * (bbox[0] - offX), this.unitY * (bbox[1] + offY));
 
             return this;
         },
@@ -7434,7 +7455,7 @@ JXG.extend(
             }
 
             // Redraw navbar to handle the remaining show* attributes
-            node = this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
+            node = this.containerObj && this.containerObj.ownerDocument.getElementById(this.container + "_navigationbar");
             if (Type.exists(node)) {
                 node.remove();
                 this.renderer.drawNavigationBar(this, this.attr.navbar);
