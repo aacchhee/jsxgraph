@@ -542,6 +542,10 @@ JXG.extend(
             }
 
             this.setArrowSize(el, arrowData);
+            // Highlighting can resize markers without an intervening board update.
+            if (arrowData.evFirst || arrowData.evLast) {
+                el.triggerEventHandlers(['arrowsized'], []);
+            }
         },
 
         /**

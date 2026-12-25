@@ -47,6 +47,24 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("reports the final marker width on highlight and on leaving the curve", function () {
+        var curve = board.create("curve", [[-2, 2], [0, 1]], {
+                lastArrow: {type: 1}, strokeWidth: 2, highlightStrokeWidth: 4, highlight: true
+            }),
+            widths = [];
+
+        curve.on("arrowsized", function () {
+            widths.push(Number(this.rendNodeTriangleEnd.getAttribute("markerWidth")));
+        });
+        board.update();
+        curve.highlight(true);
+        curve.noHighlight();
+        expect(widths.length).toBe(3);
+        expect(widths[0]).toBeGreaterThan(0);
+        expect(widths[1]).toBe(2 * widths[0]);
+        expect(widths[2]).toBe(widths[0]);
+    });
+
     it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
         var x = 0,
             calls = 0,
