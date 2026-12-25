@@ -38,11 +38,16 @@ export function board(node, box, attrs = {}, JXG = namespace()) {
         const w = node.clientWidth,
             h = node.clientHeight;
         if (!w || !h) return;
-        b.resizeContainer(w, h, true);
+        // setBoundingBox refits and paints once. Avoid painting the old bounds first.
+        if (w !== b.canvasWidth || h !== b.canvasHeight) b.renderer.resize(w, h);
         b.setBoundingBox(fit(w, h), false);
     }
     const resize = new ResizeObserver(refit);
     resize.observe(node);
+    // A board without core events needs a synchronous fit during print layout.
+    // ResizeObserver alone can fire after the browser has captured the page.
+    const paper = attrs.registerEvents === false && node.ownerDocument.defaultView?.matchMedia?.('print');
+    if (paper) paper.addEventListener('change', refit);
     let alive = true;
     return {
         b,
@@ -51,6 +56,9 @@ export function board(node, box, attrs = {}, JXG = namespace()) {
             if (!alive) return;
             alive = false;
             resize.disconnect();
+            if (paper) paper.removeEventListener('change', refit);
+            // The page has freed the board itself.
+            if (!b.renderer) return;
             // freeBoard visits the baseline first. Its glider is the slider itself,
             // whose remove() would remove the same baseline while it is being freed.
             b.suspendUpdate();

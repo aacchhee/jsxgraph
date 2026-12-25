@@ -1,3 +1,22 @@
+// Keep the projection, box options and glider delegation together. The
+// rest of the renderer consumes snapshots, never a pending transformation.
+export function requireProjection(JXG) {
+    if (!JXG.View3D?.prototype.camera || !JXG.View3D.prototype.getDisplayScale || !JXG.registerElement)
+        throw Error('GL3D requires View3D.camera(), getDisplayScale() and element registration');
+}
+
+export const readCamera = (view) => view.camera?.();
+const scaleOf = (view) => view.getDisplayScale?.() ?? [1, 1, 1];
+export const fitBox = (opts) => ({ boxAspect: opts.boxAspect ?? false, fitIsotropic: true });
+
+export function projectWorld(JXG, target, q, params) {
+    return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], target, 2, params);
+}
+
+export function projectScreen(JXG, target, point, params, cyclic) {
+    return JXG.GeometryElement3D.prototype.projectScreenCoords.call(target, point, params, cyclic);
+}
+
 // The only GL3D module that knows how core elements are constructed,
 // how their projected children are linked, and how native decorations are
 // ordered. The drawing element lives in picture.js.
@@ -81,7 +100,7 @@ const copyRows = (m) => (m ? m.map((row) => Array.from(row)) : null);
  * @param {object} view a JXG.View3D after at least one update
  * @returns {object} ViewState
  */
-export function viewState(view, camera = view.camera?.(), includeBounds = true) {
+export function viewState(view, camera = readCamera(view), includeBounds = true) {
     if (camera) {
         const { pixels, matrix, projection, box } = camera,
             bounds = includeBounds && dataBoundsOf(view),
@@ -90,7 +109,7 @@ export function viewState(view, camera = view.camera?.(), includeBounds = true) 
         // recorded ViewState inputs in the independent projection functions.
         return {
             projection, matrix3D: matrix, matrix3DRotShift: matrix,
-            viewPortTransform: null, bbox3D: box, displayScale: [1, 1, 1],
+            viewPortTransform: null, bbox3D: box, displayScale: scaleOf(view),
             ...(bounds ? { dataBounds: copyRows(bounds) } : {}),
             W: pixels.width, H: pixels.height, ox: pixels.originX, oy: pixels.originY,
             unitX: pixels.unitX, unitY: pixels.unitY, dpr: Math.min(2, dpr)
@@ -100,7 +119,7 @@ export function viewState(view, camera = view.camera?.(), includeBounds = true) 
     const board = view.board,
         win = board?.containerObj?.ownerDocument?.defaultView,
         central = String(view.projectionType).toLowerCase() === 'central',
-        scale = typeof view.getDisplayScale === 'function' ? view.getDisplayScale() : null,
+        scale = scaleOf(view),
         dpr = Number(win?.devicePixelRatio) || 1,
         bounds = includeBounds && dataBoundsOf(view);
     return {
@@ -112,7 +131,7 @@ export function viewState(view, camera = view.camera?.(), includeBounds = true) 
         // The drawn GL data may leave the box (an explicit box smaller than a surface, no zClip):
         // the depth range covers it too (see depthRadius). Absent without a layer or data.
         ...(bounds ? { dataBounds: copyRows(bounds) } : {}),
-        displayScale: scale ? Array.from(scale, Number) : [1, 1, 1],
+        displayScale: Array.from(scale, Number),
         W: board.canvasWidth,
         H: board.canvasHeight,
         ox: board.origin.scrCoords[1],
@@ -353,12 +372,13 @@ export function syncBackdrop(layer, camera) {
     const { projection, matrix: [w, , , depth], box } = camera;
     // In central projection the eye is r * depth / scale² from the centre.
     // A wall is behind the surface when the eye is inside its half-space.
-    const central = projection === 'central',
+    const scale = scaleOf(layer.view),
+        central = projection === 'central',
         r = central ? w[0] + box.reduce((d, [a, b], i) => d + w[i + 1] * (a + b) / 2, 0) : 1;
     const behind = ['x', 'y', 'z'].filter((_, i) => {
         const half = (box[i][1] - box[i][0]) / 2;
         const side = Math.sign(half) || 1;
-        return side * depth[i + 1] > (central ? -Math.abs(half) / r : 0);
+        return side * depth[i + 1] > (central ? -Math.abs(half) * scale[i] ** 2 / r : 0);
     }).join('');
     if (layer._backdrop?.behind === behind) return;
     restoreBackdrop(layer);

@@ -1,4 +1,4 @@
-import { projectionRows } from './port.js';
+import { fitBox, readCamera, projectionRows } from './port.js';
 // View queries, setup and construction helpers for the extension’s own types.
 import { GLLayer } from './layer.js';
 import { viewState, cameraKey, glMatrix, meshOrigin, toScreen } from './projection.js';
@@ -54,7 +54,7 @@ function dataStamp(layer) {
  */
 export function viewContext(view, screenOnly = false) {
     const layer = layerOf(view),
-        camera = view.camera?.(),
+        camera = readCamera(view),
         revision = cameraKey(viewState(view, camera, false)),
         stamp = screenOnly ? null : dataStamp(layer);
     let c = view.__gl3dCtx;
@@ -233,10 +233,6 @@ function pointerXY(view, where) {
 }
 
 const methods = {
-    getDisplayScale() {
-        return [1, 1, 1];
-    },
-
     /** The GLLayer of this view (created unless `create` is false). */
     glLayer(create = true) {
         return GLLayer.of(this, { create });
@@ -354,7 +350,7 @@ export function setTag(el2d, tag) {
 /**
  * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
  * projection, [S, S] in central projection, kept up to date by the view) centred on
- * the board origin, native axis scales, no core axes or planes, sliders hidden unless asked for, View3D
+ * the board origin, optional box proportions, no core axes or planes, sliders hidden unless asked for, View3D
  * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'.
  */
 export function createSurfaceView(board, opts = {}) {
@@ -376,13 +372,15 @@ export function createSurfaceView(board, opts = {}) {
         // planes, bounding their invisible grid work for large coordinate ranges.
         span = Math.max(...box.map(([lo, hi]) => Math.ceil(hi) - Math.floor(lo)), 1),
         plane = { visible: false, type: 'wireframe', mesh3d: { visible: false, stepWidthU: span, stepWidthV: span } },
+        slider = () => !sliders && opts.sliderLabels === false ? { visible: false, withLabel: false } : { visible: sliders },
         nav = (enabled) => ({
-            slider: { visible: sliders },
+            slider: slider(),
             pointer: { enabled, key: 'none' },
             keyboard: { enabled }
         });
     const attrs = {
         projection: opts.projection || 'parallel',
+        ...fitBox(opts),
         ...(opts.webglLayer === undefined ? {} : { webglLayer: opts.webglLayer }),
         axesPosition: 'none',
         xPlaneRear: plane,
@@ -405,7 +403,7 @@ export function createSurfaceView(board, opts = {}) {
         zPlaneFrontYAxis: hidden,
         az: nav(!own),
         el: nav(!own),
-        bank: { slider: { visible: sliders }, pointer: { enabled: false }, keyboard: { enabled: false } },
+        bank: { slider: slider(), pointer: { enabled: false }, keyboard: { enabled: false } },
         trackball: { enabled: !own && !!opts.trackball },
         // r = 1: parallel projection then maps the box without View3D's 'auto' stretch of 1.01,
         // so the explorer's legacy projection is reproduced exactly (B9); central projection puts
@@ -413,14 +411,7 @@ export function createSurfaceView(board, opts = {}) {
         r: opts.r ?? 1,
         ...(opts.attributes || {})
     };
-    const corner = [-size[0] / 2, -size[1] / 2],
-        view = board.create('view3d', [corner, size, box], attrs);
-    // View3D retains the supplied rectangle. Central projection already
-    // accounts for the x/y ratio, while parallel projection needs it here.
-    view.on('attribute:projection', (old, projection) => {
-        size[1] = String(projection).toLowerCase() === 'central' ? S : (S * dy) / dx;
-        corner[1] = -size[1] / 2;
-    });
+    const view = board.create('view3d', [[-size[0] / 2, -size[1] / 2], size, box], attrs);
     if (own && !Object.keys(opts.attributes || {}).some((k) => k.toLowerCase() === 'values'))
         view.setAttribute({ values: [] });
     const a = toViewAngles(opts.camera || {});

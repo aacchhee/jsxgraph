@@ -1,5 +1,5 @@
 import { registerPicture } from './picture.js';
-import { active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
+import { readCamera, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -337,7 +337,6 @@ export class GLLayer {
         const shown = this._presentation?.canvas || this.canvas, height = state.H + 'px';
         if (shown.style.height !== height) {
             shown.style.height = height;
-            this._zoomSize = null;
         }
         this.dpr = dpr ?? this._dpr();
         const { W, H } = state,
@@ -456,11 +455,11 @@ export class GLLayer {
 
     // The size on the page is read when the board changes its size, and by the timer: a reading in
     // every frame would force a layout after the overlay has been written.
-    _dpr(fresh = false, pixels = this.view.camera().pixels) {
+    _dpr(fresh = false, pixels = readCamera(this.view).pixels) {
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
         const { width: w, height: h } = pixels,
             size = w + 'x' + h,
-            rect = (fresh || this._zoomSize !== size) && (this._presentation?.canvas || this.canvas).getBoundingClientRect(),
+            rect = (fresh || this._zoomSize !== size) && (this.board.renderer.canvasRoot || this._presentation?.canvas || this.canvas).getBoundingClientRect(),
             // The board temporarily detaches the SVG during a minimized reflow.
             zoom = w && h && rect?.width ? Math.max(1, rect.width / w, rect.height / h) : this._cssZoom || 1,
             ratio = Math.min(2, this.window.devicePixelRatio || 1);
@@ -550,7 +549,7 @@ export class GLLayer {
         }
     }
 
-    _update(camera = this.view.camera()) {
+    _update(camera = readCamera(this.view)) {
         this._settling = false;
         if (this.destroyed) return;
         if (this._host?.parentNode) {
@@ -852,7 +851,7 @@ export class GLLayer {
         }
         // A translucent surface must only be composited once, also in print.
         (this._presentation?.canvas || this.canvas).style.display = 'none';
-        this.img.style.height = this.view.camera().pixels.height + 'px';
+        this.img.style.height = readCamera(this.view).pixels.height + 'px';
         this.img.src = url;
         this.img.hidden = false;
         this.img.style.display = 'block';

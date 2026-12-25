@@ -1,4 +1,4 @@
-import { boardPoint, isSvg, moveLayer, setProjected } from './port.js';
+import { projectWorld, projectScreen, readCamera, boardPoint, isSvg, moveLayer, setProjected } from './port.js';
 // glsurface3d (C8): a View3D element drawn by the view's GLLayer. Owner WP3.
 //
 //   view.create('glsurface3d', [F, [x0,x1], [y0,y1]], attrs)        F(x,y) → z
@@ -340,7 +340,7 @@ export function registerGLSurface(JXG) {
                 // removing a surface at a fixed size updates all auto meshes, irrespective of order.
                 let count = 0;
                 for (const d of this.layer?.drawables || []) if (d.kind === 'surface') count++;
-                const { width, height } = this.view.camera().pixels;
+                const { width, height } = readCamera(this.view).pixels;
                 const n = autoSteps(width, height, count);
                 return [n, n];
             }
@@ -652,7 +652,7 @@ export function registerGLSurface(JXG) {
                 if (finite3(c) && Math.abs(c[0] - q[0]) <= tol && Math.abs(c[1] - q[1]) <= tol && Math.abs(c[2] - q[2]) <= tol)
                     return [1, c[0], c[1], c[2]];
             }
-            return JXG.Math.Geometry.projectCoordsToParametric([1, q[0], q[1], q[2]], projectionTarget(this), 2, params);
+            return projectWorld(JXG, projectionTarget(this), q, params);
         },
 
         /**
@@ -663,7 +663,7 @@ export function registerGLSurface(JXG) {
         projectScreenCoords(pScr, params, cyclic) {
             const seeded = Number.isFinite(params[0]) && Number.isFinite(params[1]),
                 hidden = seeded && this.view.isOccluded(this.F(params[0], params[1]), { on: this, uv: params }),
-                [sx, sy] = boardPoint(this.view.camera(), pScr[0], pScr[1]),
+                [sx, sy] = boardPoint(readCamera(this.view), pScr[0], pScr[1]),
                 hit = !hidden && this.view.pick ? this.view.pick([sx, sy], { element: this }) : null;
             if (hit && hit.uv && finite3(hit.xyz)) {
                 params[0] = hit.uv[0];
@@ -676,7 +676,7 @@ export function registerGLSurface(JXG) {
                 params[0] = (u0 + u1) / 2;
                 params[1] = (v0 + v1) / 2;
             }
-            return JXG.GeometryElement3D.prototype.projectScreenCoords.call(target, pScr, params, cyclic);
+            return projectScreen(JXG, target, pScr, params, cyclic);
         },
 
         // An earlier element may need this surface's depth before update() runs.

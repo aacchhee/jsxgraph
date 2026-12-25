@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "messages": {
+    "en": {
+      "loadError": "The figure could not load its local files. Reload the page to try again.",
+      "displayError": "Cannot display this figure. "
+    },
+    "nb": {
+      "loadError": "Figuren kunne ikke lastes inn. Last siden på nytt.",
+      "displayError": "Kan ikke vise figuren. "
+    }
+  },
+  "labels": {
+    "nb": {
+      "Resolution": "Oppløsning",
+      "Auto": "Auto",
+      "Clip above z": "Klipp over z",
+      "off": "av",
+      "Opacity": "Dekkevne",
+      "Projection": "Projeksjon",
+      "Parallel": "Parallell",
+      "Perspective": "Perspektiv",
+      "3D scene. Drag to rotate. Arrow keys rotate. Plus and minus zoom.": "3D-scene. Dra for å rotere. Piltastene roterer. Pluss og minus zoomer.",
+      "Parameters": "Parametere",
+      "The scene still uses the previous value": "Scenen bruker fortsatt den forrige verdien",
+      "The surface is undefined at this point.": "Flaten er ikke definert i dette punktet.",
+      "Play": "Spill av",
+      "Pause": "Pause",
+      "Play the parameter animation": "Spill av parameteranimasjonen",
+      "Copy link": "Kopier lenke",
+      "Link copied": "Lenken er kopiert",
+      "Curvature": "Krumning",
+      "torsion": "torsjon",
+      "Critical points": "Kritiske punkter",
+      "max": "maks",
+      "min": "min",
+      "saddle": "sadel",
+      "inconclusive": "uavklart",
+      "Not all critical points are shown.": "Ikke alle kritiske punkter er vist.",
+      "Constrained max": "Betinget maks",
+      "Constrained min": "Betinget min",
+      "∇f and ∇g are not parallel here (least-squares λ ≈ {λ}).": "∇f og ∇g er ikke parallelle her (minste kvadraters λ ≈ {λ}).",
+      "Level curve of f": "Nivåkurve for f",
+      "Constraint": "Bibetingelse",
+      "∇f and ∇g": "∇f og ∇g",
+      "Extrema": "Ekstremalpunkter",
+      "Constrained extrema": "Betingede ekstremalpunkter",
+      "none": "ingen",
+      "Tangent plane": "Tangentplan",
+      "Gradient": "Gradient",
+      "Examples": "Eksempler",
+      "f is constant on the constraint: every point of it is a constrained extremum.": "f er konstant langs bibetingelsen: hvert punkt på den er et betinget ekstremalpunkt.",
+      "Not all constrained extrema are shown.": "Ikke alle betingede ekstremalpunkter er vist.",
+      "Point {name} at ({x}, {y}, {z}). Arrow keys move it on the surface.": "Punktet {name} i ({x}, {y}, {z}). Piltastene flytter det på flaten.",
+      "movable point": "flyttbart punkt",
+      "Plot": "Tegn",
+      "Reset view": "Tilbakestill visning",
+      "Interpreted as": "Tolket som",
+      "Surface": "Flate",
+      "Contour map": "Konturkart",
+      "Height profile": "Høydeprofil",
+      "Height": "Høyde",
+      "Point P": "Punktet P",
+      "Set point": "Sett punkt",
+      "Clear": "Fjern valg",
+      "Angle in degrees": "Vinkel i grader",
+      "Surface. Arrow keys rotate. Plus and minus zoom.": "Flate. Piltastene roterer. Pluss og minus zoomer.",
+      "Drag to rotate": "Dra for å rotere",
+      "Drag to rotate · Tap to select": "Dra for å rotere · Trykk for å velge",
+      "P is hidden · Drag to rotate": "P er skjult · Dra for å rotere",
+      "Drag to rotate · Hidden parts fade": "Dra for å rotere · Skjulte deler tones ned",
+      "Shaded surface needs WebGL. Showing a wireframe.": "Skyggelagt flate krever WebGL. Viser et trådgitter.",
+      "Drag the direction handle": "Dra i retningshåndtaket",
+      "Drag or tap to select": "Dra eller trykk for å velge",
+      "Solid curve · Dashed tangent": "Heltrukket kurve · Stiplet tangent",
+      "Choose a point in either plot or enter coordinates.": "Velg et punkt i en av figurene, eller skriv inn koordinater.",
+      "Press Enter or Set point to apply these coordinates.": "Trykk Enter eller Sett punkt for å bruke disse koordinatene.",
+      "P is outside the displayed height range.": "P ligger utenfor det viste høydeområdet.",
+      "Extreme heights are clipped. Gaps are left at detected breaks.": "Ekstreme høyder er klippet. Det står igjen hull ved brudd som er funnet.",
+      "No reliable derivative here. Tangents and the plane are unavailable.": "Ingen pålitelig derivert her. Tangenter og tangentplanet er ikke tilgjengelige.",
+      "Plane": "Plan",
+      "Solid section · Dashed tangent": "Heltrukket snitt · Stiplet tangent",
+      "Level to first order": "Flatt til første orden",
+      "Uphill · height increases": "Oppover · høyden øker",
+      "Downhill · height decreases": "Nedover · høyden minker",
+      "Choose a point in the domain with a finite height.": "Velg et punkt i definisjonsmengden med endelig høyde.",
+      "Cannot project this point onto the constraint. Try another point.": "Kan ikke projisere punktet på føringen. Prøv et annet punkt.",
+      "Use up to 256 characters.": "Bruk høyst 256 tegn.",
+      "Expected a closing parenthesis.": "Det mangler en sluttparentes.",
+      "Unexpected closing parenthesis.": "Uventet sluttparentes.",
+      "Expected a number, variable or function.": "Forventet et tall, en variabel eller en funksjon.",
+      "Unknown symbol “{token}”. Check the formula.": "Ukjent symbol “{token}”. Kontroller formelen.",
+      "Insert an operator before {token}.": "Sett inn en operator foran {token}.",
+      "Use {token}(…).": "Bruk {token}(…).",
+      "Use at most 6 parameters named with the letters a–d, f–q, s or w.": "Bruk høyst 6 parametre med bokstavene a–d, f–q, s eller w.",
+      "No finite heights in this domain.": "Ingen endelige høyder i dette området.",
+      "Type a number such as 0.5 or 0,5.": "Skriv et tall, for eksempel 0,5 eller 0.5.",
+      "x tangent": "x-tangent",
+      "y tangent": "y-tangent",
+      "Directional derivative": "Retningsderivert",
+      "Hills": "Åser",
+      "Bowl": "Skål",
+      "Saddle": "Sadel",
+      "Hemisphere": "Halvkule",
+      "Cone": "Kjegle",
+      "Two saddles": "To sadelpunkter",
+      "Egg crate": "Eggekartong",
+      "Monkey saddle": "Apesadel",
+      "Flat bowl": "Flat skål",
+      "Fold family": "Foldefamilie",
+      "Too large to share": "For stor til å deles",
+      "Signal · t": "Signal · t",
+      "Shifted signal · t − a": "Forskjøvet signal · t − a",
+      "Voltage · V(t)": "Spenning · V(t)",
+      "Phase · (V, I)": "Fasediagram · (V, I)",
+      "Signals": "Signaler"
+    }
+  },
+  "scenes": {
+    "explorer": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "x",
+        "y",
+        "angle",
+        "expression",
+        "overlays"
+      ],
+      "description": "On [−2, 2]², f(x,y) = 7xy/exp(x²+y²). At (0.5, 0.25) the height is about 0.640 and the gradient is about (0.640, 2.241). Project the gradient onto a unit vector to find the slope.",
+      "descriptionTemplate": "Study the level curves of f(x,y) = {expression}. At ({x}, {y}) find the slope in a unit direction using the gradient.",
+      "defaults": {
+        "expression": "7xy/exp(x²+y²)",
+        "x": "0.5",
+        "y": "0.25"
+      },
+      "i18n": {
+        "nb": {
+          "description": "På [−2, 2]² er f(x,y) = 7xy/exp(x²+y²). I punktet (0,5; 0,25) er høyden omtrent 0,640 og gradienten omtrent (0,640; 2,241). Projiser gradienten på en enhetsvektor for å finne stigningen.",
+          "descriptionTemplate": "Undersøk nivåkurvene til f(x,y) = {expression}. Finn stigningen i en enhetsretning i punktet ({x}; {y}).",
+          "defaults": {
+            "x": "0,5",
+            "y": "0,25"
+          }
+        }
+      }
+    },
+    "road": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "x"
+      ],
+      "description": "The road y = 2 − x on the bowl lifts to z = 2(x − 1)² + 2. At (1, 1) the level circle is tangent to the road. The minimum distance is √2 km.",
+      "readout": "Road  y = 2 − x    Distance = {distance} km    Squared distance = {squared} km²",
+      "tangent": "The circle touches the road.",
+      "i18n": {
+        "nb": {
+          "description": "Veien y = 2 − x får høyden z = 2(x − 1)² + 2 på skåla. I (1, 1) tangerer nivåsirkelen veien. Den minste avstanden er √2 km.",
+          "readout": "Vei  y = 2 − x    Avstand = {distance} km    Kvadrert avstand = {squared} km²",
+          "tangent": "Sirkelen tangerer veien."
+        }
+      }
+    },
+    "slope": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "angle"
+      ],
+      "description": "For z = sin(xy) at (2, −1), the profile along u is sin((2 + t cos θ)(−1 + t sin θ)). Its slope at t = 0 is cos(−2)(−cos θ + 2 sin θ).",
+      "i18n": {
+        "nb": {
+          "description": "For z = sin(xy) i punktet (2, −1) er profilen langs u gitt ved sin((2 + t cos θ)(−1 + t sin θ)). Stigningen ved t = 0 er cos(−2)(−cos θ + 2 sin θ)."
+        }
+      }
+    },
+    "saddle": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "angle"
+      ],
+      "description": "Through the saddle at the origin the profile is t² cos(2θ). It bends up at 0°, is flat at 45° and bends down at 90°.",
+      "readout": "z(t) = t² cos(2θ)",
+      "i18n": {
+        "nb": {
+          "description": "Profilen gjennom sadelpunktet i origo er t² cos(2θ). Den krummer oppover ved 0°, er flat ved 45° og krummer nedover ved 90°."
+        }
+      }
+    },
+    "plane": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "a"
+      ],
+      "description": "On the hemisphere the diagonal has height √(9 − 2a²). At a = 2 the parameter slope is −4 and the unit slope is −2√2.",
+      "readout": "Diagonal parameter slope ≈ {slope}    Unit slope ≈ {unit}",
+      "i18n": {
+        "nb": {
+          "description": "På halvkulen har diagonalen høyden √(9 − 2a²). Ved a = 2 er stigningen per parameterenhet −4 og stigningen per lengdeenhet −2√2.",
+          "readout": "Stigning per parameterenhet ≈ {slope}    Stigning per lengdeenhet ≈ {unit}"
+        }
+      }
+    },
+    "level": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "c"
+      ],
+      "description": "Intersect z = x² + y² with z = c. The radius is √c for c > 0 and the intersection is the origin for c = 0.",
+      "readout": "Radius = {radius}",
+      "i18n": {
+        "nb": {
+          "description": "Skjær z = x² + y² med planet z = c. For c > 0 får vi en sirkel med radius √c. For c = 0 er skjæringen origo."
+        }
+      }
+    },
+    "horizontal": {
+      "module": "surface",
+      "lang": "nb",
+      "locale": "nb",
+      "labels": {
+        "Choose a point in either plot or enter coordinates.": "Velg et punkt for å svare.",
+        "Press Enter or Set point to apply these coordinates.": "Trykk Enter eller Velg punkt for å bruke koordinatene.",
+        "Choose a point in the domain with a finite height.": "Velg et punkt i området der funksjonen har en endelig verdi.",
+        "Surface. Arrow keys rotate. Plus and minus zoom.": "Flate. Bruk piltastene til å rotere og pluss og minus til å zoome.",
+        "Shaded surface needs WebGL. Showing a wireframe.": "Flaten krever WebGL. Viser et trådnett.",
+        "Height": "Høyde",
+        "Surface": "Flate",
+        "Reset view": "Tilbakestill visning",
+        "Clear": "Fjern valg",
+        "Set point": "Velg punkt",
+        "Contour map": "Nivåkurvekart",
+        "Point P": "Punkt P",
+        "Drag to rotate · Tap to select": "Dra for å rotere · Trykk for å velge",
+        "P is hidden · Drag to rotate": "P er skjult · Dra for å rotere",
+        "Drag or tap to select": "Dra eller trykk for å velge",
+        "movable point": "flyttbart punkt"
+      },
+      "attrs": [],
+      "prompt": "Velg et punkt på flaten der tangentplanet er vannrett. Du kan velge punktet på flaten eller i nivåkurvekartet.",
+      "description": "Velg et punkt på flaten z = (x² − 1)² + y² der tangentplanet er vannrett. Begge koordinatene må ligge mellom −1,5 og 1,5."
+    },
+    "plot3d": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "spec"
+      ],
+      "description": "An interactive 3D plot. The surface z = sin(x) cos(y) is drawn with level curves on the surface and on the floor, a space curve and a vector. Drag to rotate and use the controls to change the resolution, the height clip and the opacity.",
+      "i18n": {
+        "nb": {
+          "description": "Et interaktivt 3D-plott. Flaten z = sin(x) cos(y) er tegnet med nivåkurver på flaten og på gulvet, en romkurve og en vektor. Dra for å rotere, og bruk kontrollene til å endre oppløsningen, høydeklippingen og dekkevnen."
+        }
+      }
+    },
+    "parametric": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "A translucent torus with a helix and three vectors. Drag to rotate and use the controls to change the opacity and the projection.",
+      "i18n": {
+        "nb": {
+          "description": "En gjennomskinnelig torus med en heliks og tre vektorer. Dra for å rotere, og bruk kontrollene til å endre dekkevnen og projeksjonen."
+        }
+      }
+    },
+    "mobius": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "A Möbius strip: x = (2 + v cos(u/2)) cos u, y = (2 + v cos(u/2)) sin u, z = v sin(u/2) for 0 ≤ u ≤ 2π and −0.8 ≤ v ≤ 0.8. The strip has only one side. The blue and orange colours show the front and the back of each patch, and they swap where the strip meets itself. The red edge goes round twice before it closes. Parts of the edge and of the dashed centre line behind the strip are faded. Drag P along the strip.",
+      "i18n": {
+        "nb": {
+          "description": "Et möbiusbånd: x = (2 + v cos(u/2)) cos u, y = (2 + v cos(u/2)) sin u, z = v sin(u/2) for 0 ≤ u ≤ 2π og −0,8 ≤ v ≤ 0,8. Båndet har bare én side. Den blå og den oransje fargen viser forsiden og baksiden av hver flate, og de bytter plass der båndet møter seg selv. Den røde kanten går to ganger rundt før den lukker seg. Deler av kanten og av den stiplede midtlinjen som ligger bak båndet, er tonet ned. Dra P langs båndet."
+        }
+      }
+    },
+    "intersect": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "Two graphs in one scene: the paraboloid z = x² + y² (blue) and the plane z = 1 + x/2 (orange). They meet in the red curve. Seen from above it is the circle with centre (1/4, 0) and radius √17/4. Where one surface hides the other, the hidden parts are faded. Drag P on the paraboloid.",
+      "i18n": {
+        "nb": {
+          "description": "To grafer i samme scene: paraboloiden z = x² + y² (blå) og planet z = 1 + x/2 (oransje). De møtes i den røde kurven. Sett ovenfra er den sirkelen med sentrum (1/4, 0) og radius √17/4. Der den ene flaten skjuler den andre, er de skjulte delene tonet ned. Dra P på paraboloiden."
+        }
+      }
+    },
+    "vectors": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "P lies on a bell-shaped hill. At horizontal distance r from the centre, the height is 1.5 divided by e raised to the power r²/2. The gradient ∇f at P is drawn on the floor and points uphill. The normal vector n stands perpendicular to the surface at P. In the corner, a = (1, 0.5, 0), b = (0.2, 1, 0.4) and a × b = (0.2, −0.4, 0.9) start at the same point. Arrows or parts of arrows behind the surface are faded. Drag P and turn the view.",
+      "i18n": {
+        "nb": {
+          "description": "P ligger på en klokkeformet ås. I vannrett avstand r fra sentrum er høyden 1,5 delt på e opphøyd i r²/2. Gradienten ∇f i P er tegnet på gulvet og peker oppover bakken. Normalvektoren n står vinkelrett på flaten i P. I hjørnet starter a = (1; 0,5; 0), b = (0,2; 1; 0,4) og a × b = (0,2; −0,4; 0,9) i samme punkt. Piler eller deler av piler som ligger bak flaten, er tonet ned. Dra P og drei figuren."
+        }
+      }
+    },
+    "wave": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "a"
+      ],
+      "description": "The family of surfaces z = a sin x cos y for 0 ≤ a ≤ 2. Move the slider or press Play to change a. The colours keep their heights, so the surface flattens to the plane z = 0 at a = 0 and has its highest peaks at a = 2. The level curves on the floor are at the fixed heights −1.5, −1, …, 1.5, so they move as a changes, and the levels above a or below −a disappear.",
+      "i18n": {
+        "nb": {
+          "description": "Flateskaren z = a sin x cos y for 0 ≤ a ≤ 2. Flytt glidebryteren eller trykk Spill av for å endre a. Fargene står for faste høyder, så flaten blir planet z = 0 når a = 0 og har de høyeste toppene når a = 2. Nivåkurvene på gulvet ligger i de faste høydene −1,5, −1, …, 1,5, så de flytter seg når a endres, og nivåene over a eller under −a forsvinner."
+        }
+      }
+    },
+    "coordinates": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "Four graphs in other coordinates. In spherical coordinates the bumpy ball is ρ = 0.9 + 0.12 sin 4θ sin 3φ. In cylindrical coordinates the dish below it is z = −1.4 + 0.12r² + 0.08r cos 3θ. The two walls are the graphs x = 2.4 + 0.1 sin 2y cos 2z and y = 2.4 + 0.1 cos 2x sin 2z. Each surface has its own colour.",
+      "i18n": {
+        "nb": {
+          "description": "Fire grafer i andre koordinater. I kulekoordinater er den humpete ballen ρ = 0,9 + 0,12 sin 4θ sin 3φ. I sylinderkoordinater er skåla under den z = −1,4 + 0,12r² + 0,08r cos 3θ. De to veggene er grafene x = 2,4 + 0,1 sin 2y cos 2z og y = 2,4 + 0,1 cos 2x sin 2z. Hver flate har sin egen farge."
+        }
+      }
+    },
+    "planes": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "The plane through (0, 0, 2) with normal vector (1, 1, 2), that is x + y + 2z = 4, cuts the paraboloid z = 4 − x² − y² in the red trace curve. The dashed line through the point Q = (0.5, 0.5, 1.5) on the plane has direction (1, 1, 2), so it is the normal line of the plane at Q.",
+      "i18n": {
+        "nb": {
+          "description": "Planet gjennom (0, 0, 2) med normalvektor (1, 1, 2), altså x + y + 2z = 4, skjærer paraboloiden z = 4 − x² − y² i den røde snittkurven. Den stiplede linja gjennom punktet Q = (0,5; 0,5; 1,5) i planet har retning (1, 1, 2), så den er normallinja til planet i Q."
+        }
+      }
+    },
+    "frenet": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [
+        "s"
+      ],
+      "description": "Viviani's curve r(t) = (1 + cos t, sin t, 2 sin(t/2)). Press Play or move the slider to move the point along the curve. At the point you see the unit tangent T (red), the principal normal N (green), the binormal B (blue) and the osculating circle. The readout gives the curvature κ and the torsion τ.",
+      "i18n": {
+        "nb": {
+          "description": "Vivianis kurve r(t) = (1 + cos t, sin t, 2 sin(t/2)). Trykk Spill av eller flytt glidebryteren for å flytte punktet langs kurven. I punktet ser du enhetstangenten T (rød), hovednormalen N (grønn), binormalen B (blå) og den oskulerende sirkelen. Avlesningen viser krumningen κ og torsjonen τ."
+        }
+      }
+    },
+    "critical": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "The surface z = x³ − 3x − y³ + 3y has four critical points, where ∇f = 0. The map and surface mark a local maximum at (−1, 1), a local minimum at (1, −1) and saddle points at (−1, −1) and (1, 1). To calculate D, multiply the two pure second derivatives and subtract the square of the mixed derivative. For x⁴ + y⁴ and the monkey saddle, D is zero at the origin and the test is inconclusive.",
+      "i18n": {
+        "nb": {
+          "description": "Flaten z = x³ − 3x − y³ + 3y har fire kritiske punkter, der ∇f = 0. Kartet og flaten viser et lokalt maksimum i (−1, 1), et lokalt minimum i (1, −1) og sadelpunkter i (−1, −1) og (1, 1). For å finne D ganger du de to rene andrederiverte og trekker fra kvadratet av den blandede andrederiverte. For x⁴ + y⁴ og apesadelen er D lik null i origo, og testen gir ikke svar."
+        }
+      }
+    },
+    "lagrange": {
+      "module": "surface",
+      "lang": "en",
+      "attrs": [],
+      "description": "Find the largest and smallest values of f(x, y) = xy on the circle x² + y² = 1. P moves on the circle. The map shows the level curve of f through P and the gradients ∇f and ∇g. At a constrained extremum the level curve touches the circle and ∇f = λ∇g. The readout gives λ. Turn on Extrema to mark the four solutions (±1/√2, ±1/√2), and change c to move the circle.",
+      "i18n": {
+        "nb": {
+          "description": "Finn den største og den minste verdien av f(x, y) = xy på sirkelen x² + y² = 1. P beveger seg på sirkelen. Kartet viser nivåkurven til f gjennom P og gradientene ∇f og ∇g. I et betinget ekstremalpunkt tangerer nivåkurven sirkelen, og ∇f = λ∇g. Avlesningen viser λ. Slå på Ekstremalpunkter for å merke de fire løsningene (±1/√2, ±1/√2), og endre c for å flytte sirkelen."
+        }
+      }
+    },
+    "clock": {
+      "module": "time",
+      "lang": "en",
+      "attrs": [
+        "a",
+        "t"
+      ],
+      "titles": [
+        "Signal · t",
+        "Shifted signal · t − a"
+      ],
+      "description": "For a ≤ t < 4 the signals are t and t − a. Both are zero outside this interval. The left endpoint belongs to the rising segment and the right endpoint to the zero segment.",
+      "i18n": {
+        "nb": {
+          "description": "For a ≤ t < 4 er signalene t og t − a. Utenfor dette intervallet er begge null. Det venstre endepunktet hører til det stigende stykket, og det høyre endepunktet til nullstykket."
+        }
+      }
+    },
+    "circuit": {
+      "module": "time",
+      "lang": "en",
+      "attrs": [
+        "t"
+      ],
+      "titles": [
+        "Voltage · V(t)",
+        "Phase · (V, I)"
+      ],
+      "description": "The voltage trace and phase plot share t between 0 and 2π. V = 5 − 5 exp(−t)(sin t + cos t) and I = 10 exp(−t) sin t. Both start at zero.",
+      "i18n": {
+        "nb": {
+          "description": "Spenningskurven og fasediagrammet har felles t mellom 0 og 2π. V = 5 − 5 exp(−t)(sin t + cos t) og I = 10 exp(−t) sin t. Begge starter i null."
+        }
+      }
+    }
+  }
+}

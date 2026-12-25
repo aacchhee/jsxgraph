@@ -7,10 +7,8 @@ Drag the view or use Ctrl and the arrow keys to rotate it.
 
 Load `distrib/jsxgraphcore.js` and then `distrib/jsxgraph-gl3d.js`. The optional script installs
 `JXG.GL3D` into the current JSXGraph namespace. Existing SVG surface creators keep their
-default behavior. This experimental build requires `view.camera()`. A registered
-`glpicture3d` draws in the board. Native SVG export does not prepare WebGL
-frames, and views use the actual world proportions even if a scene requests
-other axis scales. See the [limitations](gl3d/README.md) before using this build.
+default behavior. This build uses an ordinary `glpicture3d` element with the
+View3D camera and box proportions in this checkout.
 Use `view.create('glsurface3d', [height, xRange, yRange])` for a graph. For a
 vector function add `{parametric: true}`. Call `JXG.GL3D.occlude(point)` after
 creating a native point, text, curve or line to show its hidden parts differently.
@@ -22,14 +20,40 @@ If WebGL is unavailable the same construction uses an
 SVG wireframe and CPU depth testing. See [elements and view methods](gl3d/README.md) for
 the API, the limits of picking near folds, and context management.
 
+## Surface Explorer and lessons
+
+Run `make core surface` and serve the repository root over HTTP. Open
+[Surface Explorer](index.html), [linked lessons](lessons.html),
+[the scene gallery](scene.html) or [time plots](time.html).
+The Explorer combines a graph with a map and a linked point. Rotate the graph
+until the surface hides the point. Its marker becomes a ring and the vertical
+drop disappears. Rotate back to restore both.
+
+For an embedded Explorer, include `distrib/jsxgraph.css` and `explorer.css`, then
+load `distrib/jsxgraphcore.js` and `distrib/jsxgraph-surface.js` from the same
+build. The application already includes GL3D and the scene builder. The smaller
+`jsxgraph-time.js` needs just the core for its two-dimensional lessons.
+The separate `make scene` target still builds the standalone scene example.
+
+```js
+const figure = SurfaceExplorer.mount('#figure', {
+    expression: 'x^2+y^2',
+    domain: [[-2, 2], [-2, 2]],
+    point: [0, 1],
+    controls: ['critical'],
+    overlays: ['critical']
+});
+// When removing the host, call figure.destroy().
+```
+
 ## Tests
 
 `npm run test` builds core and runs the normal Jasmine suite through Karma. The
 extension specs import the source into a separate iframe to avoid changing other tests.
 They also run when the browser lacks a WebGL context.
 
-To check the module boundary and exercise the built scripts and source modules in
-Chromium, use Node 24 and run these commands from the repository root after building.
+The following checks exercise the module boundary, bundles and source in Chromium.
+To reproduce it locally with Node 24 after building with `make core scene surface`, run the following from the repository root.
 
 ```sh
 npx eslint extensions/surface
@@ -46,7 +70,7 @@ and physical touch devices still need separate checks.
 
 ## Optional scene builder
 
-Run `make core scene` to build both scripts and open [a moving intersection](scene.html)
+Run `make core scene` to build both scripts and open [a moving intersection](intersection.html)
 from the same local server. Include `scene.css` and load `jsxgraph-scene.js` after
 `jsxgraph-gl3d.js`. The scene bundle reads the mesh resolution limit and seam detector
 from `JXG.GL3D.mesh` and sets tick spacing with `JXG.GL3D.contour.niceStep`.

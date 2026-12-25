@@ -23,9 +23,10 @@ and positions native decorations.
 The camera returns the projection, matrix, box and pixel mapping, or null
 before projection. Native View3D points, axes and gliders keep their world
 coordinates. For parallel projection `createSurfaceView` fits the rectangle
-to the x and y spans. Central projection starts with a square. For plots
-with unequal units, `boxAspect` and `fitIsotropic` are unsupported. A custom
-scale before rotation would also have to apply to the native geometry.
+to the x and y spans. Central projection starts with a square. Pass `boxAspect: [1, 1, 0.85]` to display the z side at 85% of the
+other sides. The factory enables `fitIsotropic` so a projection change keeps
+the box centred. Native points and WebGL use the same scale. The adapter in
+`port.js` reads the completed camera, scale and glider projection methods.
 
 `createSurfaceView` sorts each pair in `box3D` into ascending order. Use the native
 `view3d` creator to keep a descending interval.
@@ -240,7 +241,7 @@ view.glLayer(create = true)                 // the GLLayer of this view
 view.pick([sx, sy] | PointerEvent, opts)    // {element, uv, xyz, screen, depth} | null   (the frontmost surface)
 view.isOccluded(p, {on, uv, bias})          // p: [x,y,z] | [1,x,y,z] | point3d
 view.occlusionInfo(p, opts)                 // {occluded, outside, by, depth, test: 'uv' | 'depth'}
-view.getDisplayScale()                      // [1, 1, 1] in native units
+view.getDisplayScale()                      // last completed x, y and z scales
 ```
 
 `view.pick` returns world parameters of the frontmost occluding surface. The buffer stores

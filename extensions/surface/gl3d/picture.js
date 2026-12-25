@@ -1,13 +1,12 @@
 // An ordinary 2D element owns the view's drawing. In particular it is not
 // marked is3D: the canvas renderer draws the projected elements, by layer.
-import { arrowHeads, ensureOptions, isSvg, layerIndex } from './port.js';
+import { requireProjection, readCamera, arrowHeads, ensureOptions, isSvg, layerIndex } from './port.js';
 
 const owners = new WeakSet();
 
 export function registerPicture(JXG) {
     if (owners.has(JXG)) return;
-    if (!JXG.View3D?.prototype.camera || !JXG.registerElement)
-        throw Error('GL3D requires View3D.camera() and element registration');
+    requireProjection(JXG);
     if (JXG.elements.glpicture3d) throw Error('glpicture3d is already registered');
     JXG.Options.glpicture3d = {
         visible: true, fixed: true, highlight: false, needsRegularUpdate: true,
@@ -109,7 +108,7 @@ export function registerPicture(JXG) {
                 }
                 if (!this.visPropCalc.visible || this.board.isSuspendedUpdate) return this;
                 this.heads.align();
-                const camera = this.view.camera();
+                const camera = readCamera(this.view);
                 if (!camera) return this;
                 layer._update(camera);
                 if (!this.rendNode && !layer.destroyed) {
