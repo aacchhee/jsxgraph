@@ -14,6 +14,17 @@ test('restricted grammar, implicit factors and right-associated powers', () => {
     close(p.f(0.5, 0.25), 0.640163675328);
     close(fn('2(x+y) + sin(pi/2) - 2^3^2')(0.5, 0.25), -509.5);
     close(fn('-x^2+2^-2')(3), -8.75);
+    // Python's power sign, with the values Python gives for x = 3, y = 2.
+    for (const [source, value] of [
+        ['0.5*x**2', 4.5],
+        ['-x**2', -9],
+        ['2**-x', 0.125],
+        ['2**3**y', 512],
+        ['(-x)**2 - y ** 2/4', 8],
+        ['sqrt(x**2 + y**2)', Math.sqrt(13)]
+    ])
+        close(fn(source)(3, 2), value);
+    assert.equal(parse('0.5*x**2').text, parse('0.5x^2').text);
     for (const s of [
         '',
         'x[0]',
@@ -25,7 +36,11 @@ test('restricted grammar, implicit factors and right-associated powers', () => {
         'sin()',
         '1+',
         'Math.sin(x)',
-        'x);fetch()'
+        'x);fetch()',
+        'x***2',
+        'x* *2',
+        'x**',
+        '0,5x^2'
     ])
         assert.throws(() => parse(s));
 });

@@ -141,7 +141,8 @@ to see its results. [Lessons](lessons.html) includes both `critical` and `lagran
 
 The parser accepts numbers, declared variables and parameters, `pi`, `e`, `+`,
 `-`, `*`, `/`, right-associative `^`, parentheses and implicit products such as
-`7xy` or `2(x+y)`. Available functions include `sin`, `cos`, `tan`, `asin`, `acos`,
+`7xy` or `2(x+y)`. Python's `**` means the same as `^`. The decimal sign
+is always a point. Available functions include `sin`, `cos`, `tan`, `asin`, `acos`,
 `atan`, `sinh`, `cosh`, `tanh`, `exp`, `sqrt`, `abs`, `log` and `ln`. Trigonometric
 arguments are in radians. The Explorer uses `x` and `y`. A scene object supplies
 the variables it needs, such as `u,v`, `t` or `r,theta`. Angular expressions accept
