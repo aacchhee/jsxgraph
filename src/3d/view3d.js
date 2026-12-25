@@ -795,7 +795,7 @@ JXG.extend(
     // Update 3D-to-2D transformation matrix with the actual azimuth and elevation angles.
     // Called in board.updateElements()
     update: function () {
-        var r, stretch,
+        var r, stretch, shift,
             mat2D, objectToClip, size,
             dx, dy;
             // objectsList;
@@ -837,7 +837,7 @@ JXG.extend(
         /**
          * The translation that moves the center of the view box to the origin.
          */
-        this.shift = [
+        shift = [
             [1, 0, 0, 0],
             [-0.5 * (this.bbox3D[0][0] + this.bbox3D[0][1]), 1, 0, 0],
             [-0.5 * (this.bbox3D[1][0] + this.bbox3D[1][1]), 0, 1, 0],
@@ -856,10 +856,10 @@ JXG.extend(
                 mat2D[2][0] = this.llftCorner[1] + mat2D[2][2] * 0.5 * size; // llft_y
                 // The transformations this.matrix3D and mat2D can not be combined at this point,
                 // since the projected vectors have to be normalized in between in project3DTo2D
-                this.viewPortTransform = mat2D;
                 objectToClip = this._updateCentralProjection();
+                this.viewPortTransform = mat2D;
                 // this.matrix3D is a 4x4 matrix
-                this.matrix3D = Mat.matMatMult(objectToClip, this.shift);
+                this.matrix3D = Mat.matMatMult(objectToClip, shift);
                 break;
 
             case 'parallel': // Parallel projection
@@ -884,13 +884,14 @@ JXG.extend(
                 // Combine all transformations, this.matrix3D is a 3x4 matrix
                 this.matrix3D = Mat.matMatMult(
                     mat2D,
-                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), this.shift).slice(0, 3)
+                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), shift).slice(0, 3)
                 );
         }
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, shift);
+        this.shift = shift;
 
         return this;
     },
@@ -1162,6 +1163,49 @@ JXG.extend(
         }
 
         return this;
+    },
+
+    /**
+     * A copy of the last computed projection, for extensions which draw on their own.
+     * For both projections, `matrix` maps `[1, x, y, z]` to `[w, w * u, w * v, depth]`,
+     * where `[u, v]` are the board coordinates of {@link JXG.View3D#project3DTo2D} and depth
+     * increases towards the viewer. The pixel position, measured from the top left corner
+     * of the drawing area inside border and padding, is
+     * `[originX + unitX * u, originY - unitY * v]`.
+     *
+     * @returns {Object|null} Object with the entries projection, matrix, box and pixels,
+     * or null before the first projection.
+     */
+    camera: function () {
+        var board = this.board,
+            central = this.matrix3D.length === 4,
+            matrix;
+
+        function copy(row) {
+            return row.slice();
+        }
+
+        if (!this.shift) {
+            return null;
+        }
+        matrix = central ?
+            Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3)) :
+            this.matrix3D.map(copy);
+        matrix.push(this.matrix3DRotShift[3].slice());
+
+        return {
+            projection: central ? 'central' : 'parallel',
+            matrix: matrix,
+            box: this.bbox3D.map(copy),
+            pixels: {
+                width: board.canvasWidth,
+                height: board.canvasHeight,
+                originX: board.origin.scrCoords[1],
+                originY: board.origin.scrCoords[2],
+                unitX: board.unitX,
+                unitY: board.unitY
+            }
+        };
     },
 
     /**
