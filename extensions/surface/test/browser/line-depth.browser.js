@@ -238,6 +238,45 @@ test('unchanged depth clips keep focus, transitions and the same nodes in their 
     assert.notEqual(result.after, 'rgb(250, 0, 0)');
 });
 
+test('a clipped segment can be raised explicitly or by starting a drag', async (t) => {
+    const p = await open(t, 'parallel');
+    const result = await p.evaluate(() => {
+        const { b, v, line } = window.scene;
+        v.removeObject(line);
+        v.setAttribute({ depthOrder: { enabled: false } });
+        const lines = [[1.5, 0], [0, 1.5], [1.2, 1.2]].map(([x, y], i) =>
+            v.create('line3d', [[-x, -y, -0.75], [x, y, 1.75]], {
+                fixed: false, dragToTopOfLayer: true, highlight: false,
+                strokeWidth: 8, strokeColor: ['red', 'blue', 'green'][i],
+                point1: { visible: false }, point2: { visible: false }
+            }).element2D
+        );
+        b.update();
+        const order = () => {
+            const all = [...b.renderer.layer[12].querySelectorAll('line')];
+            return lines.map((el, i) => [all.indexOf(el.rendNode), i])
+                .sort((a, b) => a[0] - b[0]).map((item) => item[1]);
+        };
+        const before = order();
+        lines[0].toTopOfLayer();
+        const raised = order();
+        // The second line is clear of the crossing and above the plate here.
+        const pos = new JXG.Coords(JXG.COORDS_BY_USER, v.project3DTo2D(0, 0.9, 1.25), b);
+        const [, x, y] = pos.scrCoords;
+        const [drag] = b.initMoveObject(x, y, new MouseEvent('mousedown'), 'mouse');
+        b.update();
+        return {
+            clipped: lines.every((el) => el.rendNode.style.clipPath.includes('-gl-depth')),
+            before, raised, selected: drag === lines[1], dragged: order()
+        };
+    });
+    t.diagnostic(JSON.stringify(result));
+    assert.deepEqual(result, {
+        clipped: true, before: [0, 1, 2], raised: [1, 2, 0], selected: true, dragged: [2, 0, 1]
+    });
+    await check(t, p, 'dragged crossing', [[[0, 0, 0.5], blue]]);
+});
+
 test('a depth-clipped arrow respects rounded corners and stays in its renderer layer', async (t) => {
     const p = await open(t, 'parallel');
     const result = await p.evaluate(() => {
