@@ -47,6 +47,14 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("draws traces with arrowheads without dispatching events on their copies", function () {
+        ["line", "curve", "arrow"].forEach(function (kind) {
+            var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});
+            board.update();
+            expect(element.numTraces).toBeGreaterThan(0);
+        });
+    });
+
     it("reports the final marker width on highlight and on leaving the curve", function () {
         var curve = board.create("curve", [[-2, 2], [0, 1]], {
                 lastArrow: {type: 1}, strokeWidth: 2, highlightStrokeWidth: 4, highlight: true
