@@ -88,6 +88,29 @@ describe("SVG curve updates", function () {
         expect(data.evalVisProp).toHaveBeenCalledWith("curvetype");
     });
 
+    it("checks an empty transform list once after plotting and respects overrides", function () {
+        var curve = board.create("curve", [[0, 1, 2, 3], [0, 1, 2, 3]]),
+            list = curve.transformations,
+            point = curve.points[0],
+            reads = 0;
+
+        Object.defineProperty(curve, "transformations", {
+            configurable: true,
+            get: function () { reads++; return list; }
+        });
+        curve.updateCurve();
+        expect(reads).toBe(2);
+        spyOn(curve, "allocatePoints").and.callThrough();
+        spyOn(curve, "updateTransform").and.callThrough();
+        curve.updateCurve();
+        expect(curve.allocatePoints).toHaveBeenCalled();
+        expect(curve.updateTransform.calls.count()).toBe(4);
+        curve.addTransform(board.create("transform", [1, 2], {type: "translate"}));
+        curve.updateCurve();
+        expect(curve.points[0]).toBe(point);
+        expect(point.usrCoords).toEqual([1, 1, 2]);
+    });
+
     it("draws traces with arrowheads without dispatching events on their copies", function () {
         ["line", "curve", "arrow"].forEach(function (kind) {
             var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});

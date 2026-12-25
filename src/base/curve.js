@@ -773,7 +773,7 @@ JXG.extend(
                 // Bounds, visibility and RDP smoothing use the entire points array.
                 if (this.points.length > len) {
                     this.points.length = len;
-                } else {
+                } else if (this.points.length < len || this.allocatePoints !== allocatePoints) {
                     this.allocatePoints();
                 }
 
@@ -877,9 +877,12 @@ JXG.extend(
                 // console.log(this.numberPoints);
             }
 
-            len = this.numberPoints;
-            for (i = 0; i < len; i++) {
-                this.updateTransform(this.points[i]);
+            // The default transform is a no-op for an empty list.
+            if (this.transformations.length || this.updateTransform !== transformPoint) {
+                len = this.numberPoints;
+                for (i = 0; i < len; i++) {
+                    this.updateTransform(this.points[i]);
+                }
             }
 
             return this;
@@ -1522,6 +1525,8 @@ JXG.extend(
 );
 
 var defaultEvaluate = JXG.GeometryElement.prototype.evalVisProp,
+    allocatePoints = JXG.Curve.prototype.allocatePoints,
+    transformPoint = JXG.Curve.prototype.updateTransform,
     defaultMinX = JXG.Curve.prototype.minX,
     defaultMaxX = JXG.Curve.prototype.maxX;
 
