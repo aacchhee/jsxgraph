@@ -346,6 +346,14 @@ export function clearLines(layer, keep) {
     for (const [node, entry] of layer._lineClips) {
         if (keep?.has(node)) continue;
         if (node.style.clipPath === entry.ours) node.style.clipPath = entry.old;
+        if (entry.group) {
+            if (node.parentNode === entry.group) {
+                const parent = entry.group.parentNode;
+                if (parent) moveNode(parent, node, entry.group);
+                else entry.group.removeChild(node);
+            }
+            entry.group.remove();
+        }
         entry.clip.remove();
         layer._lineClips.delete(node);
     }
@@ -355,12 +363,33 @@ export function clearLines(layer, keep) {
     layer._keepLines = null;
 }
 
+function moveNode(parent, node, before = null) {
+    if (parent.moveBefore && parent.isConnected && node.isConnected) {
+        parent.moveBefore(node, before);
+    } else {
+        parent.insertBefore(node, before);
+    }
+}
+
 // Core reapplies its board clip in updateVisual. Intersect with it,
 // including rounded corners, and relinquish only our own reference.
 function take(node, entry) {
+    if (node.style.clipPath !== entry.ours) entry.old = node.style.clipPath;
+    if (entry.old && !entry.group) {
+        // WebKit bounds a nested clip by the line geometry, cutting off
+        // arrowheads and even the stroke of a vertical or horizontal line.
+        // Keep the board clip on a group and the depth clip on the line.
+        entry.group = node.ownerDocument.createElementNS(node.namespaceURI, 'g');
+    }
+    if (entry.group) {
+        const parent = node.parentNode;
+        if (parent && parent !== entry.group) {
+            parent.insertBefore(entry.group, node);
+            moveNode(entry.group, node);
+        }
+        if (entry.group.style.clipPath !== entry.old) entry.group.style.clipPath = entry.old;
+    }
     if (node.style.clipPath === entry.ours) return;
-    entry.old = node.style.clipPath;
-    entry.clip.style.clipPath = entry.old;
     node.style.clipPath = entry.url;
     entry.ours = node.style.clipPath;
 }

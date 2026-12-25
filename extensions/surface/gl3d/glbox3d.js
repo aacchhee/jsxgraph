@@ -339,15 +339,15 @@ export function registerGLBox(JXG) {
                 this.dataY = [];
                 return;
             }
-            if (el.visProp.layer == null && isSvg(this.board)) {
+            if (el.visProp.layer == null) {
                 const level = layer.layerIndex(),
                     node = this.rendNode;
                 if (this.visProp.layer !== level) {
                     this.visProp.layer = level;
-                    moveLayer(this, level);
+                    if (isSvg(this.board)) moveLayer(this, level);
                 }
                 // The surface wireframe shares this SVG group. Keep the filled walls behind it.
-                if (node.previousSibling) node.parentNode.insertBefore(node, node.parentNode.firstChild);
+                if (isSvg(this.board) && node.previousSibling) node.parentNode.insertBefore(node, node.parentNode.firstChild);
             }
             const ctx = viewContext(view),
                 m = el.mesh(),
