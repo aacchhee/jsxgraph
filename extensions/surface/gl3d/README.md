@@ -160,7 +160,7 @@ view.create('glsurface3d', [grid]);
 | `colorRange` | `'auto'` | `[lo, hi]`; auto is the mesh z range. A fixed range keeps the colours of a surface that changes (a parameter) |
 | `backColor` | `null` | a CSS colour for the back faces (the side opposite `F_u × F_v`), flat-lit; null colours both sides alike. A one-sided surface (Möbius strip) shows both colours |
 | `seam` | `'none'` | how the parameter edges are glued: `'none'`, `'auto'` (detected from the data, parametric surfaces only) or `{u, v}` with `'none' \| 'periodic' \| 'flip'`. Read through `el.uvWrap()`. With `none`, picking still detects coincident edges; `{u: 'none', v: 'none'}` switches that off too. Contours and hidden lines keep the open domain. |
-| `fillOpacity` | `1` | transparency. Translucent surfaces are sorted and drawn in two cull passes |
+| `fillOpacity` | `1` | transparency; for the painting order see [Translucent surfaces](#translucent-surfaces) |
 | `zClip` | `false` | `false`, `'auto'` (mesh z range) or `[zlo, zhi]`. Both limits are inclusive at the mesh's Float32 precision in WebGL and on the CPU. |
 | `wire` | `{visible: true, lines: 24, strength: 0.29}` | grid in the shader (needs derivatives). Use `false` or `{visible: false}` to hide it |
 | `lighting` | `true` | `0.80 + 0.26·abs(n·L)`, `L = normalize(-0.5, -0.32, 1)` in display space |
@@ -182,6 +182,29 @@ so each segment interpolates on its own side. Graphs and grids are never wrapped
 wrap is detected once per mesh by comparing the opposite edges (`mesh.detectWrap`).
 Contour tracing also matches coincident edges before comparing heights, so a level curve
 lying along a parameter seam appears once even when the two sampled heights differ by roundoff.
+
+#### Translucent surfaces
+
+WebGL 2 paints translucent surfaces from far to near in each pixel, at rest and while the view is dragged:
+
+- a function graph is painted cell by cell, a convex surface (ball, cylinder) in two halves, any other surface triangle by
+  triangle in the order of their mean depth;
+- a surface that lies beside another one is painted before or after all of it, and so is a graph above or below another one of
+  which one sees one side only;
+- a flat surface cuts the others at its plane, with up to 64 cuts in a frame. If more than eight of them lie in the box of a
+  curved surface, or more than 16 that are parallel, the curved one divides them by its depth instead;
+- curved graphs with the same domain and `resolution` are painted together: up to four that cross each other, or up to twelve
+  that do not;
+- what lies inside of a convex surface is painted between its two halves;
+- of other curved surfaces without an order one divides the others by its depth, up to four in a frame.
+
+The last rule is exact where a line of sight meets the dividing surface at most twice, or at most three times if the two do not
+cross. So give graphs with many folds the same domain and `resolution`. Where two surfaces coincide, for example a surface and a
+patch of it in another colour, the one with the lower `polygonOffset` is painted on top, or else the one that was created later.
+Where two surfaces only touch, the one that is nowhere below the other one is the upper one. An approximation by a few large
+triangles is painted where it is, above or below the surface.
+
+WebGL 1 orders the triangles of each surface in the same way, but whole surfaces by their centre.
 
 Near silhouettes and folds, neighbouring pixels can belong to different sheets. A short span within
 about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
@@ -479,7 +502,8 @@ Call `layer.setMotion(false)` and update the board when the drag ends.
 For sampled graphs with up to 16 missing triangles, the preview keeps additional samples along
 hole boundaries. Graphs with more missing triangles and parametric meshes with any missing
 triangles keep the full mesh. Narrow parametric meshes of at most 32² cells also keep all their
-corners, even when one axis exceeds 32 steps.
+corners, even when one axis exceeds 32 steps. Translucent graphs with the same domain and
+`resolution` keep the full mesh if one of them has missing triangles, so that they have the same grid lines.
 
 During motion WebGL 2 retains fences for the last three colour draws. On release the layer checks
 the oldest of those three once with a zero timeout. If it is still pending, the CPU rasterises the
