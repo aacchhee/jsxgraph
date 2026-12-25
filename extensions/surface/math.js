@@ -48,7 +48,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         .filter((name) => letters.includes(name[0]))
         .sort((a, b) => b.length - a.length);
     const token = new RegExp(
-        String.raw`\s+|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
+        String.raw`\s+|\*\*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
             (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
             (letters.length ? '[' + letters.join('') + ']|' : '') +
@@ -57,6 +57,7 @@ function compile(source, variables, parameters, forDisplay = false) {
     );
     const tokens = (source.toLowerCase().match(token) || [])
         .filter((t) => t.trim())
+        .map((t) => (t === '**' ? '^' : t))
         .map((t) => (Object.hasOwn(ALIASES, t) && greek.includes(ALIASES[t]) ? ALIASES[t] : t));
     const uses = new Set();
     let i = 0;
