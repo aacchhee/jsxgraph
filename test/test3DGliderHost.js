@@ -72,7 +72,7 @@ describe("Point3D glider host", function () {
     });
 
     it("passes board user coordinates and the current parameters when dragged", function () {
-        var point = view.create("point3d", [0.5, 0, 0, host], { cyclic: true }),
+        var point = view.create("point3d", [0.5, 0, 0, host], { cyclic: function () { return true; } }),
             saved = point.position;
 
         host.projectScreenCoords = function (xy, position, cyclic) {

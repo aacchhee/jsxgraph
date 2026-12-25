@@ -270,7 +270,8 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
      * @param {Array} p Homogeneous coordinates [1, x, y, z].
      * @param {Array} params The glider's position array. Update it in place, for example
      * with the parameters [u, v] of a point on a surface.
-     * @returns {Array} Projected coordinates [1, x, y, z].
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array. The point keeps
+     * this array and may change it.
      * @memberof JXG.GeometryElement3D
      */
     projectCoords: function(p, params) {
@@ -279,12 +280,14 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
 
     /**
      * Project the dragged 2D point onto this element. Parametric hosts can use
-     * the default implementation if they supply the coordinate functions and ranges
-     * required by {@link JXG.Math.Geometry.projectScreenCoordsToParametric}.
+     * the default implementation if they supply X, Y, Z and range (one parameter)
+     * or range_u and range_v (two parameters), and if projectCoords stores the
+     * parameters in the position array. The length of this array selects the case,
+     * see {@link JXG.Math.Geometry.projectScreenCoordsToParametric}.
      * @param {Array} pScr Coordinates [x, y] in board user units.
-     * @param {Array} params The same position array as in {@link JXG.GeometryElement3D#projectCoords}.
+     * @param {Array} params The same position array as in {@link JXG.GeometryElement3D.projectCoords}.
      * @param {Boolean} cyclic The current value of the glider's cyclic attribute.
-     * @returns {Array} Projected coordinates [1, x, y, z].
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array.
      * @memberof JXG.GeometryElement3D
      */
     projectScreenCoords: function (pScr, params, cyclic) {
