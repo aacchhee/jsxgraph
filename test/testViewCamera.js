@@ -65,6 +65,23 @@ describe("View3D camera", function () {
         expect(view.camera().projection).toBe("parallel");
     });
 
+    it("publishes the fitted scale and camera together", function () {
+        var reads = [], old = view.camera(), p = [1, 1, 3, 1.5], q, expected;
+        view.setAttribute({
+            projection: "central", fitIsotropic: true,
+            boxAspect: function () {
+                reads.push([view.camera(), view.getDisplayScale()]);
+                return [1, 1, 0.85];
+            }
+        });
+        expect(reads).toContain([old, [1, 1, 1]]);
+        expect(view.getDisplayScale()).toEqual([1, 0.5, 1.7]);
+        q = JXG.Math.matVecMult(view.camera().matrix, p);
+        expected = view.project3DTo2D(p);
+        expect(q[1] / q[0]).toBeCloseTo(expected[1], 12);
+        expect(q[2] / q[0]).toBeCloseTo(expected[2], 12);
+    });
+
     it("reports the effective parallel projection for unknown names", function () {
         var old = view.camera();
         view.setAttribute({projection: "orthographic"});
