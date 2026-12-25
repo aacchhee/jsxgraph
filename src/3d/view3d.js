@@ -140,7 +140,8 @@ JXG.View3D = function (board, parents, attributes) {
      * - __World coordinates.__ The coordinates used to specify object
      * positions in a JSXGraph scene.
      * - __Box coordinates.__ The world coordinates translated to put the
-     * center of the view box at the origin.
+     * center of the view box at the origin and scaled according to
+     * {@link View3D#boxAspect}.
      * - __Camera coordinates.__ The coordinate system where the
      * `x`, `y` plane is the screen, the origin is the
      * center of the screen, and the `z` axis points out of the
@@ -719,6 +720,64 @@ JXG.extend(
     },
 
     /**
+     * Return a copy of the per-axis factors applied before rotation in the
+     * last projection. The x factor is always one. Before the first projection,
+     * or without a usable box aspect, return [1, 1, 1].
+     * @returns {Array} Three positive numbers, in x, y, z order.
+     * @see View3D#boxAspect
+     */
+    getDisplayScale: function () {
+        var shift = this.shift;
+        return shift ? [1, shift[2][2], shift[3][3]] : [1, 1, 1];
+    },
+
+    /**
+     * Scale about the box centre and fit the viewport before rotation.
+     * @private
+     */
+    _updateBox: function (shift) {
+        var box = this.bbox3D,
+            dx = Math.abs(box[0][1] - box[0][0]),
+            dy = Math.abs(box[1][1] - box[1][0]),
+            a = this.evalVisProp('boxaspect'),
+            size, corner, h, dz, sy, sz;
+
+        if (Array.isArray(a) && a.length === 3 && a.every(function (v) {
+            return Number.isFinite(v) && v > 0;
+        })) {
+            dz = Math.abs(box[2][1] - box[2][0]);
+            sy = (a[1] / a[0]) * (dx / dy);
+            sz = (a[2] / a[0]) * (dx / dz);
+            if (sy > 0 && sz > 0 && Number.isFinite(sy * dy) && Number.isFinite(sz * dz) &&
+                Number.isFinite(shift[2][0] * sy) && Number.isFinite(shift[3][0] * sz)) {
+                shift[2][0] *= sy;
+                shift[2][2] = sy;
+                shift[3][0] *= sz;
+                shift[3][3] = sz;
+            }
+        }
+
+        if (this.evalVisProp('fitisotropic')) {
+            // Always fit from the original rectangle, even after a projection change.
+            if (!this._viewport) {
+                this._viewport = [this.llftCorner, this.size];
+            }
+            corner = this._viewport[0];
+            size = this._viewport[1];
+            h = this.projectionType === 'central' ? size[0] : size[0] * dy * shift[2][2] / dx;
+            if (!Number.isFinite(h) || h <= 0) {
+                h = size[1];
+            }
+            this.size = [size[0], h];
+            this.llftCorner = [corner[0], corner[1] + (size[1] - h) / 2];
+        } else if (this._viewport) {
+            this.llftCorner = this._viewport[0];
+            this.size = this._viewport[1];
+            this._viewport = null;
+        }
+    },
+
+    /**
      * Get distance from view box center to camera.
      * In other words, the radius of the sphere where the camera sits.
      * Distinguishes between projection tpye 'central' and 'parallel'.
@@ -728,7 +787,7 @@ JXG.extend(
      * @private
      * @see View3D#r
      */
-    getCameraDistance: function() {
+    getCameraDistance: function(shift) {
         var rs, r, rr, diam;
 
         rr = Type.evaluate(this.r);
@@ -747,10 +806,11 @@ JXG.extend(
         }
 
         if (this.projectionType === 'central') {
+            shift = shift || this.shift;
             diam = Mat.hypot(
                 this.bbox3D[0][0] - this.bbox3D[0][1],
-                this.bbox3D[1][0] - this.bbox3D[1][1],
-                this.bbox3D[2][0] - this.bbox3D[2][1]
+                (shift ? shift[2][2] : 1) * (this.bbox3D[1][0] - this.bbox3D[1][1]),
+                (shift ? shift[3][3] : 1) * (this.bbox3D[2][0] - this.bbox3D[2][1])
             );
             r = diam * r;
         }
@@ -762,7 +822,7 @@ JXG.extend(
      * @private
      * @returns {Array}
      */
-    _updateCentralProjection: function () {
+    _updateCentralProjection: function (shift) {
         var zf = 20, // near clip plane
             zn = 8,  // far clip plane
 
@@ -773,7 +833,7 @@ JXG.extend(
             r, A;
 
         // Set distance from view box center to camera
-        r = this.getCameraDistance();
+        r = this.getCameraDistance(shift);
 
         // Compute camera transformation
         // this.boxToCam = this.matrix3DRot.map((row) => row.slice());
@@ -795,7 +855,7 @@ JXG.extend(
     // Update 3D-to-2D transformation matrix with the actual azimuth and elevation angles.
     // Called in board.updateElements()
     update: function () {
-        var r, stretch,
+        var r, stretch, shift,
             mat2D, objectToClip, size,
             dx, dy;
             // objectsList;
@@ -837,12 +897,15 @@ JXG.extend(
         /**
          * The translation that moves the center of the view box to the origin.
          */
-        this.shift = [
+        shift = [
             [1, 0, 0, 0],
             [-0.5 * (this.bbox3D[0][0] + this.bbox3D[0][1]), 1, 0, 0],
             [-0.5 * (this.bbox3D[1][0] + this.bbox3D[1][1]), 0, 1, 0],
             [-0.5 * (this.bbox3D[2][0] + this.bbox3D[2][1]), 0, 0, 1]
         ];
+        if (this.visProp.boxaspect || this.visProp.fitisotropic || this._viewport) {
+            this._updateBox(shift);
+        }
 
         switch (this.projectionType) {
             case 'central': // Central projection
@@ -856,10 +919,10 @@ JXG.extend(
                 mat2D[2][0] = this.llftCorner[1] + mat2D[2][2] * 0.5 * size; // llft_y
                 // The transformations this.matrix3D and mat2D can not be combined at this point,
                 // since the projected vectors have to be normalized in between in project3DTo2D
+                objectToClip = this._updateCentralProjection(shift);
                 this.viewPortTransform = mat2D;
-                objectToClip = this._updateCentralProjection();
                 // this.matrix3D is a 4x4 matrix
-                this.matrix3D = Mat.matMatMult(objectToClip, this.shift);
+                this.matrix3D = Mat.matMatMult(objectToClip, shift);
                 break;
 
             case 'parallel': // Parallel projection
@@ -875,7 +938,7 @@ JXG.extend(
                 // Add a final transformation to scale and shift the projection
                 // on the board, usually called viewport.
                 dx = this.bbox3D[0][1] - this.bbox3D[0][0];
-                dy = this.bbox3D[1][1] - this.bbox3D[1][0];
+                dy = shift[2][2] * (this.bbox3D[1][1] - this.bbox3D[1][0]);
                 mat2D[1][1] = this.size[0] / dx; // w / d_x
                 mat2D[2][2] = this.size[1] / dy; // h / d_y
                 mat2D[1][0] = this.llftCorner[0] + mat2D[1][1] * 0.5 * dx; // llft_x
@@ -884,13 +947,14 @@ JXG.extend(
                 // Combine all transformations, this.matrix3D is a 3x4 matrix
                 this.matrix3D = Mat.matMatMult(
                     mat2D,
-                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), this.shift).slice(0, 3)
+                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), shift).slice(0, 3)
                 );
         }
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, shift);
+        this.shift = shift;
 
         return this;
     },
@@ -1186,6 +1250,49 @@ JXG.extend(
         }
 
         return this;
+    },
+
+    /**
+     * A copy of the last computed projection, for extensions which draw on their own.
+     * For both projections, `matrix` maps `[1, x, y, z]` to `[w, w * u, w * v, depth]`,
+     * where `[u, v]` are the board coordinates of {@link JXG.View3D#project3DTo2D} and depth
+     * increases towards the viewer. The pixel position, measured from the top left corner
+     * of the drawing area inside border and padding, is
+     * `[originX + unitX * u, originY - unitY * v]`.
+     *
+     * @returns {Object|null} Object with the entries projection, matrix, box and pixels,
+     * or null before the first projection.
+     */
+    camera: function () {
+        var board = this.board,
+            central = this.matrix3D.length === 4,
+            matrix;
+
+        function copy(row) {
+            return row.slice();
+        }
+
+        if (!this.shift) {
+            return null;
+        }
+        matrix = central ?
+            Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3)) :
+            this.matrix3D.map(copy);
+        matrix.push(this.matrix3DRotShift[3].slice());
+
+        return {
+            projection: central ? 'central' : 'parallel',
+            matrix: matrix,
+            box: this.bbox3D.map(copy),
+            pixels: {
+                width: board.canvasWidth,
+                height: board.canvasHeight,
+                originX: board.origin.scrCoords[1],
+                originY: board.origin.scrCoords[2],
+                unitX: board.unitX,
+                unitY: board.unitY
+            }
+        };
     },
 
     /**
