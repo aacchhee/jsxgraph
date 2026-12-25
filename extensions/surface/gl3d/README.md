@@ -31,8 +31,8 @@ the box centred. Native points and WebGL use the same scale. The adapter in
 `createSurfaceView` sorts each pair in `box3D` into ascending order. Use the native
 `view3d` creator to keep a descending interval.
 
-Set values before calling `board.update()`. On SVG boards the picture finishes
-drawing in an update handler. Earlier handlers can still see the previous frame.
+Set values before calling `board.update()`. On SVG boards GL3D draws the visible
+picture during the renderer pass, before the board runs its `update` listeners.
 
 ## Elements
 
@@ -208,7 +208,8 @@ occlusion: true | {opacity: 0.38, width: 0.55, dash: 0, hide: false, hiddenFill:
                    hiddenStrokeWidth: null, on: null, uv: null, bias: 4 / 16777215, step: 1, refine: 2, tag: null}
 ```
 
-Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. A point hides with `hiddenFill: 'none'`
+Hidden parts fade (opacity 0.38, width ×0.55), or dash or disappear. The default faded lines can have
+low contrast against the surface's height colours. A point hides with `hiddenFill: 'none'`
 (hollow). For literal text in an internal point label, pass `label: {parse: false}` to the native point. With occlusion enabled, `line3d`, `curve3d` and `polyline3d` expose
 `el.occlusionStats = {visible, hidden, anyHidden}` after each update. The two lengths
 are in pixels. For arrows read the shaft's statistics and for contours read each
