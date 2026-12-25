@@ -457,7 +457,7 @@ export function registerGLSurface(JXG) {
                 cr = this.evalVisProp('colorrange'),
                 bc = this.evalVisProp('backcolor'),
                 zc = this.evalVisProp('zclip'),
-                wire = this.evalVisProp('wire') || {},
+                wire = this.evalVisProp('wire') ?? {},
                 lighting = this.evalVisProp('lighting') !== false,
                 po = Number(this.evalVisProp('polygonoffset')) || 0,
                 zr = m.zRange || [NaN, NaN],
