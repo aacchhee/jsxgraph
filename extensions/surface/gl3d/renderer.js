@@ -1023,7 +1023,7 @@ export function createRenderer(gl, caps = {}) {
     }
 
     function free(rec) {
-        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill']) {
+        for (const key of ['position', 'param', 'normal', 'color', 'index', 'fill', 'panelIndex']) {
             if (rec[key]) gl.deleteBuffer(rec[key]);
             rec[key] = null;
         }
@@ -1711,16 +1711,23 @@ export function createRenderer(gl, caps = {}) {
         for (const e of bodies) e.at = ndcZ(matrix, e.rec.centroid);
         bodies.sort(byCentre);
         eye = eyeOf(matrix);
+        let planeCount = 0;
         for (const e of bodies) {
             const { plane, grid } = shapeFor(e.rec);
             e.plane = plane;
+            if (plane) planeCount++;
             e.grids = grid && [grid];
         }
         scene = vector((c) => Math.max(...bodies.map((e) => e.rec.shape.ext[c])));
         const tol = vector((c) => Math.max(...bodies.map((e) => e.rec.shape.tol[c])));
         for (const e of bodies) {
             e.rec.size = Math.hypot(...vector((c) => e.rec.shape.ext[c] / (scene[c] || 1)));
-            if (e.plane) e.tol = along(e.plane, tol);
+            if (e.plane) {
+                e.tol = along(e.plane, tol);
+                // Overlapping planes can depend on matching subpixel edges.
+                // Keep their original triangles, even when their colours agree.
+                e.onlyPlane = planeCount === 1;
+            }
         }
         if (!webgl2 || whole || bodies.length < 2) return bodies;
         bodies = weaveGraphs(bodies);
@@ -1854,10 +1861,44 @@ export function createRenderer(gl, caps = {}) {
         }
     }
 
+    // The tolerance used for sorting includes the distance to the origin.
+    // It can accept a visibly bowed surface at a large offset. Check the
+    // actual samples against the corner plane in units of the height span.
+    function affine(rec, nu, nv) {
+        const p = rec.positions, w = nu + 1, z = p[2],
+            du = (p[3 * nu + 2] - z) / nu, dv = (p[3 * w * nv + 2] - z) / nv,
+            { ext, tol } = rec.shape, limit = 2 ** -22 * ext[2];
+        if (!(ext[0] && ext[1]) || tol[0] > 2e-6 * ext[0] || tol[1] > 2e-6 * ext[1]) return false;
+        for (let j = 0; j <= nv; j++) {
+            const row = z + j * dv;
+            for (let i = 0; i <= nu; i++)
+                if (!(Math.abs(p[3 * (j * w + i) + 2] - (row + i * du)) <= limit)) return false;
+        }
+        return true;
+    }
+
+    // A complete graph in a plane fills its rectangle. Seen nearly edge on,
+    // short edges snap to different subpixels and make a jagged contour.
+    // Use the corners for the translucent fill only. Keep the sampled mesh
+    // for cuts, picking, depth, and any colour or line detail on its grid.
+    function panel(rec, style) {
+        const { kind, nu, nv, indices } = rec.mesh;
+        if (kind !== 'graph' || rec.mesh.reuses === undefined || !(nu * nv > 1) || indices.length !== 6 * nu * nv) return rec;
+        if (style.uColor[3] !== 1 || style.uClip[2] || style.uWire[2]) return rec;
+        if (!(rec.shape.affine ??= affine(rec, nu, nv))) return rec;
+        if (!rec.panelIndex || rec.columns !== nu || rec.rows !== nv) {
+            const end = (nu + 1) * (nv + 1) - 1;
+            rec.panelIndex = buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array([0, nu, end - nu, nu, end, end - nu]), rec.panelIndex);
+            rec.columns = nu;
+            rec.rows = nv;
+        }
+        return { ...rec, index: rec.panelIndex, indexType: gl.UNSIGNED_INT, count: 6 };
+    }
+
     // Gives a body its program (`surface`: the one for whole surfaces), the values of its styles and the buffers of its triangles
     // (see drawSurface), and sends what is new. That is done before the first draw into the canvas, because some graphics systems
     // interrupt the drawing for it. False if there is no program.
-    function prepare(e, surface, matrix) {
+    function prepare(e, surface, matrix, noOpaque) {
         const { rec, list, grids, cross, cuts, part } = e,
             n = list.length,
             layered = part.some(Boolean);
@@ -1869,7 +1910,8 @@ export function createRenderer(gl, caps = {}) {
             const recs = list.map((m) => m.rec),
                 own = (weaves[e.woven] ||= {});
             e.buffers = { ...weaveFor(own, recs, cross ? 2 ** (n - 1) : 1), ...orderFor(own, recs, matrix, !cross) };
-        } else e.buffers = e.plane || (!grids && hull(rec)) ? rec : { ...rec, ...orderFor(rec, [rec], matrix) };
+        } else if (webgl2 && noOpaque && e.onlyPlane && !layered && !cuts.length) e.buffers = panel(rec, e.styles[0]);
+        else e.buffers = e.plane || (!grids && hull(rec)) ? rec : { ...rec, ...orderFor(rec, [rec], matrix) };
         return !!e.program;
     }
 
@@ -1984,7 +2026,7 @@ export function createRenderer(gl, caps = {}) {
         let bodies;
         // Once more if a program for parts of surfaces cannot be made
         do bodies = plan(translucent, matrix, w, h, dpr, layer.motion);
-        while (!bodies.every((e) => prepare(e, surface, matrix)));
+        while (!bodies.every((e) => prepare(e, surface, matrix, opaque.length === 0)));
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, w, h);
         gl.colorMask(true, true, true, true);
