@@ -117,10 +117,30 @@ function planeGradient(points) {
     return { dx, dy };
 }
 
+// Walk the board clip in the opposite direction to a projected triangle.
+// This makes the area outside the board one more occluder. Approximate the
+// rounded corners to the same 0.001 px precision as the SVG depth path.
+function boardRim(rect) {
+    const w = rect.width.baseVal.value, h = rect.height.baseVal.value,
+        rx = Math.min(w / 2, rect.rx.baseVal.value),
+        ry = Math.min(h / 2, rect.ry.baseVal.value);
+    if (!rx || !ry) return [[0, 0], [0, h], [w, h], [w, 0]];
+    const rim = [],
+        steps = Math.ceil(Math.PI / 4 * Math.sqrt(Math.max(rx, ry) / 0.002));
+    for (let i = 0; i < 4; i++) {
+        const x = i < 2 ? rx : w - rx, y = i === 0 || i === 3 ? ry : h - ry;
+        for (let j = 0; j <= steps; j++) {
+            const angle = -(i + 1 + j / steps) * Math.PI / 2;
+            rim.push([x + rx * Math.cos(angle), y + ry * Math.sin(angle)]);
+        }
+    }
+    return rim;
+}
+
 // In line coordinates t runs along the line and h across it. Clip the
 // silhouette edges to positive depth difference. Add the new boundary
 // where the screen-depth plane of the line cuts a triangle.
-function boundaries({ points, triangles, rim, plane }, a, u, v, slope, pad) {
+function boundaries({ points, triangles, rim, plane, board }, a, u, v, slope, pad) {
     const cross = plane ? plane.dy * u - plane.dx * v : 0,
         bias = plane ? 1e-6 : 0.002;
     for (const p of points) {
@@ -155,6 +175,18 @@ function boundaries({ points, triangles, rim, plane }, a, u, v, slope, pad) {
             f = w !== s ? cut(r, p) : cut(q, r);
         if (s) add(e, f);
         else add(f, e);
+    }
+    if (edges.length && board) {
+        const local = ([x, y]) => ({
+            t: (x - a[0]) * u + (y - a[1]) * v,
+            h: (y - a[1]) * u - (x - a[0]) * v
+        });
+        let p = local(board[board.length - 1]);
+        for (const corner of board) {
+            const q = local(corner);
+            add(p, q);
+            p = q;
+        }
     }
     return edges;
 }
@@ -242,13 +274,13 @@ function visibility(mesh, a, b, pad) {
                 if (e.y > f.y && gap >= 1e-7) top = Math.min(top, h + ((end - h) * gap) / (gap + e.y - f.y));
             }
             let left = null,
-                count = 0;
+                count = mesh.board ? -1 : 0;
             for (const e of active) {
                 if (count === 0) emit(left, e, h, top);
                 count += e.delta;
                 if (count === 0) left = e;
             }
-            emit(left, null, h, top);
+            if (count === 0) emit(left, null, h, top);
             if (top <= h) break;
             h = top;
         }
@@ -328,6 +360,10 @@ function shapes(layer, camera) {
         matrix = glMatrix(state, { float64: true }),
         mesh = project(data, matrix, W, H, (layer._lineScratch ??= {}));
     if (!mesh) return null;
+    // The line must stay a direct child of its layer for sorting and focus.
+    // WebKit cuts off strokes and markers when one clip references another.
+    const rect = layer.board.renderer.defs.querySelector('clipPath[id$="_ClipFull"] rect');
+    if (rect) mesh.board = boardRim(rect);
     const paths = new Map();
     for (const line of candidates) {
         const [a, b] = line.endpoints.map((p) => toScreen(matrix, p.coords.slice(1), W, H));
@@ -346,14 +382,6 @@ export function clearLines(layer, keep) {
     for (const [node, entry] of layer._lineClips) {
         if (keep?.has(node)) continue;
         if (node.style.clipPath === entry.ours) node.style.clipPath = entry.old;
-        if (entry.group) {
-            if (node.parentNode === entry.group) {
-                const parent = entry.group.parentNode;
-                if (parent) moveNode(parent, node, entry.group);
-                else entry.group.removeChild(node);
-            }
-            entry.group.remove();
-        }
         entry.clip.remove();
         layer._lineClips.delete(node);
     }
@@ -363,33 +391,10 @@ export function clearLines(layer, keep) {
     layer._keepLines = null;
 }
 
-function moveNode(parent, node, before = null) {
-    if (parent.moveBefore && parent.isConnected && node.isConnected) {
-        parent.moveBefore(node, before);
-    } else {
-        parent.insertBefore(node, before);
-    }
-}
-
-// Core reapplies its board clip in updateVisual. Intersect with it,
-// including rounded corners, and relinquish only our own reference.
+// Core reapplies its board clip in updateVisual. Keep it for restoration.
 function take(node, entry) {
-    if (node.style.clipPath !== entry.ours) entry.old = node.style.clipPath;
-    if (entry.old && !entry.group) {
-        // WebKit bounds a nested clip by the line geometry, cutting off
-        // arrowheads and even the stroke of a vertical or horizontal line.
-        // Keep the board clip on a group and the depth clip on the line.
-        entry.group = node.ownerDocument.createElementNS(node.namespaceURI, 'g');
-    }
-    if (entry.group) {
-        const parent = node.parentNode;
-        if (parent && parent !== entry.group) {
-            parent.insertBefore(entry.group, node);
-            moveNode(entry.group, node);
-        }
-        if (entry.group.style.clipPath !== entry.old) entry.group.style.clipPath = entry.old;
-    }
     if (node.style.clipPath === entry.ours) return;
+    entry.old = node.style.clipPath;
     node.style.clipPath = entry.url;
     entry.ours = node.style.clipPath;
 }
