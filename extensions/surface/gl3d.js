@@ -35,7 +35,8 @@ function saddle(board, height) {
         resolution: 64, dataKey: () => height.Value(), colorRange: [-0.78, 0.56]
     });
     const probe = view.create('point3d', [0.4, -0.3, f(0.4, -0.3), surface], {
-        name: 'P', tabindex: 0, size: 7, fillColor: '#d64118', strokeColor: 'white',
+        name: 'P', tabindex: 0, size: 7, gradient: null, strokeWidth: 2,
+        fillColor: '#d64118', strokeColor: 'white',
         label: {fontSize: 18, offset: [9, 14]}
     });
     JXG.GL3D.occlude(probe, {opacity: 0.4});

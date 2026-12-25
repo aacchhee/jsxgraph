@@ -3,7 +3,8 @@
     GL3D is part of JSXGraph. You may use it under the GNU LGPL, version 3 or later,
     or the MIT License. See LICENSE.LGPL and LICENSE.MIT.
 */
-/* global JXG, view, board, surface, height, line, probe, q, smoothDrag */
+/* global JXG, s, view, board, surface, height, line, probe, q, smoothDrag */
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, page, serve } from './helpers.js';
@@ -149,5 +150,52 @@ test('the saddle starts without WebGL and exports its visible wireframe', async 
         return !xml.querySelector('canvas, image') && !!path?.getAttribute('d') &&
             Number(path.getAttribute('stroke-opacity')) > 0;
     }), true);
+    assert.deepEqual(p.errors, []);
+});
+
+test('the first README example fits the surface and turns on drag', async (t) => {
+    const readme = await readFile(new URL('../../gl3d/README.md', import.meta.url), 'utf8');
+    const html = readme.split('```html')[1].split('```')[0];
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser);
+    await p.route('**/example.html', (route) => route.fulfill({
+        contentType: 'text/html', body: '<!doctype html>' + html
+    }));
+    await p.goto(server.url + '/distrib/example.html');
+    await p.waitForFunction(() => view.glLayer().live);
+    const bounds = () => p.evaluate(() => {
+        const { positions } = s.mesh();
+        const [left, top, right, bottom] = board.getBoundingBox();
+        for (let i = 0; i < positions.length; i += 3) {
+            const [, x, y] = view.project3DTo2D(positions[i], positions[i + 1], positions[i + 2]);
+            if (!(left < x && x < right && bottom < y && y < top)) return false;
+        }
+        return true;
+    });
+    const initial = await bounds();
+    const azimuth = () => p.evaluate(() => view.az_slide.Value());
+    const before = await azimuth();
+    const { x, y } = await p.locator('#box').boundingBox();
+    await p.mouse.move(x + 120, y + 140);
+    await p.mouse.down();
+    await p.mouse.move(x + 220, y + 140, { steps: 8 });
+    await p.mouse.up();
+    assert.deepEqual(p.errors, []);
+    assert.deepEqual([initial, await azimuth() !== before, await bounds()], [true, true, true]);
+});
+
+test('the visible glider P starts with a solid fill and white outline', async (t) => {
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    await p.waitForFunction(() => view.glLayer().live);
+    const style = await p.evaluate(() => {
+        const paint = getComputedStyle(probe.element2D.rendNode);
+        return [paint.fill, paint.fillOpacity, paint.stroke, paint.strokeWidth];
+    });
+    assert.deepEqual(style, ['rgb(214, 65, 24)', '1', 'rgb(255, 255, 255)', '2px']);
     assert.deepEqual(p.errors, []);
 });

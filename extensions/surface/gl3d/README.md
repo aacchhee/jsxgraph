@@ -23,10 +23,41 @@ Give the board a container with a nonzero size and include the core stylesheet.
 <script src="jsxgraphcore.js"></script>
 <script src="jsxgraph-gl3d.js"></script>
 <script>
-const board = JXG.JSXGraph.initBoard('box', {boundingbox: [-1, 1, 1, -1], axis: false});
-const view = JXG.GL3D.createSurfaceView(board, {box3D: [[-3, 3], [-3, 3], [-1, 1]]});
+const board = JXG.JSXGraph.initBoard('box', {
+    boundingbox: [-1.6, 1.6, 1.6, -1.6], axis: false, showNavigation: false
+});
+const view = JXG.GL3D.createSurfaceView(board, {
+    box3D: [[-3, 3], [-3, 3], [-1, 1]], navigation: 'view3d'
+});
 const s = view.create('glsurface3d', [(x, y) => Math.sin(x) * Math.cos(y), [-3, 3], [-3, 3]], {resolution: 96});
 </script>
+```
+
+Drag the background to turn the surface. The extra space around the view lets
+the corners swing out as it turns. `createSurfaceView` centres the view on
+the board origin. Its `size` is the **width in board units** (default 2).
+Use `size: 1.5` for a smaller picture. The height follows the proportions
+of the box in parallel projection and equals the width in central projection.
+
+To place two views side by side, give the board a wide container and use
+the native `view3d` creator. Its first two parents give the lower left corner
+and the size of the view in board units. For example, in an 800 × 400 box
+with the same scripts and stylesheet, replace the example script with this one.
+
+```js
+const board = JXG.JSXGraph.initBoard('box', {
+    boundingbox: [-3.2, 1.6, 3.2, -1.6], showNavigation: false
+});
+const ranges = [[-1, 1], [-1, 1], [-1, 1]];
+const plane = {visible: false, type: 'wireframe'};
+for (const left of [-2.6, 0.6]) {
+    const view = board.create('view3d', [[left, -1], [2, 2], ranges], {
+        axesPosition: 'none', xPlaneRear: plane, yPlaneRear: plane, zPlaneRear: plane,
+        az: {slider: {visible: false}}, el: {slider: {visible: false}}
+    });
+    const sign = left < 0 ? 1 : -1;
+    view.create('glsurface3d', [(x, y) => sign * x * y, [-1, 1], [-1, 1]]);
+}
 ```
 
 Installation checks for `view.camera()`, `view.getDisplayScale()` and
@@ -44,7 +75,7 @@ before projection. Native View3D points, axes and gliders keep their world
 coordinates. For parallel projection `createSurfaceView` fits the rectangle
 to the x and y spans. Central projection starts with a square. Pass `boxAspect: [1, 1, 0.85]` to display the z side at 85% of the
 other sides. The factory enables `fitIsotropic` so a projection change keeps
-the box centred. Native points and WebGL use the same scale. The outline of a native
+the box centred. Native points and WebGL use the same scale. In parallel projection the outline of a native
 `sphere3d` stays circular even with unequal box proportions. The adapter in
 `port.js` reads the completed camera, scale and glider projection methods.
 
