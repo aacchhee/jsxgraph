@@ -679,6 +679,25 @@ test('A11Y-6: scene orbit keys reach the underside and stop at the poles', async
     noErrors(p);
 });
 
+test('dragging the direction handle replaces the typed angle even when the field keeps focus', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { overlays: 'direction' } });
+    const angle = p.locator('[name=angle]');
+    await angle.fill('60.00');
+    assert.equal(await angle.inputValue(), '60.00', 'keep the draft while typing');
+    const b = await p.locator('.sx-map [data-sx=handle]').boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x - 28, y - 5, { steps: 4 });
+    await p.mouse.up();
+    await settle(p);
+    const a = await p.evaluate(() => fig.shareState().a);
+    assert.ok(a > 65, 'the map turned the direction');
+    close(Number(await angle.inputValue()), a, 0.005, 'angle follows the handle');
+    noErrors(p);
+});
+
 test('A9: Tab reaches the labelled direction handle and the arrows turn it without moving P', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb', overlays: 'direction' } });

@@ -420,9 +420,12 @@ export function mount(root, options = {}) {
         if (result.changed) shareChanged();
         return true;
     }
-    function turn(value) {
+    function turn(value, { typing = false } = {}) {
         state = S.setAngle(state, value);
         render();
+        // A map drag can leave the text field focused. Only typing owns a draft.
+        if (!typing && document.activeElement === angleInput)
+            angleInput.value = S.decimalText(scene.angleValue, fmt);
         shareChanged();
     }
     function load(preview = false) {
@@ -602,7 +605,7 @@ export function mount(root, options = {}) {
     }
     on(angleInput, 'input', () => {
         const v = S.parseDecimal(angleInput.value);
-        if (Number.isFinite(v)) turn(v);
+        if (Number.isFinite(v)) turn(v, { typing: true });
     });
     on(angleInput, 'blur', () => {
         if (!Number.isFinite(S.parseDecimal(angleInput.value))) angleInput.value = S.decimalText(+state.angle.toFixed(2), fmt);
