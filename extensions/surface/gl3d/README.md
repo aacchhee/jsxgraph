@@ -1,7 +1,8 @@
 # GL3D for JSXGraph View3D
 
-From the root of the checkout, run `npm ci` and `make core gl3d`. Open
-[the moving saddle](../gl3d.html) directly in a browser. Drag P, lift the
+From the root of the checkout, run `npm ci` and `make core gl3d`. Run
+`npm run serve -- -a 127.0.0.1 -p 8123` and open
+[the moving saddle](http://127.0.0.1:8123/extensions/surface/gl3d.html). Drag P, lift the
 saddle with h and change its layer. The comparison uses your browser and
 reports its rendering mode. Both scripts are local.
 
@@ -10,8 +11,11 @@ reports its rendering mode. Both scripts are local.
 Load the extension after JSXGraph core, or import `install` from `./index.js`
 and call `install(JXG)` for an existing JSXGraph namespace. A second installation
 on the same namespace reuses the registered elements and GL budget.
+Give the board a container with a nonzero size and include the core stylesheet.
 
 ```html
+<link rel="stylesheet" href="jsxgraph.css">
+<div id="box" class="jxgbox" style="width:400px;height:400px"></div>
 <script src="jsxgraphcore.js"></script>
 <script src="jsxgraph-gl3d.js"></script>
 <script>
@@ -355,20 +359,20 @@ run time. Lowering it releases excess contexts synchronously. Zero selects CPU r
 With the matching core build, SVG export, canvas export and the screenshot button
 ask each visible picture for its current frame, including views outside the viewport.
 GL3D replaces the canvas with a PNG in the exported copy. Views without a usable
-context contribute their SVG wireframe. Each picture unregisters its exporter on removal.
+context contribute their SVG wireframe. The last picture unregisters the board’s exporter on removal.
 
 ```js
 const uri = board.renderer.dumpToDataURI();
 ```
 
 For a custom capture, use `JXG.GL3D.GLLayer.withExportFrames(board, capture)`.
-Start the capture synchronously. The image may decode later.
+Start the capture synchronously. Decoding the image can be asynchronous.
 
 Printing shows a snapshot while the live drawing is hidden. If the print layout changes the
 board's dimensions, GL3D redraws the snapshot at the new size to keep it aligned with SVG.
 Printing needs a context for every figure on the page at the same time. Figures beyond `GLBudget.max`
 print as a wireframe, so raise it on a page with more than six figures that will be printed.
-Browsers limit the number of contexts too, often to 16 and to fewer on some phones.
+The browser can impose a smaller limit, especially on phones.
 With `resistFingerprinting`, Firefox replaces the picture in exports and print with noise. The
 figure on the screen, picking and hidden lines still work.
 When embedding an exported
@@ -379,7 +383,8 @@ otherwise omit nested PNGs until the next repaint. Standalone SVG files open dir
 available, and uploads indices
 as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
 `OES_element_index_uint`. The picture releases the layer on view removal, board disposal,
-container reuse or failed creation. A failed render also releases its context
+container reuse or failed creation. Defer removal from inside a renderer callback until the board has finished its update loop.
+A failed render also releases its context
 and returns the surface to its SVG wireframe.
 A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
 it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again. Without it, shading
@@ -431,3 +436,23 @@ readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.
 
 Use a browser with ES2021 support. WebGL is optional.
+
+## Checks
+
+From the project root, with both builds available, run the numerical tests with
+`node --test extensions/surface/test/*.test.js`. With the local server above running,
+open [the integration suite](http://127.0.0.1:8123/extensions/surface/test/integration.html)
+in the browser of your choice. The tests install GL3D in a separate frame and
+leave the main window on plain core. Run `make test` for the core suite.
+
+For automated pointer, pixel, fallback and export tests, use a disposable checkout.
+The optional runner installs locally without changing the project manifest or lockfile.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node --test --test-concurrency=1 extensions/surface/test/browser/*.browser.js
+```
+
+To use an installed Chromium, set `CHROMIUM` to its executable path and skip the
+browser download. The pixel comparison of printed output uses `pdftoppm` when available.

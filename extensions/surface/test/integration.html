@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>GL3D integration tests</title>
+<link rel="stylesheet" href="../../../node_modules/jasmine-core/lib/jasmine-core/jasmine.css">
+<script src="../../../node_modules/jasmine-core/lib/jasmine-core/jasmine.js"></script>
+<script src="../../../node_modules/jasmine-core/lib/jasmine-core/jasmine-html.js"></script>
+<script src="../../../node_modules/jasmine-core/lib/jasmine-core/boot.js"></script>
+<script src="../../../distrib/jsxgraphsrc.js"></script>
+<body>
+<script>
+    // Expose the same result to the command-line runner as to the reader.
+    const result = { passed: 0, failures: [] };
+    function collect(event) {
+        for (const error of event.failedExpectations) {
+            result.failures.push([event.fullName, error.message, error.stack].join('\n'));
+        }
+    }
+    jasmine.getEnv().addReporter({
+        specDone(event) {
+            collect(event);
+            if (event.status === 'passed') result.passed++;
+            else if (event.status !== 'failed') result.failures.push(event.fullName + ': ' + event.status);
+        },
+        suiteDone: collect,
+        jasmineDone(event) {
+            collect(event);
+            result.status = event.overallStatus;
+            window.gl3dResult = result;
+        }
+    });
+</script>
+<script src="integration.js"></script>
+</body>
+</html>

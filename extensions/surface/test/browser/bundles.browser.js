@@ -1,0 +1,146 @@
+/* global JXG, view, board, surface, height, line, probe, q */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { launch, page, serve } from './helpers.js';
+
+test('the standalone example uses stock core, one picture on the saddle board and a live slider', async (t) => {
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    assert.deepEqual(p.errors, []);
+    await p.waitForFunction(() => view.glLayer().mode !== 'pending');
+    const result = await p.evaluate(() => {
+        const first = surface.mesh().positions[2];
+        const split = line.occlusionStats.hidden > 0 && line.occlusionStats.visible > 0;
+        height.setValue(0.125);
+        board.update();
+        return {
+            split, change: surface.mesh().positions[2] - first,
+            canvases: document.querySelectorAll('#board canvas.jxg-gl').length,
+            mode: view.glLayer().mode,
+            installed: !!JXG.GL3D
+        };
+    });
+    assert.deepEqual(result, { split: true, change: 0.25, canvases: 1, mode: 'webgl2', installed: true });
+    assert.deepEqual(p.errors, []);
+});
+
+test('the saddle example gives keyboard access to the slider, gliders and camera', async (t) => {
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    await p.waitForFunction(() => view.glLayer().mode !== 'pending');
+    const controls = [];
+    for (let i = 0; i < 3; i++) {
+        await p.keyboard.press('Tab');
+        const before = await p.evaluate(() => ({
+            label: document.activeElement.getAttribute('aria-label'),
+            value: height.Value(), position: probe.coords.slice(), guide: q.X()
+        }));
+        controls.push(before.label);
+        await p.keyboard.press('ArrowRight');
+        const after = await p.evaluate(() => [height.Value(), probe.coords.slice(), q.X()]);
+        if (before.label === 'Saddle height') assert.ok(after[0] > before.value);
+        else if (before.label === 'Point Q on the guide') assert.ok(after[2] > before.guide);
+        else assert.notDeepEqual(after[1], before.position);
+    }
+    assert.deepEqual(controls.sort(), ['Point P', 'Point Q on the guide', 'Saddle height']);
+    const azimuth = () => p.evaluate(() => view.az_slide.Value());
+    const before = await azimuth();
+    await p.keyboard.press('Control+ArrowRight');
+    assert.notEqual(await azimuth(), before);
+    assert.deepEqual(p.errors, []);
+});
+
+test('the bundle loads and draws an occluded arrow without the built-ins of ES2022', async (t) => {
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html', {
+        init: () => {
+            delete Object.hasOwn;
+            delete Array.prototype.at;
+            delete window.structuredClone;
+        }
+    });
+    assert.deepEqual(p.errors, []);
+    await p.waitForFunction(() => view.glLayer().mode !== 'pending');
+    const result = await p.evaluate(() => {
+        const arrow = view.create('line3d', [[-1.5, 0, -0.5], [1.5, 0, 1]], {
+            straightFirst: false, straightLast: false, lastArrow: true
+        });
+        JXG.GL3D.occlude(arrow, { on: surface });
+        const curve = view.create('curve3d', [(s) => s, () => 0.4, () => 0.5, [-1.5, 1.5]], {
+            lastArrow: true, dash: 2
+        });
+        JXG.GL3D.occlude(curve, { on: surface });
+        board.update();
+        return { mode: view.glLayer().mode, hidden: arrow.occlusionStats.hidden > 0, old: [Object.hasOwn, [].at].map(String) };
+    });
+    assert.deepEqual(result, { mode: 'webgl2', hidden: true, old: ['undefined', 'undefined'] });
+    assert.deepEqual(p.errors, []);
+});
+
+test('the narrow page toggles layers and retains picking through WebGL loss', async (t) => {
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html', {
+        viewport: { width: 390, height: 844 }, hasTouch: true
+    });
+    await p.waitForFunction(() => view.glLayer().live);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const layer of [3, 1]) {
+        await p.tap('#layer');
+        assert.equal(await p.evaluate(() => view.glLayer().picture.visProp.layer), layer);
+    }
+    for (const [selector, mode] of [['#cpu', 'cpu'], ['#loss', 'lost']]) {
+        await p.tap(selector);
+        await p.waitForFunction((value) => view.glLayer().mode === value, mode);
+        const info = await p.evaluate(() => {
+            const { unitX, unitY, origin } = board;
+            const point = view.project3DTo2D([0, 0, height.Value()]);
+            const hit = view.pick([
+                origin.scrCoords[1] + unitX * point[1],
+                origin.scrCoords[2] - unitY * point[2]
+            ]);
+            return {
+                source: view.glLayer().depth().source,
+                pick: hit?.element === surface,
+                path: surface.element2D.rendNode.getTotalLength() > 0
+            };
+        });
+        assert.deepEqual(info, { source: 'cpu', pick: true, path: true });
+        await p.tap(selector);
+        await p.waitForFunction(() => view.glLayer().live);
+    }
+    assert.deepEqual(p.errors, []);
+});
+
+test('the saddle starts without WebGL and exports its visible wireframe', async (t) => {
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html', {
+        init: () => {
+            const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (name, ...rest) {
+                return name.includes('webgl') ? null : get.call(this, name, ...rest);
+            };
+        }
+    });
+    await p.waitForFunction(() => view.glLayer().mode === 'cpu');
+    assert.equal(await p.evaluate(() => {
+        const svg = atob(board.renderer.dumpToDataURI().split(',')[1]);
+        const xml = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        const path = xml.getElementById(surface.element2D.rendNode.id);
+        return !xml.querySelector('canvas, image') && !!path?.getAttribute('d') &&
+            Number(path.getAttribute('stroke-opacity')) > 0;
+    }), true);
+    assert.deepEqual(p.errors, []);
+});
