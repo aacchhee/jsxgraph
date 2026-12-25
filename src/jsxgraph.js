@@ -783,9 +783,7 @@ JXG.JSXGraph = {
             board = JXG.boards[board];
         }
 
-        if (!board._containerReused) {
-            this._removeARIANodes(board);
-        }
+        this._removeARIANodes(board);
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {
             board.stopAllAnimation();
