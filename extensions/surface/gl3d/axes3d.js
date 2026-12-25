@@ -117,6 +117,11 @@ export function createBoxAxes(view, opts = {}) {
         const e = axesEdges(view),
             zEdge = screenOf(ctx, [e.farX, e.nearY, (e.lo + e.hi) / 2]);
         e.zLeft = zEdge[0] < ctx.W / 2;
+        // On narrow panels leave room for three digits and a decimal separator
+        // before spending the available space on the gap beside the axis.
+        const room = e.zLeft ? zEdge[0] : ctx.W - zEdge[0],
+            width = 2.2 * (Number(labelStyle.fontSize) || 11);
+        e.zOffset = (e.zLeft ? -1 : 1) * Math.max(1, Math.min(13, room - width));
         // Label strides: every label where they fit on screen, else every 2nd, 3rd, … one.
         e.stride = [0, 1, 2].map((k) => labelStride(values[k].map((value) => screenOf(ctx, labelAt(k, value(), e))), k, labelStyle));
         memo = { ctx, bbox: JSON.stringify(view.bbox3D), value: e };
@@ -212,7 +217,7 @@ export function createBoxAxes(view, opts = {}) {
                     const e = state();
                     return [e.farX, e.nearY, value()];
                 },
-                () => [state().zLeft ? -13 : 13, 3],
+                () => [state().zOffset, 3],
                 () => fmtZ(value()),
                 labelStyle,
                 { anchorX: () => (state().zLeft ? 'right' : 'left'), visible: () => strided(2, i) }

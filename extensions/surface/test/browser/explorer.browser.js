@@ -1078,3 +1078,25 @@ test('a shared host releases both boards when switching between Explorer and Sce
     assert.deepEqual(states, [[1, 2], [1, 1], [1, 1], [1, 2], [1, 2], [0, 0]]);
     assert.deepEqual(p.errors, []);
 });
+
+test('a narrow explorer leaves room for both decimal places on height ticks', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { expression: '10-0.03*x^2-0.04*y^2' } });
+    for (const w of [226, 186, 399]) {
+        await p.locator('.sx-view').evaluate((el, width) => {
+            el.style.width = width + 'px';
+            el.style.height = Math.round(width / 1.2) + 'px';
+        }, w);
+        await settle(p);
+        const labels = await p.evaluate(() => {
+            const svg = document.querySelector('.sx-view svg'), box = svg.getBoundingClientRect();
+            return [...svg.querySelectorAll('text')].filter((e) => /^9[.,]/.test(e.textContent)).map((e) => {
+                const r = e.getBoundingClientRect();
+                return [e.textContent.replace(',', '.'), Math.min(r.left - box.left, box.right - r.right)];
+            });
+        });
+        assert.deepEqual(labels.map(([value]) => value), ['9.72', '9.86']);
+        for (const [value, margin] of labels) assert.ok(margin >= 0, w + 'px: ' + value + ' margin ' + margin);
+    }
+    noErrors(p);
+});
