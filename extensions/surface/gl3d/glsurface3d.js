@@ -830,11 +830,11 @@ export function registerGLSurface(JXG) {
                 mode = layer?.failed ? 'cpu' : layer && !layer.destroyed ? layer.mode : null;
             el._wireOn = (mode === 'cpu' || mode === 'lost') && el.evalVisProp('visible') !== false;
             if (el._wireOn) {
-                if (el.visProp.layer == null && isSvg(this.board)) {
+                if (el.visProp.layer == null) {
                     const level = layer.layerIndex();
                     if (this.visProp.layer !== level) {
                         this.visProp.layer = level;
-                        moveLayer(this, level);
+                        if (isSvg(this.board)) moveLayer(this, level);
                     }
                 }
                 const d = el._wireframe();
