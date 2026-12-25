@@ -112,22 +112,33 @@ test('mount, remount and destroy: two boards, one live GL context, nothing left 
         fig.destroy();
         out.destroyed = { ...count(), layer: layer.destroyed === true, html: document.querySelector('#figure').innerHTML };
         fig.destroy(); // idempotent
-        const paper = new Set(), media = window.matchMedia;
+        // Count how many print listeners still answer, however they are removed.
+        const media = window.matchMedia, lists = [], wrapped = new Map();
+        let answers = 0;
         window.matchMedia = (query) => {
             const list = media.call(window, query), add = list.addEventListener, remove = list.removeEventListener;
             if (query === 'print') {
-                list.addEventListener = (type, f) => { paper.add(f); add.call(list, type, f); };
-                list.removeEventListener = (type, f) => { paper.delete(f); remove.call(list, type, f); };
+                lists.push(list);
+                list.addEventListener = (type, f, options) => {
+                    wrapped.set(f, (event) => { answers++; f(event); });
+                    add.call(list, type, wrapped.get(f), options);
+                };
+                list.removeEventListener = (type, f, options) => remove.call(list, type, wrapped.get(f) ?? f, options);
             }
             return list;
+        };
+        const answering = () => {
+            answers = 0;
+            for (const list of lists) list.dispatchEvent(new MediaQueryListEvent('change', { media: 'print', matches: false }));
+            return answers;
         };
         window.fig = SurfaceExplorer.mount('#figure', { expression: 'x^2-y^2', point: [0.5, 0.5] });
         const t0 = performance.now();
         while (fig.inspect().mode === 'pending' && performance.now() - t0 < 10000) await new Promise(requestAnimationFrame);
         out.remounted = { ...count(), mode: fig.inspect().mode };
-        out.paper = [paper.size > 0];
+        out.paper = [answering() > 0];
         fig.destroy();
-        out.paper.push(paper.size);
+        out.paper.push(answering());
         out.again = count();
         return out;
     });
