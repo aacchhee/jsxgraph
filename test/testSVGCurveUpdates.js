@@ -47,6 +47,23 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("skips the default interval on a data plot but preserves custom bounds", function () {
+        var data = board.create("curve", [[0, 1, 2], [1, 0, 1]]),
+            graph = board.create("functiongraph", [Math.sin, -1, 1]);
+
+        spyOn(data, "evalVisProp").and.callThrough();
+        spyOn(graph, "minX").and.callThrough();
+        data.updateCurve();
+        expect(data.evalVisProp).not.toHaveBeenCalledWith("curvetype");
+        expect(data.points[2].usrCoords).toEqual([1, 2, 1]);
+        spyOn(data, "minX").and.callThrough();
+        spyOn(data, "maxX").and.callThrough();
+        board.fullUpdate();
+        expect(graph.minX).toHaveBeenCalled();
+        expect(data.minX).toHaveBeenCalled();
+        expect(data.maxX).toHaveBeenCalled();
+    });
+
     it("draws traces with arrowheads without dispatching events on their copies", function () {
         ["line", "curve", "arrow"].forEach(function (kind) {
             var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});

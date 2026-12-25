@@ -757,8 +757,12 @@ JXG.extend(
 
             this.updateTransformMatrix();
             this.updateDataArray();
-            mi = this.minX();
-            ma = this.maxX();
+            // Data plots never use the interval. Keep calling user-supplied bounds.
+            if (!Type.exists(this.dataX) || this.minX !== defaultMinX ||
+                    this.maxX !== defaultMaxX || typeof this.visProp.curvetype !== 'string') {
+                mi = this.minX();
+                ma = this.maxX();
+            }
 
             if (Type.exists(this.dataX)) {
                 // Discrete data points, i.e. x-coordinates are given in an array
@@ -1515,6 +1519,9 @@ JXG.extend(
 
     }
 );
+
+var defaultMinX = JXG.Curve.prototype.minX,
+    defaultMaxX = JXG.Curve.prototype.maxX;
 
 /**
  * @class  Curves can be defined by mappings or by discrete data sets.
