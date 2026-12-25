@@ -769,3 +769,114 @@ test('GL3D without WebGL draws translucent graphs with a fine mesh, also while t
     assert.ok(r.rest > 0 && r.dragged > 0, JSON.stringify(r));
     assert.equal(r.after, r.rest);
 });
+
+test('GL3D fades a translucent panel narrower than one antialiasing sample', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, gl, layer }) => {
+        const red = [255, 0, 0],
+            blue = [0, 0, 255],
+            height = (x, y) => 0.3 * y + 0.1 * x * x;
+        graph(height, red, { fillOpacity: 0.05 });
+        // Twenty-five horizontal rectangles cut through the graph. Only the central one is blue.
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+            const x = 0.4 * i, y = 0.4 * j;
+            graph(() => height(x, y), i || j ? red : blue, { resolution: 1 }, [x - 0.2, x + 0.2], [y - 0.2, y + 0.2]);
+        }
+        const w = gl.drawingBufferWidth,
+            h = gl.drawingBufferHeight,
+            samples = gl.getParameter(gl.SAMPLES),
+            data = new Uint8Array(4);
+        // Project onto x and z, with y foreshortened until each rectangle is just 'width' pixels tall.
+        // Move the centre of the blue rectangle across one row to find the largest contribution.
+        const peak = (width) => {
+            let max = 0;
+            for (let k = 0; k < 8; k++) {
+                const matrix = new Float32Array([
+                    0.8, 0, 0, 0,
+                    0, -2 * width / (0.4 * h), -0.2, 0,
+                    0, 0.8, 0, 0,
+                    0, 2 * k / (8 * h), 0, 1
+                ]);
+                layer.renderer.drawColor(layer, matrix, w, h);
+                gl.readPixels(w / 2, h / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+                max = Math.max(max, data[2]);
+            }
+            return max;
+        };
+        return { samples, thin: peak(0.125), full: peak(2) };
+    });
+    if (result.samples !== 4) return t.skip('Requires four samples per pixel');
+    // At half opacity the exact blue is at most 16 and 128 respectively. The graph can absorb 5%.
+    assert.ok(result.thin >= 11 && result.thin <= 21, 'one eighth of a pixel: ' + result.thin);
+    assert.ok(result.full >= 119 && result.full <= 130, 'full pixel: ' + result.full);
+});
+
+test('GL3D keeps a shared edge of broad translucent panels as blue as their interiors', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, gl, layer }) => {
+        // The nearly invisible graph crosses all 25 rectangles and makes the renderer divide them by its depth.
+        graph((x, y) => 0.04 * (Math.sin(5 * Math.PI * x) + Math.cos(5 * Math.PI * y)), [255, 0, 0], { fillOpacity: 0.005 });
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+            const x = 0.4 * i, y = 0.4 * j;
+            graph(() => 0, [0, 0, 255], { resolution: 1 }, [x - 0.2, x + 0.2], [y - 0.2, y + 0.2]);
+        }
+        const w = gl.drawingBufferWidth,
+            h = gl.drawingBufferHeight,
+            samples = gl.getParameter(gl.SAMPLES),
+            data = new Uint8Array(12 * 4);
+        let min = 255, max = 0;
+        // From above, move the common edge at x = 0.2 through one pixel in small fractions.
+        for (let k = 0; k <= 16; k++) {
+            const matrix = new Float32Array([
+                0.8, 0, 0, 0,
+                0, 0.8, 0, 0,
+                0, 0, -0.8, 0,
+                -0.16 + 2 * k / (16 * w), 0, 0, 1
+            ]);
+            layer.renderer.drawColor(layer, matrix, w, h);
+            gl.readPixels(w / 2 - 6, h / 2, 12, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            for (let i = 2; i < data.length; i += 4) {
+                min = Math.min(min, data[i]);
+                max = Math.max(max, data[i]);
+            }
+        }
+        return { samples, min, max };
+    });
+    if (result.samples !== 4) return t.skip('Requires four samples per pixel');
+    // Each sample sees exactly one half-opaque blue panel. The graph can take away at most one level.
+    assert.ok(result.min >= 125 && result.max <= 130, 'premultiplied blue across the edge: ' + JSON.stringify(result));
+});
+
+test('GL3D preserves a row covered by eight adjoining narrow panels', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, gl, layer }) => {
+        // The height at every midpoint is zero. Each rectangle crosses the faint graph.
+        graph((x) => 0.04 * Math.sin(5 * Math.PI * x), [255, 0, 0], { fillOpacity: 0.005 });
+        for (let i = -2; i <= 2; i++) for (let j = 0; j < 8; j++) {
+            const x = 0.4 * i;
+            graph(() => 0, [0, 0, 255], { resolution: 1 }, [x - 0.2, x + 0.2], [-1 + j / 4, -1 + (j + 1) / 4]);
+        }
+        const w = gl.drawingBufferWidth,
+            h = gl.drawingBufferHeight,
+            samples = gl.getParameter(gl.SAMPLES),
+            columns = Math.floor(w / 2),
+            data = new Uint8Array(columns * 4),
+            // One row of eight bands. A sixteenth of a pixel offset puts the samples inside the bands.
+            matrix = new Float32Array([
+                0.8, 0, 0, 0,
+                0, 1 / h, -0.2, 0,
+                0, 0.8, 0, 0,
+                0, 1.125 / h, 0, 1
+            ]);
+        layer.renderer.drawColor(layer, matrix, w, h);
+        gl.readPixels(Math.floor(w / 4), h / 2, columns, 1, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        let min = 255, max = 0;
+        for (let i = 2; i < data.length; i += 4) {
+            min = Math.min(min, data[i]);
+            max = Math.max(max, data[i]);
+        }
+        return { samples, min, max };
+    });
+    if (result.samples !== 4) return t.skip('Requires four samples per pixel');
+    assert.ok(result.min >= 125 && result.max <= 130, 'premultiplied blue across the row: ' + JSON.stringify(result));
+});
