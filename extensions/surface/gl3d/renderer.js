@@ -1195,26 +1195,31 @@ export function createRenderer(gl, caps = {}) {
         };
     }
 
+    // Sets a uniform of a program (`type`: 3fv, 1iv ...), if it has not got this value yet. Programs keep their uniforms, and most
+    // of them are the same for many draws. `p.has`: what was set since the picture began.
+    function give(p, name, type, value) {
+        const at = p.u[name],
+            old = p.has[name];
+        if (!at || (old && (old === value || (old.length === value.length && old.every((v, i) => v === value[i]))))) return;
+        p.has[name] = value;
+        if (type === 'Matrix4fv') gl.uniformMatrix4fv(at, false, value);
+        else gl[`uniform${type}`](at, value);
+    }
+
     /**
      * Draws a surface, or several that are woven into one draw. `list`: the surfaces, see styled. `buffers`: position,
      * param, normal and color of the vertices, `index`, `count` and `indexType` of the triangles.
      */
     function drawSurface(p, list, buffers, matrix, display, dpr) {
-        const u = p.u,
-            shift = list[0].style.polygonOffset || 0;
         gl.useProgram(p.program);
-        // A program keeps its uniforms, so the next part of the same surface in a frame needs none of them again.
-        if (p.shown !== list[0]) {
-            p.shown = list[0];
-            gl.uniformMatrix4fv(u.uMatrix, false, matrix);
-            gl.uniform3fv(u.uDisplay, display);
-            gl.uniform1i(u.uMode, 0);
-            gl.uniform1f(u.uId, 0);
-            if (u.uWinding) gl.uniform1fv(u.uWinding, list.map(({ rec }) => ((det4(matrix) > 0) !== rec.reversed ? 1 : 0)));
-            for (const name in STYLE)
-                if (u[name]) gl[`uniform${STYLE[name]}fv`](u[name], list.length > 1 ? list.flatMap((e) => [...e[name]]) : list[0][name]);
-        }
-        offset(u.uOffset ? 0 : shift, dpr);
+        give(p, 'uMatrix', 'Matrix4fv', matrix);
+        give(p, 'uDisplay', '3fv', display);
+        give(p, 'uHalfViewport', '2fv', half);
+        give(p, 'uMode', '1iv', [0]);
+        give(p, 'uId', '1fv', [0]);
+        give(p, 'uWinding', '1fv', list.map(({ rec }) => ((det4(matrix) > 0) !== rec.reversed ? 1 : 0)));
+        for (const name in STYLE) give(p, name, `${STYLE[name]}fv`, list.length > 1 ? list.flatMap((e) => [...e[name]]) : list[0][name]);
+        offset(p.u.uOffset ? 0 : list[0].style.polygonOffset || 0, dpr);
         attributes(p, [
             ['aPosition', buffers.position, 3],
             ['aParam', buffers.param, 2],
@@ -1256,10 +1261,9 @@ export function createRenderer(gl, caps = {}) {
 
     // Draws with one side of the triangles left out; 0: draws all.
     function culled(face, draw) {
-        if (face) {
-            gl.enable(gl.CULL_FACE);
-            gl.cullFace(face);
-        }
+        if (!face) return draw();
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(face);
         draw();
         gl.disable(gl.CULL_FACE);
     }
@@ -1857,8 +1861,7 @@ export function createRenderer(gl, caps = {}) {
         if (p !== surface) {
             // The far clip plane makes the cut at the next woven surface, or else the first cut at a plane, if w is positive
             // on the whole surface (see programs.js).
-            const u = p.u,
-                boxes = list.map((m) => m.rec.shape),
+            const boxes = list.map((m) => m.rec.shape),
                 up = grids && grids[0].C,
                 reach = cross ? Math.max(...boxes.map((s) => s.hi[up])) - Math.min(...boxes.map((s) => s.lo[up])) : 0;
             let near = Infinity,
@@ -1871,23 +1874,20 @@ export function createRenderer(gl, caps = {}) {
                 }
             const clip = near > 0.01 * far && !cross && e.cuts[0]?.clip;
             gl.useProgram(p.program);
-            gl.uniform2f(u.uHalfViewport, half[0], half[1]);
-            if (e.cuts.length) gl.uniform4fv(u.uCut, e.cuts.flatMap(({ plane: [a, b, c, d] }) => [a / display[0], b / display[1], c / display[2], d]));
-            gl.uniform2i(u.uCuts, clip ? 1 : 0, e.cuts.length);
-            gl.uniform1f(u.uFar, near <= 0.01 * far ? 0 : cross ? near / 2 : clip ? near / e.cuts[0].reach : 0);
-            if (u.uPart) {
-                gl.uniform4fv(u.uPart, e.part.flatMap((r) => (r ? r.rule.slice(0, 4) : [-1, 0, 0, 0])));
-                gl.uniform1fv(u.uSide, e.part.map((r) => (r ? r.rule[4] : 0)));
-            }
-            if (n > 1) gl.uniform1i(u.uPoints, rec.vertices);
+            if (e.cuts.length) give(p, 'uCut', '4fv', e.cuts.flatMap(({ plane: [a, b, c, d] }) => [a / display[0], b / display[1], c / display[2], d]));
+            give(p, 'uCuts', '2iv', [clip ? 1 : 0, e.cuts.length]);
+            give(p, 'uFar', '1fv', [near <= 0.01 * far ? 0 : cross ? near / 2 : clip ? near / e.cuts[0].reach : 0]);
+            give(p, 'uPart', '4fv', e.part.flatMap((r) => (r ? r.rule.slice(0, 4) : [-1, 0, 0, 0])));
+            give(p, 'uSide', '1fv', e.part.map((r) => (r ? r.rule[4] : 0)));
+            if (n > 1) give(p, 'uPoints', '1iv', [rec.vertices]);
             if (cross) {
-                gl.uniform3fv(u.uUp, [0, 1, 2].map((c) => (c === up ? 1 / reach : 0)));
+                give(p, 'uUp', '3fv', [0, 1, 2].map((c) => (c === up ? 1 / reach : 0)));
                 // Which one counts as the higher one where they touch? Of two the one that is nowhere below the other one, or else the
                 // one of the higher rank. It must not depend on their order here.
                 const recs = list.map((m) => m.rec),
                     score = (T) => recs.reduce((sum, S) => sum + (S === T ? 0 : above(S, T) || Math.sign(T.rank - S.rank)), 0),
                     order = [...recs].sort((S, T) => score(S) - score(T) || S.rank - T.rank);
-                gl.uniform1fv(u.uLift, recs.map((r) => 1e-6 * order.indexOf(r)));
+                give(p, 'uLift', '1fv', recs.map((r) => 1e-6 * order.indexOf(r)));
             }
         }
         // A part that keeps nothing beside a dividing surface: only where that surface is on the canvas
@@ -1901,7 +1901,7 @@ export function createRenderer(gl, caps = {}) {
         // A convex surface in two halves, the far one first, or the half at hand
         for (const face of e.face ? [e.face] : !grids && !e.plane && hull(rec) ? halves(rec, matrix) : [0])
             culled(face, () => drawSurface(p, e.styles, e.buffers, matrix, display, dpr));
-        gl.disable(gl.SCISSOR_TEST);
+        if (inside.length) gl.disable(gl.SCISSOR_TEST);
     }
 
     // The rectangle of the canvas around the points of a surface, [left, bottom, right, top] in pixels. Everything if a point is
@@ -1976,10 +1976,7 @@ export function createRenderer(gl, caps = {}) {
         gl.depthFunc(gl.LESS);
         gl.disable(gl.BLEND);
         gl.disable(gl.CULL_FACE);
-        if (surface.u.uHalfViewport) {
-            gl.useProgram(surface.program);
-            gl.uniform2f(surface.u.uHalfViewport, half[0], half[1]);
-        }
+        for (const p of Object.values(programs)) if (p) p.has = {};
         for (const d of opaque) {
             const rec = upload(d);
             if (rec.kind === 'lines') drawLines(rec, d.style() || {}, matrix, 1, dpr);
