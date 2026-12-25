@@ -54,9 +54,29 @@ function syncDprTimer() {
 // A lost context keeps its slot: the browser may restore it at any time.
 const holders = () => Array.from(layers).filter((layer) => layer.gl);
 
+// A canvas board keeps the WebGL drawing outside the DOM. Compare board
+// containers and preserve registration order for views on the same board.
+function priority(a, b) {
+    if (a._visible !== b._visible) return a._visible ? -1 : 1;
+    if (!a._visible) return b._lastVisible - a._lastVisible;
+    const order = a.board.containerObj.compareDocumentPosition(b.board.containerObj);
+    if (!order || order & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
+    return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+}
+
+// Each layer has its own observer. Collect the whole delivery before opening
+// any contexts, so a reversed delivery does not open and discard a full set.
+let slotTimer = null;
+function scheduleSlots() {
+    if (slotTimer === null) slotTimer = setTimeout(resumeWaiting, 0);
+}
+
 function resumeWaiting() {
-    for (const layer of layers) {
-        if (layer._waiting && layer._visible) layer._acquire();
+    clearTimeout(slotTimer);
+    slotTimer = null;
+    const visible = Array.from(layers).filter((layer) => layer._visible);
+    for (const layer of visible.sort(priority)) {
+        if (layer._waiting || layer.mode === 'pending' || layer.mode === 'released') layer._acquire();
     }
 }
 
@@ -69,9 +89,8 @@ export const GLBudget = {
         if (!(value >= 0)) return;
         maxContexts = Math.floor(value);
         // Frames can return slots to a parent synchronously, including the last one.
-        const active = holders();
-        active.sort((a, b) => Number(a._visible) - Number(b._visible) || a._lastVisible - b._lastVisible);
-        for (const layer of active.slice(0, Math.max(0, active.length - maxContexts))) {
+        const active = holders().sort(priority);
+        for (const layer of active.slice(maxContexts)) {
             if (layer.live && !layer._visible && !layer._printing) layer._release();
             else layer._waitForSlot();
         }
@@ -185,6 +204,8 @@ export class GLLayer {
             this._printing = false;
             if (this.mode !== 'released') this._hideSnapshot();
             if (this.live && !this._visible) this._scheduleRelease();
+            // A visible board may have been waiting for a printing layer.
+            if (this._waiting && this._visible) scheduleSlots();
         };
         this.window.addEventListener('beforeprint', this._beforePrint);
         this.window.addEventListener('afterprint', this._afterPrint);
@@ -203,7 +224,7 @@ export class GLLayer {
         } else {
             this._visible = true;
             this._lastVisible = Infinity;
-            this._acquire();
+            scheduleSlots();
         }
     }
 
@@ -578,12 +599,8 @@ export class GLLayer {
         this._lastVisible = now();
         clearTimeout(this._timer);
         this._timer = null;
-        if (this._visible) {
-            if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
-        } else if (this.live || this.mode === 'lost') {
-            this._scheduleRelease();
-            resumeWaiting();
-        }
+        if (!this._visible && (this.live || this.mode === 'lost')) this._scheduleRelease();
+        scheduleSlots();
     }
 
     // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
@@ -673,13 +690,9 @@ export class GLLayer {
         if (this.destroyed || this.gl || (this.mode === 'cpu' && !this._waiting)) return;
         const active = holders();
         if (active.length >= GLBudget.max) {
-            let victim = null;
-            for (const layer of active) {
-                if (layer.live && !layer._visible && !layer._printing) {
-                    if (!victim || layer._lastVisible < victim._lastVisible) victim = layer;
-                }
-            }
-            if (victim) victim._release();
+            const victim = active.filter((layer) => layer.live && !layer._printing).sort(priority).pop();
+            if (victim && !victim._visible) victim._release();
+            else if (victim && priority(this, victim) < 0) victim._waitForSlot();
             if (holders().length >= GLBudget.max) return this._waitForSlot();
         }
         this._waiting = false;
@@ -828,7 +841,7 @@ export class GLLayer {
         this._setMode(mode);
         this._emit('glcontextrestored', [this]);
         this._firstFrame();
-        if (!this.live) resumeWaiting();
+        resumeWaiting();
         if (this.live && !this._visible) this._scheduleRelease();
     }
 
