@@ -29,19 +29,30 @@
 //   uOpacity float        alpha; colour output is premultiplied
 //   uMode int             0 colour, 1 depth + id, 2 uv
 //   uId float             drawable id 1..254 (written as A = id/255 in mode 1)
+// Only in the programs for parts of translucent surfaces (WebGL 2; see arrange and paintOrder in renderer.js), explained
+// where they are declared: uCut, uCuts, uFar, uOffset, uLayers, uPart, uSide, uPoints, uUp, uLift. When n surfaces are woven into one
+// draw (JXG_WOVEN = n), the uniforms of their styles are arrays: EACH is [n] in a declaration and OF picks the value of
+// the surface at hand. In all other programs both are empty.
 //
 // Readback formats (mode 1 and 2; decoded by depth.unpackGPU):
 //   mode 1: RGB = floor(window depth · (2^24 − 1)) big-endian, A = id/255
 //   mode 2: RG = round(u · 65535) big-endian, BA = round(v · 65535) big-endian (u, v normalised params)
 
+/** At so many planes one part of a translucent surface can be cut. */
+export const CUTS = 8;
+
+/** So many surfaces divide the other ones by their depth. */
+export const DIVIDERS = 4;
+
 // Interpolate signed distances, so a triangle on a clip face stays exactly
 // on it even under perspective division. Both passes use the same test.
 const VS_CLIP = `
-uniform vec3 uClip;
+uniform vec3 uClip EACH;
 varying vec2 vClip;
 varying vec2 vClipXY;
 vec2 jxgClipDistances(float z) {
-    return uClip.z > 0.5 ? vec2(z - uClip.x, uClip.y - z) : vec2(0.0);
+    vec3 clip = uClip OF;
+    return clip.z > 0.5 ? vec2(z - clip.x, clip.y - z) : vec2(0.0);
 }
 `;
 
@@ -53,6 +64,27 @@ uniform float uId;
 #ifdef JXG_DEPTH
 varying vec2 vClipXY;
 uniform vec2 uHalfViewport;
+#ifdef JXG_PART
+// A cut may use the far clip plane (see the vertex shader), so the depth comes from the position, and the polygon offset
+// uOffset = (factor, units) is added here. jxgSteep: how much the depth changes from one pixel to the next.
+varying vec2 vZW;
+uniform vec2 uOffset EACH;
+float jxgSteep;
+float jxgDepth() {
+    vec2 pos = (vClipXY * gl_FragCoord.w + 1.0) * uHalfViewport, away = gl_FragCoord.xy - pos;
+    float d = 0.5 * vZW.x / vZW.y + 0.5;
+    vec2 slope = vec2(dFdx(d), dFdy(d)), shift = uOffset OF;
+    jxgSteep = abs(slope.x) + abs(slope.y);
+    d += shift.x * max(abs(slope.x), abs(slope.y)) + shift.y;
+    // The corners of a triangle are rounded to a fraction of a pixel (see below), so in a thin one pos does not move by one pixel
+    // from pixel to pixel. This finds the depth in the plane of the triangle nevertheless.
+    mat2 steps = mat2(dFdx(pos), dFdy(pos));
+    if (abs(determinant(steps)) > 0.2) away = inverse(steps) * away;
+    float z = clamp(d + dot(away, slope), 0.0, 1.0);
+    JXG_DEPTH = z;
+    return z;
+}
+#else
 // Vertex snapping perturbs the depth of a sloping triangle by a different
 // amount on each raster grid. Project the interpolated position back into
 // this viewport and move its depth to the pixel centre along the depth slope.
@@ -63,6 +95,7 @@ float jxgDepth() {
     JXG_DEPTH = z;
     return z;
 }
+#endif
 #else
 float jxgDepth() { return gl_FragCoord.z; }
 #endif
@@ -100,7 +133,53 @@ varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
 varying vec3 vColor;
+#ifdef JXG_PART
+// The planes that cut a part out of a surface, in display space: the side of each plane where the distance is not negative
+// is kept. uFar > 0: the far clip plane makes the first cut; no distance is larger than w / uFar there.
+uniform vec4 uCut[${CUTS}];
+uniform float uFar;
+varying vec2 vZW;
+#endif
+#ifdef JXG_WOVEN
+// Surfaces over the same grid, woven into one draw (see paintOrder in renderer.js). The buffers hold uPoints points for
+// each surface.
+uniform int uPoints;
+#endif
+#ifdef JXG_CROSS
+// They cross each other: the buffers hold all points again for each copy. A copy is cut to what lies above or below the
+// surfaces that come later. aNext, aThird, aFourth: the same point of the grid on the next ones. uUp: the axis of the heights, divided
+// by the largest difference of heights. uLift: a tiny height for each surface that gives them an order where they touch.
+uniform vec3 uUp;
+uniform float uLift[JXG_WOVEN];
+attribute vec3 aNext;
+#if JXG_WOVEN > 2
+attribute vec3 aThird;
+#endif
+#if JXG_WOVEN > 3
+attribute vec3 aFourth;
+#endif
+varying vec3 vBeside;
+float jxgAbove(vec3 other, int number, int above) {
+    float d = dot(aPosition - other, uUp) + uLift[jxgOne] - uLift[number];
+    return above == 1 ? d : -d;
+}
+#endif
 void main() {
+#ifdef JXG_WOVEN
+    jxgOne = gl_VertexID / uPoints % JXG_WOVEN;
+    vOne = float(jxgOne);
+#endif
+#ifdef JXG_CROSS
+    int copy = gl_VertexID / uPoints / JXG_WOVEN;
+    vBeside = vec3(1.0);
+    if (jxgOne < JXG_WOVEN - 1) vBeside.x = jxgAbove(aNext, jxgOne + 1, copy % 2);
+#if JXG_WOVEN > 2
+    if (jxgOne < JXG_WOVEN - 2) vBeside.y = jxgAbove(aThird, jxgOne + 2, copy / 2 % 2);
+#endif
+#if JXG_WOVEN > 3
+    if (jxgOne < JXG_WOVEN - 3) vBeside.z = jxgAbove(aFourth, jxgOne + 3, copy / 4);
+#endif
+#endif
     vZ = aPosition.z;
     vClip = jxgClipDistances(aPosition.z);
     vDisplay = aPosition * uDisplay;
@@ -110,6 +189,18 @@ void main() {
     vColor = aColor;
     gl_Position = uMatrix * vec4(aPosition, 1.0);
     vClipXY = gl_Position.xy;
+#ifdef JXG_PART
+    vZW = gl_Position.zw;
+    // What the clip plane takes away costs no fragment, and the edge of the cut is antialiased.
+    if (uFar > 0.0) {
+#ifdef JXG_CROSS
+        gl_Position.z = gl_Position.w - uFar * vBeside.x;
+        vBeside.x = 1.0;
+#else
+        gl_Position.z = gl_Position.w - uFar * dot(uCut[0], vec4(vDisplay, 1.0));
+#endif
+    }
+#endif
 }
 `;
 
@@ -120,58 +211,122 @@ varying vec3 vDisplay;
 varying vec2 vParam;
 varying vec3 vNormal;
 varying vec3 vColor;
-uniform vec2 uColorRange;
+#ifdef JXG_WOVEN
+uniform vec3 uRamp[5 * JXG_WOVEN];
+#define STOP(i) uRamp[5 * jxgOne + i]
+#else
 uniform vec3 uRamp[5];
-uniform vec4 uColor;
-uniform vec4 uBack;
-uniform float uWinding;
-uniform vec3 uWire;
-uniform vec4 uLight;
-uniform float uOpacity;
+#define STOP(i) uRamp[i]
+#endif
+uniform vec2 uColorRange EACH;
+uniform vec4 uColor EACH;
+uniform vec4 uBack EACH;
+uniform float uWinding EACH;
+uniform vec3 uWire EACH;
+uniform vec4 uLight EACH;
+uniform float uOpacity EACH;
 ` +
     FS_COMMON +
     `
 vec3 jxgRamp(float t) {
     // Piecewise linear through the 5 stops without dynamic indexing (GLSL ES 1.00).
-    vec3 c = mix(uRamp[0], uRamp[1], clamp(t, 0.0, 1.0));
-    c = mix(c, uRamp[2], clamp(t - 1.0, 0.0, 1.0));
-    c = mix(c, uRamp[3], clamp(t - 2.0, 0.0, 1.0));
-    return mix(c, uRamp[4], clamp(t - 3.0, 0.0, 1.0));
+    vec3 c = mix(STOP(0), STOP(1), clamp(t, 0.0, 1.0));
+    c = mix(c, STOP(2), clamp(t - 1.0, 0.0, 1.0));
+    c = mix(c, STOP(3), clamp(t - 2.0, 0.0, 1.0));
+    return mix(c, STOP(4), clamp(t - 3.0, 0.0, 1.0));
 }
+#ifdef JXG_PART
+// The cuts that are made here: from number uCuts.x to the one before uCuts.y
+uniform vec4 uCut[${CUTS}];
+uniform ivec2 uCuts;
+#endif
+#ifdef JXG_CROSS
+varying vec3 vBeside;
+#endif
+#ifdef JXG_LAYERS
+// Some surfaces divide the others by their depth: uLayers holds the depth of the nearest and of the farthest layer of
+// each. uPart, for each of them: what this part keeps (0 what lies behind both layers, 1 between them, 2 before both, -1
+// everything), the number of layers (3: two, and it holds other surfaces; 4: two, and this is the divider itself, its far half
+// for 0 and its near half for 2), below 0 if nothing is kept where there is no layer, and a margin of depth, absolute and per
+// steepness.
+uniform highp sampler2DArray uLayers;
+uniform vec4 uPart[${DIVIDERS}];
+// uSide: 1 or -1 if this part lies on one side of the divider only, on the one to which its own normal points, or on the
+// opposite one. Then the margin has the sign that belongs to the side that is seen. 0 if this is not known.
+uniform float uSide[${DIVIDERS}];
+bool jxgOutside(float z) {
+    float seen = gl_FrontFacing == (uWinding OF > 0.5) ? -1.0 : 1.0;
+    for (int i = 0; i < ${DIVIDERS}; i++) {
+        vec4 part = uPart[i];
+        if (part.x < 0.0) continue;
+        float n = abs(part.y), near = texelFetch(uLayers, ivec3(gl_FragCoord.xy, 2 * i), 0).r, far = near;
+        bool none = near == 1.0;
+        if (n > 1.5) {
+            far = texelFetch(uLayers, ivec3(gl_FragCoord.xy, 2 * i + 1), 0).r;
+            none = none && far == 0.0;
+            // An open surface may have only one of the two here. If it holds others, one sees them through the opening.
+            if (near == 1.0) near = n > 2.5 ? -1.0 : far;
+            if (far == 0.0) far = n > 2.5 ? 2.0 : near;
+        }
+        float side = uSide[i] * seen, d = part.z + part.w * jxgSteep;
+        if (n > 3.5) {
+            // Between its layers the divider belongs to the near half where the other surfaces are behind it.
+            if ((none || z - d <= near || (side > 0.0 && z + d < far)) != (part.x > 1.0)) return true;
+            continue;
+        }
+        d = z - (side == 0.0 ? d : d * side);
+        if (none ? part.y < 0.0 : part.x != (d > far ? 0.0 : d > near ? 1.0 : 2.0)) return true;
+    }
+    return false;
+}
+#endif
 void main() {
-    float depth = jxgDepth();
+    float depth = jxgDepth(), opacity = uOpacity OF;
     if (jxgClipped()) discard;
+#ifdef JXG_PART
+    if (abs(vZW.x) > vZW.y) discard;
+    for (int i = uCuts.x; i < uCuts.y; i++)
+        if (dot(uCut[i], vec4(vDisplay, 1.0)) < 0.0) discard;
+#endif
+#ifdef JXG_CROSS
+    if (any(lessThan(vBeside, vec3(0.0)))) discard;
+#endif
+#ifdef JXG_LAYERS
+    if (jxgOutside(depth)) discard;
+#endif
     if (uMode != 0) {
         gl_FragColor = jxgReadback(vParam, depth);
         return;
     }
-    vec3 c;
-    if (uColor.w < 0.5) {
-        float span = uColorRange.y - uColorRange.x;
-        c = jxgRamp(span > 0.0 ? 4.0 * (vZ - uColorRange.x) / span : 0.0);
-    } else if (uColor.w < 1.5) {
-        c = uColor.rgb;
+    vec4 color = uColor OF, back = uBack OF, sun = uLight OF;
+    vec3 c, wire = uWire OF;
+    if (color.w < 0.5) {
+        vec2 range = uColorRange OF;
+        float span = range.y - range.x;
+        c = jxgRamp(span > 0.0 ? 4.0 * (vZ - range.x) / span : 0.0);
+    } else if (color.w < 1.5) {
+        c = color.rgb;
     } else {
         c = vColor;
     }
     // Two-sided colouring: the side opposite F_u × F_v takes the flat back colour.
-    if (uBack.w > 0.5 && (gl_FrontFacing == (uWinding > 0.5))) c = uBack.rgb;
+    if (back.w > 0.5 && (gl_FrontFacing == (uWinding OF > 0.5))) c = back.rgb;
     float light = 1.0;
 #ifdef NO_DERIVATIVES
     float len = length(vNormal);
-    if (uLight.w > 0.5 && len > 0.0) light = 0.80 + 0.26 * abs(dot(vNormal / len, uLight.xyz));
+    if (sun.w > 0.5 && len > 0.0) light = 0.80 + 0.26 * abs(dot(vNormal / len, sun.xyz));
 #else
-    if (uLight.w > 0.5) {
+    if (sun.w > 0.5) {
         vec3 n = normalize(cross(dFdx(vDisplay), dFdy(vDisplay)));
-        light = 0.80 + 0.26 * abs(dot(n, uLight.xyz));
+        light = 0.80 + 0.26 * abs(dot(n, sun.xyz));
     }
-    if (uWire.z > 0.5) {
-        vec2 uv = vParam * uWire.x;
+    if (wire.z > 0.5) {
+        vec2 uv = vParam * wire.x;
         vec2 d = abs(fract(uv - 0.5) - 0.5) / max(fwidth(uv), vec2(0.0001));
-        c *= 1.0 - uWire.y * (1.0 - smoothstep(0.1, 0.88, min(d.x, d.y)));
+        c *= 1.0 - wire.y * (1.0 - smoothstep(0.1, 0.88, min(d.x, d.y)));
     }
 #endif
-    gl_FragColor = vec4(c * light * uOpacity, uOpacity);
+    gl_FragColor = vec4(c * light * opacity, opacity);
 }
 `;
 
@@ -234,11 +389,23 @@ export const SHADERS = Object.freeze({
  * The prelude for one stage. Exported for tests and for other programs that share the conventions.
  * `mrt` (WebGL2 fragment stage only) declares two outputs, gl_FragColor (location 0) and
  * FRAG_DATA1 (location 1), and defines MRT.
+ * `part` (WebGL2 only): a program for parts of translucent surfaces, {woven: number of surfaces in one draw, cross: may these
+ * cross?, layers: with the rules for depth layers}.
  */
-export function prelude(stage, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false } = {}) {
-    const fragment = stage === 'fs' || stage === 'fragment';
+export function prelude(stage, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false, part = null } = {}) {
+    const fragment = stage === 'fs' || stage === 'fragment',
+        woven = part?.woven > 1 && part.woven,
+        parts =
+            (part ? '#define JXG_PART 1\n' : '') +
+            (part?.layers ? '#define JXG_LAYERS 1\n' : '') +
+            (part?.cross ? '#define JXG_CROSS 1\n' : '') +
+            // jxgOne: the number of the surface at hand. It comes as a float, the same at all corners of a triangle: for a
+            // flat varying some graphics systems rewrite the list of triangles at every draw.
+            (woven
+                ? `#define JXG_WOVEN ${woven}\n#define EACH [${woven}]\n#define OF [jxgOne]\nvarying float vOne;\n${fragment ? '#define jxgOne int(vOne + 0.5)' : 'int jxgOne;'}\n`
+                : '#define EACH\n#define OF\n');
     if (webgl2) {
-        if (!fragment) return '#version 300 es\nprecision highp float;\n#define attribute in\n#define varying out\n';
+        if (!fragment) return '#version 300 es\nprecision highp float;\n#define attribute in\n#define varying out\n' + parts;
         return (
             '#version 300 es\nprecision highp float;\nprecision highp int;\n' +
             (fragDepth ? '#define JXG_DEPTH gl_FragDepth\n' : '') +
@@ -247,16 +414,18 @@ export function prelude(stage, { webgl2 = false, derivatives = false, mrt = fals
                 ? '#define MRT 1\nlayout(location = 0) out highp vec4 jxgFragColor;\n' +
                   'layout(location = 1) out highp vec4 jxgFragData1;\n#define FRAG_DATA1 jxgFragData1\n'
                 : 'out highp vec4 jxgFragColor;\n') +
-            '#define gl_FragColor jxgFragColor\n'
+            '#define gl_FragColor jxgFragColor\n' +
+            parts
         );
     }
-    if (!fragment) return 'precision highp float;\n';
+    if (!fragment) return 'precision highp float;\n' + parts;
     return (
         (fragDepth ? '#extension GL_EXT_frag_depth : enable\n#define JXG_DEPTH gl_FragDepthEXT\n' : '') +
         (derivatives
             ? '#extension GL_OES_standard_derivatives : enable\n'
             : '#define NO_DERIVATIVES 1\n') +
-        '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'
+        '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n' +
+        parts
     );
 }
 
@@ -279,10 +448,10 @@ function compile(gl, type, source) {
  * `name` and `name[0]`. aPosition is bound to attribute 0.
  * @returns {{program, u: Object<string, WebGLUniformLocation>, a: Object<string, number>, webgl2, derivatives}}
  */
-export function link(gl, vsSource, fsSource, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false } = {}) {
+export function link(gl, vsSource, fsSource, { webgl2 = false, derivatives = false, mrt = false, fragDepth = false, part = null } = {}) {
     const caps = { webgl2: !!webgl2, derivatives: !!webgl2 || !!derivatives };
-    const vs = compile(gl, gl.VERTEX_SHADER, prelude('vs', caps) + vsSource),
-        fs = compile(gl, gl.FRAGMENT_SHADER, prelude('fs', { ...caps, mrt: !!webgl2 && !!mrt, fragDepth }) + fsSource),
+    const vs = compile(gl, gl.VERTEX_SHADER, prelude('vs', { ...caps, part }) + vsSource),
+        fs = compile(gl, gl.FRAGMENT_SHADER, prelude('fs', { ...caps, mrt: !!webgl2 && !!mrt, fragDepth, part }) + fsSource),
         program = gl.createProgram();
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);

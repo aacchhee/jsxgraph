@@ -368,9 +368,10 @@ export function registerGLSurface(JXG) {
                 ranges = this.kind === 'grid' ? null : this.paramRange(),
                 key = String(origin) + '|' + this._data + '|' + nu + 'x' + nv + '|' + (ranges ? ranges.join(',') : '');
             if (this._mesh && key === this._meshKey) return this._mesh;
+            const last = this._mesh;
             let m;
             if (this.kind === 'grid') m = origin ? fromGrid(this.grid, origin) : gridMesh(this.grid);
-            else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv, origin });
+            else if (this.kind === 'graph') m = sampleGraph(this._f, ranges[0], ranges[1], { nu, nv, origin, last });
             else if (this._vector) {
                 // sampleParametric reads X, Y, Z in order. Share the evaluation only within
                 // that triple: an analytic query at the same (u, v) must see fresh inputs.
@@ -379,8 +380,8 @@ export function registerGLSurface(JXG) {
                     point = this._vector(u, v) || [NaN, NaN, NaN];
                     return point[0];
                 };
-                m = sampleParametric(X, () => point[1], () => point[2], ranges[0], ranges[1], { nu, nv, origin });
-            } else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv, origin });
+                m = sampleParametric(X, () => point[1], () => point[2], ranges[0], ranges[1], { nu, nv, origin, last });
+            } else m = sampleParametric(this._X, this._Y, this._Z, ranges[0], ranges[1], { nu, nv, origin, last });
             this._mesh = m;
             this._meshKey = key;
             this._cells = null;
@@ -736,7 +737,21 @@ export function registerGLSurface(JXG) {
     const previewStyles = new WeakMap();
 
     function drawableOf(el) {
-        const preview = () => el.layer?.motion;
+        // While the view is dragged a surface has fewer triangles (see motionMesh), and a graph with holes has other lines than one
+        // without. But translucent graphs over the same grid keep all their triangles if one of them has holes: the renderer
+        // paints graphs with the same lines in one order.
+        const holes = (m) => m.indices.length < 6 * m.nu * m.nv,
+            alike = (m, d) => {
+                const o = d.element !== el && d.kind === 'surface' && d.visible && d.opacity < 1 && d.element?.mesh();
+                return o && o.kind === 'graph' && o.nu === m.nu && o.nv === m.nv && (holes(o) || holes(m)) && `${o.uRange},${o.vRange}` === `${m.uRange},${m.vRange}`;
+            },
+            preview = () => {
+                const layer = el.layer;
+                if (!layer?.motion) return false;
+                const mesh = el.mesh(),
+                    alone = mesh.kind !== 'graph' || Math.max(mesh.nu, mesh.nv) <= 32 || !layer.caps?.webgl2 || !(el.drawable?.opacity < 1);
+                return alone || !layer.drawables.some((d) => alike(mesh, d));
+            };
         let shifted;
         return {
             id: 0,
