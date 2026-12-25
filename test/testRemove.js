@@ -137,6 +137,26 @@ describe("Test element removal", function () {
         });
     });
 
+    it("restores a detached SVG in place if its next sibling disappears", function () {
+        var root = board.renderer.svgRoot,
+            next = document.createElement("span"),
+            last = document.createElement("span");
+
+        board.containerObj.insertBefore(next, root.nextSibling);
+        board.containerObj.insertBefore(last, next.nextSibling);
+        board.attr.minimizereflow = "svg";
+        board.on("update", function () { next.remove(); });
+        board.update();
+        expect(root.nextSibling).toBe(last);
+    });
+
+    it("does not restore a detached SVG into a container cleared during an update", function () {
+        board.attr.minimizereflow = "svg";
+        board.on("update", function () { board.containerObj.replaceChildren(); });
+        board.update();
+        expect(board.containerObj.firstChild).toBeNull();
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 

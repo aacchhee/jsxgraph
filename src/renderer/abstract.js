@@ -2285,10 +2285,20 @@ JXG.extend(
          */
         removeToInsertLater: function (el) {
             var parentNode = el.parentNode,
-                nextSibling = el.nextSibling;
+                nextSibling = el.nextSibling, marker;
 
             if (parentNode === null) {
                 return;
+            }
+            if (el === this.svgRoot) {
+                // An update can remove the next sibling or replace the entire board.
+                marker = el.ownerDocument.createComment('');
+                parentNode.replaceChild(marker, el);
+                return function () {
+                    if (marker.parentNode === parentNode) {
+                        parentNode.replaceChild(el, marker);
+                    }
+                };
             }
             parentNode.removeChild(el);
 
