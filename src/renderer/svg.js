@@ -54,7 +54,9 @@ import Numerics from "../math/numerics.js";
  * @see JXG.NoRenderer
  */
 JXG.SVGRenderer = function (container, dim) {
-    var i, clipContainerId, clipURL, clipCSS;
+    var i, clipContainerId, clipURL, clipCSS,
+        view = container.ownerDocument.defaultView,
+        css = view && view.CSS;
 
     // docstring in AbstractRenderer
     this.type = 'svg';
@@ -62,6 +64,7 @@ JXG.SVGRenderer = function (container, dim) {
     this.isIE =
         typeof navigator !== 'undefined' &&
         (navigator.appVersion.indexOf('MSIE') !== -1 || navigator.userAgent.match(/Trident\//));
+    this._supportsContextStroke = !css || !Type.isFunction(css.supports) || css.supports('fill', 'context-stroke');
 
     /**
      * SVG root node
@@ -401,8 +404,7 @@ JXG.extend(
             node2 = this.createPrim('marker', id);
 
             // 'context-stroke': property is inherited from line or curve
-            if (JXG.isWebkitApple()) {
-                // 2025: Safari does not support 'context-stroke'
+            if (!this._supportsContextStroke || JXG.isWebkitApple()) {
                 node2.setAttributeNS(null, 'fill', el.evalVisProp('strokecolor'));
                 node2.setAttributeNS(null, 'stroke', el.evalVisProp('strokecolor'));
             } else {
@@ -588,13 +590,14 @@ JXG.extend(
          * @param {JXG.GeometryElement} el The element the arrows are to be attached to
          */
         _setArrowColor: function (node, color, opacity, el, type) {
+            var supportsContextStroke = this._supportsContextStroke;
+
             if (node) {
                 if (Type.isString(color)) {
                     if (type !== 7) {
                         this._setAttribute(function () {
                             node.setAttributeNS(null, 'fill-opacity', opacity);
-                            if (JXG.isWebkitApple()) {
-                                // 2025: Safari does not support 'context-stroke'
+                            if (!supportsContextStroke || JXG.isWebkitApple()) {
                                 node.setAttributeNS(null, 'fill', color);
                             } else {
                                 node.setAttributeNS(null, 'fill', 'context-stroke');
@@ -604,7 +607,7 @@ JXG.extend(
                         this._setAttribute(function () {
                             node.setAttributeNS(null, 'fill', 'none');
                             node.setAttributeNS(null, 'stroke-opacity', opacity);
-                            if (JXG.isWebkitApple()) {
+                            if (!supportsContextStroke || JXG.isWebkitApple()) {
                                 node.setAttributeNS(null, 'stroke', color);
                             } else {
                                 node.setAttributeNS(null, 'stroke', 'context-stroke');
