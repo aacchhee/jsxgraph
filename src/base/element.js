@@ -2917,6 +2917,15 @@ JXG.extend(
         __evt__touchup: function (e) { },
 
         /**
+         * The arrowheads of a line or curve have been drawn and have their final size. This is also the case
+         * after highlighting, which does not need an update of the board. Only available in the SVG renderer.
+         * The event is triggered while the element is drawn, elements should not be removed here.
+         * @event
+         * @name JXG.GeometryElement#arrowsized
+         */
+        __evt__arrowsized: function () { },
+
+        /**
          * Notify every time an attribute is changed.
          * @event
          * @name JXG.GeometryElement#attribute
