@@ -690,9 +690,9 @@ test('TEST-4: release, destroy and freeBoard dispose real contexts, listeners, o
     });
     const printAndDpr = ['afterprint', 'beforeprint', 'change'];
     assert.deepEqual(result.active, {
-        listeners: [...printAndDpr, 'webglcontextlost', 'webglcontextrestored'], observers: 2, intervals: 1
+        listeners: [...printAndDpr, 'webglcontextlost', 'webglcontextrestored'], observers: 3, intervals: 1
     });
-    assert.deepEqual(result.released, { lost: true, listeners: printAndDpr, observers: 2, intervals: 0 });
+    assert.deepEqual(result.released, { lost: true, listeners: printAndDpr, observers: 3, intervals: 0 });
     const empty = { lost: true, listeners: [], observers: 0, intervals: 0 };
     assert.deepEqual(result.destroyed, empty);
     assert.deepEqual(result.freed, empty);
@@ -768,9 +768,98 @@ test('WebGL 1 context loss and restore: back to webgl1 with the derivatives', as
     assert.deepEqual(p.errors, []);
 });
 
-// GLRT-1: a context the browser evicts ('Too many active WebGL contexts') is never restored. The
-// layer used to stay 'lost' (CPU wireframe) for the life of the page; now, once offscreen for
-// GLBudget.offscreenMs, it drops the dead context and acquires a fresh one when visible again.
+test('a visible view replaces an unrestored context once, even if the replacement is lost', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const result = await p.evaluate(async () => {
+        const { board, layer } = T.scene({ width: 180, height: 140 });
+        await T.until(() => layer.live);
+        const first = layer.gl, start = performance.now();
+        first.getExtension('WEBGL_lose_context').loseContext();
+        await T.until(() => layer.mode === 'lost');
+        await T.until(() => layer.live, 4000).catch(() => null);
+        if (!layer.live) return { mode: layer.mode };
+        const next = layer.gl, ext = next.getExtension('WEBGL_lose_context');
+        const out = {
+            delayed: performance.now() - start >= 900, fresh: first !== next,
+            pixel: T.centre(layer)[3], live: T.GLBudget.live()
+        };
+        ext.loseContext();
+        await T.until(() => layer.mode === 'lost');
+        await new Promise((done) => setTimeout(done, 1300));
+        out.bounded = layer.mode === 'lost' && layer.gl === next;
+        ext.restoreContext();
+        await T.until(() => layer.live);
+        out.restored = layer.gl === next;
+        JXG.JSXGraph.freeBoard(board);
+        return out;
+    });
+    assert.deepEqual(result, { delayed: true, fresh: true, pixel: 255, live: 1, bounded: true, restored: true });
+    assert.deepEqual(p.errors, []);
+});
+
+test('the retry is cancelled on leaving the screen, restoration and removal', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div>' });
+    const result = await p.evaluate(async () => {
+        const { layer, board } = T.scene({ parent: document.getElementById('a'), width: 180, height: 140 });
+        await T.until(() => layer.live);
+        const pending = new Set(), set = window.setTimeout, clear = window.clearTimeout;
+        window.setTimeout = (fn, ms, ...args) => {
+            const id = set(fn, ms, ...args);
+            if (ms === 1000) pending.add(id);
+            return id;
+        };
+        window.clearTimeout = (id) => {
+            pending.delete(id);
+            clear(id);
+        };
+        const ext = layer.gl.getExtension('WEBGL_lose_context');
+        ext.loseContext();
+        await T.until(() => layer.mode === 'lost');
+        const counts = [pending.size];
+        scrollTo(0, 180); // Still within the 200 px margin.
+        await T.frames();
+        counts.push(pending.size);
+        scrollTo(0, 0);
+        await T.frames();
+        counts.push(pending.size);
+        ext.restoreContext();
+        await T.until(() => layer.live);
+        counts.push(pending.size);
+        ext.loseContext();
+        await T.until(() => layer.mode === 'lost');
+        counts.push(pending.size);
+        JXG.JSXGraph.freeBoard(board);
+        counts.push(pending.size);
+        return counts;
+    });
+    assert.deepEqual(result, [1, 0, 1, 0, 1, 0]);
+    assert.deepEqual(p.errors, []);
+});
+
+test('a lost view in the margin yields its slot to a view on screen', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div>' });
+    const result = await p.evaluate(async () => {
+        T.GLBudget.max = 1;
+        const options = { parent: document.getElementById('a'), width: 180, height: 140 };
+        const a = T.scene(options), b = T.scene(options);
+        await T.until(() => a.layer.live && b.layer.mode === 'cpu');
+        a.layer.gl.getExtension('WEBGL_lose_context').loseContext();
+        await T.until(() => a.layer.mode === 'lost');
+        scrollTo(0, 180);
+        await T.frames(4);
+        const state = [a.layer.mode, b.layer.live, T.GLBudget.live()];
+        JXG.JSXGraph.freeBoard(a.board);
+        JXG.JSXGraph.freeBoard(b.board);
+        return state;
+    });
+    assert.deepEqual(result, ['cpu', true, 1]);
+    assert.deepEqual(p.errors, []);
+});
+
+// A browser eviction can leave a lost context without a restore event.
 test('a lost context that is never restored recovers after the view goes offscreen and back', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { body: '<div id="a"></div><div style="height:3000px"></div><div id="b"></div>' });

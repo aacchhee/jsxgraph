@@ -187,31 +187,127 @@ for (const projection of ['parallel', 'central']) {
     });
 }
 
-test('a depth-clipped arrow separates board clipping and restores its renderer layer', async (t) => {
+test('unchanged depth clips keep focus, transitions and the same nodes in their layer', async (t) => {
+    const p = await open(t, 'parallel');
+    if (!p) return;
+    const result = await p.evaluate(async () => {
+        const { b, v, node } = window.scene;
+        // SVG updates with markers reinsert the line even on a plain board.
+        window.scene.line.setAttribute({ lastArrow: false });
+        b.update();
+        const frame = () => new Promise(requestAnimationFrame);
+        node.setAttribute('tabindex', '0');
+        node.focus();
+        b.fullUpdate();
+        b.update();
+        await frame();
+        const observer = new MutationObserver(() => {});
+        observer.observe(b.containerObj, { childList: true, subtree: true });
+        b.update();
+        const changes = observer.takeRecords().reduce(
+            (n, m) => n + m.addedNodes.length + m.removedNodes.length, 0
+        );
+        observer.disconnect();
+        v.setView(0.35, 1.04);
+        const focused = document.activeElement === node;
+        node.style.transition = 'none';
+        node.style.stroke = 'rgb(0, 0, 0)';
+        const start = getComputedStyle(node).stroke;
+        node.style.transition = 'stroke 60s linear';
+        node.style.stroke = 'rgb(250, 0, 0)';
+        await frame();
+        const before = getComputedStyle(node).stroke;
+        b.update();
+        return {
+            clipped: node.style.clipPath.includes('-gl-depth'),
+            changes, focused, start, before, after: getComputedStyle(node).stroke
+        };
+    });
+    t.diagnostic(JSON.stringify(result));
+    assert.equal(result.clipped, true);
+    assert.equal(result.changes, 0);
+    assert.equal(result.focused, true);
+    assert.equal(result.start, 'rgb(0, 0, 0)');
+    assert.notEqual(result.before, 'rgb(250, 0, 0)');
+    assert.notEqual(result.after, 'rgb(250, 0, 0)');
+});
+
+test('a clipped segment can be raised explicitly or by starting a drag', async (t) => {
     const p = await open(t, 'parallel');
     if (!p) return;
     const result = await p.evaluate(() => {
-        const { b, v, node } = window.scene;
-        const group = node.parentNode;
+        const { b, v, line } = window.scene;
+        v.removeObject(line);
+        v.setAttribute({ depthOrder: { enabled: false } });
+        const lines = [[1.5, 0], [0, 1.5], [1.2, 1.2]].map(([x, y], i) =>
+            v.create('line3d', [[-x, -y, -0.75], [x, y, 1.75]], {
+                fixed: false, dragToTopOfLayer: true, highlight: false,
+                strokeWidth: 8, strokeColor: ['red', 'blue', 'green'][i],
+                point1: { visible: false }, point2: { visible: false }
+            }).element2D
+        );
+        b.update();
+        const order = () => {
+            const all = [...b.renderer.layer[12].querySelectorAll('line')];
+            return lines.map((el, i) => [all.indexOf(el.rendNode), i])
+                .sort((a, b) => a[0] - b[0]).map((item) => item[1]);
+        };
+        const before = order();
+        lines[0].toTopOfLayer();
+        const raised = order();
+        // The second line is clear of the crossing and above the plate here.
+        const pos = new JXG.Coords(JXG.COORDS_BY_USER, v.project3DTo2D(0, 0.9, 1.25), b);
+        const [, x, y] = pos.scrCoords;
+        const [drag] = b.initMoveObject(x, y, new MouseEvent('mousedown'), 'mouse');
+        b.update();
+        return {
+            clipped: lines.every((el) => el.rendNode.style.clipPath.includes('-gl-depth')),
+            before, raised, selected: drag === lines[1], dragged: order()
+        };
+    });
+    t.diagnostic(JSON.stringify(result));
+    assert.deepEqual(result, {
+        clipped: true, before: [0, 1, 2], raised: [1, 2, 0], selected: true, dragged: [2, 0, 1]
+    });
+    await check(t, p, 'dragged crossing', [[[0, 0, 0.5], blue]]);
+});
+
+test('a depth-clipped arrow respects rounded corners and stays in its renderer layer', async (t) => {
+    const p = await open(t, 'parallel');
+    if (!p) return;
+    const result = await p.evaluate(() => {
+        const { b, v, line } = window.scene;
+        v.removeObject(line);
         const defs = b.renderer.defs;
+        const rect = defs.querySelector('clipPath[id$="_ClipFull"] rect');
+        rect.setAttribute('rx', '250');
+        rect.setAttribute('ry', '250');
+        const arrow = v.create('line3d', [[1.8, -1.65, -1.8], [-1.8, -1.65, 1.8]], {
+            strokeWidth: 6, lastArrow: true
+        });
+        v.setView(0, Math.PI / 4);
+        b.update();
+        const node = arrow.element2D.rendNode;
+        const inLayer = node.parentNode === b.renderer.layer[12];
         const depth = defs.querySelector('clipPath[id$="-gl-depth"]');
         const clipped = node.style.clipPath.includes('-gl-depth');
-        const boardClip = group.style.clipPath.includes('_ClipFull');
         const nestedClip = depth.style.clipPath;
+        // The circle of radius 250 crosses x = 400 at y = 50.
+        const samples = [49, 51].map((y) => depth.firstElementChild.isPointInFill(new DOMPoint(400, y)));
 
         v.setAttribute({ webglLines: false });
         b.update();
 
         return {
-            clipped, boardClip, nestedClip,
+            clipped, inLayer, nestedClip, samples,
             restored: node.style.clipPath.includes('_ClipFull'),
-            groupRemoved: !group.isConnected,
+            depthRemoved: !depth.isConnected,
             backInLayer: node.parentNode === b.renderer.layer[12]
         };
     });
     assert.deepEqual(result, {
-        clipped: true, boardClip: true, nestedClip: '',
-        restored: true, groupRemoved: true, backInLayer: true
+        clipped: true, inLayer: true, nestedClip: '', samples: [false, true],
+        restored: true, depthRemoved: true, backInLayer: true
     });
 });
 
