@@ -1,6 +1,6 @@
 // An ordinary 2D element owns the view's drawing. In particular it is not
 // marked is3D: the canvas renderer draws the projected elements, by layer.
-import { requireProjection, readCamera, arrowHeads, ensureOptions, isSvg, layerIndex } from './port.js';
+import { requireProjection, readCamera, ensureOptions, isSvg, layerIndex } from './port.js';
 
 const owners = new WeakSet();
 
@@ -25,7 +25,6 @@ export function registerPicture(JXG) {
             this.view = view;
             this.dump = false;
             this.drawing = layer;
-            this.heads = arrowHeads(view);
             this.level = this.visProp.layer;
             if (svg) {
                 const node = layer.document.createElementNS(root.namespaceURI, 'foreignObject');
@@ -98,7 +97,6 @@ export function registerPicture(JXG) {
                     }
                 }
                 if (!this.visPropCalc.visible || this.board.isSuspendedUpdate) return this;
-                this.heads.align();
                 const camera = this.camera || readCamera(this.view);
                 this.camera = null;
                 if (!camera) return this;
@@ -122,7 +120,6 @@ export function registerPicture(JXG) {
             const layer = this.drawing;
             this.drawing = null;
             this.observer.disconnect();
-            this.heads.remove();
             delete this.view.objects[this.id];
             layer.picture = null;
             layer.destroy();

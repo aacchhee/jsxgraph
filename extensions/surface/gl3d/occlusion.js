@@ -1,4 +1,4 @@
-import { isSvg, headData, projected, suspended as isSuspended, projectRuns, samplesOf, hasData, endsOf, setValue } from './port.js';
+import { isSvg, headData, onArrowSize, projected, suspended as isSuspended, projectRuns, samplesOf, hasData, endsOf, setValue } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -529,16 +529,16 @@ function anchorHead(marker, cut, start, tip = 10) {
     else marker.setAttribute('orient', 'auto');
 }
 
-function arrowShaft(view, curve, painter, hidden) {
+function arrowShaft(curve, painter, hidden) {
     const path = hidden ? curve : painter.path || curve,
         write = path.updateDataArray;
     let first, last;
+    onArrowSize(curve, align);
     path.updateDataArray = function () {
         first = last = null;
         if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
         const data = painter.runs();
         if (!data.source) return write.call(this);
-        view._glLayer?.picture?.heads.track(curve, align);
         const arrow = headData(this);
         const paths = [];
         for (const run of data.source) {
@@ -583,7 +583,7 @@ function routeArrows(el, painter) {
         };
         curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
         curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
-        if (isSvg(curve.board)) arrowShaft(el.view, curve, painter, hidden);
+        if (isSvg(curve.board)) arrowShaft(curve, painter, hidden);
     }
 }
 

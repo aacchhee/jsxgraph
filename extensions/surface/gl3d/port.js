@@ -34,31 +34,8 @@ export const active = (board) => !!board.renderer;
 export const isSvg = (board) => !!board.renderer?.svgRoot;
 export const headData = (curve) => curve.board.renderer.getArrowHeadData(curve, curve.evalVisProp('strokewidth'), '');
 
-// Markers get their final size during SVG drawing. Align them after the board update.
-export function arrowHeads(view) {
-    const board = view.board, heads = new Map();
-    function align() {
-        for (const [curve, paint] of heads) {
-            if (board.objects[curve.id] === curve) paint();
-            else heads.delete(curve);
-        }
-    }
-    let listening = false;
-    return {
-        align,
-        track(curve, paint) {
-            if (!listening) {
-                board.on('update', align);
-                listening = true;
-            }
-            heads.set(curve, paint);
-        },
-        remove() {
-            if (listening) board.off('update', align);
-            heads.clear();
-        }
-    };
-}
+// A highlighted marker can change size between board updates.
+export const onArrowSize = (curve, align) => curve.on('arrowsized', align);
 
 export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);
 export const samplesOf = (el) => el.points || [];
