@@ -367,8 +367,10 @@ JXG.SVGRenderer = function (container, dim) {
 JXG.SVGRenderer.prototype = new AbstractRenderer();
 
 var evaluate = JXG.GeometryElement && JXG.GeometryElement.prototype.evalVisProp,
+    updateCurve = AbstractRenderer.prototype.updateCurve,
     curveMethods = [
         '_updateVisual', 'setObjectTransition', 'setObjectStrokeColor', 'setObjectStrokeWidth',
+        'setObjectFillColor', '_setAttribute', 'setAttributeIfChanged',
         'setDashStyle', 'setShadow', 'setTabindex', 'setCssClass', 'setARIA',
         'updatePathWithArrowHeads', 'getArrowHeadData', 'makeArrows', 'setArrowSize'
     ];
@@ -380,7 +382,8 @@ function standardPaint(renderer) {
             return false;
         }
     }
-    return renderer.setClipPath === renderer._setCurveClip;
+    return renderer.setClipPath === renderer._setCurveClip &&
+        AbstractRenderer.prototype.updateCurve === updateCurve;
 }
 
 JXG.extend(
@@ -431,7 +434,7 @@ JXG.extend(
                 this.setLineCap(el);
                 return;
             }
-            AbstractRenderer.prototype.updateCurve.call(this, el);
+            return AbstractRenderer.prototype.updateCurve.apply(this, arguments);
         },
 
         /**
