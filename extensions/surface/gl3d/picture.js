@@ -36,12 +36,6 @@ export function registerPicture(JXG) {
                 node.style.pointerEvents = 'none';
                 node.appendChild(layer.canvas);
                 this.rendNode = layer._host = node;
-                // SVG walks a fixed length of the live object list. A draw
-                // callback may remove any of its entries, including this one.
-                this.flush = () => {
-                    if (this.pending) this.updateRenderer(true);
-                };
-                board.on('update', this.flush);
             } else {
                 // The canvas sort also compares the view itself. A missing
                 // layer makes that comparison NaN and can disorder its neighbours.
@@ -90,16 +84,9 @@ export function registerPicture(JXG) {
             return this;
         }
 
-        updateRenderer(flush = false) {
+        updateRenderer() {
             const layer = this.drawing;
             if (!layer || layer.failed || !this.needsUpdate) return this;
-            // Canvas must paint now, in its sorted position. For SVG finish
-            // synchronously at the board update event, after the live loop.
-            if (this.flush && this.board.inUpdate && !flush) {
-                this.pending = true;
-                return this;
-            }
-            this.pending = false;
             this.needsUpdate = false;
             try {
                 if (this.rendNode) {
@@ -135,7 +122,6 @@ export function registerPicture(JXG) {
             const layer = this.drawing;
             this.drawing = null;
             this.observer.disconnect();
-            if (this.flush) this.board.off('update', this.flush);
             this.heads.remove();
             delete this.view.objects[this.id];
             layer.picture = null;
