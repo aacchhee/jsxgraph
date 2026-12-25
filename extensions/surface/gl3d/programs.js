@@ -30,7 +30,7 @@
 //   uMode int             0 colour, 1 depth + id, 2 uv
 //   uId float             drawable id 1..254 (written as A = id/255 in mode 1)
 // Only in the programs for parts of translucent surfaces (WebGL 2; see arrange and paintOrder in renderer.js), explained
-// where they are declared: uCut, uCuts, uFar, uOffset, uLayers, uPart, uSide, uPoints, uUp, uLift. When n surfaces are woven into one
+// where they are declared: uCut, uCuts, uFar, uOffset, uLayers, uPart, uSide, uSampleArea, uPoints, uUp, uLift. When n surfaces are woven into one
 // draw (JXG_WOVEN = n), the uniforms of their styles are arrays: EACH is [n] in a declaration and OF picks the value of
 // the surface at hand. In all other programs both are empty.
 //
@@ -250,6 +250,25 @@ varying vec3 vBeside;
 // for 0 and its near half for 2), below 0 if nothing is kept where there is no layer, and a margin of depth, absolute and per
 // steepness.
 uniform highp sampler2DArray uLayers;
+// Fraction of a pixel per sample on a flat rectangular graph, zero elsewhere.
+// A rectangle seen nearly edge-on can cover less than one sample. Full colour
+// at the only sample hit then gives a bright streak that flashes as the view
+// turns. Reduce this contribution continuously as the covered area vanishes.
+uniform float uSampleArea;
+float jxgCoverage() {
+    // These signed distances to the four edges times 1/w are linear in screen
+    // space. Divide by their change across one pixel to measure in pixels.
+    vec4 edge = vec4(vParam, 1.0 - vParam) * gl_FragCoord.w;
+    vec4 d = edge / max(fwidth(edge), vec4(1.e-8));
+    // Estimate the fraction of the pixel that lies between each pair of edges.
+    vec2 span = clamp(min(d.xy, vec2(0.5)) + min(d.zw, vec2(0.5)), 0.0, 1.0);
+    // The clipped spans can be tiny even at the common edge of two broad rectangles.
+    // Preserve ordinary multisampling there. Use the full projected widths to fade
+    // the correction out as the narrower dimension grows from one to two pixels.
+    vec2 width = d.xy + d.zw;
+    float thin = 1.0 - smoothstep(1.0, 2.0, min(width.x, width.y));
+    return 1.0 - thin * (1.0 - smoothstep(0.0, uSampleArea, span.x * span.y));
+}
 uniform vec4 uPart[${DIVIDERS}];
 // uSide: 1 or -1 if this part lies on one side of the divider only, on the one to which its own normal points, or on the
 // opposite one. Then the margin has the sign that belongs to the side that is seen. 0 if this is not known.
@@ -282,6 +301,9 @@ bool jxgOutside(float z) {
 #endif
 void main() {
     float depth = jxgDepth(), opacity = uOpacity OF;
+#ifdef JXG_LAYERS
+    if (uSampleArea > 0.0) opacity *= jxgCoverage();
+#endif
     if (jxgClipped()) discard;
 #ifdef JXG_PART
     if (abs(vZW.x) > vZW.y) discard;

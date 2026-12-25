@@ -974,6 +974,7 @@ export function createRenderer(gl, caps = {}) {
     // Match the default framebuffer used for colour. WebGL 1 exposes 24-bit
     // depth via the packed depth/stencil renderbuffer, without a texture extension.
     const depthBits = gl.getParameter(gl.DEPTH_BITS),
+        samples = webgl2 ? gl.getParameter(gl.SAMPLES) : 0,
         packed = !webgl2 && depthBits > 16,
         depthAttachment = packed ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT;
     let depthFormat = gl.DEPTH_COMPONENT16;
@@ -1569,9 +1570,28 @@ export function createRenderer(gl, caps = {}) {
                 else if (sheet * sideOf(b.rec, a.rec) > 0) b.after.push(a.rec);
                 else a.after.push(b.rec);
             };
-        for (const e of bodies) e.crowd = crowded(e, bodies);
+        for (const e of bodies) {
+            e.crowd = crowded(e, bodies);
+            if (samples > 1 && e.plane) {
+                // Only a sampled graph guarantees a rectangular cell with the expected parameters and triangles.
+                const { mesh } = e.rec,
+                    { uClip, uWire } = e.list[0].style;
+                e.panel = mesh.kind === 'graph' && mesh.reuses !== undefined && mesh.nu === 1 && mesh.nv === 1 &&
+                    mesh.indices.length === 6 && !uClip[2] && !uWire[2];
+            }
+        }
         bodies.forEach((a, i) =>
             bodies.slice(i + 1).forEach((b) => {
+                if (a.plane && b.plane) {
+                    // Adjoining rectangles can cover a whole pixel together. Keep ordinary multisampling on both.
+                    // Test the four corners of a candidate against the other plane, even if the other mesh is large.
+                    if ((a.panel || b.panel) && touch(a.rec.shape, b.rec.shape)) {
+                        const s = a.panel ? b : a,
+                            [lo, hi] = range(s, a.panel ? a : b);
+                        if (lo >= -s.tol && hi <= s.tol) a.panel = b.panel = false;
+                    }
+                    return;
+                }
                 if (!(curved(a) || (a.plane && b.crowd)) || !(curved(b) || (b.plane && a.crowd))) return;
                 const f = apart(rects.get(a), rects.get(b)) ? 0 : first(a, b);
                 if (f) (f < 0 ? b : a).after.push((f < 0 ? a : b).rec);
@@ -1879,6 +1899,7 @@ export function createRenderer(gl, caps = {}) {
             give(p, 'uFar', '1fv', [near <= 0.01 * far ? 0 : cross ? near / 2 : clip ? near / e.cuts[0].reach : 0]);
             give(p, 'uPart', '4fv', e.part.flatMap((r) => (r ? r.rule.slice(0, 4) : [-1, 0, 0, 0])));
             give(p, 'uSide', '1fv', e.part.map((r) => (r ? r.rule[4] : 0)));
+            give(p, 'uSampleArea', '1fv', [e.panel ? 1 / samples : 0]);
             if (n > 1) give(p, 'uPoints', '1iv', [rec.vertices]);
             if (cross) {
                 give(p, 'uUp', '3fv', [0, 1, 2].map((c) => (c === up ? 1 / reach : 0)));
