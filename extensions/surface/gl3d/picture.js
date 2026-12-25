@@ -77,6 +77,10 @@ export function registerPicture(JXG) {
             // Set the numeric paint order before the canvas renderer sorts.
             // Preserve an explicit move of this element until its view moves.
             try {
+                // View3D sorts faces during rendering. Return the walls to
+                // their depth layer first, using this frame's camera.
+                this.camera = this.rendNode && this.needsUpdate ? readCamera(this.view) : null;
+                if (this.camera && this.rendNode.parentNode) this.drawing._syncBackdrop(this.camera);
                 const level = layerIndex(this.view);
                 if (level !== this.level) this.visProp.layer = this.level = level;
             } catch (error) {
@@ -108,7 +112,8 @@ export function registerPicture(JXG) {
                 }
                 if (!this.visPropCalc.visible || this.board.isSuspendedUpdate) return this;
                 this.heads.align();
-                const camera = readCamera(this.view);
+                const camera = this.camera || readCamera(this.view);
+                this.camera = null;
                 if (!camera) return this;
                 layer._update(camera);
                 if (!this.rendNode && !layer.destroyed) {
