@@ -580,6 +580,17 @@ describe("GL3D in View3D", function () {
         expect(renderer.svgRoot.querySelectorAll("canvas.jxg-gl").length).toBe(1);
     });
 
+    it("respects a mode listener hiding the picture during export", function () {
+        const first = gl3d.createSurfaceView(board).glLayer();
+        board.on("glmode", function (mode, layer) {
+            if (layer === first) first.picture.setAttribute({visible: false});
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        expect(first.picture.visPropCalc.visible).toBeFalse();
+        expect(svg).not.toContain("data:image/png");
+        expect(svg).not.toContain("jxg-gl-layer");
+    });
+
     it("includes views added by a mode listener while exporting a pending layer", function () {
         const first = gl3d.createSurfaceView(board).glLayer();
         let second, svg;

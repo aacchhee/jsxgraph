@@ -53,7 +53,8 @@ export function exportPicture(picture, layer) {
             const host = Array.from(copy.querySelectorAll('[data-jxg-picture]'))
                 .find((node) => node.getAttribute('data-jxg-picture') === id);
             if (!host) return;
-            if (!url) return host.remove();
+            // Acquiring a pending context may have changed visibility.
+            if (!url || !picture.visPropCalc.visible) return host.remove();
             const image = copy.ownerDocument.createElementNS(SVGNS, 'image');
             image.setAttribute('width', board.canvasWidth);
             image.setAttribute('height', board.canvasHeight);
