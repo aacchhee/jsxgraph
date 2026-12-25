@@ -64,12 +64,13 @@ const holders = () => Array.from(layers).filter((layer) => layer.gl);
 function priority(a, b) {
     if (a._visible !== b._visible) return a._visible ? -1 : 1;
     if (!a._visible) return b._lastVisible - a._lastVisible;
+    if (a._onScreen !== b._onScreen) return a._onScreen ? -1 : 1;
     const order = a.board.containerObj.compareDocumentPosition(b.board.containerObj);
     if (!order || order & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
     return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-// Each layer has its own observer. Collect the whole delivery before opening
+// Collect the whole batch of observer notifications before opening
 // any contexts, so a reversed delivery does not open and discard a full set.
 let slotTimer = null;
 function scheduleSlots() {
@@ -166,7 +167,8 @@ export class GLLayer {
         this._epoch = 0;
         this._dirty = true;
         this._depth = this._previewDepth = null;
-        this._visible = false;
+        this._onScreen = false;
+        this._inMargin = false;
         this._waiting = false;
         this._lastVisible = -Infinity;
         this._timer = null;
@@ -218,16 +220,18 @@ export class GLLayer {
         this._onRestored = () => this._restored();
         layers.add(this);
 
-        // The picture host observes container removal. The layer only
-        // needs to track visibility for its context budget.
+        // Preload within 200 px, but give the viewport first choice of slots.
+        // Crossing the screen edge does not trigger the margin observer.
         const IO = this.window.IntersectionObserver;
         if (IO) {
-            this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
+            this._viewport = new IO((entries) => this._intersect(entries[entries.length - 1], true));
+            this._margin = new IO((entries) => this._intersect(entries[entries.length - 1], false), {
                 rootMargin: '200px'
             });
-            this._observer.observe(container);
+            this._viewport.observe(container);
+            this._margin.observe(container);
         } else {
-            this._visible = true;
+            this._onScreen = true;
             this._lastVisible = Infinity;
             scheduleSlots();
         }
@@ -445,7 +449,7 @@ export class GLLayer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
-        if (this._observer) this._observer.disconnect();
+        this._disconnectObservers();
         this._resolution?.removeEventListener('change', this._onDpr);
         clearTimeout(this._timer);
         this.window.removeEventListener('beforeprint', this._beforePrint);
@@ -594,13 +598,24 @@ export class GLLayer {
         } else if (this._dirty || this._rendered !== key) this.render(state, dpr);
     }
 
-    _intersect(entry) {
+    _disconnectObservers() {
+        this._viewport?.disconnect();
+        this._margin?.disconnect();
+    }
+
+    // Either observer can report first.
+    get _visible() {
+        return this._onScreen || this._inMargin;
+    }
+
+    _intersect(entry, onScreen) {
         if (this.destroyed || !entry) return;
         if (!this._boardAlive()) {
             this.destroy();
             return;
         }
-        this._visible = entry.isIntersecting;
+        if (onScreen) this._onScreen = entry.isIntersecting;
+        else this._inMargin = entry.isIntersecting;
         this._lastVisible = now();
         clearTimeout(this._timer);
         this._timer = null;
@@ -681,7 +696,7 @@ export class GLLayer {
     }
 
     // Keep drawing and picking in CPU mode while the slots are occupied. Unlike a
-    // permanent WebGL failure, this leaves the intersection observer connected.
+    // permanent WebGL failure, this leaves the observers connected.
     _waitForSlot() {
         if (this._waiting) return;
         this._waiting = true;
@@ -758,7 +773,7 @@ export class GLLayer {
             this.caps = null;
             this.renderer = null;
             this._hideSnapshot();
-            if (this._observer) this._observer.disconnect();
+            this._disconnectObservers();
         }
         this._dirty = true;
         this._setMode(mode);

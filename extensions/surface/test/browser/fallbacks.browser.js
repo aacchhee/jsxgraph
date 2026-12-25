@@ -675,9 +675,9 @@ test('release, destroy and freeBoard dispose real contexts, listeners, observers
     });
     const printAndDpr = ['afterprint', 'beforeprint', 'change'];
     assert.deepEqual(result.active, {
-        listeners: [...printAndDpr, 'webglcontextlost', 'webglcontextrestored'], observers: 2, intervals: 1
+        listeners: [...printAndDpr, 'webglcontextlost', 'webglcontextrestored'], observers: 3, intervals: 1
     });
-    assert.deepEqual(result.released, { lost: true, listeners: printAndDpr, observers: 2, intervals: 0 });
+    assert.deepEqual(result.released, { lost: true, listeners: printAndDpr, observers: 3, intervals: 0 });
     const empty = { lost: true, listeners: [], observers: 0, intervals: 0 };
     assert.deepEqual(result.destroyed, empty);
     assert.deepEqual(result.freed, empty);
