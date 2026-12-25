@@ -15,14 +15,17 @@ test('visible boards receive GL slots in document order without reloading their 
     }
     const result = await p.evaluate(async () => {
         const budget = JXG.GL3D.GLBudget, boxes = [], views = [], opened = [];
-        const notify = new Map();
+        const viewport = new Map(), margin = new Map();
         window.IntersectionObserver = class {
-            constructor(callback) { this.callback = callback; }
+            constructor(callback, { rootMargin } = {}) {
+                this.notify = rootMargin === '200px' ? margin : viewport;
+                this.callback = callback;
+            }
             observe(target) {
                 this.target = target;
-                notify.set(target, (visible) => this.callback([{ target, isIntersecting: visible }]));
+                this.notify.set(target, (visible) => this.callback([{ target, isIntersecting: visible }]));
             }
-            disconnect() { notify.delete(this.target); }
+            disconnect() { this.notify.delete(this.target); }
         };
         for (let i = 0; i < 8; i++) {
             const box = document.createElement('div');
@@ -44,8 +47,10 @@ test('visible boards receive GL slots in document order without reloading their 
         }
         const layers = views.map((v) => v.glLayer());
         const live = () => layers.flatMap((l, i) => l.live ? [i] : []);
-        const deliver = async (indices, visible) => {
-            for (const i of indices) notify.get(boxes[i])(visible);
+        const deliver = async (indices, visible, observers = [viewport, margin]) => {
+            for (const map of observers) {
+                for (const i of indices) map.get(boxes[i])?.(visible);
+            }
             await new Promise((done) => setTimeout(done, 0));
         };
         await deliver([7, 6, 5, 4, 3, 2, 1, 0], true);
@@ -57,6 +62,17 @@ test('visible boards receive GL slots in document order without reloading their 
         out.returned = live();
         await deliver([7, 6, 3, 1], true);
         out.total = opened.length;
+        // Two boards at the top leave the screen but stay in the margin.
+        await deliver([1, 0], false, [viewport]);
+        out.onScreen = live();
+        const count = opened.length;
+        await deliver([0, 1], false, [margin]);
+        await deliver([1, 0], true, [margin]);
+        out.extra = opened.length - count;
+        // One spare slot goes to the first board in the margin.
+        await deliver([2], false, [viewport]);
+        out.spare = live();
+        await deliver([2, 1, 0], true, [viewport]);
         budget.max = 2;
         out.reduced = live();
         JXG.JSXGraph.freeBoard(views[1].board);
@@ -71,14 +87,15 @@ test('visible boards receive GL slots in document order without reloading their 
         await new Promise((done) => setTimeout(done, 0));
         out.afterPrint = live();
         for (const layer of layers) if (!layer.destroyed) JXG.JSXGraph.freeBoard(layer.board);
-        out.remaining = budget.live();
+        out.remaining = [budget.live(), viewport.size, margin.size];
         return out;
     });
     assert.deepEqual(p.errors, []);
     assert.deepEqual(result, {
         initial: [0, 1, 2, 3, 4, 5], opened: [0, 1, 2, 3, 4, 5], waiting: ['cpu', 'cpu'],
         scrolled: [1, 2, 3, 4, 5, 6], released: 'released', returned: [0, 1, 2, 3, 4, 5],
-        total: 8, reduced: [0, 1], promoted: [0, 2], expanded: [0, 2, 3, 4],
-        printing: [2, 3, 4, 5], afterPrint: [0, 2, 3, 4], remaining: 0
+        total: 8, onScreen: [2, 3, 4, 5, 6, 7], extra: 0, spare: [0, 3, 4, 5, 6, 7],
+        reduced: [0, 1], promoted: [0, 2], expanded: [0, 2, 3, 4],
+        printing: [2, 3, 4, 5], afterPrint: [0, 2, 3, 4], remaining: [0, 0, 0]
     });
 });
