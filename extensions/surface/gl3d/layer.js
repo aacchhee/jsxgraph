@@ -11,8 +11,8 @@ import { readCamera, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } 
 //   webgl2    WebGL2 context
 //   webgl1    WebGL1 (+ OES_standard_derivatives when present, else per-vertex normals)
 //   cpu       no WebGL or waiting for a slot; depth() rasterises on the CPU
-//   lost      the browser took the context (board event 'glcontextlost'); waits for
-//             'webglcontextrestored', then rebuilds from the drawables ('glcontextrestored')
+//   lost      wait for 'webglcontextrestored' and rebuild from the drawables. On screen,
+//             try a fresh context once if the browser does not restore the original.
 //   released  the layer gave its context back (budget, 30 s offscreen) and shows
 //             img.jxg-gl-snapshot; it reacquires when it scrolls back into view
 // depth() answers in every mode: GPU readback when a context with highp exists,
@@ -51,7 +51,7 @@ function syncDprTimer() {
     }
 }
 
-// A lost context keeps its slot: the browser may restore it at any time.
+// Count lost contexts too. The browser may restore them at any time.
 const holders = () => Array.from(layers).filter((layer) => layer.gl);
 
 // A canvas board keeps the WebGL drawing outside the DOM. Compare board
@@ -59,12 +59,13 @@ const holders = () => Array.from(layers).filter((layer) => layer.gl);
 function priority(a, b) {
     if (a._visible !== b._visible) return a._visible ? -1 : 1;
     if (!a._visible) return b._lastVisible - a._lastVisible;
+    if (a._onScreen !== b._onScreen) return a._onScreen ? -1 : 1;
     const order = a.board.containerObj.compareDocumentPosition(b.board.containerObj);
     if (!order || order & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
     return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-// Each layer has its own observer. Collect the whole delivery before opening
+// Collect the whole batch of observer notifications before opening
 // any contexts, so a reversed delivery does not open and discard a full set.
 let slotTimer = null;
 function scheduleSlots() {
@@ -161,10 +162,12 @@ export class GLLayer {
         this._epoch = 0;
         this._dirty = true;
         this._depth = this._previewDepth = null;
-        this._visible = false;
+        this._onScreen = false;
+        this._inMargin = false;
         this._waiting = false;
         this._lastVisible = -Infinity;
         this._timer = null;
+        this._retried = false;
         this._canvasUsed = false;
         this._printing = false;
         this._deferOutputDraw = false;
@@ -203,7 +206,7 @@ export class GLLayer {
         this._afterPrint = () => {
             this._printing = false;
             if (this.mode !== 'released') this._hideSnapshot();
-            if (this.live && !this._visible) this._scheduleRelease();
+            this._scheduleContextTimer();
             // A visible board may have been waiting for a printing layer.
             if (this._waiting && this._visible) scheduleSlots();
         };
@@ -213,16 +216,18 @@ export class GLLayer {
         this._onRestored = () => this._restored();
         layers.add(this);
 
-        // The picture host observes container removal. The layer only
-        // needs to track visibility for its context budget.
+        // Preload within 200 px, but give the viewport first choice of slots.
+        // Crossing the screen edge does not trigger the margin observer.
         const IO = this.window.IntersectionObserver;
         if (IO) {
-            this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
+            this._viewport = new IO((entries) => this._intersect(entries[entries.length - 1], true));
+            this._margin = new IO((entries) => this._intersect(entries[entries.length - 1], false), {
                 rootMargin: '200px'
             });
-            this._observer.observe(container);
+            this._viewport.observe(container);
+            this._margin.observe(container);
         } else {
-            this._visible = true;
+            this._onScreen = true;
             this._lastVisible = Infinity;
             scheduleSlots();
         }
@@ -440,9 +445,8 @@ export class GLLayer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
-        if (this._observer) this._observer.disconnect();
+        this._disconnectObservers();
         this._resolution?.removeEventListener('change', this._onDpr);
-        clearTimeout(this._timer);
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
         this._dropContext();
@@ -589,33 +593,54 @@ export class GLLayer {
         } else if (this._dirty || this._rendered !== key) this.render(state, dpr);
     }
 
-    _intersect(entry) {
+    _disconnectObservers() {
+        this._viewport?.disconnect();
+        this._margin?.disconnect();
+    }
+
+    // Either observer can report first.
+    get _visible() {
+        return this._onScreen || this._inMargin;
+    }
+
+    _intersect(entry, onScreen) {
         if (this.destroyed || !entry) return;
         if (!this._boardAlive()) {
             this.destroy();
             return;
         }
-        this._visible = entry.isIntersecting;
+        if (onScreen) this._onScreen = entry.isIntersecting;
+        else this._inMargin = entry.isIntersecting;
         this._lastVisible = now();
-        clearTimeout(this._timer);
-        this._timer = null;
-        if (!this._visible && (this.live || this.mode === 'lost')) this._scheduleRelease();
+        this._scheduleContextTimer();
         scheduleSlots();
     }
 
-    // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
-    // context never came back (Chrome does not restore a context it evicted for the per-process
-    // limit, GLRT-1) drops it and becomes 'released', so it acquires a fresh canvas and context
-    // when it is visible again.
-    _scheduleRelease() {
+    // A lost context may never get a restore event. Give the browser a second
+    // before replacing it. If the replacement is evicted too, keep the wireframe
+    // until a native restore or a normal release, avoiding a loop of evictions.
+    _scheduleContextTimer() {
         clearTimeout(this._timer);
-        this._timer = setTimeout(() => {
-            this._timer = null;
-            if (this._visible || this._printing) return;
-            if (this.mode === 'lost') this._abandonLost();
-            else this._release();
-            resumeWaiting();
-        }, GLBudget.offscreenMs);
+        this._timer = null;
+        if (!this.gl || this.destroyed || this._printing) return;
+        if (!this._visible) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._visible || this._printing) return;
+                if (this.mode === 'lost') this._abandonLost();
+                else this._release();
+                resumeWaiting();
+            }, GLBudget.offscreenMs);
+        } else if (this._onScreen && this.mode === 'lost' && !this._retried) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._printing || !this._boardAlive() || !this.gl?.isContextLost()) return;
+                this._dropContext();
+                this._retried = true;
+                this._acquire();
+                if (!this.live) resumeWaiting();
+            }, 1000);
+        }
     }
 
     _abandonLost() {
@@ -676,7 +701,7 @@ export class GLLayer {
     }
 
     // Keep drawing and picking in CPU mode while the slots are occupied. Unlike a
-    // permanent WebGL failure, this leaves the intersection observer connected.
+    // permanent WebGL failure, this leaves the observers connected.
     _waitForSlot() {
         if (this._waiting) return;
         this._waiting = true;
@@ -690,8 +715,12 @@ export class GLLayer {
         if (this.destroyed || this.gl || (this.mode === 'cpu' && !this._waiting)) return;
         const active = holders();
         if (active.length >= GLBudget.max) {
-            const victim = active.filter((layer) => layer.live && !layer._printing).sort(priority).pop();
-            if (victim && !victim._visible) victim._release();
+            // Preserve a lost context for native restoration unless an on-screen
+            // view needs the slot of a board outside the viewport.
+            const victim = active.filter((layer) =>
+                !layer._printing && (layer.live || (this._onScreen && !layer._onScreen))
+            ).sort(priority).pop();
+            if (victim?.live && !victim._visible) victim._release();
             else if (victim && priority(this, victim) < 0) victim._waitForSlot();
             if (holders().length >= GLBudget.max) return this._waitForSlot();
         }
@@ -753,7 +782,7 @@ export class GLLayer {
             this.caps = null;
             this.renderer = null;
             this._hideSnapshot();
-            if (this._observer) this._observer.disconnect();
+            this._disconnectObservers();
         }
         this._dirty = true;
         this._setMode(mode);
@@ -776,8 +805,6 @@ export class GLLayer {
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
     _release() {
         if (!this.live) return;
-        clearTimeout(this._timer);
-        this._timer = null;
         const url = this.snapshot() || this.snapshotURL;
         this._dropContext();
         this._setMode('released');
@@ -785,6 +812,9 @@ export class GLLayer {
     }
 
     _dropContext() {
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._retried = false;
         const gl = this.gl;
         if (!gl) return;
         this._stopPresentation();
@@ -812,12 +842,12 @@ export class GLLayer {
         this._setMode('lost');
         this._emit('glcontextlost', [this]);
         this._refresh();
-        // Waits for 'webglcontextrestored'; offscreen, it gives up after offscreenMs (see above).
-        if (!this._visible) this._scheduleRelease();
+        this._scheduleContextTimer();
     }
 
     _restored() {
         if (this.destroyed || !this.gl) return;
+        this._retried = false;
         let mode = this.caps && this.caps.webgl2 ? 'webgl2' : 'webgl1';
         // A restored context has no extensions enabled: WebGL 1 asks for the derivatives again
         // (the shaders' #extension line would not compile, GLRT-2).
@@ -842,7 +872,7 @@ export class GLLayer {
         this._emit('glcontextrestored', [this]);
         this._firstFrame();
         resumeWaiting();
-        if (this.live && !this._visible) this._scheduleRelease();
+        this._scheduleContextTimer();
     }
 
     _printFrame() {
@@ -911,7 +941,7 @@ export class GLLayer {
             this._setMode('lost');
             this._refresh();
         }
-        if (this.live && !this._visible && !this._printing) this._scheduleRelease();
+        if (this.live && !this._visible && !this._printing) this._scheduleContextTimer();
     }
 
 }
