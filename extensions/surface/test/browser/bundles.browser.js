@@ -3,7 +3,7 @@
     GL3D is part of JSXGraph. You may use it under the GNU LGPL, version 3 or later,
     or the MIT License. See LICENSE.LGPL and LICENSE.MIT.
 */
-/* global JXG, s, view, board, surface, height, line, probe, q, smoothDrag, nativeView, compareLayer */
+/* global JXG, s, view, board, surface, height, line, probe, q, smoothDrag, nativeView, compareLayer, glassView */
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -220,6 +220,31 @@ test('both rotation views follow the grid choice and release the old boards', as
             ];
         });
     });
-    assert.deepEqual(grids, [[400, 800, 3], [4096, 8192, 3], [400, 800, 3]]);
+    assert.deepEqual(grids, [[400, 800, 4], [4096, 8192, 4], [400, 800, 4]]);
+    assert.deepEqual(p.errors, []);
+});
+
+test('the translucent shapes follow the choice and the opacity and release the old board', async (t) => {
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    const shapes = await p.evaluate(() => {
+        const byId = (id) => document.getElementById(id);
+        return [...byId('shape').options].map(({ value }) => {
+            byId('shape').value = value;
+            byId('shape').dispatchEvent(new Event('change'));
+            byId('alpha').value = '0.8';
+            byId('alpha').dispatchEvent(new Event('input'));
+            const surfaces = Object.values(glassView.objects).filter((el) => el.elType === 'glsurface3d');
+            const opacity = surfaces.every((el) => el.evalVisProp('fillopacity') === 0.8);
+            byId('alpha').value = '0.5';
+            return [value, surfaces.length, opacity, byId('shape-code').textContent.startsWith(value + '('),
+                Object.keys(JXG.boards).length];
+        });
+    });
+    assert.deepEqual(shapes, [
+        ['waves', 2, true, true, 4], ['ball', 4, true, true, 4], ['tube', 2, true, true, 4], ['klein', 1, true, true, 4]
+    ]);
     assert.deepEqual(p.errors, []);
 });

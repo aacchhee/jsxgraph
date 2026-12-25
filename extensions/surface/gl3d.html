@@ -104,9 +104,29 @@
             Keep this tab visible. Browsers can mask the device name, so WebGL may use software even without a label.</p>
     </section>
     <section id="transparency" aria-labelledby="transparent">
-        <h2 id="transparent">Transparency</h2>
-        <p>Look through the saddle at the orange guide. At 55% opacity the surface still takes part in picking
-            because this example explicitly sets <code>occluder</code>. Overlapping translucent sheets can blend in the wrong order.</p>
+        <div class="heading">
+            <h2 id="transparent">Looking through surfaces</h2>
+            <div class="pair">
+                <label for="shape">Shapes</label>
+                <select id="shape">
+                    <option value="waves">Two waves that cross</option>
+                    <option value="ball">A ball cut by three planes</option>
+                    <option value="tube">A saddle through a tube</option>
+                    <option value="klein">Klein bottle</option>
+                </select>
+                <label for="alpha">Opacity</label>
+                <input id="alpha" type="range" min="0.1" max="1" step="0.05" value="0.5">
+            </div>
+        </div>
+        <p>Translucent surfaces have to be painted from far to near in each pixel, also where they cut through each other.
+            Turn the shapes and change the opacity. <span id="shape-note" role="status"></span></p>
+        <div class="twins">
+            <figure><figcaption>glsurface3d <span id="glass-mode"></span></figcaption>
+                <div class="jxgbox" id="glass"></div></figure>
+            <pre id="shape-code" tabindex="0"></pre>
+        </div>
+        <p>The saddle at the top can be translucent too. Look through it at the orange guide. P can still be dragged on it
+            because this example sets <code>occluder</code>.</p>
         <pre>surface.setAttribute({fillOpacity: 0.55, occluder: true});</pre>
         <button id="opacity" aria-pressed="false">Try 55% opacity on the saddle</button>
     </section>

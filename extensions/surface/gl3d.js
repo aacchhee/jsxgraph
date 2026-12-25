@@ -177,6 +177,65 @@ byId('opacity').onclick = () => {
     byId('saddle').scrollIntoView();
 };
 
+// Translucent surfaces that cut through each other
+const shapes = {
+    waves(view, look) {
+        const wave = (a, b) => (x, y) => 0.45 * Math.sin(3 * (a * x + b * y));
+        view.create('glsurface3d', [wave(1, 0.4), [-1, 1], [-1, 1]], {...look, colorMap: '#0b8f83'});
+        view.create('glsurface3d', [wave(-0.4, 1), [-1, 1], [-1, 1]], {...look, colorMap: '#e4572e'});
+    },
+    ball(view, look) {
+        const {sin, cos, PI} = Math, side = [-1, 1];
+        view.create('glsurface3d', [
+            (u, v) => 0.75 * sin(v) * cos(u), (u, v) => 0.75 * sin(v) * sin(u), (u, v) => 0.75 * cos(v),
+            [0, 2 * PI], [0, PI]
+        ], {...look, colorMap: '#f2a93b'});
+        view.create('glsurface3d', [(u, v) => u, (u, v) => v, () => 0, side, side], {...look, colorMap: '#0b8f83'});
+        view.create('glsurface3d', [(u, v) => u, () => 0, (u, v) => v, side, side], {...look, colorMap: '#e4572e'});
+        view.create('glsurface3d', [() => 0, (u, v) => u, (u, v) => v, side, side], {...look, colorMap: '#3567b0'});
+    },
+    tube(view, look) {
+        const {sin, cos, PI} = Math;
+        view.create('glsurface3d', [(x, y) => 0.8 * (x * x - y * y), [-1, 1], [-1, 1]], {...look, colorMap: '#0b8f83'});
+        view.create('glsurface3d', [
+            (u) => 0.55 * cos(u), (u) => 0.55 * sin(u), (u, v) => v, [0, 2 * PI], [-0.9, 0.9]
+        ], {...look, colorMap: '#e4572e'});
+    },
+    klein(view, look) {
+        const {sin, cos, PI} = Math;
+        const r = (u, v) => 0.4 + 0.2 * (cos(u / 2) * sin(v) - sin(u / 2) * sin(2 * v));
+        view.create('glsurface3d', [
+            (u, v) => 1.6 * r(u, v) * cos(u), (u, v) => 1.6 * r(u, v) * sin(u),
+            (u, v) => 0.4 * (sin(u / 2) * sin(v) + cos(u / 2) * sin(2 * v)), [0, 2 * PI], [0, 2 * PI]
+        ], {...look, resolution: [96, 64], colorMap: '#8a5fb5'});
+    }
+};
+const shapeNotes = {
+    klein: 'This surface cuts through itself. GL3D paints it triangle by triangle, so small errors remain along the cut.'
+};
+let glassView;
+
+function showShapes() {
+    const draw = shapes[byId('shape').value];
+    if (glassView) JXG.JSXGraph.freeBoard(glassView.board);
+    glassView = JXG.GL3D.createSurfaceView(
+        JXG.JSXGraph.initBoard('glass', boardOptions), {navigation: 'view3d', trackball: true}
+    );
+    draw(glassView, {fillOpacity: Number(byId('alpha').value), wire: {visible: false}});
+    const layer = glassView.glLayer(), mode = () => { byId('glass-mode').textContent = modeLabel(layer); };
+    glassView.board.on('glmode', mode);
+    mode();
+    byId('shape-note').textContent = shapeNotes[draw.name] || '';
+    byId('shape-code').textContent = draw.toString().replace(/\n {4}/g, '\n');
+}
+byId('shape').onchange = showShapes;
+byId('alpha').oninput = () => {
+    for (const el of Object.values(glassView.objects)) {
+        if (el.elType === 'glsurface3d') el.setAttribute({fillOpacity: Number(byId('alpha').value)});
+    }
+};
+showShapes();
+
 // The native factory returns JXG.Surface3D. Both sample the same lattice. GL splits each cell diagonally.
 function comparisonView(id, steps) {
     const b = JXG.JSXGraph.initBoard(id, {...boardOptions, boundingbox: [-1.5, 1.5, 1.5, -1.5]});
