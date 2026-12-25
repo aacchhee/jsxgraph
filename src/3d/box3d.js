@@ -68,7 +68,7 @@ JXG.createAxes3D = function (board, parents, attributes) {
     dir, dir1, len,
     from, to, vec1, vec2,
     range1, range2,
-    na, na_parent,
+    na, na_parent, drawPlanes,
     ticks_attr,
     axes = {};
 
@@ -89,6 +89,7 @@ JXG.createAxes3D = function (board, parents, attributes) {
 
     // Position of the main axes can not be changed during run time
     pos = attr.axesposition;
+    drawPlanes = attr.drawaxisplanes !== false;
 
     for (i = 0; i < directions.length; i++) {
         // Run through ['x', 'y', 'z']
@@ -181,9 +182,19 @@ JXG.createAxes3D = function (board, parents, attributes) {
             range2 = [rear[i2], front[i2]];
 
             attr = Type.copyAttributes(attributes, board.options, "axes3d", na);
+            // Plane3D uses the rear plane equations to clip infinite planes.
+            // Keep the geometry even when there is no box to draw.
+            if (!drawPlanes) {
+                attr.visible = false;
+                attr.type = 'none';
+            }
             axes[na] = view.create('plane3d', [from, vec1, vec2, range1, range2], attr);
             axes[na].elType = 'axisplane3d';
         }
+    }
+
+    if (!drawPlanes) {
+        return axes;
     }
 
     // Axes on front and rear planes

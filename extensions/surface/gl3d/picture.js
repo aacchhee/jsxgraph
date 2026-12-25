@@ -97,6 +97,7 @@ export function registerPicture(JXG) {
                         group.insertBefore(this.rendNode, next);
                     }
                 }
+                if (!this.visPropCalc.visible && layer._lineClips) layer._restoreBackdrop();
                 if (!this.visPropCalc.visible || this.board.isSuspendedUpdate) return this;
                 const camera = this.camera || readCamera(this.view);
                 this.camera = null;

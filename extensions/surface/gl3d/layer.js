@@ -1,3 +1,4 @@
+import { clearLines, depthLines } from './line-depth.js';
 import { registerPicture } from './picture.js';
 import { readCamera, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
@@ -552,7 +553,7 @@ export class GLLayer {
         this._settling = false;
         if (this.destroyed) return;
         if (this._host?.parentNode) {
-            this._syncBackdrop(camera);
+            this._syncBackdrop(camera, depthLines(this, camera));
         }
         if (!this.live || this._deferOutputDraw) return;
         const state = viewState(this.view, camera),
@@ -622,11 +623,13 @@ export class GLLayer {
         check();
     }
 
-    _syncBackdrop(camera) {
-        syncBackdrop(this, camera);
+    // Before the surfaces are drawn only the walls are put in order.
+    _syncBackdrop(camera, lines = !!this._lineClips) {
+        syncBackdrop(this, camera, lines);
     }
 
     _restoreBackdrop() {
+        clearLines(this);
         restoreBackdrop(this);
     }
 

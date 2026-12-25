@@ -3712,6 +3712,8 @@ declare namespace JXG {
         boxAspect?: false | [number, number, number] | ((view: View3D) => false | [number, number, number]);
         /** Fit the height in board coordinates, preserving width and centre. */
         fitIsotropic?: boolean | ((view: View3D) => boolean);
+        /** Construct the box artwork and the axes on its planes. Fixed at creation. */
+        drawAxisPlanes?: boolean;
         /** Presets for PageUp and PageDown. An empty list disables these shortcuts. */
         values?: [number, number, number?][];
 

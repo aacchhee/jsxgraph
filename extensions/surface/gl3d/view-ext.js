@@ -381,6 +381,7 @@ export function createSurfaceView(board, opts = {}) {
     const attrs = {
         projection: opts.projection || 'parallel',
         ...fitBox(opts),
+        ...(opts.webglLines === undefined ? {} : { webglLines: opts.webglLines }),
         ...(opts.webglLayer === undefined ? {} : { webglLayer: opts.webglLayer }),
         axesPosition: 'none',
         xPlaneRear: plane,
