@@ -78,11 +78,19 @@
     <section id="comparison" aria-labelledby="compare">
         <div class="heading">
             <h2 id="compare">The same surface, twice</h2>
-            <button id="measure" class="primary">Measure rotation</button>
+            <div class="pair">
+                <label for="grid">Grid</label>
+                <select id="grid">
+                    <option value="20">20 × 20</option>
+                    <option value="64">64 × 64</option>
+                </select>
+                <button id="measure" class="primary">Measure rotation</button>
+            </div>
         </div>
-        <p>Two SVG boards, one function and the same 20 × 20 grid. The native view draws 400 quadrilaterals. GL3D splits them into 800 triangles.
+        <p>Two SVG boards, one function and the same grid. The native view draws <span id="faces"></span> quadrilaterals.
+            GL3D splits them into <span id="triangles"></span> triangles.
             Both turn through the same angles at full detail, without hidden lines. The native view uses JSXGraph’s
-            <code>functiongraph3d</code> factory for a shaded <code>Surface3D</code>.</p>
+            <code>functiongraph3d</code> factory for a shaded <code>Surface3D</code>. The larger grid matches the saddle above and can take several seconds to draw.</p>
         <div class="twins">
             <figure><figcaption>Surface3D <span>SVG faces</span></figcaption>
                 <div class="jxgbox" id="native"></div><output id="native-time"></output></figure>

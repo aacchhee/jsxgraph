@@ -178,32 +178,48 @@ byId('opacity').onclick = () => {
 };
 
 // The native factory returns JXG.Surface3D. Both sample the same lattice. GL splits each cell diagonally.
-function comparisonView(id) {
+function comparisonView(id, steps) {
     const b = JXG.JSXGraph.initBoard(id, {...boardOptions, boundingbox: [-1.5, 1.5, 1.5, -1.5]});
     const v = JXG.GL3D.createSurfaceView(b, {boxAspect: [1, 1, 0.92]});
     const data = [(x, y) => 0.6 * (x * x - y * y), [-1, 1], [-1, 1]];
     if (id === 'native') {
         v.create('functiongraph3d', data, {
-            type: 'shader', tiling: 'rectangle', stepsU: 20, stepsV: 20,
+            type: 'shader', tiling: 'rectangle', stepsU: steps, stepsV: steps,
             polyhedron: {fillOpacity: 1, strokeWidth: 0.5, strokeColor: '#135667',
                 shader: {enabled: true, hue: 175, saturation: 54, minLightness: 32, maxLightness: 74}}
         });
     } else {
         v.create('glsurface3d', data, {
-            resolution: 20, colorMap: '#36ac9f', wire: {lines: 20, strength: 0.36}
+            resolution: steps, colorMap: '#36ac9f', wire: {lines: steps, strength: 0.36}
         });
     }
     return v;
 }
 
-const nativeView = comparisonView('native');
-const glView = comparisonView('gl');
-const compareLayer = glView.glLayer();
+const grid = byId('grid');
+let nativeView, glView, compareLayer;
+
 function backend() {
     byId('backend').textContent = modeLabel(compareLayer);
 }
-glView.board.on('glmode', backend);
-backend();
+
+function setGrid() {
+    const steps = Number(grid.value);
+    // The SVG surface builds its faces at creation. Start both views at the same angle.
+    if (nativeView) JXG.JSXGraph.freeBoard(nativeView.board);
+    if (glView) JXG.JSXGraph.freeBoard(glView.board);
+    nativeView = comparisonView('native', steps);
+    glView = comparisonView('gl', steps);
+    compareLayer = glView.glLayer();
+    glView.board.on('glmode', backend);
+    backend();
+    byId('faces').textContent = steps * steps;
+    byId('triangles').textContent = 2 * steps * steps;
+    byId('native-time').textContent = byId('gl-time').textContent = '';
+    byId('results').textContent = 'Run the measurement on this device.';
+}
+grid.onchange = setGrid;
+setGrid();
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 async function trial(v, step) {
@@ -223,7 +239,7 @@ function summary(times) {
 }
 byId('measure').onclick = async () => {
     const run = byId('measure'), results = byId('results');
-    run.disabled = true;
+    run.disabled = grid.disabled = true;
     document.querySelector('.twins').scrollIntoView({block: 'center'});
     byId('native-time').textContent = byId('gl-time').textContent = '';
     results.textContent = 'Warming up both views…';
@@ -247,9 +263,9 @@ byId('measure').onclick = async () => {
         }
         byId('native-time').textContent = summary(samples[0]);
         byId('gl-time').textContent = summary(samples[1]);
-        results.textContent = 'Medians of 30 turns · ' + modeLabel(compareLayer) + ' · ' +
+        results.textContent = 'Medians of 30 turns · ' + grid.selectedOptions[0].text + ' grid · ' + modeLabel(compareLayer) + ' · ' +
             glView.board.canvasWidth + ' × ' + glView.board.canvasHeight + ' CSS pixels per board · pixel ratio ' + devicePixelRatio;
     } finally {
-        run.disabled = false;
+        run.disabled = grid.disabled = false;
     }
 };

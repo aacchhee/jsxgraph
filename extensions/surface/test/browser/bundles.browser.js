@@ -3,7 +3,7 @@
     GL3D is part of JSXGraph. You may use it under the GNU LGPL, version 3 or later,
     or the MIT License. See LICENSE.LGPL and LICENSE.MIT.
 */
-/* global JXG, s, view, board, surface, height, line, probe, q, smoothDrag */
+/* global JXG, s, view, board, surface, height, line, probe, q, smoothDrag, nativeView, compareLayer */
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -197,5 +197,29 @@ test('the visible glider P starts with a solid fill and white outline', async (t
         return [paint.fill, paint.fillOpacity, paint.stroke, paint.strokeWidth];
     });
     assert.deepEqual(style, ['rgb(214, 65, 24)', '1', 'rgb(255, 255, 255)', '2px']);
+    assert.deepEqual(p.errors, []);
+});
+
+test('both rotation views follow the grid choice and release the old boards', async (t) => {
+    const server = await serve(), browser = await launch();
+    t.after(() => server.close());
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    const grids = await p.evaluate(() => {
+        const select = document.getElementById('grid');
+        if (!select) throw Error('Missing rotation grid selector');
+        return [20, 64, 20].map((steps) => {
+            if (Number(select.value) !== steps) {
+                select.value = String(steps);
+                select.dispatchEvent(new Event('change'));
+            }
+            return [
+                nativeView.board.objectsList.filter((el) => el.elType === 'face3d').length,
+                compareLayer.drawables[0].mesh().indices.length / 3,
+                Object.keys(JXG.boards).length
+            ];
+        });
+    });
+    assert.deepEqual(grids, [[400, 800, 3], [4096, 8192, 3], [400, 800, 3]]);
     assert.deepEqual(p.errors, []);
 });

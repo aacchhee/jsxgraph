@@ -38,9 +38,10 @@ p { margin: .85rem 0; max-width: 83ch }
 .panel { padding: 1.5rem 0 0 1rem; align-self: center }
 .panel h2 { font-size: 1.5rem }
 .panel p { color: #344e5d }
-.pair { display: flex; flex-wrap: wrap; gap: .55rem }
+.pair { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem }
 button, summary { cursor: pointer; font: inherit; color: var(--teal); font-weight: 600; font-size: .95rem }
 button { border: 1px solid #95b8b4; border-radius: 7px; background: white; padding: .65rem .9rem; min-height: 44px }
+select { font: inherit; padding: .5rem; min-height: 44px; border: 1px solid #95b8b4; border-radius: 7px; background: white; color: var(--ink) }
 button:hover, button[aria-pressed=true] { background: #d8ece6 }
 button.primary { background: var(--teal); color: white; border-color: var(--teal) }
 button.primary:hover { background: #044943 }
