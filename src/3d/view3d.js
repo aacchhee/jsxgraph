@@ -857,7 +857,7 @@ JXG.extend(
     update: function () {
         var r, stretch, shift,
             mat2D, objectToClip, size,
-            dx, dy;
+            dx, dy, hidden;
             // objectsList;
 
         if (
@@ -869,6 +869,13 @@ JXG.extend(
             this.needsUpdate = false;
             return this;
         }
+
+        // The sliders are elements of the board. Whatever their own attribute
+        // 'visible' says, they are hidden together with the view.
+        hidden = this.evalVisProp('visible') === false;
+        this.az_slide.hiddenByParent = hidden;
+        this.el_slide.hiddenByParent = hidden;
+        this.bank_slide.hiddenByParent = hidden;
 
         mat2D = [
             [1, 0, 0],
@@ -1146,7 +1153,16 @@ JXG.extend(
             return this;
         }
 
-        object = this.select(object);
+        // Meshes and ticks are board curves owned by this view.
+        o = this.board.objects[Type.isString(object) ? object : object && object.id];
+        if (o && o.view === this && !o.is3D) {
+            if (o.visProp.element3d && o.visProp.element3d.is3D) {
+                return this;
+            }
+            object = o;
+        } else {
+            object = this.select(object);
+        }
 
         // If the object which is about to be removed unknown or a string, do nothing.
         // it is a string if a string was given and could not be resolved to an element.
@@ -1337,25 +1353,29 @@ JXG.extend(
     },
 
     /**
-     * We know that v2d * w0 = mat * (1, x, y, d)^T where v2d = (1, b, c, h)^T with unknowns w0, h, x, y.
+     * We know that v2d * w0 = mat * (1, x, y, z)^T where v2d = (1, b, c, h)^T with unknowns w0, h, x, y, z
+     * and (x, y, z) * n = d.
      * Setting R = mat^(-1) gives
-     *   1/ w0 * (1, x, y, d)^T = R * v2d.
-     * The first and the last row of this equation allows to determine 1/w0 and h.
+     *   1/ w0 * (1, x, y, z)^T = R * v2d.
+     * The first row of this equation and the inner product of the other rows with n
+     * allow to determine 1/w0 and h.
      *
      * @param {Array} mat
      * @param {Array} v2d
      * @param {Number} d
+     * @param {Array} n Normal of the plane, array of length 3
      * @returns Array
      * @private
      */
-    _getW0: function (mat, v2d, d) {
+    _getW0: function (mat, v2d, d, n) {
         var R = Mat.inverse(mat),
+            Rn = Mat.vecMatMult(n, R.slice(1)),
             R1 = R[0][0] + v2d[1] * R[0][1] + v2d[2] * R[0][2],
-            R2 = R[3][0] + v2d[1] * R[3][1] + v2d[2] * R[3][2],
+            R2 = Rn[0] + v2d[1] * Rn[1] + v2d[2] * Rn[2],
             w, h, det;
 
-        det = d * R[0][3] - R[3][3];
-        w = (R2 * R[0][3] - R1 * R[3][3]) / det;
+        det = d * R[0][3] - Rn[3];
+        w = (R2 * R[0][3] - R1 * Rn[3]) / det;
         h = (R2 - R1 * d) / det;
         return [1 / w, h];
     },
@@ -1365,8 +1385,9 @@ JXG.extend(
      * and the normal vector `normal`.
      *
      * @param  {Point} point2d
-     * @param  {Array} normal Normal of plane
-     * @param  {Array} foot Foot point of plane
+     * @param  {Array} normal Normal of plane, array of length 4 (the first entry is ignored).
+     * It does not have to be a unit vector.
+     * @param  {Array} foot Foot point of plane, array of length 4
      * @returns {Array} of length 4 containing the projected
      * point in homogeneous coordinates.
      */
@@ -1377,7 +1398,8 @@ JXG.extend(
             v2d, w0, res;
 
         le = Mat.norm(n, 3);
-        d = Mat.innerProduct(f, n, 3) / le;
+        n = [n[0] / le, n[1] / le, n[2] / le];
+        d = Mat.innerProduct(f, n, 3);
 
         if (this.projectionType === 'parallel') {
             mat = this.matrix3D.slice(0, 3);     // Copy each row by reference
@@ -1402,7 +1424,7 @@ JXG.extend(
             rhs = point2d.coords.usrCoords.slice();
 
             v2d = Mat.Numerics.Gauss(this.viewPortTransform, rhs);
-            res = this._getW0(mat, v2d, d);
+            res = this._getW0(mat, v2d, d, n);
             w0 = res[0];
             rhs = [
                 v2d[0] * w0,
@@ -1594,12 +1616,12 @@ JXG.extend(
      * @returns Boolean
      */
     isInCube: function (p, polyhedron) {
-        var q;
+        var q = p;
         if (p.length === 4) {
             if (p[0] === 0) {
                 return false;
             }
-            q = p.slice(1);
+            q = [p[1] / p[0], p[2] / p[0], p[3] / p[0]];
         }
         return (
             q[0] > this.bbox3D[0][0] - Mat.eps &&
@@ -1615,7 +1637,7 @@ JXG.extend(
      *
      * @param {Plane3D} plane1
      * @param {Plane3D} plane2
-     * @param {Number} d Right hand side of Hesse normal for plane2 (it can be adjusted)
+     * @param {Number} [d=plane2.d] Right hand side of Hesse normal for plane2 (it can be adjusted)
      * @returns {Array} of length 2 containing the coordinates of the defining points of
      * of the intersection segment, or false if there is no intersection
      */
@@ -1624,7 +1646,7 @@ JXG.extend(
             p, q, r, w,
             dir;
 
-        d = d || plane2.d;
+        d = Type.exists(d) ? d : plane2.d;
 
         // Get one point of the intersection of the two planes
         w = Mat.crossProduct(plane1.normal.slice(1), plane2.normal.slice(1));
@@ -3063,6 +3085,18 @@ JXG.createView3D = function (board, parents, attributes) {
     attr_bank = Type.copyAttributes(attr, board.options, 'view3d', 'bank', 'slider');
     attr_bank.name = 'bank';
 
+    // An omitted view visibility starts with hidden controls. Showing the
+    // view later should restore that choice, not turn the controls on.
+    [attr_az, attr_el, attr_bank].forEach(function (slider) {
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
+            slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
+        }
+    });
+
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {
         // 'auto'
@@ -3096,6 +3130,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_az
     );
     view.inherits.push(view.az_slide);
+    view.addChild(view.az_slide);
     view.az_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_el.point1.pos);
@@ -3131,6 +3166,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_el
     );
     view.inherits.push(view.el_slide);
+    view.addChild(view.el_slide);
     view.el_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_bank.point1.pos);
@@ -3167,6 +3203,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_bank
     );
     view.inherits.push(view.bank_slide);
+    view.addChild(view.bank_slide);
     view.bank_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     // Set special infobox attributes of view3d.infobox
@@ -3181,16 +3218,8 @@ JXG.createView3D = function (board, parents, attributes) {
             pre = '',
             brd = el.board,
             arr, infobox,
+            view,
             p = null;
-
-        if (this.mode === this.BOARD_MODE_DRAG) {
-            // Drag direction is only shown during dragging
-            if (view.isVerticalDrag()) {
-                pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
-            } else {
-                pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
-            }
-        }
 
         // Search 3D parent
         for (i = 0; i < el.parents.length; i++) {
@@ -3201,6 +3230,18 @@ JXG.createView3D = function (board, parents, attributes) {
         }
 
         if (p && Type.exists(p.element2D)) {
+            // There may be several views on the board
+            view = p.view;
+
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                // Drag direction is only shown during dragging
+                if (view.isVerticalDrag()) {
+                    pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
+                } else {
+                    pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
+                }
+            }
+
             foot = [1, 0, 0, p.coords[3]];
             view._w0 = Mat.innerProduct(view.matrix3D[0], foot, 4);
 
@@ -3227,7 +3268,7 @@ JXG.createView3D = function (board, parents, attributes) {
             }
             view.board.highlightCustomInfobox(arr.join(''), p);
         } else {
-            view.board.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
+            brd.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
         }
     };
 

@@ -143,25 +143,48 @@ describe("SVG export of form elements", function () {
         delete window.exportCounter;
     });
 
-    it("prepares before copying and leaves a live input in place when editing the copy fails", function () {
-        var renderer = board.renderer, root = renderer.svgRoot,
+    it("prepares before copying and leaves the live SVG alone when an export edit fails", function () {
+        var renderer = board.renderer,
+            root = renderer.svgRoot,
             input = document.createElement("input"),
             prepare = function () {
                 input.value = "prepared";
                 return function (copy) {
                     expect(copy.ownerDocument).not.toBe(root.ownerDocument);
                     expect(field(copy).getAttribute("value")).toBe("prepared");
-                    throw new Error("drawing failed");
+                    copy.setAttribute("data-export", "prepared");
                 };
+            },
+            fail = function () {
+                return function () { throw new Error("drawing failed"); };
             };
 
         div.appendChild(input);
         renderer.svgExporters.add(prepare);
+        expect(exported().documentElement.getAttribute("data-export")).toBe("prepared");
+        expect(root.hasAttribute("data-export")).toBe(false);
+        renderer.svgExporters.add(fail);
         expect(function () { exported(); }).toThrowError("drawing failed");
         expect(input.parentNode).toBe(div);
         renderer.svgExporters.delete(prepare);
+        renderer.svgExporters.delete(fail);
         input.value = "next";
         expect(field(exported()).getAttribute("value")).toBe("next");
+    });
+
+    it("accepts exporters without a change of the copy and libraries which replace Array.from", function () {
+        var from = Array.from, calls = 0,
+            prepare = function () { calls++; };
+
+        board.renderer.svgExporters.add(prepare);
+        Array.from = function (item) { return [item]; };
+        try {
+            expect(exported().documentElement.nodeName).toBe("svg");
+        } finally {
+            Array.from = from;
+            board.renderer.svgExporters.delete(prepare);
+        }
+        expect(calls).toBe(1);
     });
 
     it("restores navigation and removes the screenshot UI after an export error", function () {
@@ -171,9 +194,7 @@ describe("SVG export of form elements", function () {
         nav.id = renderer.uniqName("navigationbar");
         nav.style.display = "inline";
         div.appendChild(nav);
-        renderer.svgExporters.add(function () {
-            return function () { throw new Error("export failed"); };
-        });
+        spyOn(renderer, "dumpToDataURI").and.throwError("export failed");
         expect(function () { renderer.screenshot(board); }).toThrowError("export failed");
         expect(nav.parentNode).toBe(div);
         expect(nav.style.display).toBe("inline");
@@ -191,5 +212,54 @@ describe("SVG export of form elements", function () {
         await new Promise(function (resolve) { setTimeout(resolve, 0); });
         expect(JXG.warn).toHaveBeenCalled();
         expect(parent.children.length).toBe(count);
+    });
+
+    it("keeps the text of a text area and the choice of a menu", function () {
+        var doc, live, all = function (name) {
+            return [].slice.call(doc.getElementsByTagName("*")).filter(function (n) {
+                return n.nodeName.toLowerCase() === name;
+            });
+        };
+
+        board.create("text", [0, 0, '<textarea>old</textarea><select><option selected>a</option><option>b</option></select>' +
+            '<select multiple><option selected>c</option><option>d</option><option>e</option></select>'], {parse: false});
+        live = div.querySelectorAll("select, textarea");
+        live[0].value = "x < 2 & new";
+        live[1].value = "b";
+        live[2].options[0].selected = false;
+        live[2].options[1].selected = live[2].options[2].selected = true;
+        doc = exported();
+
+        expect(all("textarea")[0].textContent).toBe("x < 2 & new");
+        expect(all("option").filter(function (o) { return o.hasAttribute("selected"); })
+            .map(function (o) { return o.textContent; })).toEqual(["b", "d", "e"]);
+        expect(live[0].defaultValue).toBe("old");
+        expect(live[1].options[0].defaultSelected).toBe(true);
+        expect(live[1].value).toBe("b");
+    });
+
+    it("exports a loaded image of the same site with its pixels", async function () {
+        var canvas = document.createElement("canvas"), ctx = canvas.getContext("2d"), img, url, el;
+
+        canvas.width = canvas.height = 8;
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(0, 0, 8, 8);
+        url = URL.createObjectURL(await new Promise(function (resolve) { canvas.toBlob(resolve); }));
+        el = board.create("image", [url, [-1, -1], [2, 2]]).rendNode;
+        // The board may have started loading before this listener is added.
+        img = new Image();
+        img.src = url;
+        await img.decode();
+        await new Promise(function (resolve) { setTimeout(resolve, 100); });
+
+        board.renderer.dumpToDataURI();
+        expect(el.getAttribute("href").indexOf("data:image/png")).toBe(0);
+        img = new Image();
+        img.src = el.getAttribute("href");
+        await img.decode();
+        ctx.clearRect(0, 0, 8, 8);
+        ctx.drawImage(img, 0, 0, 8, 8);
+        expect([].slice.call(ctx.getImageData(4, 4, 1, 1).data)).toEqual([255, 0, 0, 255]);
+        URL.revokeObjectURL(url);
     });
 });

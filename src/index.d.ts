@@ -3771,6 +3771,16 @@ declare namespace JXG {
             attributes?: Circle3DAttributes
         ): Circle3D;
         create(
+            elementType: "axes3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): { [name: string]: GeometryElement };
+        create(
+            elementType: "axis3d",
+            parents: unknown[],
+            attributes?: Line3DAttributes
+        ): Line3D;
+        create(
             elementType: "curve3d",
             parents: unknown[],
             attributes?: Curve3DAttributes
@@ -3796,10 +3806,25 @@ declare namespace JXG {
             attributes?: Line3DAttributes | Circle3DAttributes
         ): Line3D | Circle3D;
         create(
+            elementType: "intersectioncircle3d",
+            parents: unknown[],
+            attributes?: Circle3DAttributes
+        ): Circle3D;
+        create(
+            elementType: "intersectionline3d",
+            parents: unknown[],
+            attributes?: Line3DAttributes
+        ): Line3D;
+        create(
             elementType: "line3d",
             parents: unknown[],
             attributes?: Line3DAttributes
         ): Line3D;
+        create(
+            elementType: "mesh3d" | "polyhedron3d" | "text3d" | "ticks3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): GeometryElement;
         create(
             elementType: "parametricsurface3d",
             parents: unknown[],
@@ -3825,6 +3850,33 @@ declare namespace JXG {
             parents: unknown[],
             attributes?: Sphere3DAttributes
         ): Sphere3D;
+        create(
+            elementType: "transform3d",
+            parents: unknown[],
+            attributes: {
+                type: "translate" | "scale" | "rotate" | "rotateX" | "rotateY" | "rotateZ"
+                    | "affine" | "affinematrix" | "generic" | "matrix"
+            }
+        ): Transformation;
+        create(
+            elementType: "vectorfield3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): Curve3D;
+        /**
+         * Removes one element or an array of elements from the view.
+         */
+        removeObject(object: unknown, saveMethod?: boolean): this;
+        /**
+         * Sets azimuth and elevation, and optionally the distance r of the camera.
+         */
+        setView(az: number, el: number, r?: number): this;
+        /** Changes to the next view of the attribute `values`. */
+        nextView(): this;
+        /** Changes to the previous view of the attribute `values`. */
+        previousView(): this;
+        /** Changes to view number n of the attribute `values`. */
+        setCurrentView(n: number): this;
         add(el: unknown): void;
         update(): this;
         updateRenderer(): this;
@@ -4285,8 +4337,14 @@ declare namespace JXG {
              * Only available on SVGRenderer.
              */
             dumpToDataURI(): string;
-            /** Prepare a drawing before export, then edit only the detached SVG copy. */
-            svgExporters?: Set<() => (copy: SVGSVGElement) => void>;
+            /**
+             * Functions which are called before the board is exported. Each may return a function
+             * which changes the copy of the SVG. Only available on SVGRenderer.
+             */
+            svgExporters?: {
+                add(prepare: () => void | ((copy: SVGSVGElement) => void)): unknown;
+                delete(prepare: () => void | ((copy: SVGSVGElement) => void)): boolean;
+            };
         };
         /**
          * A bounding box for the selection.
@@ -5559,10 +5617,7 @@ declare namespace JXG {
 
         /**
          * Title string for the board.
-         * Primarily used in an invisible text element which is adressed by
-         * the attribute 'aria-labelledby' from the JSXGraph container.
-         * JSXGraph creates a new div-element with id "{containerid}_ARIAlabel"
-         * containing this string.
+         * Sets the aria-label attribute on the board container.
          */
         title: string;
 
