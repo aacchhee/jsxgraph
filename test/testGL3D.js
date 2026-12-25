@@ -580,6 +580,41 @@ describe("GL3D in View3D", function () {
         expect(renderer.svgRoot.querySelectorAll("canvas.jxg-gl").length).toBe(1);
     });
 
+    for (const duringUpdate of [false, true]) {
+        it("exports a visible first CPU wireframe, duringUpdate=" + duringUpdate, function () {
+            const max = gl3d.GLBudget.max;
+            gl3d.GLBudget.max = 0;
+            try {
+                const plane = surface((x, y) => x * y, 8);
+                let svg;
+                function capture() {
+                    board.off("update", capture);
+                    svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+                }
+                if (duringUpdate) {
+                    board.on("update", capture);
+                    board.update();
+                } else capture();
+                const copy = new DOMParser().parseFromString(svg, "image/svg+xml");
+                const path = copy.getElementById(plane.element2D.rendNode.id);
+                expect(path.getAttribute("stroke-opacity")).toBe("1");
+                expect(path.getAttribute("d").length).toBeGreaterThan(100);
+            } finally {
+                gl3d.GLBudget.max = max;
+            }
+        });
+    }
+
+    it("captures the first view after a second view changes its camera", function () {
+        const first = surface((x, y) => x * y, 8);
+        const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+        board.on("glmode", (mode, layer) => {
+            if (layer === second) view.setView(1.1, 0.35);
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        if (first.layer.live) expect(svg).toContain(first.layer.snapshot());
+    });
+
     it("respects a mode listener hiding the picture during export", function () {
         const first = gl3d.createSurfaceView(board).glLayer();
         board.on("glmode", function (mode, layer) {

@@ -44,17 +44,26 @@ export function exportPicture(picture, layer) {
     if (!rendNode || !exporters) return;
     rendNode.setAttribute('data-jxg-picture', id);
     function prepare() {
-        let url;
-        if (picture.visPropCalc.visible) {
-            if (!layer._printing) url = layer._outputSnapshot();
-            else if (layer.img && !layer.img.hidden) url = layer.img.src;
+        if (picture.visPropCalc.visible && !layer._printing) {
+            layer._prepareOutput();
+            // A nested board update is suppressed inside an update listener.
+            // Bring just the fallback paths up to date before copying them.
+            if (updating(board) && (layer.mode === 'cpu' || layer.mode === 'lost')) {
+                for (const { element } of layer.drawables) {
+                    if (element?.elType === 'glsurface3d') element.element2D.fullUpdate();
+                }
+            }
         }
         return (copy) => {
             const host = Array.from(copy.querySelectorAll('[data-jxg-picture]'))
                 .find((node) => node.getAttribute('data-jxg-picture') === id);
             if (!host) return;
-            // Acquiring a pending context may have changed visibility.
-            if (!url || !picture.visPropCalc.visible) return host.remove();
+            // Later views can move this camera or take its context. Capture
+            // after all preparations, reusing a print or released frame.
+            if (!picture.visPropCalc.visible) return host.remove();
+            const url = layer._printing || layer.mode === 'released'
+                ? layer.img && !layer.img.hidden && layer.img.src : layer.snapshot();
+            if (!url) return host.remove();
             const image = copy.ownerDocument.createElementNS(SVGNS, 'image');
             image.setAttribute('width', board.canvasWidth);
             image.setAttribute('height', board.canvasHeight);

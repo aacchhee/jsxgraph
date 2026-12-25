@@ -830,7 +830,8 @@ export class GLLayer {
     }
 
     _printFrame() {
-        const url = this._outputSnapshot();
+        this._prepareOutput();
+        const url = this.snapshot();
         this._printKey = url ? this._rendered : null;
         if (url) this._showSnapshot(url);
         else this._hideSnapshot();
@@ -865,7 +866,7 @@ export class GLLayer {
 
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
-    _outputSnapshot() {
+    _prepareOutput() {
         if (this.mode === 'pending' || this.mode === 'released' || this._waiting) {
             // Rebuild the overlays now, but let snapshot() draw once after all
             // board update handlers have had a chance to change the surface.
@@ -883,7 +884,6 @@ export class GLLayer {
             this._refresh();
         }
         if (this.live && !this._visible && !this._printing) this._scheduleRelease();
-        return this.snapshot();
     }
 
 }
