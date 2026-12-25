@@ -142,4 +142,25 @@ describe("SVG export of form elements", function () {
         expect([made, connected]).toEqual([1, 1]);
         delete window.exportCounter;
     });
+
+    it("prepares before copying and leaves a live input in place when editing the copy fails", function () {
+        var renderer = board.renderer, root = renderer.svgRoot,
+            input = document.createElement("input"),
+            prepare = function () {
+                input.value = "prepared";
+                return function (copy) {
+                    expect(copy.ownerDocument).not.toBe(root.ownerDocument);
+                    expect(field(copy).getAttribute("value")).toBe("prepared");
+                    throw new Error("drawing failed");
+                };
+            };
+
+        div.appendChild(input);
+        renderer.svgExporters.add(prepare);
+        expect(function () { exported(); }).toThrowError("drawing failed");
+        expect(input.parentNode).toBe(div);
+        renderer.svgExporters.delete(prepare);
+        input.value = "next";
+        expect(field(exported()).getAttribute("value")).toBe("next");
+    });
 });

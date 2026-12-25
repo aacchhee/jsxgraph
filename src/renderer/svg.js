@@ -88,6 +88,9 @@ JXG.SVGRenderer = function (container, dim) {
     // container is documented in AbstractRenderer.
     // Type node
     this.container = container;
+    // Each exporter prepares its drawing synchronously and returns a function
+    // that edits the detached SVG. Remove it when the drawing is disposed.
+    this.svgExporters = new Set();
 
     // prepare the div container and the svg root node for use with JSXGraph
     this.container.style.MozUserSelect = 'none';
@@ -2321,6 +2324,7 @@ JXG.extend(
          */
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
+                edits = Array.from(this.svgExporters, function (prepare) { return prepare(); }),
                 btoa = window.btoa || Base64.encode,
                 svg, str, node, copy, copies, inert, fields, input, i;
 
@@ -2354,6 +2358,7 @@ JXG.extend(
             }
 
             // Convert the SVG graphic into a string containing SVG code
+            edits.forEach(function (edit) { edit(copy); });
             svg = new XMLSerializer().serializeToString(copy);
 
             // if (false) {
