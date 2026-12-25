@@ -172,6 +172,21 @@ describe("SVG export of form elements", function () {
         expect(field(exported()).getAttribute("value")).toBe("next");
     });
 
+    it("accepts exporters without a change of the copy and libraries which replace Array.from", function () {
+        var from = Array.from, calls = 0,
+            prepare = function () { calls++; };
+
+        board.renderer.svgExporters.add(prepare);
+        Array.from = function (item) { return [item]; };
+        try {
+            expect(exported().documentElement.nodeName).toBe("svg");
+        } finally {
+            Array.from = from;
+            board.renderer.svgExporters.delete(prepare);
+        }
+        expect(calls).toBe(1);
+    });
+
     it("restores navigation and removes the screenshot UI after an export error", function () {
         var renderer = board.renderer, nav = document.createElement("div"),
             parent = div.parentNode, count = parent.children.length;

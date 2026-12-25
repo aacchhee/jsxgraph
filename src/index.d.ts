@@ -4262,8 +4262,14 @@ declare namespace JXG {
              * Only available on SVGRenderer.
              */
             dumpToDataURI(): string;
-            /** Prepare a drawing before export, then edit the detached SVG copy. */
-            svgExporters?: Set<() => (copy: SVGSVGElement) => void>;
+            /**
+             * Functions which are called before the board is exported. Each may return a function
+             * which changes the copy of the SVG. Only available on SVGRenderer.
+             */
+            svgExporters?: {
+                add(prepare: () => void | ((copy: SVGSVGElement) => void)): unknown;
+                delete(prepare: () => void | ((copy: SVGSVGElement) => void)): boolean;
+            };
         };
         /**
          * A bounding box for the selection.

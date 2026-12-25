@@ -88,7 +88,15 @@ JXG.SVGRenderer = function (container, dim) {
     // container is documented in AbstractRenderer.
     // Type node
     this.container = container;
-    // Each exporter prepares synchronously and returns an edit for the detached SVG.
+    /**
+     * Functions which take part in the export of the board as SVG or image, see
+     * {@link JXG.SVGRenderer#dumpToDataURI}. Each function is called without parameters before the SVG is
+     * copied, e.g. to bring a drawing up to date. It may return a second function, which receives the root
+     * node of the copy and can change it. Both have to be synchronous. Use <tt>svgExporters.add(f)</tt> and
+     * <tt>svgExporters.delete(f)</tt>. Only available in the SVG renderer.
+     *
+     * @type Set
+     */
     this.svgExporters = new Set();
 
     // prepare the div container and the svg root node for use with JSXGraph
@@ -2327,9 +2335,13 @@ JXG.extend(
          */
         dumpToDataURI: function (ignoreTexts) {
             var svgRoot = this.svgRoot,
-                edits = Array.from(this.svgExporters, function (prepare) { return prepare(); }),
+                edits = [],
                 btoa = window.btoa || Base64.encode,
                 svg, str, node, copy, copies, inert, fields, options, input, i;
+
+            this.svgExporters.forEach(function (prepare) {
+                edits.push(prepare());
+            });
 
             // Only convert board images, before adding inline icons from HTML text.
             this._getImgDataURL(svgRoot);
@@ -2378,7 +2390,11 @@ JXG.extend(
             }
 
             // Convert the SVG graphic into a string containing SVG code
-            edits.forEach(function (edit) { edit(copy); });
+            edits.forEach(function (edit) {
+                if (typeof edit === 'function') {
+                    edit(copy);
+                }
+            });
             svg = new XMLSerializer().serializeToString(copy);
 
             // if (false) {
