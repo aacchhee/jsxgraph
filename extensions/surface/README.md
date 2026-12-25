@@ -112,9 +112,9 @@ last position. Subscribe to `figure.onChange` for answer changes from a map drag
 
 The `critical` overlay searches for points where the gradient is zero. It
 classifies them by the second-derivative test and marks them in the map and on
-the surface. The readout reports an incomplete search when the budget runs out.
-These are numerical estimates, and close or degenerate features can escape the
-search.
+the surface. The readout says so when there are more than 32 critical points or
+when they are not isolated, for example along a line. These are numerical
+estimates, and close or degenerate features can escape the search.
 
 Set `constraint` to add a level curve `g(x, y) = c`. The `constraint`, `levelf`,
 `gradients` and `extrema` controls show the constraint, the level curve of the
@@ -192,8 +192,9 @@ declarative specification, as used by the editor in [scene.html](scene.html).
 
 The payload is base64url JSON with a 4,000-character limit. The full hash has
 an 8,000-character limit. The reader and writer also check nesting, key count
-and string length. If a state exceeds a limit, the button displays “Too large to
-share”, `link()` returns an empty string, and `error()` exposes the error. The
+and string length. If a state exceeds a limit, clicking the button shows “Too
+large to share” for a few seconds and copies nothing, `link()` returns an empty
+string, and `error()` exposes the error. The
 scene editor shows the message below the editor. Reducing the spec can restore
 sharing. `onError(error)` lets an embedding page show its own message.
 
@@ -259,8 +260,9 @@ supported. `zClip` accepts `false`, `'auto'` or a range. `controls` selects from
 `resolution`, `zclip`, `opacity` and `projection`. Set `params`, `locale` and
 `labels` for parameters and UI text.
 
-Parameter expressions are allowed in ranges, coordinate triples, UV coordinates,
-frame parameters, lengths, scales and explicit level heights. Use numeric values
+Parameter expressions are allowed in the ranges of objects, coordinate triples,
+UV coordinates, frame parameters, lengths, scales and explicit level heights.
+`box` and `zClip` of the scene take constants such as `'2pi'`. Use numeric values
 for opacity, width, a level count and explicit resolution steps. This graph uses
 a parameter in its domain and a fixed opacity.
 
@@ -299,8 +301,9 @@ Errors in a specification name the corresponding field. Each scene allows up to
 32 objects, one million mesh vertices and four million contoured cells. Surface
 budgets allow for the resolution controls raising the sample count, and level
 curves on both the surface and the floor count for each position. An automatic
-box samples at the current parameter values and their endpoints. `inspect().ticks`
-exposes the tick choices.
+box samples at the current parameter values and, with up to three parameters, at
+their endpoints. With more parameters, give the box explicitly.
+`inspect().ticks` exposes the tick choices.
 
 ### Scene handle
 
