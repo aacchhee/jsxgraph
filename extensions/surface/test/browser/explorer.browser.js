@@ -712,6 +712,22 @@ test('dragging the direction handle replaces the typed angle even when the field
     noErrors(p);
 });
 
+test('a restored link replaces the typed angle even when the field keeps focus', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { overlays: 'direction' } });
+    const angle = p.locator('[name=angle]');
+    await angle.fill('77');
+    const shared = await p.evaluate(() => fig.shareState());
+    await angle.fill('12');
+    assert.equal(await p.evaluate((state) => fig.applyShareState(state).ok, shared), true);
+    assert.equal(await p.evaluate(() => fig.shareState().a), 77);
+    assert.equal(Number(await angle.inputValue()), 77);
+    await angle.fill('-1.');
+    await settle(p);
+    assert.equal(await angle.inputValue(), '-1.', 'keep the next draft');
+    noErrors(p);
+});
+
 test('A9: Tab reaches the labelled direction handle and the arrows turn it without moving P', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb', overlays: 'direction' } });

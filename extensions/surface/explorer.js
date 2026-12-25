@@ -716,6 +716,8 @@ export function mount(root, options = {}) {
             }
             render();
             analyze();
+            // A shared state replaces a typed angle too. render() leaves the field alone while it has focus.
+            if (scene) angleInput.value = S.decimalText(scene.angleValue, fmt);
         } finally {
             applying = false;
         }
