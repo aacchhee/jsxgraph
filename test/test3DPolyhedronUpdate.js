@@ -142,11 +142,6 @@ describe("Polyhedron3D updates", function () {
         expect(node.hasAttribute("stroke-dasharray")).toBeFalse();
         expect(curve.visPropOld.fillcolor).toBe("#225588");
 
-        spyOn(renderer, "setObjectStrokeColor").and.callThrough();
-        renderer.updateCurve(curve);
-        expect(renderer.setObjectStrokeColor).toHaveBeenCalled();
-        renderer.setObjectStrokeColor.calls.reset();
-
         curve.visProp.dash = function () {
             curve.visProp.cssclass = "edge";
             return 2;
@@ -161,7 +156,7 @@ describe("Polyhedron3D updates", function () {
         curve.visProp.aria.enabled = true;
         curve.visProp.aria.label = "surface";
         renderer.updateCurve(curve);
-        expect(renderer.setObjectStrokeColor).toHaveBeenCalled();
+        expect(curve.visPropOld.strokecolor).toBe("#998877");
         expect(node.getAttribute("aria-label")).toBe("surface");
         expect(node.hasAttribute("marker-end")).toBeTrue();
         curve.visProp.aria.enabled = false;
@@ -170,6 +165,30 @@ describe("Polyhedron3D updates", function () {
         renderer.updateCurve(curve);
         expect(node.hasAttribute("marker-end")).toBeFalse();
         expect(node.hasAttribute("aria-label")).toBeFalse();
+    });
+
+    it("respects both the inherited renderer entry point and individual setters", function () {
+        var curve = view.create("functiongraph3d", [function (x, y) {
+                return x * y;
+            }, [-1, 1], [-1, 1]], {type: "shader", stepsU: 2, stepsV: 2}).polyhedron.faces[0].element2D,
+            renderer = board.renderer,
+            base = JXG.AbstractRenderer.prototype,
+            original = base.updateCurve;
+
+        board.update();
+        try {
+            base.updateCurve = function (el) {
+                original.call(this, el);
+                el.rendNode.setAttribute("data-custom", "drawn");
+            };
+            renderer.updateCurve(curve);
+            expect(curve.rendNode.getAttribute("data-custom")).toBe("drawn");
+        } finally {
+            base.updateCurve = original;
+        }
+        spyOn(renderer, "setObjectStrokeColor").and.callThrough();
+        renderer.updateCurve(curve);
+        expect(renderer.setObjectStrokeColor).toHaveBeenCalled();
     });
 
     it("uses changes from a custom fill setter in the same face update", function () {
