@@ -78,6 +78,9 @@ test('the interpreted formula typesets the plotted expression and keeps source e
     await plot('sqrt(x^2+y^2)+sin(pi*x)');
     assert.equal(await math.locator('msqrt msup').count(), 2);
     assert.match(await math.textContent(), /sin\(π·x\)/);
+    await plot('root(x+5,3)+lg(y+5,2)');
+    assert.deepEqual(await math.locator('mroot > *').allTextContents(), ['x+5', '3']);
+    assert.deepEqual(await math.locator('msub > *').allTextContents(), ['log', '2']);
     await plot('(-x)^2-x^2^3');
     assert.equal(await math.textContent(), '(−x)2−x23');
     assert.equal(await math.locator('msup > msup').count(), 1);

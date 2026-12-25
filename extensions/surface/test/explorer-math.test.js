@@ -25,6 +25,18 @@ test('restricted grammar, implicit factors and right-associated powers', () => {
     ])
         close(fn(source)(3, 2), value);
     assert.equal(parse('0.5*x**2').text, parse('0.5x^2').text);
+    // The other forms in STACK's guide for typing answers.
+    for (const [source, value] of [
+        ['%e^(-x) + %pi', Math.exp(-3) + Math.PI],
+        ['lg(1000)', 3],
+        ['lg(8, y)', 3],
+        ['log(9, x) + log(1)', 2],
+        ['root(16) + root(x^6, 3)', 13],
+        ['root(root(16), y)', 2],
+        ['sec(x)*cos(x) + csc(x)*sin(x) + cosec(y)*sin(y) + cot(x)*tan(x)', 4]
+    ])
+        close(fn(source)(3, 2), value);
+    assert.equal(parse('2root(x+1,3)').text, '2·root(x+1, 3)');
     for (const s of [
         '',
         'x[0]',
@@ -40,7 +52,15 @@ test('restricted grammar, implicit factors and right-associated powers', () => {
         'x***2',
         'x* *2',
         'x**',
-        '0,5x^2'
+        '0,5x^2',
+        'sin(0,5)',
+        '(1,2)',
+        'root(x,3,2)',
+        'root(x,)',
+        'root(,3)',
+        'x,y',
+        '%x',
+        '%exp(x)'
     ])
         assert.throws(() => parse(s));
 });

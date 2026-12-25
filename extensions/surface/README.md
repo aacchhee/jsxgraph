@@ -139,14 +139,16 @@ to see its results. [Lessons](lessons.html) includes both `critical` and `lagran
 
 ## Expressions and parameters
 
-The parser accepts numbers, declared variables and parameters, `pi`, `e`, `+`,
-`-`, `*`, `/`, right-associative `^`, parentheses and implicit products such as
-`7xy` or `2(x+y)`. Python's `**` means the same as `^`. The decimal sign
-is always a point. Available functions include `sin`, `cos`, `tan`, `asin`, `acos`,
-`atan`, `sinh`, `cosh`, `tanh`, `exp`, `sqrt`, `abs`, `log` and `ln`. Trigonometric
-arguments are in radians. The Explorer uses `x` and `y`. A scene object supplies
-the variables it needs, such as `u,v`, `t` or `r,theta`. Angular expressions accept
-`theta` or `θ`, and spherical formulas also use `phi` or `φ`.
+The parser accepts numbers, declared variables and parameters, `pi`, `e`, `+`, `-`, `*`,
+`/`, right-associative `^`, parentheses and implicit products such as `7xy` or `2(x+y)`.
+The names and forms are those of STACK. `**` means the same as `^`, `%pi` and `%e` the
+same as `pi` and `e`. The decimal sign is always a point. The functions are `sin`,
+`cos`, `tan`, `sec`, `csc`, `cot`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`,
+`exp`, `sqrt`, `abs`, and `ln` or `log` for the natural logarithm. `lg(x)` has base 10,
+`lg(x, a)` base `a`, and `root(x, n)` is `x^(1/n)`. Trigonometric arguments are in
+radians. The Explorer uses `x` and `y`. A scene object supplies the variables it needs,
+such as `u,v`, `t` or `r,theta`. Angular expressions accept `theta` or `θ`, and
+spherical formulas also use `phi` or `φ`.
 
 Both the Explorer and a scene accept up to six `params`. Names are single letters
 from `a`–`d`, `f`–`q`, `s` and `w`. Bounds can be constant expressions such as

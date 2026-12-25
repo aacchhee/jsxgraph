@@ -1,9 +1,20 @@
 // The grammar is intentionally small. Each node produces a numeric closure and a
 // printable expression. No part of an expression is interpreted as source code.
-const functions = { ln: Math.log };
+const functions = {
+    ln: Math.log,
+    lg: Math.log10,
+    root: Math.sqrt,
+    sec: (x) => 1 / Math.cos(x),
+    csc: (x) => 1 / Math.sin(x),
+    cosec: (x) => 1 / Math.sin(x),
+    cot: (x) => 1 / Math.tan(x)
+};
 for (const name of 'sin cos tan asin acos atan sinh cosh tanh exp log sqrt abs'.split(' ')) {
     functions[name] = Math[name];
 }
+// The forms with two arguments, as in STACK: root(x, n) is x^(1/n), and lg(x, a) has base a.
+const logarithm = (x, a) => Math.log(x) / Math.log(a);
+const paired = { root: (x, n) => x ** (1 / n), lg: logarithm, log: logarithm };
 // Resolve operators when parsing. A mesh can call the resulting closure
 // hundreds of thousands of times, including all its edge midpoints.
 const ops = {
@@ -48,7 +59,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         .filter((name) => letters.includes(name[0]))
         .sort((a, b) => b.length - a.length);
     const token = new RegExp(
-        String.raw`\s+|\*\*|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
+        String.raw`\s+|\*\*|%(?:pi|e)(?![a-z])|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
             (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
             (letters.length ? '[' + letters.join('') + ']|' : '') +
@@ -57,11 +68,12 @@ function compile(source, variables, parameters, forDisplay = false) {
     );
     const tokens = (source.toLowerCase().match(token) || [])
         .filter((t) => t.trim())
-        .map((t) => (t === '**' ? '^' : t))
+        .map((t) => (t === '**' ? '^' : /^%./.test(t) ? t.slice(1) : t))
         .map((t) => (Object.hasOwn(ALIASES, t) && greek.includes(ALIASES[t]) ? ALIASES[t] : t));
     const uses = new Set();
     let i = 0;
     function close() {
+        if (tokens[i] === ',') throw unknown(',');
         if (tokens[i++] !== ')') throw Error('Expected a closing parenthesis.');
     }
     function unknown(t) {
@@ -108,15 +120,20 @@ function compile(source, variables, parameters, forDisplay = false) {
             f = () => value;
         } else if (Object.hasOwn(functions, t)) {
             if (tokens[i++] !== '(') throw Error('Use ' + t + '(…).');
-            const a = expression(),
-                fn = functions[t];
+            const a = expression();
+            let b = null;
+            if (tokens[i] === ',' && Object.hasOwn(paired, t)) {
+                i++;
+                b = expression();
+            }
+            const fn = (b ? paired : functions)[t];
             close();
-            f = (x, y, z) => fn(a.f(x, y, z));
-            text = t + '(' + a.text + ')';
-            if (forDisplay) tree = { token: t, strength, left: a.tree };
+            f = b ? (x, y, z) => fn(a.f(x, y, z), b.f(x, y, z)) : (x, y, z) => fn(a.f(x, y, z));
+            text = t + '(' + a.text + (b ? ', ' + b.text : '') + ')';
+            if (forDisplay) tree = { token: t, strength, left: a.tree, right: b?.tree };
         } else throw unknown(t);
         if (forDisplay && !tree) tree = { token: text, strength };
-        while (i < tokens.length && tokens[i] !== ')') {
+        while (i < tokens.length && tokens[i] !== ')' && tokens[i] !== ',') {
             const next = tokens[i],
                 implicit = !Object.hasOwn(ops, next);
             if (implicit && /^[.\d]/.test(next)) throw Error('Insert an operator before ' + next + '.');
@@ -136,6 +153,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         return { f, text, strength, tree };
     }
     const result = expression();
+    if (tokens[i] === ',') throw unknown(',');
     if (i !== tokens.length) throw Error('Unexpected closing parenthesis.');
     const parsed = { f: result.f, text: result.text, strength: result.strength, uses: [...uses].sort() };
     if (forDisplay) parsed.tree = result.tree;
