@@ -864,6 +864,18 @@ export class GLLayer {
         this.img.style.display = 'none';
     }
 
+    _staleRelease() {
+        return this.mode === 'released' && (this._dirty || !this.state ||
+            cameraKey(this.state) !== cameraKey(this.viewState()));
+    }
+
+    // A later acquisition can change this camera or reclaim this slot.
+    // Read live pixels only after all views on the board are ready.
+    _exportFrame() {
+        if (this._printing || this.mode === 'released') return this.img && !this.img.hidden && this.img.src;
+        return this.snapshot();
+    }
+
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
     _prepareOutput() {

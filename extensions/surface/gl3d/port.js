@@ -37,43 +37,66 @@ export const headData = (curve) => curve.board.renderer.getArrowHeadData(curve, 
 // A highlighted marker can change size between board updates.
 export const onArrowSize = (curve, align) => curve.on('arrowsized', align);
 
-// Prepare before the SVG copy, so newly acquired or lost views contribute
-// up-to-date fallback geometry. Replace only this picture in the copy.
+// One synchronous export per renderer. Register only while it has pictures.
+const exportGroups = new WeakMap();
+
 export function exportPicture(picture, layer) {
     const { board, rendNode, id } = picture, exporters = board.renderer.svgExporters;
     if (!rendNode || !exporters) return;
     rendNode.setAttribute('data-jxg-picture', id);
-    function prepare() {
-        if (picture.visPropCalc.visible && !layer._printing) {
+    if (!exportGroups.has(exporters)) {
+        const pictures = new Map(), prepare = () => preparePictures(pictures);
+        exportGroups.set(exporters, { pictures, prepare });
+        exporters.add(prepare);
+    }
+    const { pictures, prepare } = exportGroups.get(exporters);
+    pictures.set(id, layer);
+    return () => {
+        pictures.delete(id);
+        if (pictures.size) return;
+        exporters.delete(prepare);
+        exportGroups.delete(exporters);
+    };
+}
+
+function preparePictures(pictures) {
+    const prepared = new Set();
+    // Acquisition can reveal an earlier picture, or turn it after its slot
+    // was reclaimed. Revisit those once, without cycling through the budget.
+    for (let pass = 0; pass < 2; pass++) {
+        for (const layer of pictures.values()) {
+            if (!layer.picture.visPropCalc.visible || layer._printing) continue;
+            if (prepared.has(layer) && !layer._staleRelease()) continue;
+            prepared.add(layer);
             layer._prepareOutput();
-            // A nested board update is suppressed inside an update listener.
-            // Bring just the fallback paths up to date before copying them.
-            if (updating(board) && (layer.mode === 'cpu' || layer.mode === 'lost')) {
-                for (const { element } of layer.drawables) {
-                    if (element?.elType === 'glsurface3d') element.element2D.fullUpdate();
-                }
+        }
+    }
+    // An update listener cannot start another board update. Bring just the
+    // fallback paths up to date before copying them.
+    for (const layer of pictures.values()) {
+        if (updating(layer.board) && (layer.mode === 'cpu' || layer.mode === 'lost')) {
+            for (const { element } of layer.drawables) {
+                if (element?.elType === 'glsurface3d') element.element2D.fullUpdate();
             }
         }
-        return (copy) => {
-            const host = Array.from(copy.querySelectorAll('[data-jxg-picture]'))
-                .find((node) => node.getAttribute('data-jxg-picture') === id);
-            if (!host) return;
-            // Later views can move this camera or take its context. Capture
-            // after all preparations, reusing a print or released frame.
-            if (!picture.visPropCalc.visible) return host.remove();
-            const url = layer._printing || layer.mode === 'released'
-                ? layer.img && !layer.img.hidden && layer.img.src : layer.snapshot();
-            if (!url) return host.remove();
+    }
+    return (copy) => {
+        for (const host of copy.querySelectorAll('[data-jxg-picture]')) {
+            const layer = pictures.get(host.getAttribute('data-jxg-picture'));
+            if (!layer) continue;
+            const url = layer.picture.visPropCalc.visible && layer._exportFrame();
+            if (!url) {
+                host.remove();
+                continue;
+            }
             const image = copy.ownerDocument.createElementNS(SVGNS, 'image');
-            image.setAttribute('width', board.canvasWidth);
-            image.setAttribute('height', board.canvasHeight);
+            image.setAttribute('width', layer.board.canvasWidth);
+            image.setAttribute('height', layer.board.canvasHeight);
             image.setAttribute('preserveAspectRatio', 'none');
             image.setAttribute('href', url);
             host.replaceWith(image);
-        };
-    }
-    exporters.add(prepare);
-    return () => exporters.delete(prepare);
+        }
+    };
 }
 
 export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);

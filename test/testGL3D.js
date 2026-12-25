@@ -615,6 +615,43 @@ describe("GL3D in View3D", function () {
         if (first.layer.live) expect(svg).toContain(first.layer.snapshot());
     });
 
+    it("captures a view revealed while preparing another picture", function () {
+        const first = surface((x, y) => x * y, 8);
+        const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+        first.layer.picture.setAttribute({ visible: false });
+        board.on("glmode", (mode, layer) => {
+            if (layer === second) first.layer.picture.setAttribute({ visible: true });
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        expect(first.layer.mode).not.toBe("pending");
+        if (first.layer.live) expect(svg).toContain(first.layer.snapshot());
+    });
+
+    it("refreshes an evicted view rotated by a second view with one slot", function () {
+        const max = gl3d.GLBudget.max;
+        gl3d.GLBudget.max = 1;
+        try {
+            const first = surface((x, y) => x * y, 8);
+            const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+            let changed = false;
+            board.on("glmode", (mode, layer) => {
+                if (layer === second && !changed) {
+                    changed = true;
+                    view.setView(1.1, 0.35);
+                }
+            });
+            const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+            expect(changed).toBeTrue();
+            expect(gl3d.GLBudget.live()).toBeLessThanOrEqual(1);
+            if (first.layer.mode !== "cpu") {
+                const next = atob(board.renderer.dumpToDataURI().split(",")[1]);
+                expect(svg.match(/data:image\/png[^"]+/g)).toEqual(next.match(/data:image\/png[^"]+/g));
+            }
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
+    });
+
     it("respects a mode listener hiding the picture during export", function () {
         const first = gl3d.createSurfaceView(board).glLayer();
         board.on("glmode", function (mode, layer) {
