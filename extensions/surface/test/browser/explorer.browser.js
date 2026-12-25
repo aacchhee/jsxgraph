@@ -1076,33 +1076,48 @@ test('A4 print refits the explorer without squeezing it and restores the screen 
     assert.deepEqual(p.errors, []);
 });
 
-test('a static print copy fits both explorer plots into narrower panels', async (t) => {
-    if (skipUnlessPlaywright(t)) return;
-    const p = await open(t, { viewport: { width: 1200, height: 900 } });
+async function printCopySizes(t, viewportWidth, paperWidth) {
+    const p = await open(t, { viewport: { width: viewportWidth, height: 900 } });
     await p.emulateMedia({ media: 'print' });
     await p.waitForFunction(() => matchMedia('print').matches);
     await settle(p);
-    const sizes = await p.evaluate(() => {
-        // Firefox lays out a copy at paper width, without running the resize observers there.
+    const sizes = await p.evaluate((width) => {
+        // A static copy is laid out at paper width without running the resize observers there.
         const copy = document.querySelector('#figure').cloneNode(true);
-        copy.style.width = '680px';
+        copy.style.width = width + 'px';
         document.body.append(copy);
         const sizes = [...copy.querySelectorAll('.sx-view > svg, .sx-map > svg')].map((svg) => {
             const host = svg.parentElement;
             return [svg.clientWidth, svg.clientHeight, host.clientWidth, host.clientHeight,
-                svg.viewBox.baseVal.width, svg.width.baseVal.value];
+                svg.viewBox.baseVal.width, svg.width.baseVal.value, svg.height.baseVal.value];
         });
         copy.remove();
         return sizes;
-    });
+    }, paperWidth);
     assert.equal(sizes.length, 2);
+    noErrors(p);
+    return sizes;
+}
+
+test('a static print copy fits both explorer plots into narrower panels', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const sizes = await printCopySizes(t, 1200, 680);
     for (const [w, h, width, height, box, original] of sizes) {
         assert.ok(width < original);
         close(w, width, 1, 'paper width');
         close(h, height, 1, 'paper height');
         close(box, original, 1, 'full drawing');
     }
-    noErrors(p);
+});
+
+test('a static print copy keeps phone plots within the original frame height', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const sizes = await printCopySizes(t, 375, 590);
+    for (const [w, h, width, , , originalWidth, originalHeight] of sizes) {
+        assert.ok(width > originalWidth);
+        close(w, originalWidth, 1, 'phone width');
+        close(h, originalHeight, 1, 'phone height');
+    }
 });
 
 test('the height colour scale keeps its gradient when background printing is disabled', async (t) => {
