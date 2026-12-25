@@ -187,6 +187,64 @@ for (const projection of ['parallel', 'central']) {
     });
 }
 
+test('a depth-clipped arrow separates board clipping and restores its renderer layer', async (t) => {
+    const p = await open(t, 'parallel');
+    if (!p) return;
+    const result = await p.evaluate(() => {
+        const { b, v, node } = window.scene;
+        const group = node.parentNode;
+        const defs = b.renderer.defs;
+        const depth = defs.querySelector('clipPath[id$="-gl-depth"]');
+        const clipped = node.style.clipPath.includes('-gl-depth');
+        const boardClip = group.style.clipPath.includes('_ClipFull');
+        const nestedClip = depth.style.clipPath;
+
+        v.setAttribute({ webglLines: false });
+        b.update();
+
+        return {
+            clipped, boardClip, nestedClip,
+            restored: node.style.clipPath.includes('_ClipFull'),
+            groupRemoved: !group.isConnected,
+            backInLayer: node.parentNode === b.renderer.layer[12]
+        };
+    });
+    assert.deepEqual(result, {
+        clipped: true, boardClip: true, nestedClip: '',
+        restored: true, groupRemoved: true, backInLayer: true
+    });
+});
+
+test('the exposed stroke and arrowheads of vertical segments and the z axis survive clipping', async (t) => {
+    const p = await open(t, 'parallel', 'bare');
+    if (!p) return;
+    await p.evaluate(() => {
+        const { v, b } = window.scene;
+        window.scene.h = 0.25;
+        v.defaultAxes.zAxis.setAttribute({ strokeColor: '#000000', strokeWidth: 6 });
+        v.create('line3d', [[-1, 0, -1.6], [-1, 0, 1.6]], {
+            strokeColor: '#0000ff', strokeWidth: 6
+        });
+        v.create('line3d', [[1, 0, -1.6], [1, 0, 1.6]], {
+            strokeColor: '#000000', strokeWidth: 6, lastArrow: true
+        });
+        v.setView(0, Math.PI / 4);
+        b.update();
+    });
+    // In this view 0.02 in x is about two pixels from the centre of the
+    // stroke. The probes 0.09 away are inside the heads but outside the shaft.
+    const black = [0, 0, 0];
+    await check(t, p, 'vertical clips', [
+        [[-0.98, 0, 0.8], blue],
+        [[-1, 0, -0.6], plate],
+        [[1, 0, 0.8], black],
+        [[1.09, 0, 1.2], black],
+        [[1, 0, -0.6], plate],
+        [[0, 0, 0.8], black],
+        [[0.09, 0, 1.6], black]
+    ]);
+});
+
 test('the centre axis in front of a plate stays visible, including a grazing tie', async (t) => {
     const p = await open(t, 'parallel', true);
     if (!p) return;

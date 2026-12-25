@@ -118,12 +118,14 @@ function projectionTarget(el) {
     };
 }
 
-// A user function that never throws (a throw counts as a hole in the surface).
-function safe(f) {
+// A failed sample leaves a hole, just like a deliberate NaN.
+function safe(f, warn) {
+    if (!f) return null;
     return function (a, b) {
         try {
             return f(a, b);
         } catch (e) {
+            warn(e);
             return NaN;
         }
     };
@@ -176,7 +178,7 @@ function parseParents(JXG, board, parents, parametric) {
         return { kind: 'grid', grid: p[0], f: typeof p[1] === 'function' ? p[1] : typeof p[0].f === 'function' ? p[0].f : null };
     }
     if (p.length === 3 && parametric && typeof p[0] === 'function')
-        return { kind: 'parametric', vector: safe(p[0]), ranges: [p[1], p[2]] };
+        return { kind: 'parametric', vector: p[0], ranges: [p[1], p[2]] };
     if (p.length === 3) {
         const height = fn(p[0], 'x, y');
         let warned = false;
@@ -223,6 +225,13 @@ export function registerGLSurface(JXG) {
     const GLSurface3D = function () {
         /** Bumps whenever the mesh is rebuilt (data, resolution or range change). */
         this.version = 0;
+        // All coordinate functions and setData drafts share one warning per surface.
+        let warned = false;
+        this._warnSample = (error) => {
+            if (warned) return;
+            warned = true;
+            JXG.warn('glsurface3d ' + this.id + ': ' + (error?.message ?? String(error)));
+        };
         this._data = 0;
         this._mesh = null;
         this._meshKey = null;
@@ -241,11 +250,11 @@ export function registerGLSurface(JXG) {
         _setSpec(spec) {
             this.kind = spec.kind;
             this.grid = spec.grid || null;
-            this._f = spec.f ? safe(spec.f) : null;
-            this._vector = spec.vector || null;
-            this._X = spec.X ? safe(spec.X) : null;
-            this._Y = spec.Y ? safe(spec.Y) : null;
-            this._Z = spec.Z ? safe(spec.Z) : null;
+            this._f = safe(spec.f, this._warnSample);
+            this._vector = safe(spec.vector, this._warnSample);
+            this._X = safe(spec.X, this._warnSample);
+            this._Y = safe(spec.Y, this._warnSample);
+            this._Z = safe(spec.Z, this._warnSample);
             if (spec.kind === 'grid') {
                 this.range_u = spec.grid.domain[0].slice();
                 this.range_v = spec.grid.domain[1].slice();
@@ -448,7 +457,7 @@ export function registerGLSurface(JXG) {
                 cr = this.evalVisProp('colorrange'),
                 bc = this.evalVisProp('backcolor'),
                 zc = this.evalVisProp('zclip'),
-                wire = this.evalVisProp('wire') || {},
+                wire = this.evalVisProp('wire') ?? {},
                 lighting = this.evalVisProp('lighting') !== false,
                 po = Number(this.evalVisProp('polygonoffset')) || 0,
                 zr = m.zRange || [NaN, NaN],
@@ -830,11 +839,11 @@ export function registerGLSurface(JXG) {
                 mode = layer?.failed ? 'cpu' : layer && !layer.destroyed ? layer.mode : null;
             el._wireOn = (mode === 'cpu' || mode === 'lost') && el.evalVisProp('visible') !== false;
             if (el._wireOn) {
-                if (el.visProp.layer == null && isSvg(this.board)) {
+                if (el.visProp.layer == null) {
                     const level = layer.layerIndex();
                     if (this.visProp.layer !== level) {
                         this.visProp.layer = level;
-                        moveLayer(this, level);
+                        if (isSvg(this.board)) moveLayer(this, level);
                     }
                 }
                 const d = el._wireframe();
