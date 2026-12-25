@@ -143,6 +143,35 @@ describe("SVG export of form elements", function () {
         delete window.exportCounter;
     });
 
+    it("prepares before copying and leaves the live SVG alone when an export edit fails", function () {
+        var renderer = board.renderer,
+            root = renderer.svgRoot,
+            input = document.createElement("input"),
+            prepare = function () {
+                input.value = "prepared";
+                return function (copy) {
+                    expect(copy.ownerDocument).not.toBe(root.ownerDocument);
+                    expect(field(copy).getAttribute("value")).toBe("prepared");
+                    copy.setAttribute("data-export", "prepared");
+                };
+            },
+            fail = function () {
+                return function () { throw new Error("drawing failed"); };
+            };
+
+        div.appendChild(input);
+        renderer.svgExporters.add(prepare);
+        expect(exported().documentElement.getAttribute("data-export")).toBe("prepared");
+        expect(root.hasAttribute("data-export")).toBe(false);
+        renderer.svgExporters.add(fail);
+        expect(function () { exported(); }).toThrowError("drawing failed");
+        expect(input.parentNode).toBe(div);
+        renderer.svgExporters.delete(prepare);
+        renderer.svgExporters.delete(fail);
+        input.value = "next";
+        expect(field(exported()).getAttribute("value")).toBe("next");
+    });
+
     it("restores navigation and removes the screenshot UI after an export error", function () {
         var renderer = board.renderer, nav = document.createElement("div"),
             parent = div.parentNode, count = parent.children.length;

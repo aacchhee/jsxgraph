@@ -4262,6 +4262,8 @@ declare namespace JXG {
              * Only available on SVGRenderer.
              */
             dumpToDataURI(): string;
+            /** Prepare a drawing before export, then edit the detached SVG copy. */
+            svgExporters?: Set<() => (copy: SVGSVGElement) => void>;
         };
         /**
          * A bounding box for the selection.
