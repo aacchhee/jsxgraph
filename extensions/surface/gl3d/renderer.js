@@ -34,6 +34,22 @@ function unit(values, length) {
     return out;
 }
 
+// Component bounds for interpolation at a partially covered pixel. A surface
+// with vertex colours has no height ramp, so its first two stops are available.
+function colorBounds(data) {
+    const stops = new Float32Array(15);
+    stops.set(data.subarray(0, 3));
+    stops.set(data.subarray(0, 3), 3);
+    for (let i = 3; i < data.length; i += 3) {
+        for (let k = 0; k < 3; k++) {
+            const v = data[i + k];
+            if (v < stops[k]) stops[k] = v;
+            if (v > stops[k + 3]) stops[k + 3] = v;
+        }
+    }
+    return stops;
+}
+
 // Determinant of a column-major 4×4 matrix. Its sign is the orientation of the projective map
 // in front of the camera (w > 0): det < 0 for the usual right-handed world → GL clip space, where
 // a triangle that winds counter-clockwise around its normal faces the viewer when it winds
@@ -1172,11 +1188,13 @@ export function createRenderer(gl, caps = {}) {
             c = [1, 1, 1];
         if (style.colors && style.colors.length >= rec.vertices * 3) {
             if (rec.colorsRef !== style.colors) {
-                rec.color = buffer(gl.ARRAY_BUFFER, unit(style.colors, rec.vertices * 3), rec.color);
+                const data = unit(style.colors, rec.vertices * 3);
+                rec.color = buffer(gl.ARRAY_BUFFER, data, rec.color);
+                rec.bounds = colorBounds(data);
                 rec.colorsRef = style.colors;
                 rec.sent.color = ++changes;
             }
-            source = 2;
+            source = webgl2 && d.opacity < 1 ? 3 : 2;
         } else if (style.color) {
             c = rgb(style.color, c);
             source = 1;
@@ -1184,7 +1202,7 @@ export function createRenderer(gl, caps = {}) {
         return {
             rec,
             style,
-            uRamp: style.ramp ? unit(style.ramp, 15) : rampFloat32(),
+            uRamp: source === 3 ? rec.bounds : style.ramp ? unit(style.ramp, 15) : rampFloat32(),
             uColorRange: [range[0], range[1]],
             uColor: [...c, source],
             uBack: back ? [...back, 1] : [0, 0, 0, 0],
@@ -1225,7 +1243,7 @@ export function createRenderer(gl, caps = {}) {
             ['aPosition', buffers.position, 3],
             ['aParam', buffers.param, 2],
             ['aNormal', buffers.normal, 3],
-            ['aColor', list.some((e) => e.uColor[3] === 2) ? buffers.color : null, 3],
+            ['aColor', list.some((e) => e.uColor[3] >= 2) ? buffers.color : null, 3],
             ['aNext', buffers.position, 3, 12 * buffers.points],
             ['aThird', buffers.position, 3, 24 * buffers.points],
             ['aFourth', buffers.position, 3, 36 * buffers.points]

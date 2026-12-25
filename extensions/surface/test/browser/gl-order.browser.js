@@ -114,6 +114,33 @@ const redOnTop = [128, 0, 64, 192],
     blueOnTop = [64, 0, 128, 192],
     near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
 
+test('A translucent colour map stays within its vertex values at partial samples', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, gl, layer, view }) => {
+        graph((x) => 0.25 * x, null, {
+            resolution: 72,
+            colorMap: (x, y) => x + 0.3 * y > 0 ? [192, 64, 64] : [64, 64, 192]
+        });
+        let worst = 0, samples = 0;
+        for (const a of [0.18, 0.51, 1.09]) {
+            view.setView(a, 0.33);
+            layer.invalidate();
+            layer.render();
+            const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, buf = new Uint8Array(4 * w * h);
+            gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+            for (let i = 0; i < buf.length; i += 4) {
+                const opacity = buf[i + 3] / 255;
+                if (!opacity) continue;
+                samples++;
+                for (const c of [buf[i], buf[i + 2]]) worst = Math.max(worst, c - 192 * opacity, 64 * opacity - c);
+            }
+        }
+        return { worst, samples };
+    }, 0.33);
+    assert.ok(result.samples > 1000);
+    assert.ok(result.worst <= 2, 'colour outside the two endpoints by ' + result.worst);
+});
+
 test('GL3D paints translucent surfaces that cross in the order of each pixel', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const r = await scene(t, ({ layer, graph, pixel, next }) => {
