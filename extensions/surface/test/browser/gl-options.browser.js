@@ -78,3 +78,15 @@ test('each surface warns once about its first sampling exception and accepts del
     assert.match(warnings[1], /bad vector/);
     assert.match(warnings[2], /bad X/);
 }));
+
+test('wire accepts false at creation and after a style change', (t) => withView(t, async (p) => {
+    const visibility = await p.evaluate(() => {
+        const surface = view.create('glsurface3d', [() => 0, [-1, 1], [-1, 1]], { resolution: 8, wire: false });
+        const visible = () => surface.style().wire.visible;
+        return [visible(), ...[true, { visible: false }, { visible: true }, false].map((wire) => {
+            surface.setAttribute({ wire });
+            return visible();
+        })];
+    });
+    assert.deepEqual(visibility, [false, true, false, true, false]);
+}));
