@@ -1062,6 +1062,35 @@ test('A4 print refits the explorer without squeezing it and restores the screen 
     assert.deepEqual(p.errors, []);
 });
 
+test('a static print copy fits both explorer plots into narrower panels', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { viewport: { width: 1200, height: 900 } });
+    await p.emulateMedia({ media: 'print' });
+    await p.waitForFunction(() => matchMedia('print').matches);
+    await settle(p);
+    const sizes = await p.evaluate(() => {
+        // Firefox lays out a copy at paper width, without running the resize observers there.
+        const copy = document.querySelector('#figure').cloneNode(true);
+        copy.style.width = '680px';
+        document.body.append(copy);
+        const sizes = [...copy.querySelectorAll('.sx-view > svg, .sx-map > svg')].map((svg) => {
+            const host = svg.parentElement;
+            return [svg.clientWidth, svg.clientHeight, host.clientWidth, host.clientHeight,
+                svg.viewBox.baseVal.width, svg.width.baseVal.value];
+        });
+        copy.remove();
+        return sizes;
+    });
+    assert.equal(sizes.length, 2);
+    for (const [w, h, width, height, box, original] of sizes) {
+        assert.ok(width < original);
+        close(w, width, 1, 'paper width');
+        close(h, height, 1, 'paper height');
+        close(box, original, 1, 'full drawing');
+    }
+    noErrors(p);
+});
+
 test('the height colour scale keeps its gradient when background printing is disabled', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);

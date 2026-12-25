@@ -209,6 +209,14 @@ export function mount(root, options = {}) {
                   else announceLater();
               }
           });
+    // Firefox can lay out a static print copy at a narrower width after
+    // the boards have refitted. Scale the complete SVG, including its labels.
+    on(root.ownerDocument.defaultView?.matchMedia?.('print'), 'change', ({ matches }) => {
+        for (const svg of root.querySelectorAll('.sx-view > svg, .sx-map > svg')) {
+            if (matches) svg.setAttribute('viewBox', `0 0 ${svg.width.baseVal.value} ${svg.height.baseVal.value}`);
+            else svg.removeAttribute('viewBox');
+        }
+    });
     const coords = $('.sx-coords'),
         input = $('[name=formula]'),
         angleInput = $('[name=angle]');
