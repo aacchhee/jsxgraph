@@ -46,6 +46,8 @@ button:hover, button[aria-pressed=true] { background: #d8ece6 }
 button.primary { background: var(--teal); color: white; border-color: var(--teal) }
 button.primary:hover { background: #044943 }
 button:disabled { opacity: .6; cursor: default }
+/* Show the frame of the focused element for the keyboard only, not after a click. */
+#board :focus:not(:focus-visible) { outline: none }
 :focus-visible, #board :focus-visible { outline: 3px solid #1969b2; outline-offset: 3px }
 #order, #status, .keys, .note { font-size: .9rem; color: var(--muted) }
 #order, #status { margin-top: .6rem }

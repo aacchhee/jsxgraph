@@ -92,3 +92,28 @@ test('the near side of the saddle follows a right drag even after a long vertica
     }
     assert.deepEqual(p.errors, []);
 });
+
+test('a click on a line of the example leaves no frame around it, the keyboard still shows one', async (t) => {
+    const server = await serve();
+    t.after(() => server.close());
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, server.url + '/extensions/surface/gl3d.html');
+    await p.waitForFunction(() => view.glLayer().mode === 'webgl2');
+    const spot = await p.evaluate(() => {
+        const line = [...document.querySelectorAll('#board path[tabindex]')]
+            .find((path) => path.getTotalLength() > 60 && getComputedStyle(path).visibility !== 'hidden');
+        const at = line.getPointAtLength(line.getTotalLength() * 0.35), m = line.getScreenCTM();
+        return [at.x * m.a + m.e, at.y * m.d + m.f];
+    });
+    const frame = () => p.evaluate(() => {
+        const el = document.activeElement;
+        return [el.tagName, getComputedStyle(el).outlineStyle];
+    });
+    await p.mouse.click(...spot);
+    assert.deepEqual(await frame(), ['path', 'none']);
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press('Tab');
+    assert.equal((await frame())[1], 'solid');
+    assert.deepEqual(p.errors, []);
+});
