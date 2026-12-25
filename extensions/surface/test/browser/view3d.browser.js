@@ -1054,9 +1054,11 @@ test('boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme sc
         // The depth test resolves 0.2/4 of the box width once the plane is large on screen (a
         // 2×2×80 box in central projection shrinks the plane to a few pixels).
         if (e.span > 100) assert.equal(e.below, true, tag);
-        // Isotropic screen scale: [S, S·dy/dx] in parallel projection, [S, S] in central projection.
-        const dx = e.box[0][1] - e.box[0][0], dy = e.box[1][1] - e.box[1][0];
-        assert.deepEqual(e.size, [2, e.projection === 'central' ? 2 : (2 * dy) / dx], tag);
+        // The fitted viewport follows the displayed sides. Check the scale
+        // against the world ranges independently of the viewport size.
+        const [dx, dy, dz] = e.box.map(([lo, hi]) => hi - lo);
+        assert.deepEqual(e.scale, [1, (e.aspect[1] / e.aspect[0]) * (dx / dy), (e.aspect[2] / e.aspect[0]) * (dx / dz)], tag);
+        assert.deepEqual(e.size, [2, e.projection === 'central' ? 2 : 2 * e.aspect[1] / e.aspect[0]], tag);
     }
     assert.deepEqual(r.nullAspect, { scale: [1, 1, 1], q: null, same: true });
     noErrors(p);

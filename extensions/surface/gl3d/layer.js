@@ -333,11 +333,6 @@ export class GLLayer {
         if (!this.live || this.gl.isContextLost()) return;
         state ??= this.viewState();
         this.state = state;
-        // WebKit applies zoom twice to percentage heights inside foreignObject.
-        const shown = this._presentation?.canvas || this.canvas, height = state.H + 'px';
-        if (shown.style.height !== height) {
-            shown.style.height = height;
-        }
         this.dpr = dpr ?? this._dpr();
         const { W, H } = state,
             w = Math.round(W * this.dpr),
@@ -456,10 +451,14 @@ export class GLLayer {
     // The size on the page is read when the board changes its size, and by the timer: a reading in
     // every frame would force a layout after the overlay has been written.
     _dpr(fresh = false, pixels = readCamera(this.view).pixels) {
+        // WebKit applies zoom twice to percentage heights inside foreignObject.
+        // Measure the new height, or a shrinking board looks like a CSS zoom.
+        const shown = this._presentation?.canvas || this.canvas, height = pixels.height + 'px';
+        if (shown.style.height !== height) shown.style.height = height;
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
         const { width: w, height: h } = pixels,
             size = w + 'x' + h,
-            rect = (fresh || this._zoomSize !== size) && (this.board.renderer.canvasRoot || this._presentation?.canvas || this.canvas).getBoundingClientRect(),
+            rect = (fresh || this._zoomSize !== size) && (this.board.renderer.canvasRoot || shown).getBoundingClientRect(),
             // The board temporarily detaches the SVG during a minimized reflow.
             zoom = w && h && rect?.width ? Math.max(1, rect.width / w, rect.height / h) : this._cssZoom || 1,
             ratio = Math.min(2, this.window.devicePixelRatio || 1);

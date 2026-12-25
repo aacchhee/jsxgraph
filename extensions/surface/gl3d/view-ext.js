@@ -348,8 +348,8 @@ export function setTag(el2d, tag) {
 // ------------------------------------------------------------------------------ createSurfaceView
 
 /**
- * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] in parallel
- * projection, [S, S] in central projection, kept up to date by the view) centred on
+ * A View3D with ascending box ranges, set up for surfaces (C8): isotropic screen scale (size [S, S·dy/dx] for
+ * displayed side lengths in parallel projection, [S, S] in central projection) centred on
  * the board origin, optional box proportions, no core axes or planes, sliders hidden unless asked for, View3D
  * pointer and keyboard rotation in azimuth and elevation with navigation 'view3d'.
  */
