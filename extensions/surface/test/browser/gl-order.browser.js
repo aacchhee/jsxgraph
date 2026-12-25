@@ -158,6 +158,53 @@ test('GL3D paints translucent surfaces that cross in the order of each pixel', a
     }
 });
 
+test('GL3D fills a flat graph from its corners without losing holes, vertex colours or wires', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, next, work, pixel }) => {
+        const f = (x, y) => (x - y) / 3,
+            solid = { colorMap: '#1558cc', resolution: 32 };
+        graph(f, null, solid);
+        const first = pixel(160, 160),
+            flat = work();
+        next(() => graph((x, y) => (x * x + y * y < 0.04 ? NaN : f(x, y)), null, solid));
+        const hole = pixel(160, 160);
+        next(() => graph(f, null, { ...solid, colorMap: (x) => x < 0 ? [255, 0, 0] : [0, 0, 255] }));
+        const coloured = work();
+        next(() => graph(f, null, { ...solid, wire: { visible: true } }));
+        const grid = work();
+        next(() => graph(f, null, { ...solid, fillOpacity: 1 }));
+        return { first, flat, hole, coloured, grid, opaque: work() };
+    }, 0.6);
+    assert.ok(result.first[3] > 120);
+    assert.equal(result.hole[3], 0);
+    for (const r of [result.coloured, result.grid, result.opaque]) assert.equal(r.triangles, 2 * 32 * 32);
+    assert.equal(result.flat.triangles, 2);
+    assert.equal(result.flat.lists, 0);
+});
+
+test('Overlapping flat graphs keep their shared sampling when a second graph appears', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, work }) => {
+        const f = (x, y) => (x + y) / 4,
+            solid = { colorMap: '#1558cc', resolution: 16 };
+        graph(f, null, solid);
+        const single = work();
+        graph(f, null, { ...solid, resolution: 8 }, [-0.5, 0.5]);
+        return { single, pair: work() };
+    }, 0.4);
+    assert.equal(result.single.triangles, 2);
+    assert.equal(result.pair.triangles, 2 * (16 * 16 + 8 * 8));
+});
+
+test('A small bow on a graph at a large offset keeps its mesh', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const result = await scene(t, ({ graph, work }) => {
+        graph((x) => 1e6 + x + 0.125 * (1 - x * x), null, { colorMap: '#1558cc', resolution: 16 });
+        return work();
+    }, 0.6, { box3D: [[-1, 1], [-1, 1], [1e6 - 2, 1e6 + 2]] });
+    assert.equal(result.triangles, 2 * 16 * 16);
+});
+
 test('GL3D paints a translucent bowl inside another one between the walls of the outer one', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const r = await scene(
