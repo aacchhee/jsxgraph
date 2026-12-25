@@ -1,0 +1,81 @@
+:root {
+    color-scheme: light;
+    --ink: #142e42;
+    --teal: #06685f;
+    --line: #ccdcd9;
+    --muted: #486170;
+    font: 16px/1.52 system-ui, sans-serif;
+    color: var(--ink);
+    background: #f6f8f6;
+}
+* { box-sizing: border-box }
+body { width: min(1120px, 93%); margin: 0 auto 5rem }
+header, .heading, .readout, figcaption { display: flex; align-items: center; gap: .75rem }
+header { padding: 1.25rem 0; border-bottom: 1px solid var(--line); font-size: 1.25rem }
+header span { color: #6a8388 }
+.tag { margin-left: auto; font-size: .9rem; color: var(--muted) }
+.heading { justify-content: space-between; margin: 1.65rem 0 1.25rem; flex-wrap: wrap }
+h1, h2 { margin: 0; line-height: 1.14; letter-spacing: -.038em; font-weight: 650 }
+h1 { font-size: clamp(2rem, 4vw, 3.1rem) }
+h2 { font-size: clamp(1.6rem, 3vw, 2.35rem) }
+h3 { font-size: 1rem; margin: 1.25rem 0 .6rem }
+p { margin: .85rem 0; max-width: 83ch }
+#mode { color: var(--teal); padding: .3rem .7rem; font-size: .9rem; font-weight: 600; border-radius: 2rem; background: #deefe9 }
+#mode::before { content: "●"; margin-right: .5rem }
+.experiment, .twins { display: grid; gap: 1.25rem; grid-template-columns: 1.52fr 1fr }
+.figure, figure { min-width: 0; border: 1px solid var(--line); background: #fff; border-radius: 14px; margin: 0 }
+.figure { display: flex; flex-direction: column; justify-content: center; position: relative }
+.jxgbox { margin: auto; width: 100%; aspect-ratio: 1; border: none; position: relative; background: transparent }
+#board { max-width: 560px; touch-action: none }
+.readout { padding: .85rem 1.3rem; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; font-size: .93rem; flex-wrap: wrap }
+.readout b { color: #b83b19 }
+.readout span { margin-left: auto; font-family: Georgia, serif; font-size: 1.12rem; font-style: italic }
+.panel { padding: 1.5rem 0 0 1rem; align-self: center }
+.panel h2 { font-size: 1.5rem }
+.panel p { color: #344e5d }
+.pair { display: flex; flex-wrap: wrap; gap: .55rem }
+button, summary { cursor: pointer; font: inherit; color: var(--teal); font-weight: 600; font-size: .95rem }
+button { border: 1px solid #95b8b4; border-radius: 7px; background: white; padding: .65rem .9rem; min-height: 44px }
+button:hover, button[aria-pressed=true] { background: #d8ece6 }
+button.primary { background: var(--teal); color: white; border-color: var(--teal) }
+button.primary:hover { background: #044943 }
+button:disabled { opacity: .6; cursor: default }
+:focus-visible, #board :focus-visible { outline: 3px solid #1969b2; outline-offset: 3px }
+#order, #status, .keys, .note { font-size: .9rem; color: var(--muted) }
+#order, #status { margin-top: .6rem }
+#status { min-height: 3em }
+.keys { margin: 1rem auto; text-align: center }
+kbd, code, pre { font: .94em/1.6 ui-monospace, monospace }
+kbd { padding: .05rem .3rem; border: 1px solid var(--line); border-radius: 4px; background: white }
+summary { padding: .6rem 0 }
+pre { padding: 1.25rem; overflow: auto; background: #102d3b; border-radius: 8px; color: #effaf5 }
+section + section { border-top: 1px solid var(--line); margin-top: 2rem; padding-top: 1rem }
+.twins { grid-template-columns: 1fr 1fr; margin-top: 1.4rem }
+figure { padding: 1rem 1.4rem }
+figure .jxgbox { max-width: 390px }
+figcaption { font-size: 1.2rem; font-weight: 650; justify-content: space-between; flex-wrap: wrap }
+figcaption span { font-size: .93rem; color: var(--muted); font-weight: 400 }
+figure output { display: block; text-align: center; color: var(--teal); font-weight: 600 }
+#results { font-weight: 600 }
+#transparency { padding-top: 2rem }
+@media (max-width: 900px) {
+    .experiment { grid-template-columns: 1fr }
+    .panel { padding: 0 }
+    .keys { text-align: left }
+}
+@media (max-width: 640px) {
+    .tag { display: none }
+    .twins { grid-template-columns: 1fr }
+    .readout { padding: .7rem; gap: .35rem; font-size: .85rem }
+    .readout span { font-size: .98rem }
+    header { padding: .8rem 0 }
+    .heading { margin: 1.1rem 0 }
+    button { padding-inline: .7rem }
+}
+@media print {
+    :root { background: white }
+    .panel, details, .keys, section + section, #mode { display: none }
+    .experiment { display: block }
+    .figure { break-inside: avoid }
+    body { margin: auto }
+}
