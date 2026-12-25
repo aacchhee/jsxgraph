@@ -81,6 +81,41 @@ describe("Polyhedron3D updates", function () {
         expect(curve.updateVisibility).toHaveBeenCalledWith(true);
     });
 
+    it("reuses a depth shade until its local or view inputs change", function () {
+        var face = view.create("functiongraph3d", [function (x, y) {
+                return x * y;
+            }, [-1, 1], [-1, 1]], {type: "shader", stepsU: 2, stepsV: 2}).polyhedron.faces[0],
+            style = face.visProp.shader,
+            curve = face.element2D,
+            shade, color, hue;
+
+        style.enabled = true;
+        style.type = "zIndex";
+        style.hue = 200;
+        style.minlightness = 10;
+        style.maxlightness = 80;
+        face.zIndex = 1;
+        view.zIndexMin = 0;
+        view.zIndexMax = 2;
+        face.shader();
+        shade = face._depthShade;
+        color = curve.visProp.fillcolor;
+        expect(shade).toBeDefined();
+        curve.visProp.fillcolor = "red";
+        face.shader();
+        expect(curve.visProp.fillcolor).toBe(color);
+        expect(face._depthShade).toBe(shade);
+        view.zIndexMax = 3;
+        face.shader();
+        expect(curve.visProp.fillcolor).not.toBe(color);
+        hue = jasmine.createSpy("hue").and.returnValue(40);
+        style.hue = hue;
+        face.shader();
+        face.shader();
+        expect(hue.calls.count()).toBe(2);
+        expect(curve.visProp.fillcolor).toContain("hsl(40,");
+    });
+
     it("samples each vertex of a tiled graph once on regular and full updates", function () {
         var slope = 0,
             height = jasmine.createSpy("height").and.callFake(function (x, y) {

@@ -408,8 +408,22 @@ JXG.extend(
                 abs,
                 lightObj,
                 minFace, maxFace,
-                minLight, maxLight;
+                minLight, maxLight,
+                style = this.visProp.shader,
+                last = this._depthShade;
 
+            // The depth range belongs to the whole view. A moving neighbour
+            // can change the shade of a stationary face.
+            if (last && style && this.evalVisProp === evaluate &&
+                style.enabled === true && style.type === 'zIndex' &&
+                style.hue === last.hue && style.saturation === last.sat &&
+                style.minlightness === last.low && style.maxlightness === last.high &&
+                this.zIndex === last.depth && this.view.zIndexMin === last.min &&
+                this.view.zIndexMax === last.max) {
+                this.element2D.visProp.fillcolor = last.color;
+                this._shadingDone = true;
+                return this.zIndex;
+            }
             if (Number.isFinite(this.zIndex) && this.evalVisProp('shader.enabled')) {
                 hue = this.evalVisProp('shader.hue');
                 sat = this.evalVisProp('shader.saturation');
@@ -461,6 +475,14 @@ JXG.extend(
                 // hsl = `hsl(${hue}, ${sat}%, ${light}%)`;
                 hsl = 'hsl(' + hue + ',' + sat +'%,' + light + '%)';
 
+                if (minFace !== undefined && this.evalVisProp === evaluate &&
+                    typeof hue === 'number' && typeof sat === 'number' &&
+                    typeof minLight === 'number' && typeof maxLight === 'number') {
+                    this._depthShade = {
+                        hue: hue, sat: sat, low: minLight, high: maxLight,
+                        depth: this.zIndex, min: minFace, max: maxFace, color: hsl
+                    };
+                }
                 this.element2D.visProp.fillcolor = hsl;
                 this._shadingDone = true;
                 return this.zIndex;
