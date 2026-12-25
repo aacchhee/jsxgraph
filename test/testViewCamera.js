@@ -28,8 +28,6 @@ describe("View3D camera", function () {
             c = view.camera();
             expect(c.projection).toBe(mode);
             expect(c.box).toEqual(parents[2]);
-            expect(c.boxScale).toEqual([1, 1, 1]);
-            expect(c.matrix[3]).toEqual(c.depthRow);
             q = JXG.Math.matVecMult(c.matrix, p);
             expected = view.project3DTo2D(p);
             expect(q[1] / q[0]).toBeCloseTo(expected[1], 12);
@@ -41,12 +39,10 @@ describe("View3D camera", function () {
         });
     });
 
-    it("copies each row and keeps the same revision across unchanged updates", function () {
+    it("returns copies and equal values across unchanged updates", function () {
         var old = view.camera(), copy = view.camera();
         copy.matrix.forEach(function (row) { row[0] = 101; });
-        copy.depthRow[0] = 102;
         copy.box[0][0] = 103;
-        copy.boxScale[1] = 104;
         copy.pixels.width = 105;
         expect(view.camera()).toEqual(old);
         board.update();
@@ -81,22 +77,15 @@ describe("View3D camera", function () {
         view.setView(2.3, 0.75);
         expect(view.camera()).toEqual(old);
         board.unsuspendUpdate();
-        expect(view.camera().revision).toBeGreaterThan(old.revision);
         expect(other.camera()).toEqual(second);
     });
 
-    it("counts changes in the box and the current board mapping between reads", function () {
+    it("reads the current box and board mapping", function () {
         var old = view.camera(), next;
         expect(old.pixels.width).toBe(420);
         expect(old.pixels.height).toBe(310);
         view.bbox3D[2][1] += 1;
         next = view.camera();
         expect(next.box[2][1]).toBe(old.box[2][1] + 1);
-        expect(next.revision).toBeGreaterThan(old.revision);
-        board.unitX += 0.0000000001;
-        expect(view.camera().revision).toBeGreaterThan(next.revision);
-        board.unitX = NaN;
-        next = view.camera();
-        expect(view.camera().revision).toBe(next.revision);
     });
 });

@@ -795,7 +795,7 @@ JXG.extend(
     // Update 3D-to-2D transformation matrix with the actual azimuth and elevation angles.
     // Called in board.updateElements()
     update: function () {
-        var r, stretch,
+        var r, stretch, shift,
             mat2D, objectToClip, size,
             dx, dy;
             // objectsList;
@@ -837,7 +837,7 @@ JXG.extend(
         /**
          * The translation that moves the center of the view box to the origin.
          */
-        this.shift = [
+        shift = [
             [1, 0, 0, 0],
             [-0.5 * (this.bbox3D[0][0] + this.bbox3D[0][1]), 1, 0, 0],
             [-0.5 * (this.bbox3D[1][0] + this.bbox3D[1][1]), 0, 1, 0],
@@ -856,11 +856,10 @@ JXG.extend(
                 mat2D[2][0] = this.llftCorner[1] + mat2D[2][2] * 0.5 * size; // llft_y
                 // The transformations this.matrix3D and mat2D can not be combined at this point,
                 // since the projected vectors have to be normalized in between in project3DTo2D
-                this.viewPortTransform = mat2D;
                 objectToClip = this._updateCentralProjection();
+                this.viewPortTransform = mat2D;
                 // this.matrix3D is a 4x4 matrix
-                this.matrix3D = Mat.matMatMult(objectToClip, this.shift);
-                this._cameraViewport = mat2D;
+                this.matrix3D = Mat.matMatMult(objectToClip, shift);
                 break;
 
             case 'parallel': // Parallel projection
@@ -885,14 +884,14 @@ JXG.extend(
                 // Combine all transformations, this.matrix3D is a 3x4 matrix
                 this.matrix3D = Mat.matMatMult(
                     mat2D,
-                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), this.shift).slice(0, 3)
+                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), shift).slice(0, 3)
                 );
         }
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
-        this._projectedShift = this.shift;
+        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, shift);
+        this.shift = shift;
 
         return this;
     },
@@ -1167,74 +1166,46 @@ JXG.extend(
     },
 
     /**
-     * Copy the last computed projection, the current view box and the board's
-     * pixel mapping. Reading the camera does not update the view. Callers may
-     * keep and modify the returned object and its arrays.
+     * A copy of the last computed projection, for extensions which draw on their own.
+     * For both projections, `matrix` maps `[1, x, y, z]` to `[w, w * u, w * v, depth]`,
+     * where `[u, v]` are the board coordinates of {@link JXG.View3D#project3DTo2D} and depth
+     * increases towards the viewer. The pixel position, measured from the top left corner
+     * of the drawing area inside border and padding, is
+     * `[originX + unitX * u, originY - unitY * v]`.
      *
-     * For either projection ('parallel' or 'central'), multiply matrix by
-     * [1, x, y, z] to obtain [w, w*u, w*v, depth]. For nonzero w, u and v
-     * are board coordinates as in {@link JXG.View3D#project3DTo2D}. Depth
-     * increases toward the viewer. depthRow copies the last row of matrix.
-     * box gives the x, y and z intervals, boxScale the axis scale factors
-     * already applied in matrix.
-     *
-     * pixels gives board width and height in CSS pixels. The pixel position
-     * from the top left is [originX + unitX*u, originY - unitY*v].
-     * revision increases only when a value differs from the preceding
-     * snapshot of this view. It does not count redraws or scene changes.
-     * @returns {Object|null} The snapshot, or null before the first projection.
+     * @returns {Object|null} Object with the entries projection, matrix, box and pixels,
+     * or null before the first projection.
      */
     camera: function () {
-        var board = this.board, shift = this._projectedShift,
-            values = this._cameraValues || [], index = 0, changed = false,
-            central, matrix, camera;
+        var board = this.board,
+            central = this.matrix3D.length === 4,
+            matrix;
 
-        // Compare while copying. Reuse one list per view, separate from the
-        // caller's arrays. Repeated NaN values and signed zeros compare equal.
-        function record(value) {
-            if (value !== values[index] && !Object.is(value, values[index])) {
-                values[index] = value;
-                changed = true;
-            }
-            index++;
-            return value;
+        function copy(row) {
+            return row.slice();
         }
 
-        function copyRow(row) {
-            return row.map(record);
-        }
-
-        if (!shift) {
+        if (!this.shift) {
             return null;
         }
-        // An attribute function may read the camera while the next projection
-        // is being computed. Use the completed matrix and its transforms.
-        central = this.matrix3D.length === 4;
-        if (central) {
-            matrix = Mat.matMatMult(this._cameraViewport, this.matrix3D.slice(0, 3));
-            matrix.forEach(function (row) { row.forEach(record); });
-        } else {
-            matrix = this.matrix3D.map(copyRow);
-        }
-        matrix.push(copyRow(this.matrix3DRotShift[3]));
-        camera = {
-            projection: record(central ? 'central' : 'parallel'),
+        matrix = central ?
+            Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3)) :
+            this.matrix3D.map(copy);
+        matrix.push(this.matrix3DRotShift[3].slice());
+
+        return {
+            projection: central ? 'central' : 'parallel',
             matrix: matrix,
-            depthRow: matrix[3].slice(),
-            box: this.bbox3D.map(copyRow),
-            boxScale: [record(shift[1][1]), record(shift[2][2]), record(shift[3][3])],
+            box: this.bbox3D.map(copy),
             pixels: {
-                width: record(board.canvasWidth), height: record(board.canvasHeight),
-                originX: record(board.origin.scrCoords[1]), originY: record(board.origin.scrCoords[2]),
-                unitX: record(board.unitX), unitY: record(board.unitY)
+                width: board.canvasWidth,
+                height: board.canvasHeight,
+                originX: board.origin.scrCoords[1],
+                originY: board.origin.scrCoords[2],
+                unitX: board.unitX,
+                unitY: board.unitY
             }
         };
-        if (changed) {
-            this._cameraValues = values;
-            this._cameraRevision = (this._cameraRevision || 0) + 1;
-        }
-        camera.revision = this._cameraRevision;
-        return camera;
     },
 
     /**

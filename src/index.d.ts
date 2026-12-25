@@ -3737,13 +3737,10 @@ declare namespace JXG {
     }
 
     export interface View3DCamera {
-        revision: number;
         projection: "parallel" | "central";
         /** Maps [1, x, y, z] to [w, w*u, w*v, depth] in board coordinates. */
         matrix: number[][];
-        depthRow: number[];
         box: [[number, number], [number, number], [number, number]];
-        boxScale: [number, number, number];
         pixels: {
             width: number;
             height: number;
