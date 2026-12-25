@@ -89,6 +89,7 @@
       "Expected a closing parenthesis.": "Det mangler en sluttparentes.",
       "Unexpected closing parenthesis.": "Uventet sluttparentes.",
       "Expected a number, variable or function.": "Forventet et tall, en variabel eller en funksjon.",
+      "Use a decimal point, e.g. 0.5x^2. Enter one expression. Functions take one argument.": "Bruk punktum i desimaltall, for eksempel 0.5x^2. Skriv ett uttrykk. Funksjoner tar ett argument.",
       "Unknown symbol “{token}”. Check the formula.": "Ukjent symbol “{token}”. Kontroller formelen.",
       "Insert an operator before {token}.": "Sett inn en operator foran {token}.",
       "Use {token}(…).": "Bruk {token}(…).",

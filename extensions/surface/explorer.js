@@ -1,7 +1,7 @@
 import { RAMP } from './gl3d/colors.js';
 import { createSurfacePanel } from './panel3d.js';
 import { createContourMap, createProfile } from './map.js';
-import { parse, freeParameters } from './explorer-math.js';
+import { parse, freeParameters, hasOnlyDecimalCommas } from './explorer-math.js';
 import { formulaLabel } from './formula-label.js';
 import { normalizeParams, createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
@@ -432,8 +432,13 @@ export function mount(root, options = {}) {
         // Place contour labels against the new gradient and point on the first paint.
         render(state.grid, preview);
     }
-    function plot(source, { quiet = false } = {}) {
-        const fp = paramError ? { error: paramError } : S.formulaParameters(opts, source, declared.params);
+    function plot(source, { quiet = false, typed = false } = {}) {
+        let error = paramError;
+        if (typeof source === 'string' && source.length <= 256 && source.includes(',')) {
+            if (typed && fmt(0.5, 1).includes(',') && hasOnlyDecimalCommas(source)) source = source.replaceAll(',', '.');
+            else error = 'Use a decimal point, e.g. 0.5x^2. Enter one expression. Functions take one argument.';
+        }
+        const fp = error ? { error } : S.formulaParameters(opts, source, declared.params);
         if (fp.error) {
             commit({ ...state, error: { kind: 'formula', text: fp.error } });
             return false;
@@ -562,7 +567,7 @@ export function mount(root, options = {}) {
             if (picker.value) plot(picker.value);
         });
         on(input, 'input', () => { picker.selectedIndex = 0; });
-        action($('.sx-form'), () => plot(input.value));
+        action($('.sx-form'), () => plot(input.value, { typed: true }));
     }
     // An in-progress edit is unanswered. Keep both fields intact until
     // the user applies them, clears the form or selects a plotted point.

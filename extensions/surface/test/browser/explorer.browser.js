@@ -1000,6 +1000,46 @@ test('Norwegian formula feedback includes the offending symbol', async (t) => {
     }
 });
 
+test('Norwegian decimal commas plot and share the same formula without guessing at pairs', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { lesson: 'explorer', attrs: { lang: 'nb', x: '1', y: '0' } });
+    const field = p.locator('[name=formula]'), error = p.locator('.sx-error');
+    const plot = async (text) => {
+        await field.fill(text);
+        await field.press('Enter');
+    };
+    await plot('0,5x^2');
+    assert.equal(await error.textContent(), '');
+    assert.equal(await field.inputValue(), '0.5x^2');
+    assert.match(await p.locator('.sx-z').textContent(), /f\(P\) = 0,5/);
+    const label = p.locator('.sx-interpreted math');
+    assert.equal(await label.textContent(), '0.5·x2');
+    const state = await p.evaluate(() => fig.shareState());
+    assert.equal(state.f, '0.5x^2');
+    for (const input of ['(1,2)', 'max(1,2)', 'atan2(x,y)', 'log(8,2)', '1,2,3', '1.2,3', '1, 2']) {
+        await plot(input);
+        assert.match(await error.textContent(), /punktum.*0\.5/);
+        assert.equal(await label.textContent(), '0.5·x2');
+        assert.equal(await p.evaluate(() => fig.shareState().f), state.f);
+    }
+    await plot('sin(0,5)+(x-1,25e-2)^2');
+    assert.equal(await error.textContent(), '');
+    assert.equal(await field.inputValue(), 'sin(0.5)+(x-1.25e-2)^2');
+    const restore = (s) => p.evaluate((data) => fig.applyShareState(data).rejected, s);
+    for (const f of ['(1,2)', '0,5x^2']) {
+        assert.deepEqual(await restore({ ...state, f }), ['f']);
+        assert.match(await error.textContent(), /punktum.*0\.5/);
+        assert.equal(await field.inputValue(), 'sin(0.5)+(x-1.25e-2)^2');
+    }
+    await p.evaluate(() => { window.fig = mountSurfaceLesson('#figure', 'explorer', { lang: 'en' }); });
+    assert.deepEqual(await restore(state), []);
+    assert.equal(await field.inputValue(), '0.5x^2');
+    await plot('1,000x');
+    assert.match(await error.textContent(), /decimal point.*0\.5/);
+    assert.equal(await p.evaluate(() => fig.shareState().f), state.f);
+    noErrors(p);
+});
+
 test('editor borders and the outline of the white level curve have sufficient contrast', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, { lesson: 'lagrange' });

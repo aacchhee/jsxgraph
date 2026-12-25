@@ -19,6 +19,25 @@ export function freeParameters(source, { variables } = {}) {
     }
 }
 
+// Only the formula field accepts decimal commas. Leave the expression grammar
+// and linked formulas independent of locale. In particular log(8,2) could
+// mean a logarithm to base 2, even though our parser only knows unary log.
+const unary = new Set('sin cos tan asin acos atan sinh cosh tanh exp sqrt abs ln'.split(' '));
+export function hasOnlyDecimalCommas(source) {
+    const allowed = [];
+    for (const match of source.matchAll(/([a-z][a-z\d]*)?\s*\(|\)|[\d.,]+(?:e[+-]?\d+)?/gi)) {
+        const [token, name] = match;
+        if (token.endsWith('(')) {
+            // A bare pair such as (1,2) could be a point. In sin(1,2) the
+            // argument is a scalar, and (x-0,5) is an ordinary expression.
+            const rest = source.slice(match.index + token.length);
+            allowed.push(name ? unary.has(name.toLowerCase()) : !/^\s*[+-]?\s*\d+,\d+(e[+-]?\d+)?\s*\)/i.test(rest));
+        } else if (token === ')') allowed.pop();
+        else if (token.includes(',') && (allowed.at(-1) === false || !/^\d+,\d+(e[+-]?\d+)?$/i.test(token))) return false;
+    }
+    return true;
+}
+
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
 function unit(angle) {

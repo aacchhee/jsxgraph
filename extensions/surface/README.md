@@ -147,6 +147,13 @@ arguments are in radians. The Explorer uses `x` and `y`. A scene object supplies
 the variables it needs, such as `u,v`, `t` or `r,theta`. Angular expressions accept
 `theta` or `θ`, and spherical formulas also use `phi` or `φ`.
 
+On pages that use decimal commas, the Explorer formula field accepts
+`0,5x^2` and `sin(0,5)`. Plotting changes the decimal sign to a point in the
+field, the interpreted formula and shared links. For `(1,2)` or `log(8,2)`
+the Explorer asks for clarification. Use `1.2` for a decimal and the x and y
+fields for a point. Each function takes one argument. English pages, lesson definitions and
+links use decimal points.
+
 Both the Explorer and a scene accept up to six `params`. Names are single letters
 from `a`–`d`, `f`–`q`, `s` and `w`. Bounds can be constant expressions such as
 `'4pi'`. `value` defaults to the minimum and `step` to one hundredth of the range.
