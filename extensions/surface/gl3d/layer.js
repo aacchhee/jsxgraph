@@ -11,8 +11,8 @@ import { readCamera, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } 
 //   webgl2    WebGL2 context
 //   webgl1    WebGL1 (+ OES_standard_derivatives when present, else per-vertex normals)
 //   cpu       no WebGL or waiting for a slot; depth() rasterises on the CPU
-//   lost      the browser took the context (board event 'glcontextlost'); waits for
-//             'webglcontextrestored', then rebuilds from the drawables ('glcontextrestored')
+//   lost      wait for 'webglcontextrestored' and rebuild from the drawables. On screen,
+//             try a fresh context once if the browser does not restore the original.
 //   released  the layer gave its context back (budget, 30 s offscreen) and shows
 //             img.jxg-gl-snapshot; it reacquires when it scrolls back into view
 // depth() answers in every mode: GPU readback when a context with highp exists,
@@ -51,7 +51,7 @@ function syncDprTimer() {
     }
 }
 
-// A lost context keeps its slot: the browser may restore it at any time.
+// Count lost contexts too. The browser may restore them at any time.
 const holders = () => Array.from(layers).filter((layer) => layer.gl);
 
 // A canvas board keeps the WebGL drawing outside the DOM. Compare board
@@ -167,6 +167,7 @@ export class GLLayer {
         this._waiting = false;
         this._lastVisible = -Infinity;
         this._timer = null;
+        this._retried = false;
         this._canvasUsed = false;
         this._printing = false;
         this._deferOutputDraw = false;
@@ -205,7 +206,7 @@ export class GLLayer {
         this._afterPrint = () => {
             this._printing = false;
             if (this.mode !== 'released') this._hideSnapshot();
-            if (this.live && !this._visible) this._scheduleRelease();
+            this._scheduleContextTimer();
             // A visible board may have been waiting for a printing layer.
             if (this._waiting && this._visible) scheduleSlots();
         };
@@ -446,7 +447,6 @@ export class GLLayer {
         this.destroyed = true;
         this._disconnectObservers();
         this._resolution?.removeEventListener('change', this._onDpr);
-        clearTimeout(this._timer);
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
         this._dropContext();
@@ -612,25 +612,35 @@ export class GLLayer {
         if (onScreen) this._onScreen = entry.isIntersecting;
         else this._inMargin = entry.isIntersecting;
         this._lastVisible = now();
-        clearTimeout(this._timer);
-        this._timer = null;
-        if (!this._visible && (this.live || this.mode === 'lost')) this._scheduleRelease();
+        this._scheduleContextTimer();
         scheduleSlots();
     }
 
-    // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
-    // context never came back (Chrome does not restore a context it evicted for the per-process
-    // limit, GLRT-1) drops it and becomes 'released', so it acquires a fresh canvas and context
-    // when it is visible again.
-    _scheduleRelease() {
+    // A lost context may never get a restore event. Give the browser a second
+    // before replacing it. If the replacement is evicted too, keep the wireframe
+    // until a native restore or a normal release, avoiding a loop of evictions.
+    _scheduleContextTimer() {
         clearTimeout(this._timer);
-        this._timer = setTimeout(() => {
-            this._timer = null;
-            if (this._visible || this._printing) return;
-            if (this.mode === 'lost') this._abandonLost();
-            else this._release();
-            resumeWaiting();
-        }, GLBudget.offscreenMs);
+        this._timer = null;
+        if (!this.gl || this.destroyed || this._printing) return;
+        if (!this._visible) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._visible || this._printing) return;
+                if (this.mode === 'lost') this._abandonLost();
+                else this._release();
+                resumeWaiting();
+            }, GLBudget.offscreenMs);
+        } else if (this._onScreen && this.mode === 'lost' && !this._retried) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._printing || !this._boardAlive() || !this.gl?.isContextLost()) return;
+                this._dropContext();
+                this._retried = true;
+                this._acquire();
+                if (!this.live) resumeWaiting();
+            }, 1000);
+        }
     }
 
     _abandonLost() {
@@ -705,8 +715,12 @@ export class GLLayer {
         if (this.destroyed || this.gl || (this.mode === 'cpu' && !this._waiting)) return;
         const active = holders();
         if (active.length >= GLBudget.max) {
-            const victim = active.filter((layer) => layer.live && !layer._printing).sort(priority).pop();
-            if (victim && !victim._visible) victim._release();
+            // Preserve a lost context for native restoration unless an on-screen
+            // view needs the slot of a board outside the viewport.
+            const victim = active.filter((layer) =>
+                !layer._printing && (layer.live || (this._onScreen && !layer._onScreen))
+            ).sort(priority).pop();
+            if (victim?.live && !victim._visible) victim._release();
             else if (victim && priority(this, victim) < 0) victim._waitForSlot();
             if (holders().length >= GLBudget.max) return this._waitForSlot();
         }
@@ -791,8 +805,6 @@ export class GLLayer {
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
     _release() {
         if (!this.live) return;
-        clearTimeout(this._timer);
-        this._timer = null;
         const url = this.snapshot() || this.snapshotURL;
         this._dropContext();
         this._setMode('released');
@@ -800,6 +812,9 @@ export class GLLayer {
     }
 
     _dropContext() {
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._retried = false;
         const gl = this.gl;
         if (!gl) return;
         this._stopPresentation();
@@ -827,12 +842,12 @@ export class GLLayer {
         this._setMode('lost');
         this._emit('glcontextlost', [this]);
         this._refresh();
-        // Waits for 'webglcontextrestored'; offscreen, it gives up after offscreenMs (see above).
-        if (!this._visible) this._scheduleRelease();
+        this._scheduleContextTimer();
     }
 
     _restored() {
         if (this.destroyed || !this.gl) return;
+        this._retried = false;
         let mode = this.caps && this.caps.webgl2 ? 'webgl2' : 'webgl1';
         // A restored context has no extensions enabled: WebGL 1 asks for the derivatives again
         // (the shaders' #extension line would not compile, GLRT-2).
@@ -857,7 +872,7 @@ export class GLLayer {
         this._emit('glcontextrestored', [this]);
         this._firstFrame();
         resumeWaiting();
-        if (this.live && !this._visible) this._scheduleRelease();
+        this._scheduleContextTimer();
     }
 
     _printFrame() {
@@ -926,7 +941,7 @@ export class GLLayer {
             this._setMode('lost');
             this._refresh();
         }
-        if (this.live && !this._visible && !this._printing) this._scheduleRelease();
+        if (this.live && !this._visible && !this._printing) this._scheduleContextTimer();
     }
 
 }
