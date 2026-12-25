@@ -71,6 +71,32 @@ describe("SVG curve updates", function () {
         observer.disconnect();
     });
 
+    it("draws traces with arrowheads without dispatching events on their copies", function () {
+        ["line", "curve", "arrow"].forEach(function (kind) {
+            var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});
+            board.update();
+            expect(element.numTraces).toBeGreaterThan(0);
+        });
+    });
+
+    it("reports the final marker width on highlight and on leaving the curve", function () {
+        var curve = board.create("curve", [[-2, 2], [0, 1]], {
+                lastArrow: {type: 1}, strokeWidth: 2, highlightStrokeWidth: 4, highlight: true
+            }),
+            widths = [];
+
+        curve.on("arrowsized", function () {
+            widths.push(Number(this.rendNodeTriangleEnd.getAttribute("markerWidth")));
+        });
+        board.update();
+        curve.highlight(true);
+        curve.noHighlight();
+        expect(widths.length).toBe(3);
+        expect(widths[0]).toBeGreaterThan(0);
+        expect(widths[1]).toBe(2 * widths[0]);
+        expect(widths[2]).toBe(widths[0]);
+    });
+
     it("uses current positions after gaps, resizes, and external path edits", function () {
         var curve = board.create("curve", [[-2, -1, 0, 1, 2], [0, 1, 0, -1, 0]]),
             node = curve.rendNode,
