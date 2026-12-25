@@ -355,6 +355,7 @@ JXG.SVGRenderer.prototype = new AbstractRenderer();
 var evaluate = JXG.GeometryElement && JXG.GeometryElement.prototype.evalVisProp,
     curveMethods = [
         '_updateVisual', 'setObjectTransition', 'setObjectStrokeColor', 'setObjectStrokeWidth',
+        'setObjectFillColor', '_setAttribute', 'setAttributeIfChanged',
         'setDashStyle', 'setShadow', 'setTabindex', 'setCssClass', 'setARIA',
         'updatePathWithArrowHeads', 'getArrowHeadData', 'makeArrows', 'setArrowSize'
     ];

@@ -172,6 +172,27 @@ describe("Polyhedron3D updates", function () {
         expect(node.hasAttribute("aria-label")).toBeFalse();
     });
 
+    it("uses changes from a custom fill setter in the same face update", function () {
+        var graph = view.create("functiongraph3d", [function (x, y) {
+                return x * y;
+            }, [-1, 1], [-1, 1]], {type: "shader", stepsU: 2, stepsV: 2}),
+            curve = graph.polyhedron.faces[0].element2D,
+            renderer = board.renderer,
+            fill = renderer.setObjectFillColor;
+
+        board.update();
+        renderer.setObjectFillColor = function (el) {
+            fill.apply(this, arguments);
+            if (el === curve) {
+                el.visProp.dash = 2;
+                el.visProp.firstarrow = true;
+            }
+        };
+        renderer.updateCurve(curve);
+        expect(curve.rendNode.hasAttribute("stroke-dasharray")).toBeTrue();
+        expect(curve.rendNode.hasAttribute("marker-start")).toBeTrue();
+    });
+
     it("samples each vertex of a tiled graph once on regular and full updates", function () {
         var slope = 0,
             height = jasmine.createSpy("height").and.callFake(function (x, y) {
