@@ -820,9 +820,7 @@ export function registerGLSurface(JXG) {
             fillColor: 'none',
             strokeColor: () => wf().strokecolor ?? '#5a7fa8',
             strokeWidth: () => wf().strokewidth ?? 0.8,
-            // Inactive paths are empty. Keep the stroke ready for a synchronous
-            // SVG export before the renderer's deferred style updates run.
-            strokeOpacity: 1,
+            strokeOpacity: () => (el._wireOn ? 1 : 0),
             visible: () => el.evalVisProp('visible') !== false
         });
         setProjected(el, wire);

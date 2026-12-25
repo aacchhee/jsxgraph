@@ -86,6 +86,13 @@ function preparePictures(pictures) {
             if (!layer) continue;
             const url = layer.picture.visPropCalc.visible && layer._exportFrame();
             if (!url) {
+                // SVG queues style changes on live paths. A synchronous copy
+                // needs the current wire opacity before that timer runs.
+                for (const { element } of layer.drawables) {
+                    if (element?.elType !== 'glsurface3d' || !element._wireOn) continue;
+                    const wire = element.element2D;
+                    copy.getElementById(wire.rendNode.id)?.setAttribute('stroke-opacity', wire.evalVisProp('strokeopacity'));
+                }
                 host.remove();
                 continue;
             }
