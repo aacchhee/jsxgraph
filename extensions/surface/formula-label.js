@@ -17,13 +17,15 @@ function layout({ token, strength, left, right }) {
     }
     const a = layout(left);
     if (!right) {
-        if (token === 'sqrt') return math('msqrt', a);
+        if (token === 'sqrt' || token === 'root') return math('msqrt', a);
         if (token === 'abs') return math('mrow', operator('|'), a, operator('|'));
         if (token === '-' || token === '+')
             return math('mrow', operator(token), left.strength <= strength ? group(a) : a);
         return math('mrow', math('mi', token), group(a));
     }
     const b = layout(right);
+    if (token === 'root') return math('mroot', a, b);
+    if (token === 'lg' || token === 'log') return math('mrow', math('msub', math('mi', 'log'), b), group(a));
     if (token === '/') return math('mfrac', a, b);
     if (token === '^') return math('msup', left.strength <= strength ? group(a) : a, b);
     const wrapRight =
