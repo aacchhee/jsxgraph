@@ -47,6 +47,30 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
+        var x = 0,
+            calls = 0,
+            curve = board.create("curve", [[-2, -1, NaN, 1, 2], [0, 1, NaN, -1, 0]]),
+            node = curve.rendNode,
+            initial = node.getAttribute("d"),
+            observer = new MutationObserver(function () {});
+
+        board.create("point", [function () { return x; }, 0], {withLabel: false});
+        curve.updateDataArray = function () { calls++; };
+        observer.observe(node, {attributes: true, attributeFilter: ["d"]});
+        x = 1;
+        board.update();
+        expect(calls).toBeGreaterThan(0);
+        expect(observer.takeRecords().length).toBe(0);
+        expect(node.getAttribute("d")).toBe(initial);
+
+        curve.dataY[3] = 0.125;
+        board.update();
+        expect(observer.takeRecords().length).toBe(1);
+        expect(node.getAttribute("d")).not.toBe(initial);
+        observer.disconnect();
+    });
+
     it("draws traces with arrowheads without dispatching events on their copies", function () {
         ["line", "curve", "arrow"].forEach(function (kind) {
             var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});
@@ -71,30 +95,6 @@ describe("SVG curve updates", function () {
         expect(widths[0]).toBeGreaterThan(0);
         expect(widths[1]).toBe(2 * widths[0]);
         expect(widths[2]).toBe(widths[0]);
-    });
-
-    it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
-        var x = 0,
-            calls = 0,
-            curve = board.create("curve", [[-2, -1, NaN, 1, 2], [0, 1, NaN, -1, 0]]),
-            node = curve.rendNode,
-            initial = node.getAttribute("d"),
-            observer = new MutationObserver(function () {});
-
-        board.create("point", [function () { return x; }, 0], {withLabel: false});
-        curve.updateDataArray = function () { calls++; };
-        observer.observe(node, {attributes: true, attributeFilter: ["d"]});
-        x = 1;
-        board.update();
-        expect(calls).toBeGreaterThan(0);
-        expect(observer.takeRecords().length).toBe(0);
-        expect(node.getAttribute("d")).toBe(initial);
-
-        curve.dataY[3] = 0.125;
-        board.update();
-        expect(observer.takeRecords().length).toBe(1);
-        expect(node.getAttribute("d")).not.toBe(initial);
-        observer.disconnect();
     });
 
     it("uses current positions after gaps, resizes, and external path edits", function () {
