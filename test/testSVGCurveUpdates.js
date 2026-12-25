@@ -47,68 +47,66 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
-    it("skips the default interval on a data plot but preserves custom bounds", function () {
-        var data = board.create("curve", [[0, 1, 2], [1, 0, 1]]),
-            graph = board.create("functiongraph", [Math.sin, -1, 1]);
+    it("draws nothing for a single sample that is far away, until it comes back", function () {
+        var curve = board.create("curve", [[1e6], [0]]),
+            node = curve.rendNode;
 
-        spyOn(JXG.Coords.prototype, "screen2usr").and.callThrough();
-        spyOn(graph, "minX").and.callThrough();
-        data.updateCurve();
-        expect(JXG.Coords.prototype.screen2usr).not.toHaveBeenCalled();
-        expect(data.points[2].usrCoords).toEqual([1, 2, 1]);
-        spyOn(data, "minX").and.callThrough();
-        spyOn(data, "maxX").and.callThrough();
-        board.fullUpdate();
-        expect(graph.minX).toHaveBeenCalled();
-        expect(data.minX).toHaveBeenCalled();
-        expect(data.maxX).toHaveBeenCalled();
+        expect(node.getAttribute("d")).toBe("M 0 0");
+        curve.dataX = [1];
+        board.update();
+        expect(node.getAttribute("d")).toBe(" M 400 200");
+        curve.dataX = [-1e6];
+        board.update();
+        expect(node.getAttribute("d")).toBe("M 0 0");
     });
 
-    it("evaluates inherited and custom curve types before reading the samples", function () {
-        var data = board.create("curve", [[0, 1], [1, 0]]),
-            parent = board.create("curve", [[0, 1], [2, 3]]),
-            calls = 0;
+    it("creates arcs and sectors on boards that are far away from the origin", function () {
+        function paths(center, unit) {
+            board.setBoundingBox([center - 3 * unit, center + 2 * unit, center + 3 * unit, center - 2 * unit]);
+            return ["arc", "sector", "angle", "semicircle"].map(function (type) {
+                var points = [[0, 0], [1, 0], [0, 1]].map(function (c) {
+                        return [center + c[0] * unit, center + c[1] * unit];
+                    }),
+                    el = board.create(type, type === "semicircle" ? points.slice(1) : points);
 
-        parent.addChild(data);
-        parent.inherits.push(data);
-        parent.setAttribute({curveType: function () {
-            data.dataY[1] = ++calls;
-            return "plot";
-        }});
-        data.setAttribute({curveType: "inherit"});
-        calls = 0;
-        data.dataY[1] = 0;
-        data.updateCurve();
-        expect(calls).toBe(2);
-        expect(data.points[1].usrCoords[2]).toBe(2);
+                return el.rendNode.getAttribute("d").match(/-?[0-9.]+(e-?[0-9]+)?/g).map(Number);
+            });
+        }
 
-        data.visProp.curvetype = "plot";
-        spyOn(data, "evalVisProp").and.callThrough();
-        data.updateCurve();
-        expect(data.evalVisProp).toHaveBeenCalledWith("curvetype");
-    });
+        var expected = paths(0, 1);
 
-    it("checks an empty transform list once after plotting and respects overrides", function () {
-        var curve = board.create("curve", [[0, 1, 2, 3], [0, 1, 2, 3]]),
-            list = curve.transformations,
-            point = curve.points[0],
-            reads = 0;
-
-        Object.defineProperty(curve, "transformations", {
-            configurable: true,
-            get: function () { reads++; return list; }
+        [[1e6, 1], [1, 1e-6]].forEach(function (b) {
+            paths(b[0], b[1]).forEach(function (path, k) {
+                expect(path.length).toBe(expected[k].length);
+                path.forEach(function (x, i) {
+                    expect(x).toBeCloseTo(expected[k][i], 2);
+                });
+            });
         });
-        curve.updateCurve();
-        expect(reads).toBe(2);
-        spyOn(curve, "allocatePoints").and.callThrough();
-        spyOn(curve, "updateTransform").and.callThrough();
-        curve.updateCurve();
-        expect(curve.allocatePoints).toHaveBeenCalled();
-        expect(curve.updateTransform.calls.count()).toBe(4);
-        curve.addTransform(board.create("transform", [1, 2], {type: "translate"}));
-        curve.updateCurve();
-        expect(curve.points[0]).toBe(point);
-        expect(point.usrCoords).toEqual([1, 1, 2]);
+    });
+
+    it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
+        var x = 0,
+            calls = 0,
+            curve = board.create("curve", [[-2, -1, NaN, 1, 2], [0, 1, NaN, -1, 0]]),
+            node = curve.rendNode,
+            initial = node.getAttribute("d"),
+            observer = new MutationObserver(function () {});
+
+        board.create("point", [function () { return x; }, 0], {withLabel: false});
+        curve.updateDataArray = function () { calls++; };
+        observer.observe(node, {attributes: true, attributeFilter: ["d"]});
+        x = 1;
+        board.update();
+        expect(calls).toBeGreaterThan(0);
+        expect(observer.takeRecords().length).toBe(0);
+        expect(node.getAttribute("d")).toBe(initial);
+
+        curve.dataY[3] = 0.125;
+        board.update();
+        expect(observer.takeRecords().length).toBe(1);
+        expect(node.getAttribute("d")).not.toBe(initial);
+        observer.disconnect();
     });
 
     it("draws traces with arrowheads without dispatching events on their copies", function () {
@@ -135,30 +133,6 @@ describe("SVG curve updates", function () {
         expect(widths[0]).toBeGreaterThan(0);
         expect(widths[1]).toBe(2 * widths[0]);
         expect(widths[2]).toBe(widths[0]);
-    });
-
-    it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
-        var x = 0,
-            calls = 0,
-            curve = board.create("curve", [[-2, -1, NaN, 1, 2], [0, 1, NaN, -1, 0]]),
-            node = curve.rendNode,
-            initial = node.getAttribute("d"),
-            observer = new MutationObserver(function () {});
-
-        board.create("point", [function () { return x; }, 0], {withLabel: false});
-        curve.updateDataArray = function () { calls++; };
-        observer.observe(node, {attributes: true, attributeFilter: ["d"]});
-        x = 1;
-        board.update();
-        expect(calls).toBeGreaterThan(0);
-        expect(observer.takeRecords().length).toBe(0);
-        expect(node.getAttribute("d")).toBe(initial);
-
-        curve.dataY[3] = 0.125;
-        board.update();
-        expect(observer.takeRecords().length).toBe(1);
-        expect(node.getAttribute("d")).not.toBe(initial);
-        observer.disconnect();
     });
 
     it("uses current positions after gaps, resizes, and external path edits", function () {
@@ -229,5 +203,94 @@ describe("SVG curve updates", function () {
         renderer.updatePathPrim(node, "");
         expect(node.getAttribute("d")).toBe("M 0 0");
         observer.disconnect();
+    });
+
+    it("draws both halves of a parabola in each direction", function () {
+        // [focus, [first and second point of the directrix]]
+        [
+            [[1, 0], [[0, -1], [0, 1]]],
+            [[-1, 0], [[0, -1], [0, 1]]],
+            [[0, 1], [[1, 0], [-1, 0]]],
+            [[0, -1], [[1, 0], [-1, 0]]]
+        ].forEach(function (parents) {
+            var focus = parents[0],
+                curve = board.create("parabola", parents),
+                rect;
+
+            expect(curve.rendNode.getAttribute("d")).not.toContain("NaN");
+
+            // The parabola is symmetric to the axis through its focus.
+            rect = curve.rendNode.getBBox();
+            if (focus[1] === 0) {
+                expect(rect.y + rect.height * 0.5).toBeCloseTo(200, 0);
+            } else {
+                expect(rect.x + rect.width * 0.5).toBeCloseTo(300, 0);
+            }
+            board.removeObject(curve);
+        });
+    });
+
+    it("checks an empty transform list once after plotting and respects overrides", function () {
+        var curve = board.create("curve", [[0, 1, 2, 3], [0, 1, 2, 3]]),
+            list = curve.transformations,
+            point = curve.points[0],
+            reads = 0;
+
+        Object.defineProperty(curve, "transformations", {
+            configurable: true,
+            get: function () { reads++; return list; }
+        });
+        curve.updateCurve();
+        expect(reads).toBe(2);
+        spyOn(curve, "allocatePoints").and.callThrough();
+        spyOn(curve, "updateTransform").and.callThrough();
+        curve.updateCurve();
+        expect(curve.allocatePoints).toHaveBeenCalled();
+        expect(curve.updateTransform.calls.count()).toBe(4);
+        curve.addTransform(board.create("transform", [1, 2], {type: "translate"}));
+        curve.updateCurve();
+        expect(curve.points[0]).toBe(point);
+        expect(point.usrCoords).toEqual([1, 1, 2]);
+    });
+
+    it("evaluates inherited and custom curve types before reading the samples", function () {
+        var data = board.create("curve", [[0, 1], [1, 0]]),
+            parent = board.create("curve", [[0, 1], [2, 3]]),
+            calls = 0;
+
+        parent.addChild(data);
+        parent.inherits.push(data);
+        parent.setAttribute({curveType: function () {
+            data.dataY[1] = ++calls;
+            return "plot";
+        }});
+        data.setAttribute({curveType: "inherit"});
+        calls = 0;
+        data.dataY[1] = 0;
+        data.updateCurve();
+        expect(calls).toBe(2);
+        expect(data.points[1].usrCoords[2]).toBe(2);
+
+        data.visProp.curvetype = "plot";
+        spyOn(data, "evalVisProp").and.callThrough();
+        data.updateCurve();
+        expect(data.evalVisProp).toHaveBeenCalledWith("curvetype");
+    });
+
+    it("skips the default interval on a data plot but preserves custom bounds", function () {
+        var data = board.create("curve", [[0, 1, 2], [1, 0, 1]]),
+            graph = board.create("functiongraph", [Math.sin, -1, 1]);
+
+        spyOn(JXG.Coords.prototype, "screen2usr").and.callThrough();
+        spyOn(graph, "minX").and.callThrough();
+        data.updateCurve();
+        expect(JXG.Coords.prototype.screen2usr).not.toHaveBeenCalled();
+        expect(data.points[2].usrCoords).toEqual([1, 2, 1]);
+        spyOn(data, "minX").and.callThrough();
+        spyOn(data, "maxX").and.callThrough();
+        board.fullUpdate();
+        expect(graph.minX).toHaveBeenCalled();
+        expect(data.minX).toHaveBeenCalled();
+        expect(data.maxX).toHaveBeenCalled();
     });
 });
