@@ -258,7 +258,8 @@
     .sx-view > svg[viewBox],
     .sx-map > svg[viewBox] {
         max-width: 100%;
-        max-height: 100%;
+        /* WebKit ignores a percentage height here, since the host's height comes from its ratio. */
+        height: auto;
     }
 }
 .sx-map [tabindex]:focus {
