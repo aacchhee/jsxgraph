@@ -15,6 +15,7 @@ src/.vscode
 beta/*
 distrib/docs.zip
 distrib/docs
+distrib/jsxgraph-gl3d.js
 distrib/jsxgraphcore.js*
 distrib/jsxgraphsrc.js*
 distrib/jsxgraphcore.mjs*

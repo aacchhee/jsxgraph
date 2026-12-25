@@ -1,0 +1,110 @@
+<!doctype html>
+<!--
+    Copyright 2026 Andrey Chesnokov
+    GL3D is part of JSXGraph. You may use it under the GNU LGPL, version 3 or later,
+    or the MIT License. See LICENSE.LGPL and LICENSE.MIT.
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GL3D · A moving saddle on one JSXGraph board</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="../../distrib/jsxgraph.css">
+    <link rel="stylesheet" href="gl3d.css">
+</head>
+<body>
+<header>
+    <svg width="43" height="36" viewBox="0 0 43 36" fill="none" aria-hidden="true">
+        <path d="M1 11 21 1l21 10-21 10z" fill="#0b746d"/>
+        <path d="m1 18 20 10 21-10" stroke="#149387" stroke-width="3"/>
+        <path d="m1 25 20 10 21-10" stroke="#e47045" stroke-width="3"/>
+    </svg>
+    <strong>JSXGraph</strong> <span>/</span> GL3D
+    <span class="tag">View3D extension</span>
+</header>
+<main>
+    <section aria-labelledby="saddle">
+        <div class="heading">
+            <h1 id="saddle">A moving saddle</h1>
+            <output id="mode" role="status">Starting…</output>
+        </div>
+        <div class="experiment">
+            <div class="figure">
+                <div id="board" class="jxgbox" aria-label="Saddle with height slider and gliders"></div>
+                <div class="readout"><b>P</b> <output id="coords"></output>
+                    <span>z = 0.6(x² − y²) + h</span>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>One board, several layers</h2>
+                <p>Drag <b>P</b> across the surface. Raise the saddle with <b>h</b>.
+                    The dark line turns dashed wherever the surface hides it.</p>
+                <p>Slide <b>Q</b> along the orange guide. Both are 2D elements.
+                    Move the surface across the guide’s layer and watch which stroke disappears.</p>
+                <div class="pair">
+                    <button id="layer" class="primary" aria-pressed="false">Bring surface forward</button>
+                    <button id="reset">Reset view</button>
+                </div>
+                <div id="order" role="status"></div>
+                <h3>Output</h3>
+                <div class="pair">
+                    <button id="export">Save SVG</button>
+                    <button id="print">Print figure</button>
+                </div>
+                <h3>Without a graphics context</h3>
+                <div class="pair">
+                    <button id="cpu" aria-pressed="false">Disable WebGL</button>
+                    <button id="loss">Lose context</button>
+                </div>
+                <p id="status" role="status"></p>
+            </div>
+        </div>
+        <p class="keys">Drag to rotate. <kbd>Tab</kbd> to a point or slider and move it with the arrow keys.
+            <kbd>Ctrl</kbd> + arrows to rotate.</p>
+        <details>
+            <summary>Code for the saddle</summary>
+            <p>Load <code>jsxgraphcore.js</code> and <code>jsxgraph-gl3d.js</code>, then call
+                <code>saddle(board, height)</code> with the board and its slider.</p>
+            <pre id="code" tabindex="0"></pre>
+        </details>
+        <details>
+            <summary>Smooth dragging</summary>
+            <p>During a drag this page draws a coarser mesh and checks depth on the CPU.
+                It restores full detail when you pause or release the pointer. Add this handler after creating the saddle.</p>
+            <pre id="motion-code" tabindex="0"></pre>
+        </details>
+    </section>
+    <section id="comparison" aria-labelledby="compare">
+        <div class="heading">
+            <h2 id="compare">The same surface, twice</h2>
+            <button id="measure" class="primary">Measure rotation</button>
+        </div>
+        <p>Two SVG boards, one function and the same 20 × 20 grid. The native view draws 400 quadrilaterals. GL3D splits them into 800 triangles.
+            Both turn through the same angles at full detail, without hidden lines. The native view uses JSXGraph’s
+            <code>functiongraph3d</code> factory for a shaded <code>Surface3D</code>.</p>
+        <div class="twins">
+            <figure><figcaption>Surface3D <span>SVG faces</span></figcaption>
+                <div class="jxgbox" id="native"></div><output id="native-time"></output></figure>
+            <figure><figcaption>glsurface3d <span id="backend"></span></figcaption>
+                <div class="jxgbox" id="gl"></div><output id="gl-time"></output></figure>
+        </div>
+        <p id="results" role="status">Run the measurement on this device.</p>
+        <p class="note">Each view gets five warm-up turns and 30 timed turns, one per animation frame.
+            The order alternates. The median time inside <code>setView</code> includes the board update.
+            It excludes deferred painting and any outstanding GPU work. Frame intervals include the wait for the display.
+            Keep this tab visible. Browsers can mask the device name, so WebGL may use software even without a label.</p>
+    </section>
+    <section id="transparency" aria-labelledby="transparent">
+        <h2 id="transparent">Transparency</h2>
+        <p>Look through the saddle at the orange guide. At 55% opacity the surface still takes part in picking
+            because this example explicitly sets <code>occluder</code>. Overlapping translucent sheets can blend in the wrong order.</p>
+        <pre>surface.setAttribute({fillOpacity: 0.55, occluder: true});</pre>
+        <button id="opacity" aria-pressed="false">Try 55% opacity on the saddle</button>
+    </section>
+</main>
+<script src="../../distrib/jsxgraphcore.js"></script>
+<script src="../../distrib/jsxgraph-gl3d.js"></script>
+<script src="gl3d.js"></script>
+</body>
+</html>

@@ -3,9 +3,10 @@
 You can easily extend JSXGraph on your own with new elements. In this folder are
 examples on how to do this.
 
-Please note that the examples given in this directory currently can only be used
-when JSXGraph is loaded as a requirejs module. This means these extensions can
-not be used with jsxgraphcore.js at the moment.
+[GL3D for View3D](surface/gl3d/README.md) works with `jsxgraphcore.js`.
+Run `npm ci` and `make core gl3d` in the project root, then load
+`jsxgraph-gl3d.js` after the matching core. The [saddle](surface/gl3d.html)
+shows both scripts in use. Other examples in this directory use RequireJS.
 
 ## Create your own extension
 

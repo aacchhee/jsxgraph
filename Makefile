@@ -1,4 +1,4 @@
-.PHONY: test docs core core-min prettier release lint eslint readers
+.PHONY: gl3d test-gl3d test docs core core-min prettier release lint eslint readers
 
 # Code quality
 # PRETTIER=./node_modules/.bin/prettier
@@ -62,6 +62,13 @@ READERSOUT=tmpreaders/geonext.min.js tmpreaders/geogebra.min.js tmpreaders/inter
 
 # Rules
 all: core readers docs
+
+gl3d:
+	npx webpack --config config/webpack.config.gl3d.js
+
+test-gl3d: core gl3d
+	node --test extensions/surface/test/*.test.js
+	node --test --test-concurrency=1 extensions/surface/test/browser/*.browser.js
 
 core:
 	# Build uncompressed AND minified files
