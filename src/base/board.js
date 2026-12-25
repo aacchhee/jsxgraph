@@ -6230,15 +6230,19 @@ JXG.extend(
                  * @private
                  */
                 _compareDepth = function(a, b) {
-                    if (a.visProp.layer !== b.visProp.layer) {
+                    // A view without a layer must not compare equal to every layer.
+                    var layerA = +a.visProp.layer || 0,
+                        layerB = +b.visProp.layer || 0;
+
+                    if (layerA !== layerB) {
                         // For elements in different layers, the element in the
                         // higher layer is in front.
-                        return a.visProp.layer - b.visProp.layer;
+                        return layerA - layerB;
                     }
 
                     // From here on, both objects are in the same layer.
 
-                    if (depth_order_layers.indexOf(a.visProp.layer) === -1) {
+                    if (depth_order_layers.indexOf(layerA) === -1) {
                         // The layer is not depth ordered.
                         return a._pos - b._pos;
                     }
