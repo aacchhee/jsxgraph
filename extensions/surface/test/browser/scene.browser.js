@@ -17,6 +17,21 @@ const SPEC = {
     controls: ['resolution', 'zclip', 'opacity', 'projection']
 };
 
+test('destroying an old error handle leaves its replacement scene mounted', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, { objects: [{ type: 'unknown' }] });
+    const connected = await p.evaluate(() => {
+        const root = document.querySelector('#scene');
+        const current = JXG.SurfaceScene.mount(root, { objects: [{ type: 'graph', z: 'x+y' }] });
+        scene.destroy();
+        const alive = root.contains(current.board.containerObj);
+        current.destroy();
+        return alive;
+    });
+    assert.equal(connected, true);
+    noErrors(p);
+});
+
 test('a mixed scene renders with keyboard navigation and releases board and GL resources', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, SPEC);

@@ -143,6 +143,34 @@ test('scene.html: a preset link restores its state after a reload (replaceState 
     assert.deepEqual(p.errors, []);
 });
 
+test('scene.html: pasted preset and custom links replace the board in the same tab', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, 'scene.html');
+    await ready(p);
+    const navigate = async (name, spec) => {
+        const previous = await p.evaluateHandle(() => current.handle.board);
+        try {
+            await p.evaluate(([key, custom]) => {
+                const state = { v: 1, k: 'scene', cam: { azimuth: 0.31 } };
+                if (custom) state.spec = custom;
+                location.hash = window.SurfaceShare.write('', key, window.SurfaceShare.encode(state));
+            }, [name, spec]);
+            await p.waitForFunction(([key, oldBoard]) => current.name === key && current.handle.board !== oldBoard, [name, previous]);
+        } finally {
+            await previous.dispose();
+        }
+        await ready(p);
+        assert.equal(await p.evaluate(() => Object.keys(JXG.boards).length), 1);
+        assert.ok(await p.evaluate((key) => location.hash.startsWith('#sx.' + key + '='), name));
+        return Object.keys((await inspect(p)).objects);
+    };
+    assert.deepEqual(await navigate('wave'), PRESETS.wave);
+    for (const id of ['A', 'B']) {
+        assert.deepEqual(await navigate('custom', { objects: [{ id, type: 'point', at: [0, 0, 0] }] }), [id]);
+    }
+    assert.deepEqual(p.errors, []);
+});
+
 test('scene.html: a custom spec travels in the link and mounts again through normalizeSpec', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t, 'scene.html');
@@ -261,8 +289,17 @@ test('scene.html: a custom spec past the key limit of links is not written to th
     assert.equal(r.hash.includes('sx.custom='), false);
     assert.match(r.error, /too large for a link/);
     assert.equal(r.link, '');
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.evaluate(() => navigator.clipboard.writeText('before'));
     await p.click('#scene .sx-share');
     assert.equal(await p.textContent('#scene .sx-share'), 'Too large to share');
+    assert.equal(await p.evaluate(() => navigator.clipboard.readText()), 'before');
+
+    await p.fill('#spec', JSON.stringify({ objects: spec.objects.slice(0, 3) }));
+    await p.click('#apply');
+    await ready(p);
+    assert.equal(await p.textContent('#spec-error'), '');
+    assert.match(await p.evaluate(() => current.share.link()), /#sx\.custom=/);
     assert.deepEqual(p.errors, []);
 });
 
