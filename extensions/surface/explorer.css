@@ -254,6 +254,13 @@
 .sx-view > svg {
     position: relative;
 }
+@media print {
+    .sx-view > svg[viewBox],
+    .sx-map > svg[viewBox] {
+        width: 100%;
+        height: 100%;
+    }
+}
 .sx-map [tabindex]:focus {
     outline: none;
 }
