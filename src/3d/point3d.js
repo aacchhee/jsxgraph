@@ -713,6 +713,10 @@ JXG.extend(
  * @jsxgraphsignature Point3D
  * The coordinates are given as `x`, `y`, `z` consisting of numbers or functions.
  * If an optional 3D element `slide` is supplied, the point is a 3D glider on that element.
+ * A glider host must implement {@link JXG.GeometryElement3D.projectCoords} for
+ * ordinary updates and {@link JXG.GeometryElement3D.projectScreenCoords} for dragging.
+ * Both receive the same position array, initially empty and local to this point.
+ * The host can store its parameters there for the next projection.
  *
  * @param {NumberLike} x
  * @param {NumberLike} y

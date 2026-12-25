@@ -265,28 +265,31 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     },
 
     /**
-     * Project a 3D point to this element and update point.position. This function computes the
-     * preimage (u,v) of a 3D position \\((1, X, Y, Z)\\)
-     * @param {Array} p 3D position of the point (array of length 4, homogeneous coordinates)
-     * @param {Array} params Changed in place to the new parameters of the point in terms of the elements functions X, Y, Z.
-     * For example for a surface, params will contain values (u,v) such that the new 3D position is
-     * `p = [X(u, v), Z(u, v), Z(u, v)]`.
-     * @returns {Array} 3D coordinates of the projected point with homogeneous coordinates of the form [1, x, y, z].
+     * Project a 3D point onto this element. Override this stub to host a Point3D glider.
+     * A point already on the host should keep its position.
+     * @param {Array} p Homogeneous coordinates [1, x, y, z].
+     * @param {Array} params The glider's position array. Update it in place, for example
+     * with the parameters [u, v] of a point on a surface.
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array. The point keeps
+     * this array and may change it.
      * @memberof JXG.GeometryElement3D
-     * @private
      */
     projectCoords: function(p, params) {
         /* stub */
     },
 
     /**
-     * Computes the screen coordinates (e.g. of of the mouse pointer) to a position on a 3D object.
-     * @param {Array} pScr 2D screen coordinates (in pixel)
-     * @param {Array} params See {@link JXG.Math.Geometry.projectScreenCoordsToParametric}
-     * @returns Array of length 4 containing the coordinates of the nearest point on the curve or surface.
+     * Project the dragged 2D point onto this element. Parametric hosts can use
+     * the default implementation if they supply X, Y, Z and range (one parameter)
+     * or range_u and range_v (two parameters), and if projectCoords stores the
+     * parameters in the position array. The length of this array selects the case,
+     * see {@link JXG.Math.Geometry.projectScreenCoordsToParametric}.
+     * @param {Array} pScr Coordinates [x, y] in board user units.
+     * @param {Array} params The same position array as in {@link JXG.GeometryElement3D.projectCoords}.
+     * @param {Boolean} cyclic The current value of the glider's cyclic attribute.
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array.
      * @memberof JXG.GeometryElement3D
      */
-    // TODO check if Geometry.projectScreenCoordsToParametric has range or (range_u and range_v) - depending on the dimension given in params
     projectScreenCoords: function (pScr, params, cyclic) {
         return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
     },
