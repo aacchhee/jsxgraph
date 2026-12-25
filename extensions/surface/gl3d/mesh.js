@@ -118,6 +118,7 @@ function preserveHoles({ nu, nv, indices }, cols, rows, remaining) {
 // both passes without re-evaluating the function, changing its colour range or
 // invalidating the full mesh. Each reduced vertex keeps its original number
 // in sourceIndices so per-vertex colours can use exactly the same samples.
+// `whole`: the full mesh.
 const previews = new WeakMap();
 export function motionMesh(mesh) {
     if (previews.has(mesh)) return previews.get(mesh);
@@ -175,16 +176,20 @@ export function motionMesh(mesh) {
             }
         }
     }
-    const preview = { ...mesh, nu, nv, positions, params, indices, sourceIndices };
+    const preview = { ...mesh, nu, nv, positions, params, indices, sourceIndices, whole: mesh };
     previews.set(mesh, preview);
     return preview;
 }
 
-// Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice.
-function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin) {
+// Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice. `last`: the mesh before. With as many steps the
+// new one has the same parameters and, if both are without holes, the same triangles. Then it has the arrays of the mesh
+// before (`reuses`: it may have), and the renderer does not send them again.
+function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin, last) {
     const N = (nu + 1) * (nv + 1),
+        // Only a mesh of this function has `reuses`. The triangles of a supplied grid may be others.
+        same = last?.reuses !== undefined && last.kind === kind && last.nu === nu && last.nv === nv ? last : null,
         xyz = new Float64Array(3 * N),
-        params = new Float32Array(2 * N),
+        params = same ? same.params : new Float32Array(2 * N),
         at = (u, v, out, o) => {
             out[o] = X(u, v);
             out[o + 1] = Y(u, v);
@@ -196,8 +201,10 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin)
         for (let i = 0; i <= nu; i++) {
             const k = j * (nu + 1) + i;
             at(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv, xyz, 3 * k);
-            params[2 * k] = i / nu;
-            params[2 * k + 1] = j / nv;
+            if (!same) {
+                params[2 * k] = i / nu;
+                params[2 * k + 1] = j / nv;
+            }
             for (let c = 0; c < 3; c++) {
                 const val = xyz[3 * k + c];
                 if (Number.isFinite(val)) {
@@ -254,26 +261,30 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin)
     const W = nu + 1,
         horizontal = new Uint8Array(N),
         vertical = new Uint8Array(N),
-        diagonal = new Uint8Array(N);
+        diagonal = new Uint8Array(N),
+        full = 6 * nu * nv;
+    let edges = 0;
     for (let j = 0; j <= nv; j++)
         for (let i = 0; i <= nu; i++) {
             const p = j * W + i;
             if (i < nu) horizontal[p] = connected(p, p + 1) ? 1 : 0;
             if (j < nv) vertical[p] = connected(p, p + W) ? 1 : 0;
             if (i < nu && j < nv) diagonal[p] = connected(p + 1, p + W) ? 1 : 0;
+            edges += horizontal[p] + vertical[p] + diagonal[p];
         }
+    const kept = same && same.indices.length === full && edges === nu * (nv + 1) + nv * (nu + 1) + nu * nv;
     // Two triangles per full cell. Write straight into the WebGL index type
     // to avoid growing and then converting a large intermediate JS array.
-    const indices = new Uint16Array(6 * nu * nv),
+    const indices = kept ? same.indices : new Uint16Array(full),
         used = new Uint8Array(N);
-    let count = 0;
+    let count = kept ? full : 0;
     function emit(a, b, c) {
         indices[count++] = a;
         indices[count++] = b;
         indices[count++] = c;
         used[a] = used[b] = used[c] = 1;
     }
-    for (let j = 0; j < nv; j++)
+    for (let j = 0; j < nv && !kept; j++)
         for (let i = 0; i < nu; i++) {
             const p = j * W + i;
             // (p, p+1, p+W): edges p–p+1, p+1–p+W (diagonal), p+W–p
@@ -299,6 +310,7 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin)
         positions,
         params,
         indices: count === indices.length ? indices : indices.slice(0, count),
+        reuses: !!same,
         uRange: [u0, u1],
         vRange: [v0, v1],
         zRange: [zlo, zhi],
@@ -310,26 +322,26 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin)
 /**
  * Samples z = F(x, y) on a regular grid. `jumps` drops triangles across discontinuities
  * (midpoint rule followed by bisection). lo/hi are the finite min/max of z (NaN when
- * there is none; the mesh is then empty).
+ * there is none; the mesh is then empty). `last`: the mesh of the surface before its data changed, if there is one.
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true, origin = null } = {}) {
+export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true, origin = null, last = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a),
-        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph', origin);
+        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph', origin, last);
     if (mesh.indices.length < 6 * a * b) sampledGraphs.add(mesh);
     return mesh;
 }
 
 /**
  * Samples the parametric surface (X, Y, Z)(u, v). `jumps` applies the midpoint rule to each
- * coordinate against its own finite range. lo/hi are the finite min/max of Z.
+ * coordinate against its own finite range. lo/hi are the finite min/max of Z. `last` as in sampleGraph.
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true, origin = null } = {}) {
+export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true, origin = null, last = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a);
-    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric', origin);
+    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric', origin, last);
 }
 
 /**
