@@ -16,8 +16,8 @@
 //   uMatrix mat4          world [x,y,z,1] → clip space (projection.glMatrix)
 //   uHalfViewport vec2    half the current target's dimensions in pixels
 //   uColorRange vec2      [lo, hi]: ramp parameter t = 4(z − lo)/(hi − lo)
-//   uRamp[5] vec3         the 5 ramp stops, 0..1
-//   uColor vec4           rgb 0..1; w = colour source: 0 ramp, 1 uniform rgb, 2 per-vertex aColor
+//   uRamp[5] vec3         the 5 ramp stops, 0..1. For source 3 the first two hold the bounds
+//   uColor vec4           rgb 0..1; w = colour source: 0 ramp, 1 uniform rgb, 2 per-vertex aColor, 3 bounded vertex colour
 //   uBack vec4            back-face colour rgb 0..1; w = on (FEATURES §5.2). The front is the side
 //                         of F_u × F_v: the mesh triangles wind counter-clockwise in (u, v)
 //   uWinding float        1 when uMatrix reverses orientation (det > 0: a counter-clockwise
@@ -329,7 +329,9 @@ void main() {
     } else if (color.w < 1.5) {
         c = color.rgb;
     } else {
-        c = vColor;
+        // With multisampling a triangle can cover a sample but miss the
+        // centre. Extrapolation there can invent a colour outside the map.
+        c = color.w > 2.5 ? clamp(vColor, STOP(0), STOP(1)) : vColor;
     }
     // Two-sided colouring: the side opposite F_u × F_v takes the flat back colour.
     if (back.w > 0.5 && (gl_FrontFacing == (uWinding OF > 0.5))) c = back.rgb;
