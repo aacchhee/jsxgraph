@@ -3708,6 +3708,10 @@ declare namespace JXG {
 
     export interface View3DAttributes extends GeometryElementAttributes {
         axesPosition?: "center";
+        /** Relative side lengths before rotation. The x scale stays fixed. */
+        boxAspect?: false | [number, number, number] | ((view: View3D) => false | [number, number, number]);
+        /** Fit the height in board coordinates, preserving width and centre. */
+        fitIsotropic?: boolean | ((view: View3D) => boolean);
         /** Presets for PageUp and PageDown. An empty list disables these shortcuts. */
         values?: [number, number, number?][];
 
@@ -3759,6 +3763,8 @@ declare namespace JXG {
          * @param attributes
          */
         constructor(board: Board, parents: unknown[], attributes: View3DAttributes);
+        /** Per-axis factors from the last projection, copied in x, y, z order. */
+        getDisplayScale(): [number, number, number];
         create(
             elementType: "circle3d",
             parents: unknown[],

@@ -409,7 +409,7 @@ JXG.extend(
                             abs = lightObj.dir;
                             break;
                         default: // Fixed: angle(lighting, camera) = 0
-                            sun = this.view.matrix3DRotShift[3];
+                            sun = this.view.matrix3DRot[3];
                             abs = lightObj.dir;
                     }
 
