@@ -1,6 +1,6 @@
 // An ordinary 2D element owns the view's drawing. In particular it is not
 // marked is3D: the canvas renderer draws the projected elements, by layer.
-import { requireProjection, readCamera, ensureOptions, isSvg, layerIndex } from './port.js';
+import { requireProjection, readCamera, exportPicture, ensureOptions, isSvg, layerIndex } from './port.js';
 
 const owners = new WeakSet();
 
@@ -47,6 +47,7 @@ export function registerPicture(JXG) {
             board.setId(this, 'GL');
             view.objects[this.id] = this;
             layer.picture = this;
+            this.detachExport = exportPicture(this, layer);
         }
 
         hasPoint() {
@@ -120,6 +121,7 @@ export function registerPicture(JXG) {
             const layer = this.drawing;
             this.drawing = null;
             this.observer.disconnect();
+            this.detachExport?.();
             delete this.view.objects[this.id];
             layer.picture = null;
             layer.destroy();

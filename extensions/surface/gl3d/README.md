@@ -324,17 +324,18 @@ until restored or released. Offscreen views give up their contexts after `GLBudg
 An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
 run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
 
-Direct SVG export and screenshots may omit the drawing or show a stale
-snapshot. The native serializer does not request a fresh frame.
-For an explicit export, prepare the drawing for the duration of the capture.
+With the matching core build, SVG export, canvas export and the screenshot button
+ask each visible picture for its current frame, including views outside the viewport.
+GL3D replaces the canvas with a PNG in the exported copy. Views without a usable
+context contribute their SVG wireframe. Each picture unregisters its exporter on removal.
 
 ```js
-const uri = JXG.GL3D.GLLayer.withExportFrames(board, renderer => renderer.dumpToDataURI());
+const uri = board.renderer.dumpToDataURI();
 ```
 
-The capture must start synchronously. The wrapper also works with
-`renderer.dumpToCanvas(...)`, which serializes immediately and decodes later.
-This leaves the built-in screenshot button unchanged.
+Existing calls to `JXG.GL3D.GLLayer.withExportFrames(board, capture)` still work.
+Start the capture synchronously. The image may decode later.
+
 Printing shows a snapshot while the live drawing is hidden. If the print layout changes the
 board's dimensions, GL3D redraws the snapshot at the new size to keep it aligned with SVG.
 Printing needs a context for every figure on the page at the same time. Figures beyond `GLBudget.max`

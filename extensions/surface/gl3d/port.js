@@ -37,6 +37,35 @@ export const headData = (curve) => curve.board.renderer.getArrowHeadData(curve, 
 // A highlighted marker can change size between board updates.
 export const onArrowSize = (curve, align) => curve.on('arrowsized', align);
 
+// Prepare before the SVG copy, so newly acquired or lost views contribute
+// up-to-date fallback geometry. Replace only this picture in the copy.
+export function exportPicture(picture, layer) {
+    const { board, rendNode, id } = picture, exporters = board.renderer.svgExporters;
+    if (!rendNode || !exporters) return;
+    rendNode.setAttribute('data-jxg-picture', id);
+    function prepare() {
+        let url;
+        if (picture.visPropCalc.visible) {
+            if (!layer._printing) url = layer._outputSnapshot();
+            else if (layer.img && !layer.img.hidden) url = layer.img.src;
+        }
+        return (copy) => {
+            const host = Array.from(copy.querySelectorAll('[data-jxg-picture]'))
+                .find((node) => node.getAttribute('data-jxg-picture') === id);
+            if (!host) return;
+            if (!url) return host.remove();
+            const image = copy.ownerDocument.createElementNS(SVGNS, 'image');
+            image.setAttribute('width', board.canvasWidth);
+            image.setAttribute('height', board.canvasHeight);
+            image.setAttribute('preserveAspectRatio', 'none');
+            image.setAttribute('href', url);
+            host.replaceWith(image);
+        };
+    }
+    exporters.add(prepare);
+    return () => exporters.delete(prepare);
+}
+
 export const moveLayer = (el, level) => el.board.renderer.setLayer(el, level);
 export const samplesOf = (el) => el.points || [];
 export const hasData = (el) => el.dataX || Array.isArray(el._X);

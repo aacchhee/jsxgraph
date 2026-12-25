@@ -508,6 +508,19 @@ describe("GL3D in View3D", function () {
         expect(board.objectsList.some((el) => el.elType === "glpicture3d")).toBeFalse();
     });
 
+    it("omits hidden pictures and releases their exporters when removed", function () {
+        const layer = gl3d.createSurfaceView(board).glLayer(),
+            renderer = board.renderer;
+        expect(renderer.svgExporters.size).toBe(1);
+        layer.picture.setAttribute({visible: false});
+        const xml = atob(renderer.dumpToDataURI().split(",")[1]);
+        expect(xml).not.toContain("jxg-gl-layer");
+        expect(xml).not.toContain("data:image/png");
+        expect(layer.mode).toBe("pending");
+        board.removeObject(layer.picture);
+        expect(renderer.svgExporters.size).toBe(0);
+    });
+
     it("keeps live hosts mounted if serialization of the SVG copy fails", function () {
         const renderer = board.renderer,
             first = gl3d.createSurfaceView(board).glLayer(),
