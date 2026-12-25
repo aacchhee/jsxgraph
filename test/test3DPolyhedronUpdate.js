@@ -116,6 +116,62 @@ describe("Polyhedron3D updates", function () {
         expect(curve.visProp.fillcolor).toContain("hsl(40,");
     });
 
+    it("updates a plain face path and fill without reapplying its stroke", function () {
+        var graph = view.create("functiongraph3d", [function (x, y) {
+                return x * y;
+            }, [-1, 1], [-1, 1]], {type: "shader", stepsU: 2, stepsV: 2}),
+            curve = graph.polyhedron.faces[0].element2D,
+            node = curve.rendNode,
+            renderer = board.renderer,
+            path, clip;
+
+        board.update();
+        path = node.getAttribute("d");
+        clip = node.style.clipPath;
+        node.setAttribute("d", "M 1 2");
+        node.style.clipPath = "none";
+        node.setAttribute("marker-start", "url(#old)");
+        node.setAttribute("stroke-dasharray", "3,3");
+        spyOn(JXG, "isFunction").and.callThrough();
+        curve.visProp.fillcolor = "#225588";
+        renderer.updateCurve(curve);
+        expect(JXG.isFunction).not.toHaveBeenCalledWith(curve.visProp.shadow);
+        expect(node.getAttribute("d")).toBe(path);
+        expect(node.style.clipPath).toBe(clip);
+        expect(node.hasAttribute("marker-start")).toBeFalse();
+        expect(node.hasAttribute("stroke-dasharray")).toBeFalse();
+        expect(curve.visPropOld.fillcolor).toBe("#225588");
+
+        spyOn(renderer, "setObjectStrokeColor").and.callThrough();
+        renderer.updateCurve(curve);
+        expect(renderer.setObjectStrokeColor).toHaveBeenCalled();
+        renderer.setObjectStrokeColor.calls.reset();
+
+        curve.visProp.dash = function () {
+            curve.visProp.cssclass = "edge";
+            return 2;
+        };
+        renderer.updateCurve(curve);
+        expect(node.getAttribute("class")).toBe("edge");
+        expect(node.hasAttribute("stroke-dasharray")).toBeTrue();
+        curve.visProp.dash = 0;
+        curve.visProp.cssclass = "";
+        curve.visProp.strokecolor = function () { return "#998877"; };
+        curve.visProp.lastarrow = true;
+        curve.visProp.aria.enabled = true;
+        curve.visProp.aria.label = "surface";
+        renderer.updateCurve(curve);
+        expect(renderer.setObjectStrokeColor).toHaveBeenCalled();
+        expect(node.getAttribute("aria-label")).toBe("surface");
+        expect(node.hasAttribute("marker-end")).toBeTrue();
+        curve.visProp.aria.enabled = false;
+        curve.visProp.strokecolor = "#998877";
+        curve.visProp.lastarrow = false;
+        renderer.updateCurve(curve);
+        expect(node.hasAttribute("marker-end")).toBeFalse();
+        expect(node.hasAttribute("aria-label")).toBeFalse();
+    });
+
     it("samples each vertex of a tiled graph once on regular and full updates", function () {
         var slope = 0,
             height = jasmine.createSpy("height").and.callFake(function (x, y) {

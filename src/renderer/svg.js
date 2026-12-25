@@ -276,7 +276,7 @@ JXG.SVGRenderer = function (container, dim) {
     this.defs.appendChild(this.createClip());
 
     // Already documented in JXG.AbstractRenderer
-    this.setClipPath = function(el, val) {
+    this.setClipPath = this._setCurveClip = function(el, val) {
         var style = el.rendNode.style;
 
         if (val) {
@@ -352,6 +352,23 @@ JXG.SVGRenderer = function (container, dim) {
 
 JXG.SVGRenderer.prototype = new AbstractRenderer();
 
+var evaluate = JXG.GeometryElement && JXG.GeometryElement.prototype.evalVisProp,
+    curveMethods = [
+        '_updateVisual', 'setObjectTransition', 'setObjectStrokeColor', 'setObjectStrokeWidth',
+        'setDashStyle', 'setShadow', 'setTabindex', 'setCssClass', 'setARIA',
+        'updatePathWithArrowHeads', 'getArrowHeadData', 'makeArrows', 'setArrowSize'
+    ];
+
+function standardPaint(renderer) {
+    var i;
+    for (i = 0; i < curveMethods.length; i++) {
+        if (renderer[curveMethods[i]] !== curveDefaults[i]) {
+            return false;
+        }
+    }
+    return renderer.setClipPath === renderer._setCurveClip;
+}
+
 JXG.extend(
     JXG.SVGRenderer.prototype,
     /** @lends JXG.SVGRenderer.prototype */ {
@@ -362,6 +379,46 @@ JXG.extend(
          *  methods except for some cases like
          *  internal texts or images.
          * ******************************** */
+
+        // On a shaded mesh the fill and path can change at every step while
+        // the remaining setters would return immediately. Compare their
+        // constant inputs with the renderer's own last values.
+        updateCurve: function (el) {
+            var a = el.visProp, old = el.visPropOld, node = el.rendNode;
+
+            if (this.enhancedRendering && !el.highlighted && el.evalVisProp === evaluate &&
+                a.element3d && a.element3d.type === Const.OBJECT_TYPE_FACE3D &&
+                a.draft === false && a.clip === true && a.gradient === null &&
+                a.dash === 0 && a.dashscale === false &&
+                typeof a.fillcolor === 'string' && a.fillcolor !== 'inherit' &&
+                typeof a.fillopacity === 'number' &&
+                typeof a.strokecolor === 'string' && a.strokecolor !== 'inherit' &&
+                a.strokecolor === old.strokecolor &&
+                typeof a.strokeopacity === 'number' && a.strokeopacity === old.strokeopacity &&
+                typeof a.strokewidth === 'number' && a.strokewidth === old.strokewidth &&
+                typeof a.transitionduration === 'number' && a.transitionduration === old.transitionduration &&
+                Type.isArray(a.transitionproperties) && a.transitionproperties === old.transitionproperties &&
+                a.shadow && typeof a.shadow === 'object' &&
+                a.shadow.enabled === false && old.shadow === 'false' &&
+                a.tabindex === null && old.tabindex === null &&
+                a.cssclass === '' && old.cssclass === '' &&
+                a.aria && a.aria.enabled === false && !old['aria.enabled'] &&
+                a.firstarrow === false && a.lastarrow === false &&
+                !el.rendNodeTriangleStart && !el.rendNodeTriangleEnd && standardPaint(this)) {
+                // These operations also handle changes made directly to the node.
+                this.setClipPath(el, true);
+                this.setObjectFillColor(el, a.fillcolor, a.fillopacity);
+                if (node.hasAttributeNS(null, 'stroke-dasharray')) {
+                    node.removeAttributeNS(null, 'stroke-dasharray');
+                }
+                node.removeAttributeNS(null, 'marker-start');
+                node.removeAttributeNS(null, 'marker-end');
+                this.updatePath(el);
+                this.setLineCap(el);
+                return;
+            }
+            AbstractRenderer.prototype.updateCurve.call(this, el);
+        },
 
         /**
          * Even writing the same value can invalidate SVG geometry or paint.
@@ -2639,6 +2696,11 @@ JXG.extend(
         }
     }
 );
+
+// Keep custom renderer methods in the normal call sequence.
+var curveDefaults = curveMethods.map(function (key) {
+    return JXG.SVGRenderer.prototype[key];
+});
 
 // A custom two-argument setLayer still appends in forward order.
 JXG.SVGRenderer.prototype.setLayer._supportsBefore = true;
