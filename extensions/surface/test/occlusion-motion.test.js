@@ -100,6 +100,19 @@ test('motion simplifies the interior of a dash while preserving corners, breaks 
     assert.deepEqual(get(), full);
 });
 
+test('an occluded path without a depth pass skips collapsed pieces', () => {
+    const view = fixture();
+    const point = (x) => ({ p: [x, 32, 0] });
+    const samples = [point(8), point(24), null, point(40), point(40), null,
+        point(48), point(52), null, point(56), point(56)];
+    const runs = computeRuns(view, samples, { occlusion: {} });
+    assert.deepEqual(runs.visible.map((r) => r.points), [
+        [[8, 32], [24, 32]], [[48, 32], [52, 32]]
+    ]);
+    assert.equal(runs.stats.visible, 20);
+    assert.equal(computeRuns(view, samples).visible.length, 4);
+});
+
 test('motion reads surface parameters once per path and refreshes them on the next pass', () => {
     const view = fixture();
     view._glLayer.motion = true;

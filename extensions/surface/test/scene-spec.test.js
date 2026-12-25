@@ -8,6 +8,18 @@ const norm = (spec) => normalizeSpec(spec, { parse });
 const graph = { id: 'S', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] };
 const paths = (r) => r.errors.map((e) => e.path);
 
+test('the README parameter example compiles and style values remain numeric', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const doc = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+    const example = doc.match(/<!-- parameter-example -->\s*```json\s*([\s\S]*?)```/);
+    assert.ok(example, 'missing parameter example');
+    const spec = JSON.parse(example[1]);
+    assert.equal(norm(spec).ok, true);
+    for (const invalid of [{ z: () => 1 }, { opacity: '1/2' }, { resolution: '2a' }]) {
+        assert.equal(norm({ ...spec, objects: [{ ...spec.objects[0], ...invalid }] }).ok, false);
+    }
+});
+
 test('normalizeSpec needs the injected parser', () => {
     assert.throws(() => normalizeSpec({ objects: [graph] }), /parser/);
 });
