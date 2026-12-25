@@ -8,7 +8,9 @@ Use Node.js 20.19 or newer. From the root of the checkout, run `npm ci` and `mak
 `npm run serve -- -a 127.0.0.1 -p 8123` and open
 [the moving saddle](http://127.0.0.1:8123/extensions/surface/gl3d.html). Drag P, lift the
 saddle with h and change its layer. The comparison uses your browser and
-reports its rendering mode. Both scripts are local.
+reports its rendering mode. Choose the 20 × 20 grid or the 64 × 64 grid used by
+the saddle. Both scripts are local. The default build and `make release`
+omit GL3D. Run `make gl3d` to build the extension separately.
 
 ## Add a surface
 
@@ -376,7 +378,10 @@ Use only for ordinary strokes and markers extending at most 32 CSS pixels
 from the segment. This option costs a mesh sweep per line. On a curved
 surface the depth of the stroke away from its centre is approximate.
 Clipped parts do not receive native DOM pointer events, even though
-JSXGraph still picks them. Use the export method below. The option
+JSXGraph still picks them. Raising a segment with `toTopOfLayer()` or
+`dragToTopOfLayer` works as on an ordinary segment. If depth ordering is
+enabled, the next board update can put it back in depth order.
+Use the export method below. The option
 is off by default. A second drawable, transparent surface, depth offset,
 z clipping, non-occluder, shifted mesh or vertices outside the depth range
 select the existing layer order. Other marks, including curves, keep their
@@ -393,12 +398,17 @@ one 2D draw per rendered frame. Chromium and Firefox display the GL canvas direc
 
 Modes include `pending`, `webgl2`, `webgl1`, `cpu`, `lost`,
 `released`. Board events `glmode`, `glcontextlost` and `glcontextrestored` are emitted via
-`board.triggerEventHandlers`. A view requests a context within 200 CSS px of the viewport. By default,
-`JXG.GL3D.GLBudget.max` allows six contexts per runtime. When full, the least recently visible offscreen
-view gives up its context and displays a snapshot. If all contexts are in use near the viewport, additional
-views use a wireframe and CPU picking. Boards within the margin receive slots in document order.
-Views on the same board use registration order. Printing and lost contexts can delay reassignment. A lost context keeps its slot
-until restored or released. Offscreen views give up their contexts after `GLBudget.offscreenMs` (30 s).
+`board.triggerEventHandlers`.
+
+By default, `JXG.GL3D.GLBudget.max` allows six contexts per runtime.
+Boards on screen have first choice, then boards within 200 CSS pixels
+of the viewport. Within each group, boards get contexts in document order.
+Views on one board use registration order. If more than six views are
+visible, the others use wireframes and CPU picking until a slot is free.
+A view beyond the margin gives up its context after `GLBudget.offscreenMs`
+(30 seconds) or sooner if needed. It can display a snapshot in the meantime.
+Printing and a pending context restoration can delay reassignment.
+
 An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
 run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
 
@@ -432,8 +442,11 @@ as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` include
 container reuse or failed creation.
 A failed render also releases its context
 and returns the surface to its wireframe.
-A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when
-it comes back. A restored WebGL 1 context asks for `OES_standard_derivatives` again. Without it, shading
+If a context stays lost for one second on screen, GL3D tries a fresh context
+once. If the browser takes that one too, the wireframe stays until the browser
+restores the context or the view releases it. Leaving the screen cancels the
+retry timer. Restoration and release reset the retry limit. A restored WebGL 1
+context asks for `OES_standard_derivatives` again. Without it, shading
 uses per-vertex normals and omits the wire grid.
 
 The depth range of the GL projection (`projection.depthRadius`) covers the box and the drawn data

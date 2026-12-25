@@ -111,10 +111,10 @@ function showMode() {
     byId('cpu').disabled = lost || (budget.max && drawing.mode === 'cpu');
     byId('loss').textContent = lost ? 'Restore context' : 'Lose context';
     byId('loss').disabled = !lossExtension;
-    byId('status').textContent = lost ? 'The wireframe keeps P and the dashed line working. Restore the context to redraw the fill.'
+    byId('status').textContent = lost ? 'P and the dashed line still work. Press Restore context if the wireframe persists.'
         : drawing.mode === 'cpu' ? 'The CPU draws the wireframe and tests depth. Try moving P.'
         : !lossExtension ? 'This browser cannot simulate a context loss here.'
-        : 'Disable WebGL for the page or test a real loss and restore on this board.';
+        : 'Disable WebGL for the page, or lose this context. GL3D tries one replacement after a second.';
 }
 board.on('glmode', showMode);
 showMode();
