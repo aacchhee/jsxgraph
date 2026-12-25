@@ -411,7 +411,12 @@ test('12 visible surfaces respect the budget, show wireframes and regain freed s
         const paused = [count(), T.GLBudget.live()];
         T.GLBudget.max = 1;
         const resumed = [count(), T.GLBudget.live()];
-        return { initial, peak, wires, promoted, paused, resumed };
+        // Do not promote another waiting view while disposing the boards.
+        T.GLBudget.max = 0;
+        for (const s of scenes) JXG.JSXGraph.freeBoard(s.board);
+        await T.frames();
+        const closed = [count(), T.GLBudget.live(), scenes.every(s => s.layer.destroyed)];
+        return { initial, peak, wires, promoted, paused, resumed, closed };
     });
     assert.deepEqual(result.initial, { real: 6, live: 6, waiting: 6 });
     assert.equal(result.peak, 6);
@@ -419,6 +424,7 @@ test('12 visible surfaces respect the budget, show wireframes and regain freed s
     assert.equal(result.promoted, 1);
     assert.deepEqual(result.paused, [0, 0]);
     assert.deepEqual(result.resumed, [1, 1]);
+    assert.deepEqual(result.closed, [0, 0, true]);
     assert.deepEqual(p.errors, []);
 });
 
