@@ -51,10 +51,10 @@ describe("SVG curve updates", function () {
         var data = board.create("curve", [[0, 1, 2], [1, 0, 1]]),
             graph = board.create("functiongraph", [Math.sin, -1, 1]);
 
-        spyOn(data, "evalVisProp").and.callThrough();
+        spyOn(JXG.Coords.prototype, "screen2usr").and.callThrough();
         spyOn(graph, "minX").and.callThrough();
         data.updateCurve();
-        expect(data.evalVisProp).not.toHaveBeenCalledWith("curvetype");
+        expect(JXG.Coords.prototype.screen2usr).not.toHaveBeenCalled();
         expect(data.points[2].usrCoords).toEqual([1, 2, 1]);
         spyOn(data, "minX").and.callThrough();
         spyOn(data, "maxX").and.callThrough();
@@ -62,6 +62,30 @@ describe("SVG curve updates", function () {
         expect(graph.minX).toHaveBeenCalled();
         expect(data.minX).toHaveBeenCalled();
         expect(data.maxX).toHaveBeenCalled();
+    });
+
+    it("evaluates inherited and custom curve types before reading the samples", function () {
+        var data = board.create("curve", [[0, 1], [1, 0]]),
+            parent = board.create("curve", [[0, 1], [2, 3]]),
+            calls = 0;
+
+        parent.addChild(data);
+        parent.inherits.push(data);
+        parent.setAttribute({curveType: function () {
+            data.dataY[1] = ++calls;
+            return "plot";
+        }});
+        data.setAttribute({curveType: "inherit"});
+        calls = 0;
+        data.dataY[1] = 0;
+        data.updateCurve();
+        expect(calls).toBe(2);
+        expect(data.points[1].usrCoords[2]).toBe(2);
+
+        data.visProp.curvetype = "plot";
+        spyOn(data, "evalVisProp").and.callThrough();
+        data.updateCurve();
+        expect(data.evalVisProp).toHaveBeenCalledWith("curvetype");
     });
 
     it("draws traces with arrowheads without dispatching events on their copies", function () {

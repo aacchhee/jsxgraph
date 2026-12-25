@@ -759,7 +759,8 @@ JXG.extend(
             this.updateDataArray();
             // Data plots never use the interval. Keep calling user-supplied bounds.
             if (!Type.exists(this.dataX) || this.minX !== defaultMinX ||
-                    this.maxX !== defaultMaxX || typeof this.visProp.curvetype !== 'string') {
+                    this.maxX !== defaultMaxX || this.evalVisProp !== defaultEvaluate ||
+                    this.visProp.curvetype !== 'plot') {
                 mi = this.minX();
                 ma = this.maxX();
             }
@@ -1520,7 +1521,8 @@ JXG.extend(
     }
 );
 
-var defaultMinX = JXG.Curve.prototype.minX,
+var defaultEvaluate = JXG.GeometryElement.prototype.evalVisProp,
+    defaultMinX = JXG.Curve.prototype.minX,
     defaultMaxX = JXG.Curve.prototype.maxX;
 
 /**
