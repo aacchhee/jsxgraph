@@ -120,6 +120,23 @@ describe("Test element removal", function () {
         expect(last.updateRenderer).not.toHaveBeenCalled();
     });
 
+    ["svg", "canvas"].forEach(function (renderer) {
+        it("leaves a replacement " + renderer + " board intact when freeing its predecessor", function () {
+            var old = board, root;
+            board = JXG.JSXGraph.initBoard("jxgbox", {renderer: renderer});
+            board.create("point", [1, 1]);
+            root = board.renderer.svgRoot || board.renderer.canvasRoot;
+            JXG.JSXGraph.freeBoard(old);
+
+            expect(root.parentNode).toBe(board.containerObj);
+            expect(JXG.boards[old.id]).toBeUndefined();
+            board.update();
+            JXG.JSXGraph.freeBoard(board);
+            board = null;
+            expect(root.parentNode).toBeNull();
+        });
+    });
+
     function expectEachObjectRemovedOnce() {
         var parts = board.objectsList.slice();
 

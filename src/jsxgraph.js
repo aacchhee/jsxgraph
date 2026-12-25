@@ -127,7 +127,7 @@ JXG.JSXGraph = {
      * @private
      */
     initRenderer: function (box, dim, doc, attrRenderer) {
-        var boxid, renderer, containerId;
+        var boxid, renderer, containerId, id;
 
         // Former version:
         // doc = doc || document
@@ -147,6 +147,13 @@ JXG.JSXGraph = {
                     containerId += 1;
                 }
                 boxid.id = "jxgbox" + containerId;
+            }
+
+            // An earlier board may be freed after this container has been reused.
+            for (id in JXG.boards) {
+                if (JXG.boards[id] && JXG.boards[id].containerObj === boxid) {
+                    JXG.boards[id]._containerReused = true;
+                }
             }
 
             // Remove everything from the container before initializing the renderer and the board
@@ -776,7 +783,9 @@ JXG.JSXGraph = {
             board = JXG.boards[board];
         }
 
-        this._removeARIANodes(board);
+        if (!board._containerReused) {
+            this._removeARIANodes(board);
+        }
         board.removeEventHandlers();
         if (Type.exists(board.animationIntervalCode)) {
             board.stopAllAnimation();
@@ -803,7 +812,7 @@ JXG.JSXGraph = {
         }
 
         // Remove all the other things, left on the board, XHTML save
-        while (board.containerObj.firstChild) {
+        while (!board._containerReused && board.containerObj.firstChild) {
             board.containerObj.removeChild(board.containerObj.firstChild);
         }
 
