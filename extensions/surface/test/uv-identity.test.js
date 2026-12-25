@@ -57,3 +57,23 @@ test('UV visibility matches the median rule at both tolerance boundaries, includ
         }
     }
 });
+
+test('a wrapped surface can accept interior hits in one pass and still recognises the other edge', () => {
+    let reads = 0;
+    const buf = patch(
+        new Proxy(Array.from({ length: 9 }, (_, k) => 0.25 + (k % 3) / 16), {
+            get(target, key) {
+                reads++;
+                return target[key];
+            }
+        }),
+        Array.from({ length: 9 }, (_, k) => 0.8 + Math.floor(k / 3) / 16)
+    );
+    const hit = (uv, v) => onSurfaceAt(buf, identity, [0, 0, 0], { id: 7, uv, wrap: { v } });
+    assert.equal(hit([0.31, 1.86], 'periodic'), true);
+    assert.ok(reads <= 24, `${reads} reads for a wrapped interior hit`);
+    assert.equal(hit([0.69, 1.86], 'flip'), true);
+    assert.equal(hit([0.31, 0.01], 'periodic'), true);
+    assert.equal(hit([0.31, 0.01], 'flip'), false);
+    assert.equal(hit([0.69, 0.01], 'flip'), true);
+});
