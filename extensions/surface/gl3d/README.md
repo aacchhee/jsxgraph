@@ -8,7 +8,7 @@ reports its rendering mode. Both scripts are local.
 
 ## Add a surface
 
-Load the extension after JSXGraph core, or import `install` from `./index.js`
+Use the matching core from this checkout. Load the extension after core, or import `install` from `./index.js`
 and call `install(JXG)` for an existing JSXGraph namespace. A second installation
 on the same namespace reuses the registered elements and GL budget.
 Give the board a container with a nonzero size and include the core stylesheet.
@@ -28,6 +28,10 @@ const s = view.create('glsurface3d', [(x, y) => Math.sin(x) * Math.cos(y), [-3, 
 Installation checks for `view.camera()`, `view.getDisplayScale()` and
 `JXG.registerElement`. Each view with a GL layer has
 one `glpicture3d` element. Its picture is omitted from construction dumps.
+Installation reserves `glpicture3d`, `glsurface3d`, `glbox3d`, `polyline3d`,
+`contour3d` and `arrow3d`. Check these names if you combine extensions.
+The view methods `glLayer`, `pick`, `isOccluded` and `occlusionInfo` are
+installed only when absent.
 `picture.js` handles drawing and lifetime. `port.js` links projected children
 and positions native decorations.
 
@@ -42,8 +46,10 @@ the box centred. Native points and WebGL use the same scale. The adapter in
 `createSurfaceView` sorts each pair in `box3D` into ascending order. Use the native
 `view3d` creator to keep a descending interval.
 
-Set values before calling `board.update()`. On SVG boards the picture finishes
-drawing in an update handler. Handlers registered before it can see the previous frame.
+Set values before calling `board.update()`. The picture draws in the renderer pass,
+before the board dispatches `update`. Defer additions or removals from renderer
+callbacks with `queueMicrotask` because the board walks a live list of elements.
+Use `view.removeObject(s)` for a surface and `board.removeObject(view)` for the view.
 
 ## Elements
 
@@ -341,7 +347,7 @@ For interactive
 motion use `layer.setMotion(true)` before the first change, then
 `layer.setMotion(false)` and `board.update()` on release or cancellation.
 
-WebKit composites a hardware-accelerated canvas over later SVG siblings. On that
+WebKit can composite an accelerated canvas over foreground SVG elements. On that
 engine, a second canvas in the same host displays a copy of the current frame.
 WebGL still renders the geometry and supplies depth for picking. This copy costs
 one 2D draw per rendered frame. Chromium and Firefox display the GL canvas directly.
@@ -356,7 +362,7 @@ until restored or released. Offscreen views give up their contexts after `GLBudg
 An embedding page can divide its budget between windows by setting each runtime's `GLBudget.max` at
 run time. Lowering it releases excess contexts synchronously. Zero selects CPU rendering for every view.
 
-With the matching core build, SVG export, canvas export and the screenshot button
+With the matching core build, SVG export, export to canvas and the screenshot button
 ask each visible picture for its current frame, including views outside the viewport.
 GL3D replaces the canvas with a PNG in the exported copy. Views without a usable
 context contribute their SVG wireframe. The last picture unregisters the board’s exporter on removal.
@@ -383,7 +389,7 @@ otherwise omit nested PNGs until the next repaint. Standalone SVG files open dir
 available, and uploads indices
 as `Uint16` whenever they fit (65536 vertices or fewer), a `Uint32Array` included; larger meshes need
 `OES_element_index_uint`. The picture releases the layer on view removal, board disposal,
-container reuse or failed creation. Defer removal from inside a renderer callback until the board has finished its update loop.
+container reuse or failed creation.
 A failed render also releases its context
 and returns the surface to its SVG wireframe.
 A lost context that is never restored is dropped once the view goes offscreen, and a fresh one is created when

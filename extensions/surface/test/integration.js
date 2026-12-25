@@ -62,8 +62,7 @@ describe("GL3D in View3D", function () {
     }
 
     beforeEach(function () {
-        // The stock View3D leaves an anonymous keyboard handler on its DOM node
-        // after freeBoard. Avoid feeding keys to a view from a previous spec.
+        // Give each keyboard test a fresh event target.
         const node = frame.contentDocument.getElementById("board");
         node.replaceWith(node.cloneNode(false));
         board = createBoard(jxg, "board");
@@ -1684,9 +1683,9 @@ describe("GL3D in View3D", function () {
             layer = view.glLayer();
         expect(first.mesh().nu).toBe(second.mesh().nu);
         expect(first.mesh().nu).toBeLessThan(steps);
-        board.removeObject(second);
+        view.removeObject(second);
         expect(first.mesh().nu).toBe(steps);
-        board.removeObject(first);
+        view.removeObject(first);
         expect(layer.destroyed).toBe(true);
         expect(board.containerObj.querySelector(".jxg-gl")).toBeNull();
     });
