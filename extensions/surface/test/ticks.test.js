@@ -1,7 +1,7 @@
-// Fix a (FEATURES §7a): nice box ranges and ticks (gl3d/ticks.js). Pure.
+// Fix a (FEATURES §7a): nice box ranges and ticks (ticks.js). Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { niceRange, niceTicks, niceGrid } from '../gl3d/ticks.js';
+import { niceRange, niceTicks, niceGrid } from '../ticks.js';
 
 test('the FEATURES §7a table', () => {
     const rows = [
@@ -46,7 +46,7 @@ test('grid lines: half tick steps, ends always, none hugging an end', () => {
 import { Worker } from 'node:worker_threads';
 
 function inWorker(code, ms = 5000) {
-    const url = new URL('../gl3d/ticks.js', import.meta.url).href;
+    const url = new URL('../ticks.js', import.meta.url).href;
     const source = `import { niceRange, niceTicks, niceGrid } from ${JSON.stringify(url)};
         import { parentPort } from 'node:worker_threads';
         parentPort.postMessage((() => { ${code} })());`;
@@ -102,7 +102,7 @@ test('large offsets: ticks and grid lines end, ranges never collapse', async () 
 
 test('GEO-6: documented tick examples include the 2.5 step at both scales', async () => {
     const { readFile } = await import('node:fs/promises');
-    const doc = await readFile(new URL('../gl3d/README.md', import.meta.url), 'utf8');
+    const doc = await readFile(new URL('../README.md', import.meta.url), 'utf8');
     const examples = [...doc.matchAll(/niceTicks\((\[[\d, ]+\])\)\s*→\s*(\[[\d., ]+\])/g)];
     assert.deepEqual(examples.map((m) => JSON.parse(m[1])), [[0, 10], [0, 1]]);
     for (const [, range, ticks] of examples) assert.deepEqual(niceTicks(JSON.parse(range)), JSON.parse(ticks));

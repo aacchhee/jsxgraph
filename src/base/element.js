@@ -43,7 +43,9 @@ import Color from "../utils/color.js";
 import Type from "../utils/type.js";
 
 // The global and board shadow options can both be replaced by booleans.
-var defaultShadow = Type.deepCopy(Options.elements.shadow);
+var defaultShadow = Type.deepCopy(Options.elements.shadow),
+    attributeNames = Object.create(null),
+    attributeCount = 0;
 
 /**
  * Constructs a new GeometryElement object.
@@ -378,30 +380,6 @@ JXG.GeometryElement = function (board, attributes, type, oclass) {
         //this.visProp.gradientpositiony = 0.5;
     }
 };
-
-// Elements share the same attribute names. Cache only their spelling and path,
-// never the values, callbacks or elements. Bound storage for user-supplied keys.
-var propertyPaths = Object.create(null),
-    propertyPathCount = 0;
-
-function propertyPath(key) {
-    var path = typeof key === "string" && propertyPaths[key],
-        name;
-
-    if (!path) {
-        name = key.toLowerCase();
-        path = { name: name, parts: name.indexOf(".") === -1 ? null : name.split(".") };
-        if (typeof key === "string" && key.length <= 64) {
-            if (propertyPathCount === 256) {
-                propertyPaths = Object.create(null);
-                propertyPathCount = 0;
-            }
-            propertyPaths[key] = path;
-            propertyPathCount++;
-        }
-    }
-    return path;
-}
 
 JXG.extend(
     JXG.GeometryElement.prototype,
@@ -1309,7 +1287,7 @@ JXG.extend(
          * });
          */
         setAttribute: function (attr) {
-            var i, j, le, key, value, arg,
+            var i, j, le, key, value, arg, part,
                 opacity, pair, oldvalue,
                 attributes = {};
 
@@ -1347,8 +1325,17 @@ JXG.extend(
                     // })
                     // Now, only the supplied label attributes are overwritten.
                     // Otherwise, the value of label would be {visible:false} only.
-                    // A null tabindex is a scalar setting, even though isObject(null) is true.
-                    if (key !== "tabindex" && Type.isObject(value) && Type.exists(this.visProp[key])) {
+                    // A null name is not a subelement and cannot replace the name lookup.
+                    if (key === "name" && value === null) {
+                        continue;
+                    }
+                    if (this.minorGrid && (key === 'major' || key === 'minor') && value && Type.isObject(value)) {
+                        (key === 'major' ? this : this.minorGrid).setAttribute(value);
+                        continue;
+                    }
+                    // Only tabindex and gradient support null as a scalar setting.
+                    if (key !== "tabindex" && !(key === "gradient" && value === null) &&
+                        Type.isObject(value) && Type.exists(this.visProp[key])) {
                         // this.visProp[key] = Type.merge(this.visProp[key], value);
                         if (!Type.isObject(this.visProp[key]) && value !== null && Type.isObject(value)) {
                             // Handle cases like key=firstarrow and
@@ -1359,7 +1346,13 @@ JXG.extend(
                                 Type.deepCopy(defaultShadow, this.board.options.elements.shadow) : {};
                         }
                         Type.mergeAttr(this.visProp[key], value);
+                        if (key === "draft" && this.visProp.draft.draft === false) {
+                            // The object itself would count as true
+                            this.visProp.draft = false;
+                        }
 
+                        // Composite elements can expose camel-case parts such as baseLeft.
+                        part = this[key] || this[i];
                         // First, handle the special case
                         // ticks.setAttribute({label: {anchorX: "right", ..., visible: true});
                         if (this.type === Const.OBJECT_TYPE_TICKS && Type.exists(this.labels)) {
@@ -1367,15 +1360,15 @@ JXG.extend(
                             for (j = 0; j < le; j++) {
                                 this.labels[j].setAttribute(value);
                             }
-                        } else if (Type.exists(this[key]) && !Type.isFunction(this[key])) {
+                        } else if (Type.exists(part) && !Type.isFunction(part)) {
                             // Attribute looks like: point1: {...}
                             // Some options share their name with a method, e.g. shadow().
-                            if (Type.isArray(this[key])) {
-                                for (j = 0; j < this[key].length; j++) {
-                                    this[key][j].setAttribute(value);
+                            if (Type.isArray(part)) {
+                                for (j = 0; j < part.length; j++) {
+                                    part[j].setAttribute(value);
                                 }
                             } else {
-                                this[key].setAttribute(value);
+                                part.setAttribute(value);
                             }
                         } else {
                             // Cases like firstarrow: {...}
@@ -1466,9 +1459,13 @@ JXG.extend(
                             this._set(key, value);
                             break;
                         case "maxlength":
-                            // input. Is not available on initial call.
-                            if (Type.exists(this.rendNodeTag)) {
-                                this.rendNodeTag.maxlength = !!value;
+                            this._set(key, value);
+                            if (Type.exists(this.rendNodeInput)) {
+                                if (this.eval(value) >= 1 && this.eval(value) < 2147483648) {
+                                    this.rendNodeInput.maxLength = this.eval(value);
+                                } else {
+                                    this.rendNodeInput.removeAttribute('maxlength');
+                                }
                             }
                             break;
                         case "name":
@@ -1498,12 +1495,10 @@ JXG.extend(
                             }
                             break;
                         case "rotate":
-                            if (
-                                (this.elementClass === Const.OBJECT_CLASS_TEXT &&
-                                    this.evalVisProp('display') === 'internal') ||
-                                this.type === Const.OBJECT_TYPE_IMAGE
-                            ) {
-                                this.addRotation(value);
+                            if (this.elementClass === Const.OBJECT_CLASS_TEXT ||
+                                this.type === Const.OBJECT_TYPE_IMAGE) {
+                                this._set(key, value);
+                                this._setRotation(value);
                             }
                             break;
                         case "straightfirst":
@@ -1668,21 +1663,32 @@ JXG.extend(
          * @see JXG#evaluate
          */
         evalVisProp: function (key) {
-            var path = propertyPath(key),
-                val, i, le,
-                e, o, found,
-                lists, entry, list;
+            var val, arr, i, le, e, o, found, lists, entry, list,
+                name = typeof key === 'string' && attributeNames[key];
 
-            key = path.name;
-            if (path.parts === null) {
-                // e.g. 'visible'
+            // Only the spelling is shared. The value can change on every read.
+            if (!name) {
+                name = { lower: key.toLowerCase(), parts: null };
+                if (name.lower.indexOf('.') >= 0) {
+                    name.parts = name.lower.split('.');
+                }
+                // Pages may supply arbitrary names.
+                if (typeof key === 'string' && key.length <= 128 && attributeCount < 512) {
+                    attributeNames[key] = name;
+                    attributeCount++;
+                }
+            }
+            key = name.lower;
+            arr = name.parts;
+            if (!arr) {
                 val = this.visProp[key];
             } else {
-                // e.g. shader.light.dir
+                le = arr.length;
                 val = this.visProp;
-                le = path.parts.length;
-                for (i = 0; i < le && Type.exists(val); i++) {
-                    val = val[path.parts[i]];
+                for (i = 0; i < le; i++) {
+                    if (Type.exists(val)) {
+                        val = val[arr[i]];
+                    }
                 }
             }
 
@@ -1802,6 +1808,9 @@ JXG.extend(
          * the renderer, to remove the element completely you should use {@link JXG.Board#removeObject}.
          */
         remove: function () {
+            if (Type.exists(this.intervalCode)) {
+                this.stopAnimation();
+            }
             // this.board.renderer.remove(this.board.renderer.getElementById(this.id));
             this.board.renderer.remove(this.rendNode);
             // SVG gradients live in <defs>, outside the element's own node.
@@ -1810,7 +1819,7 @@ JXG.extend(
             }
 
             if (this.hasLabel) {
-                this.board.renderer.remove(this.board.renderer.getElementById(this.label.id));
+                this.board.renderer.remove(this.label.rendNode);
             }
             return this;
         },
@@ -2031,6 +2040,21 @@ JXG.extend(
             json.push("}");
 
             return json.join("");
+        },
+
+        // Replace only transforms installed by the rotate attribute.
+        _setRotation: function (angle) {
+            var previous = this._rotationTransforms,
+                start;
+
+            if (previous) {
+                this.transformations = this.transformations.filter(function (t) {
+                    return previous.indexOf(t) === -1;
+                });
+            }
+            start = this.transformations.length;
+            this.addRotation(angle);
+            this._rotationTransforms = this.transformations.slice(start);
         },
 
         /**
@@ -2364,7 +2388,7 @@ JXG.extend(
                 this.defaultTicks = null;
             }
 
-            if (Type.exists(this.ticks)) {
+            if (Type.exists(this.ticks) && Type.exists(tick)) {
                 for (t = this.ticks.length - 1; t >= 0; t--) {
                     if (this.ticks[t] === tick) {
                         this.board.removeObject(this.ticks[t]);
@@ -2891,6 +2915,15 @@ JXG.extend(
          * @param {Event} e The browser's event object.
          */
         __evt__touchup: function (e) { },
+
+        /**
+         * The arrowheads of a line or curve have been drawn and have their final size. This is also the case
+         * after highlighting, which does not need an update of the board. Only available in the SVG renderer.
+         * The event is triggered while the element is drawn, elements should not be removed here.
+         * @event
+         * @name JXG.GeometryElement#arrowsized
+         */
+        __evt__arrowsized: function () { },
 
         /**
          * Notify every time an attribute is changed.

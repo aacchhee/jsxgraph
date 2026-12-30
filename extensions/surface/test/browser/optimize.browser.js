@@ -366,3 +366,31 @@ test('lagrange preset: during a drag the map P sits on the constraint with the 3
     close(Math.hypot(...after), 1, 1e-6, 'and after the release');
     noErrors(p);
 });
+
+test('a critical marker follows the bowl depth when the camera moves above the rim', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t, {
+        expression: 'x^2+y^2',
+        domain: [[-2, 2], [-2, 2]],
+        point: [0, 1],
+        controls: ['critical'],
+        overlays: ['critical']
+    });
+    await analysed(p, 'critical', 1);
+    async function check(elevation, hidden) {
+        await p.evaluate((e) => fig.camera({ azimuth: -0.55, elevation: e, projection: 'parallel' }), elevation);
+        await settle(p);
+        const marker = await p.evaluate(() => {
+            const i = fig.inspect(), m = i.marks[0];
+            return [i.isOccluded(m.xyz), m.occluded];
+        });
+        assert.deepEqual(marker, [hidden, hidden]);
+        await p.waitForFunction((opacity) => {
+            const node = document.querySelector('.sx-view [data-sx=mark]');
+            return node && Math.abs(Number(getComputedStyle(node).strokeOpacity) - opacity) < 0.01;
+        }, hidden ? 0.35 : 1);
+    }
+    await check(0.52, true);
+    await check(1.18, false);
+    noErrors(p);
+});

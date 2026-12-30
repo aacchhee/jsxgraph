@@ -1,13 +1,4 @@
-// Shared helpers for the Node Playwright browser tests (spec §6).
-// Each *.browser.js file starts one server and one browser:
-//
-//   const server = await serve();
-//   const browser = await launch();
-//   const p = await page(browser, server.url + '/extensions/surface/index.html');
-//
-// Pages load ../../distrib/jsxgraphcore.js and the bundle under test, so run
-// `make surface` first. Everything here is deterministic: a fixed viewport,
-// device scale factor 1, locale, time zone, colour scheme and reduced motion.
+// Shared Playwright helpers. Build the core and the extension bundles before running.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';

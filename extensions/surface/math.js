@@ -1,12 +1,20 @@
 // The grammar is intentionally small. Each node produces a numeric closure and a
 // printable expression. No part of an expression is interpreted as source code.
-import { contourLines as chainContours, contourLinesForLevels, toNaNSeparated } from './gl3d/contour.js';
-import { fromGrid } from './gl3d/mesh.js';
-
-const functions = { ln: Math.log };
+const functions = {
+    ln: Math.log,
+    lg: Math.log10,
+    root: Math.sqrt,
+    sec: (x) => 1 / Math.cos(x),
+    csc: (x) => 1 / Math.sin(x),
+    cosec: (x) => 1 / Math.sin(x),
+    cot: (x) => 1 / Math.tan(x)
+};
 for (const name of 'sin cos tan asin acos atan sinh cosh tanh exp log sqrt abs'.split(' ')) {
     functions[name] = Math[name];
 }
+// The forms with two arguments, as in STACK: root(x, n) is x^(1/n), and lg(x, a) has base a.
+const logarithm = (x, a) => Math.log(x) / Math.log(a);
+const paired = { root: (x, n) => x ** (1 / n), lg: logarithm, log: logarithm };
 // Resolve operators when parsing. A mesh can call the resulting closure
 // hundreds of thousands of times, including all its edge midpoints.
 const ops = {
@@ -51,7 +59,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         .filter((name) => letters.includes(name[0]))
         .sort((a, b) => b.length - a.length);
     const token = new RegExp(
-        String.raw`\s+|\d+(?:\.\d*)?|\.\d+|` +
+        String.raw`\s+|\*\*|%(?:pi|e)(?![a-z])|(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|` +
             (prefixed.length ? prefixed.join('|') + '|' : '') +
             (greek.length ? greek.map((g) => g + '|' + GREEK[g] + (g === 'phi' ? '|ϕ' : '')).join('|') + '|' : '') +
             (letters.length ? '[' + letters.join('') + ']|' : '') +
@@ -60,10 +68,12 @@ function compile(source, variables, parameters, forDisplay = false) {
     );
     const tokens = (source.toLowerCase().match(token) || [])
         .filter((t) => t.trim())
+        .map((t) => (t === '**' ? '^' : /^%./.test(t) ? t.slice(1) : t))
         .map((t) => (Object.hasOwn(ALIASES, t) && greek.includes(ALIASES[t]) ? ALIASES[t] : t));
     const uses = new Set();
     let i = 0;
     function close() {
+        if (tokens[i] === ',') throw unknown(',');
         if (tokens[i++] !== ')') throw Error('Expected a closing parenthesis.');
     }
     function unknown(t) {
@@ -110,15 +120,20 @@ function compile(source, variables, parameters, forDisplay = false) {
             f = () => value;
         } else if (Object.hasOwn(functions, t)) {
             if (tokens[i++] !== '(') throw Error('Use ' + t + '(…).');
-            const a = expression(),
-                fn = functions[t];
+            const a = expression();
+            let b = null;
+            if (tokens[i] === ',' && Object.hasOwn(paired, t)) {
+                i++;
+                b = expression();
+            }
+            const fn = (b ? paired : functions)[t];
             close();
-            f = (x, y, z) => fn(a.f(x, y, z));
-            text = t + '(' + a.text + ')';
-            if (forDisplay) tree = { token: t, strength, left: a.tree };
+            f = b ? (x, y, z) => fn(a.f(x, y, z), b.f(x, y, z)) : (x, y, z) => fn(a.f(x, y, z));
+            text = t + '(' + a.text + (b ? ', ' + b.text : '') + ')';
+            if (forDisplay) tree = { token: t, strength, left: a.tree, right: b?.tree };
         } else throw unknown(t);
         if (forDisplay && !tree) tree = { token: text, strength };
-        while (i < tokens.length && tokens[i] !== ')') {
+        while (i < tokens.length && tokens[i] !== ')' && tokens[i] !== ',') {
             const next = tokens[i],
                 implicit = !Object.hasOwn(ops, next);
             if (implicit && /^[.\d]/.test(next)) throw Error('Insert an operator before ' + next + '.');
@@ -138,6 +153,7 @@ function compile(source, variables, parameters, forDisplay = false) {
         return { f, text, strength, tree };
     }
     const result = expression();
+    if (tokens[i] === ',') throw unknown(',');
     if (i !== tokens.length) throw Error('Unexpected closing parenthesis.');
     const parsed = { f: result.f, text: result.text, strength: result.strength, uses: [...uses].sort() };
     if (forDisplay) parsed.tree = result.tree;
@@ -152,13 +168,14 @@ function compile(source, variables, parameters, forDisplay = false) {
  *   order. parameters: live getters named with PARAM_NAMES letters (at most 6, none a variable).
  * @returns {{f: Function, text: string, strength: number, uses: string[]}}
  */
-function parse(source, options = {}) {
-    return parseFormula(source, options, false);
-}
-
-// Only the explorer needs the expression tree. Keep it out of SurfaceMath.parse
-// and build it alongside the numerical closure so the two interpretations agree.
-export function parseFormula(source, { variables = ['x', 'y'], parameters = null } = {}, forDisplay = true) {
+function parse(source, { variables = ['x', 'y'], parameters = null } = {}, purpose) {
+    // Discover names before the Explorer has created the parameter sliders.
+    // Only declared values are accepted when evaluating a formula.
+    if (purpose === 'discover') {
+        const free = PARAM_NAMES.filter((n) => !variables.includes(n)),
+            getters = Object.fromEntries(free.map((n) => [n, () => NaN]));
+        return compile(source, variables, getters);
+    }
     if (parameters !== null && parameters !== undefined) {
         const keys = typeof parameters === 'object' && !Array.isArray(parameters) ? Object.keys(parameters) : null;
         if (
@@ -170,26 +187,35 @@ export function parseFormula(source, { variables = ['x', 'y'], parameters = null
             throw Error('Use at most 6 parameters named with the letters a–d, f–q, s or w.');
         if (!keys.length) parameters = null;
     } else parameters = null;
-    return compile(source, variables, parameters, forDisplay);
+    return compile(source, variables, parameters, purpose === 'display');
 }
 
-function unit(angle) {
-    const radians = ((angle % 360) * Math.PI) / 180;
-    return [Math.cos(radians), Math.sin(radians)];
-}
+// Parameter names (U1, FEATURES §3.1): single letters that are never a variable of any object
+// type (x y z u v t r) and not the constant e.
+const PARAM_NAMES = Object.freeze('abcdfghijklmnopqsw'.split(''));
+
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
-function at(f, [x, y]) {
+function at(f, [x, y], domain = null) {
     const z = f(x, y);
     const unavailable = { z, gradient: null, plane: null };
     if (!Number.isFinite(z)) return unavailable;
+    // One length per axis: a quarter of the domain span, or the coordinate itself without a domain.
+    const [sx, sy] = [x, y].map((v, i) => (domain ? Math.max((domain[i][1] - domain[i][0]) / 4, 1e-6 * Math.abs(v)) : Math.max(1, Math.abs(v))));
     // Test opposite one-sided differences and convergence to a linear model
     // along oblique rays too. This is a numerical check, not a proof.
-    const h = 0.0001 * Math.max(1, Math.abs(x), Math.abs(y));
-    const quotient = ([a, b], s) => (f(x + s * a, y + s * b) - z) / s;
-    const gradient = [
+    const h = 0.0001;
+    const quotient = ([a, b], s) => (f(x + s * a * sx, y + s * b * sy) - z) / s;
+    const central = (u, s) => (quotient(u, s) + quotient(u, -s)) / 2;
+    const scaled = [
         [1, 0],
         [0, 1]
-    ].map((u) => (quotient(u, h / 8) + quotient(u, -h / 8)) / 2);
+    ].map((u, i) => {
+        const d = central(u, h / 8);
+        // Truncation from a second step, rounding from the heights and from the argument.
+        const error = Math.abs(central(u, h / 4) - d) / 2 +
+            (4 * Number.EPSILON * (Math.abs(z) + Math.abs(d) * Math.abs([x / sx, y / sy][i]))) / (h / 8);
+        return Math.abs(d) <= error ? 0 : d;
+    });
     for (const u of [
         [1, 0],
         [0, 1],
@@ -197,7 +223,7 @@ function at(f, [x, y]) {
         [1, -1],
         [1, 2]
     ]) {
-        const expected = dot(gradient, u);
+        const expected = dot(scaled, u);
         for (const s of [h, -h]) {
             const d = quotient(u, s),
                 near = quotient(u, s / 8);
@@ -209,187 +235,8 @@ function at(f, [x, y]) {
                 return unavailable;
         }
     }
+    const gradient = [scaled[0] / sx, scaled[1] / sy];
     return { z, gradient, plane: [...gradient, z - dot(gradient, [x, y])] };
 }
 
-// Grid steps per axis: a number or {n}. At most MAX_STEPS, so the shared mesh
-// always fits 16-bit indices.
-const MAX_STEPS = 250;
-function steps(n) {
-    const value = typeof n === 'object' && n !== null ? n.n : n;
-    if (value === undefined) return 96;
-    if (!Number.isFinite(value) || value < 1) throw Error('Use a resolution of at least 1.');
-    return Math.min(MAX_STEPS, Math.round(value));
-}
-
-function sample(f, domain, resolution) {
-    const n = steps(resolution);
-    const [[a, b], [c, d]] = domain;
-    const width = n + 1,
-        vertices = new Array(width * width),
-        heights = new Float64Array(vertices.length);
-    let finite = 0;
-    for (let j = 0; j <= n; j++)
-        for (let i = 0; i <= n; i++) {
-            const x = a + ((b - a) * i) / n,
-                y = c + ((d - c) * j) / n,
-                z = f(x, y);
-            vertices[j * width + i] = [x, y, z];
-            if (Number.isFinite(z)) heights[finite++] = z;
-        }
-    if (!finite) throw Error('No finite heights in this domain.');
-    const values = heights.subarray(0, finite).sort();
-    // Numeric typed-array sort puts -0 before +0. Preserve the original stable
-    // order of those ties, including the signs of the extrema.
-    let zero = values.indexOf(0);
-    if (zero >= 0) {
-        for (const p of vertices) if (p[2] === 0) values[zero++] = p[2];
-    }
-    const q = (t) => values[Math.floor((values.length - 1) * t)];
-    const span = q(0.95) - q(0.05) || q(1) - q(0) || 1;
-    let lo = Math.max(q(0), q(0.05) - span),
-        hi = Math.min(q(1), q(0.95) + span);
-    if (lo === hi) {
-        lo--;
-        hi++;
-    }
-    // A section can reach a smooth extremum between mesh vertices. Allow
-    // a second-order sampling error only on sides that were not clipped.
-    const margin = (hi - lo) / (n * n);
-    const lower = lo === q(0) ? lo - margin : lo,
-        upper = hi === q(1) ? hi + margin : hi;
-    const valid = (z) => Number.isFinite(z) && z >= lower && z <= upper;
-    function connected(p, q) {
-        if (!valid(p[2]) || !valid(q[2])) return false;
-        const mid = f((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
-        return Number.isFinite(mid) && Math.abs(mid - (p[2] + q[2]) / 2) < (hi - lo) * 0.1;
-    }
-    // Adjacent triangles share a midpoint test. Compute each edge on demand so
-    // rejecting a triangle still short-circuits its remaining tests.
-    const horizontal = new Int8Array(vertices.length),
-        vertical = new Int8Array(vertices.length),
-        diagonal = new Int8Array(vertices.length),
-        triangles = new Array(2 * n * n);
-    let triangleCount = 0;
-    function edge(cache, key, from, to) {
-        if (!cache[key]) cache[key] = connected(vertices[from], vertices[to]) ? 1 : -1;
-        return cache[key] > 0;
-    }
-    for (let j = 0; j < n; j++)
-        for (let i = 0; i < n; i++) {
-            const p = j * width + i,
-                q = p + width;
-            if (edge(horizontal, p, p, p + 1) && edge(diagonal, p, p + 1, q) && edge(vertical, p, q, p))
-                triangles[triangleCount++] = [p, p + 1, q];
-            if (edge(vertical, p + 1, p + 1, q + 1) && edge(horizontal, q, q + 1, q) && edge(diagonal, p, q, p + 1))
-                triangles[triangleCount++] = [p + 1, q + 1, q];
-        }
-    triangles.length = triangleCount;
-    // Float64 twin of the mesh for contouring: the same vertices and the same
-    // triangles in the same order (A5.1), so a level curve is the exact
-    // intersection with the drawn and picked surface.
-    let source;
-    function contourSource() {
-        if (source) return source;
-        const count = vertices.length;
-        const positions = new Float64Array(3 * count),
-            params = new Float64Array(2 * count),
-            indices = new Uint32Array(3 * triangles.length);
-        vertices.forEach(([x, y, z], i) => {
-            positions.set([x, y, z], 3 * i);
-            params[2 * i] = (x - a) / (b - a);
-            params[2 * i + 1] = (y - c) / (d - c);
-        });
-        triangles.forEach((tri, i) => indices.set(tri, 3 * i));
-        return (source = {
-            kind: 'graph',
-            nu: n,
-            nv: n,
-            positions,
-            params,
-            indices,
-            uRange: [a, b],
-            vRange: [c, d],
-            zRange: [lo, hi]
-        });
-    }
-    // Chained polylines {points:[[x,y,z,u,v]…], closed}; every z is the level.
-    function contourLines(level) {
-        return chainContours(contourSource(), level, { z: level });
-    }
-    // Legacy format: points with one null after each polyline; closed loops
-    // repeat their first point.
-    function contour(level) {
-        return toNaNSeparated(chainContours(contourSource(), level, { z: level }), { dims: 3 });
-    }
-    // The map needs every level. Traverse the Float64 triangles only once,
-    // preserving the ordering and null separators of the individual cuts.
-    function contours(levels) {
-        return contourLinesForLevels(contourSource(), levels).map((lines) => toNaNSeparated(lines));
-    }
-    let cached;
-    const grid = {
-        domain,
-        vertices,
-        triangles,
-        lo,
-        hi,
-        n,
-        valid,
-        connected,
-        contour,
-        contours,
-        contourLines,
-        // Typed-array mesh (C2) for the GL layer and picking, built once.
-        mesh: () => (cached ??= fromGrid(grid)),
-        clipped: lo > q(0) || hi < q(1)
-    };
-    return grid;
-}
-
-function section(f, grid, p, u, range) {
-    let [min, max] = range || [-Infinity, Infinity];
-    for (let i = 0; i < 2; i++) {
-        if (Math.abs(u[i]) < 1e-12) continue;
-        const ends = grid.domain[i].map((v) => (v - p[i]) / u[i]);
-        min = Math.max(min, Math.min(...ends));
-        max = Math.min(max, Math.max(...ends));
-    }
-    const path = [];
-    let last;
-    for (let i = 0; i <= 200; i++) {
-        const t = min + ((max - min) * i) / 200;
-        const x = p[0] + u[0] * t,
-            y = p[1] + u[1] * t,
-            z = f(x, y);
-        const next = [x, y, z, t];
-        if (!grid.valid(z)) {
-            path.push(null);
-            last = null;
-            continue;
-        }
-        if (last && !grid.connected(last, next)) path.push(null);
-        path.push(next);
-        last = next;
-    }
-    return path;
-}
-
-// Parameter names (U1, FEATURES §3.1): single letters that are never a variable of any object
-// type (x y z u v t r) and not the constant e.
-const PARAM_NAMES = Object.freeze('abcdfghijklmnopqsw'.split(''));
-/**
- * The parameter letters `source` uses when every PARAM_NAMES letter that is not a variable is a
- * parameter, sorted. Never throws: [] on any parse error.
- */
-function freeParameters(source, { variables = ['x', 'y'] } = {}) {
-    try {
-        const free = PARAM_NAMES.filter((n) => !variables.includes(n)),
-            getters = Object.fromEntries(free.map((n) => [n, () => NaN]));
-        return compile(source, variables, getters).uses;
-    } catch {
-        return [];
-    }
-}
-
-export { parse, unit, dot, at, sample, section, PARAM_NAMES, freeParameters };
+export { parse, at, PARAM_NAMES };

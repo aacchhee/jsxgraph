@@ -1,3 +1,4 @@
+import { rotation, eyeDistance, setProjected, isSvg, moveLayer } from './port.js';
 // glbox3d (C8): back walls, floor and their grid lines, drawn by the view's GLLayer with
 // depth test (a `lines` drawable with a wall fill). Owner WP3.
 //
@@ -12,7 +13,8 @@
 // below the box sees the ceiling as the back face). walls: false draws no wall; ['x', 'y'] (or
 // ['x']) restricts the auto walls to those axes.
 // gridLines (SurfaceScene, FEATURES §7a): explicit grid positions per axis in place of the `grid`
-// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on layer 0.
+// equal intervals; the box edges are always drawn. It is not an occluder. In layer modes 'cpu' and 'lost' it is drawn as one SVG curve on the layer of the view, behind the wireframe.
+import { meshOrigin } from './projection.js';
 import { GLLayer } from './layer.js';
 import {
     viewContext,
@@ -33,9 +35,9 @@ export const GLBOX_DEFAULTS = {
     fillColor: '#f6f9fb',
     fillOpacity: 1,
     strokeColor: '#d7e1ea',
-    strokeWidth: 0.85,
+    strokeWidth: 0.85, // SVG width. WebGL clamps it to the supported device range.
     visible: true,
-    layer: 0,
+    layer: null,
     highlight: false,
     fixed: true,
     needsRegularUpdate: true
@@ -57,13 +59,9 @@ const OWN_KEYS = [
 /** The far walls of a view: {x: X | null, y: Y | null, floor: z0 (z1 from below) | null, ix, iy}. */
 export function boxWalls(view, { walls = 'auto', floor = true } = {}) {
     const b = view.bbox3D,
-        R = view.matrix3DRot && view.matrix3DRot[3] ? view.matrix3DRot[3] : [0, 1, 1, 1],
-        eye = [R[1], R[2], R[3]];
-    if (String(view.projectionType).toLowerCase() === 'central' && typeof view.getCameraDistance === 'function') {
-        // Camera position relative to the box centre: r·Rot3 (display space; Q keeps signs).
-        const r = Number(view.getCameraDistance()) || 1;
-        for (let k = 0; k < 3; k++) eye[k] *= r;
-    }
+        R = rotation(view)?.[3] || [0, 1, 1, 1],
+        r = eyeDistance(view),
+        eye = [R[1] * r, R[2] * r, R[3] * r];
     const ix = eye[0] > 0 ? 1 : 0,
         iy = eye[1] > 0 ? 1 : 0,
         axes = walls === false || walls === 'none' ? [] : Array.isArray(walls) ? walls.map(String) : ['x', 'y'];
@@ -94,13 +92,15 @@ export function boxMesh(view, sel, n, lines3 = null) {
         [x0, x1] = b[0],
         [y0, y1] = b[1],
         [z0, z1] = b[2],
+        origin = meshOrigin(b),
         pos = [],
         lines = [],
         tris = [],
         outlines = [],
         segments = [];
     const v = (x, y, z) => {
-        pos.push(x, y, z);
+        if (origin) pos.push(x - origin[0], y - origin[1], z - origin[2]);
+        else pos.push(x, y, z);
         return pos.length / 3 - 1;
     };
     const seg = (a, c) => {
@@ -270,6 +270,7 @@ export function registerGLBox(JXG) {
     });
 
     function drawableOf(el) {
+        let outline, outlineSource;
         // Lines and fill share one uOpacity: with a fill the wall opacity rules, else the stroke's.
         return {
             id: 0,
@@ -288,7 +289,15 @@ export function registerGLBox(JXG) {
                 return el.evalVisProp('visible') !== false;
             },
             mesh() {
-                const m = el.mesh();
+                let m = el.mesh();
+                if (m.positions.length > 3 * 65536 && el.layer.renderer?.caps.uint32 === false) {
+                    if (!outline) JXG.warn('glbox3d: more than 65536 vertices require WebGL 2 or OES_element_index_uint. Drawing walls and edges only.');
+                    if (outlineSource !== m) {
+                        outlineSource = m;
+                        outline = boxMesh(el.view, el._sel, 1);
+                    }
+                    m = outline;
+                }
                 return el._fill() ? m : { positions: m.positions, indices: m.indices };
             },
             style: () => el.style()
@@ -309,8 +318,8 @@ export function registerGLBox(JXG) {
         el._refresh();
         el.layer.add(el.drawable);
         // Hook (element3d): keeps the walls in step while the view rotates; SVG in cpu/lost mode.
-        el.element2D = child2D(view, el, 'curve', [[], []], {
-            layer: 0,
+        const wire = child2D(view, el, 'curve', [[], []], {
+            layer: el.visProp.layer ?? 0,
             highlight: false,
             fixed: true,
             withLabel: false,
@@ -320,7 +329,8 @@ export function registerGLBox(JXG) {
             fillOpacity: () => el.evalVisProp('fillopacity'),
             visible: () => el.evalVisProp('visible') !== false
         });
-        el.element2D.updateDataArray = function () {
+        setProjected(el, wire);
+        wire.updateDataArray = function () {
             el._sync();
             const layer = el.layer,
                 mode = layer && !layer.destroyed ? layer.mode : null;
@@ -328,6 +338,16 @@ export function registerGLBox(JXG) {
                 this.dataX = [];
                 this.dataY = [];
                 return;
+            }
+            if (el.visProp.layer == null) {
+                const level = layer.layerIndex(),
+                    node = this.rendNode;
+                if (this.visProp.layer !== level) {
+                    this.visProp.layer = level;
+                    if (isSvg(this.board)) moveLayer(this, level);
+                }
+                // The surface wireframe shares this SVG group. Keep the filled walls behind it.
+                if (isSvg(this.board) && node.previousSibling) node.parentNode.insertBefore(node, node.parentNode.firstChild);
             }
             const ctx = viewContext(view),
                 m = el.mesh(),

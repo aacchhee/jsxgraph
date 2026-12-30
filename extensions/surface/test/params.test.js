@@ -1,4 +1,3 @@
-// U1 parameter model (FEATURES §3.2, params.js). Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeParams, createParams, advance, MAX_PARAMS, PARAM_NAMES } from '../params.js';

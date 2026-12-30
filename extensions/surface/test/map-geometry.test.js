@@ -237,3 +237,18 @@ test('placeLabels keeps clear of P, the handle and the road and rim curves', () 
     });
     assert.deepEqual(all[0].point, [0, 0.2]);
 });
+
+test('wide and tall maps preserve vector directions and a usable handle length', () => {
+    for (const domain of [[[0, 100], [0, 1]], [[0, 1], [0, 100]]]) {
+        const p = domain.map(([, max]) => max / 2);
+        const u = domain[0][1] > 1 ? [1, 0] : [0, 1];
+        const { handle } = handlePlacement(p, u, domain);
+        const tip = gradientGlyph(p, u, null, domain);
+        const i = u[0] ? 0 : 1;
+        close((handle[i] - p[i]) * 3 / 100, 0.22);
+        close((tip.tip[i] - p[i]) * 3 / 100, 0.19);
+        assert.equal(tip.corner, null);
+        const diagonal = gradientGlyph(p, [1, 1], null, domain);
+        close(diagonal.tip[0] - p[0], diagonal.tip[1] - p[1]);
+    }
+});

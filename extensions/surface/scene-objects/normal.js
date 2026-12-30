@@ -38,7 +38,10 @@ export function surfaceNormal(el, [u, v]) {
         Fu.push(g[0] * scale / du);
         Fv.push(g[1] * scale / dv);
     }
-    const n = cross(Fu, Fv);
+    // Test the angle between the tangents independently of their lengths.
+    const a = normalize3(Fu), b = normalize3(Fv);
+    if (!a || !b) return null;
+    const n = cross(a, b);
     return norm3(n) < 1e-12 ? null : normalize3(n);
 }
 

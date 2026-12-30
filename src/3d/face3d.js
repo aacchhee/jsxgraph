@@ -101,6 +101,11 @@ JXG.Face3D = function (view, polyhedron, faceNumber, attributes) {
     }
 };
 
+// A custom evaluator or update hook must still see each visit.
+var evaluate = JXG.GeometryElement.prototype.evalVisProp,
+    propagate = JXG.GeometryElement.prototype.updateVisibility,
+    prepare = JXG.GeometryElement.prototype.prepareUpdate;
+
 JXG.Face3D.prototype = new JXG.GeometryElement();
 
 Type.copyPrototypeMethods(JXG.Face3D, JXG.GeometryElement3D, 'constructor3D');
@@ -126,7 +131,8 @@ JXG.extend(
             for (i in def.vertices) {
                 p = def.vertices[i];
                 if (Type.isFunction(p)) {
-                    def.coords[i] = Type.evaluate(p);
+                    p = Type.evaluate(p);
+                    def.coords[i] = Type.isArray(p) ? p.slice() : p;
                 } else if (Type.isArray(p)) {
                     def.coords[i] = [];
                     le = p.length;
@@ -191,6 +197,11 @@ JXG.extend(
                 y.push(c2d[2]);
 
                 this.zIndex += p.zIndex[face[j]];
+            }
+            // An undefined vertex invalidates the entire face, not just one edge.
+            if (!Number.isFinite(this.zIndex)) {
+                this.zIndex = NaN;
+                return { X: [], Y: [] };
             }
             if (le > 0) {
                 this.zIndex /= le;
@@ -260,9 +271,9 @@ JXG.extend(
         },
 
         update: function () {
-            var i, le,
+            var i, j, le,
                 phdr, nrm,
-                p1, p2,
+                p1, p2, a, b,
                 face;
 
             if (this.needsUpdate && !this.view.board._change3DView) {
@@ -282,18 +293,30 @@ JXG.extend(
                     return this;
                 }
 
-                // Update spanning vectors
+                // Update spanning vectors.
+                // If they are parallel, e.g. at the pole of a sphere where two vertices
+                // of a face coincide, continue with the next vertices.
                 p1 = phdr.coords[face[0]];
-                p2 = phdr.coords[face[1]];
-                this.vec1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
+                j = 1;
+                do {
+                    p2 = phdr.coords[face[j]];
+                    this.vec1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
 
-                p2 = phdr.coords[face[2]];
-                this.vec2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
+                    p2 = phdr.coords[face[j + 1]];
+                    this.vec2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]];
 
-                // Update Hesse form, i.e. normal and d
-                this.normal = Mat.crossProduct(this.vec1.slice(1), this.vec2.slice(1));
-                nrm = Mat.norm(this.normal);
-                this.normal.unshift(0);
+                    // Cross the spatial components directly in homogeneous coordinates.
+                    a = this.vec1;
+                    b = this.vec2;
+                    this.normal = [
+                        0,
+                        a[2] * b[3] - a[3] * b[2],
+                        a[3] * b[1] - a[1] * b[3],
+                        a[1] * b[2] - a[2] * b[1]
+                    ];
+                    nrm = Mat.norm(this.normal);
+                    j++;
+                } while (nrm <= 1.e-12 && j < le - 1);
 
                 if (Math.abs(nrm) > 1.e-12) {
                     for (i = 1; i < 4; i++) {
@@ -303,6 +326,28 @@ JXG.extend(
                 this.d = Mat.innerProduct(p1, this.normal, 4);
             }
             return this;
+        },
+
+        // The board, surface and solid visit the same inherited pair. Once both
+        // are scheduled and agree, propagating the same value does nothing.
+        updateVisibility: function (parent) {
+            var curve = this.element2D,
+                visible = this.visPropCalc.visible;
+
+            if (this.needsUpdate && curve && curve.needsUpdate && curve.view === this.view &&
+                (parent === undefined || parent === visible) &&
+                this.visProp.visible === 'inherit' && curve.visProp.visible === 'inherit' &&
+                curve.visPropCalc.visible === visible && !this.hiddenByParent &&
+                !this.label && !curve.label && this.inherits.length === 1 &&
+                this.inherits[0] === curve && curve.inherits.length === 0 &&
+                this.evalVisProp === evaluate && curve.evalVisProp === evaluate &&
+                curve.updateVisibility === propagate &&
+                curve.prepareUpdate === prepare &&
+                this.view.evalVisProp === evaluate &&
+                !Type.isFunction(this.view.visProp.visible) && this.view.visProp.visible !== false) {
+                return this;
+            }
+            return JXG.GeometryElement.prototype.updateVisibility.call(this, parent);
         },
 
         updateRenderer: function () {
@@ -369,9 +414,23 @@ JXG.extend(
                 abs,
                 lightObj,
                 minFace, maxFace,
-                minLight, maxLight;
+                minLight, maxLight,
+                style = this.visProp.shader,
+                last = this._depthShade;
 
-            if (this.evalVisProp('shader.enabled')) {
+            // The depth range belongs to the whole view. A moving neighbour
+            // can change the shade of a stationary face.
+            if (last && style && this.evalVisProp === evaluate &&
+                style.enabled === true && style.type === 'zIndex' &&
+                style.hue === last.hue && style.saturation === last.sat &&
+                style.minlightness === last.low && style.maxlightness === last.high &&
+                this.zIndex === last.depth && this.view.zIndexMin === last.min &&
+                this.view.zIndexMax === last.max) {
+                this.element2D.visProp.fillcolor = last.color;
+                this._shadingDone = true;
+                return this.zIndex;
+            }
+            if (Number.isFinite(this.zIndex) && this.evalVisProp('shader.enabled')) {
                 hue = this.evalVisProp('shader.hue');
                 sat = this.evalVisProp('shader.saturation');
                 minLight = this.evalVisProp('shader.minlightness');
@@ -403,7 +462,7 @@ JXG.extend(
                             abs = lightObj.dir;
                             break;
                         default: // Fixed: angle(lighting, camera) = 0
-                            sun = this.view.matrix3DRotShift[3];
+                            sun = this.view.matrix3DRot[3];
                             abs = lightObj.dir;
                     }
 
@@ -415,12 +474,21 @@ JXG.extend(
                     // zIndex
                     maxFace = this.view.zIndexMax;
                     minFace = this.view.zIndexMin;
-                    light = minLight + (maxLight - minLight) * ((this.zIndex - minFace) / (maxFace - minFace));
+                    light = minFace === maxFace ? (minLight + maxLight) / 2 :
+                        minLight + (maxLight - minLight) * ((this.zIndex - minFace) / (maxFace - minFace));
                 }
 
                 // hsl = `hsl(${hue}, ${sat}%, ${light}%)`;
                 hsl = 'hsl(' + hue + ',' + sat +'%,' + light + '%)';
 
+                if (minFace !== undefined && this.evalVisProp === evaluate &&
+                    typeof hue === 'number' && typeof sat === 'number' &&
+                    typeof minLight === 'number' && typeof maxLight === 'number') {
+                    this._depthShade = {
+                        hue: hue, sat: sat, low: minLight, high: maxLight,
+                        depth: this.zIndex, min: minFace, max: maxFace, color: hsl
+                    };
+                }
                 this.element2D.visProp.fillcolor = hsl;
                 this._shadingDone = true;
                 return this.zIndex;

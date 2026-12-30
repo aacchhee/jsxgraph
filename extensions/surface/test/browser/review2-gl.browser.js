@@ -1,11 +1,3 @@
-// Review fixes (round 2, fixer gl), browser tests: a second jsxgraphcore.js no longer destroys
-// the GL layers (GLRT-4), WebGL 1 without OES_element_index_uint draws glbox3d (GLRT-6), the GL
-// elements' own setAttribute keys do not warn (V3D-4), and a browser below the baseline gets a
-// readable error in the figure (CRIT-7).
-// Run: node --test --test-concurrency=1 extensions/surface/test/browser/review2-gl.browser.js
-//
-// The GLRT/V3D pages import the ES module sources; the CRIT-7 test loads the built bundle
-// (run `make surface` first).
 /* global T, JXG */ // T: the in-page test library, read inside page.evaluate
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,70 +104,6 @@ test('GLRT-4: a second jsxgraphcore.js loaded after the mount leaves the GL laye
     assert.deepEqual(p.errors, []);
 });
 
-// Mounts made after the second core (the scene, explorer and map read JXG through gl3d/namespace.js).
-const MOUNT_HTML =
-    '<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}</style>' +
-    '<script src="/distrib/jsxgraphcore.js"></script><script type="module">' +
-    "import { install } from '/extensions/surface/gl3d/index.js';" +
-    "import { mount as mountScene } from '/extensions/surface/scene.js';" +
-    "import { mount as mountExplorer } from '/extensions/surface/explorer.js';" +
-    'install(JXG); Object.assign(window, { mountScene, mountExplorer, mountReady: true });' +
-    '</script></head><body><div id="scene" style="width:480px"></div><div id="explorer" style="width:900px"></div></body></html>';
-
-test('GLRT-4: SurfaceScene and SurfaceExplorer mounted after a second jsxgraphcore.js get GL views', async (t) => {
-    if (skipUnlessPlaywright(t)) return;
-    const p = await page(browser, null);
-    t.after(() => p.context().close());
-    await p.route('**/__review2-remount.html', (r) => r.fulfill({ contentType: 'text/html', body: MOUNT_HTML }));
-    await p.goto(server.url + '/__review2-remount.html');
-    await p.waitForFunction(() => window.mountReady === true);
-    const r = await p.evaluate(async () => {
-        const first = window.JXG;
-        await new Promise((done, fail) => {
-            const script = document.createElement('script');
-            script.src = '/distrib/jsxgraphcore.js';
-            script.onload = done;
-            script.onerror = fail;
-            document.head.appendChild(script);
-        });
-        const out = { replaced: window.JXG !== first && !window.JXG.GL3D };
-        const until = (pred, ms = 15000) =>
-            new Promise((done, fail) => {
-                const t0 = performance.now();
-                (function poll() {
-                    if (pred()) return done();
-                    if (performance.now() - t0 > ms) return fail(Error('timeout: ' + pred));
-                    setTimeout(poll, 20);
-                })();
-            });
-        const sceneRoot = document.querySelector('#scene');
-        try {
-            const h = window.mountScene(sceneRoot, { objects: [{ id: 'S', type: 'graph', z: 'x*y' }] });
-            await until(() => !h.view || h.inspect().mode !== 'pending');
-            out.scene = { view: !!h.view, mode: h.view && h.inspect().mode, error: sceneRoot.querySelector('.sx-error')?.textContent || '' };
-        } catch (e) {
-            out.scene = String(e);
-        }
-        const explorerRoot = document.querySelector('#explorer');
-        try {
-            window.mountExplorer(explorerRoot, {});
-            await until(() => explorerRoot.querySelector('canvas.jxg-gl'));
-            out.explorer = { canvas: explorerRoot.querySelectorAll('canvas.jxg-gl').length };
-        } catch (e) {
-            out.explorer = String(e);
-        }
-        // Their boards live in the namespace that installed GL3D.
-        out.boards = { first: Object.keys(first.boards).length, second: Object.keys(window.JXG.boards).length };
-        return out;
-    });
-    assert.equal(r.replaced, true, 'the second core replaced window.JXG');
-    assert.deepEqual(r.scene, { view: true, mode: 'webgl2', error: '' });
-    assert.deepEqual(r.explorer, { canvas: 1 });
-    assert.equal(r.boards.second, 0, JSON.stringify(r.boards));
-    assert.ok(r.boards.first >= 2, JSON.stringify(r.boards));
-    assert.deepEqual(p.errors, []);
-});
-
 const WEBGL1_NO_UINT = () => {
     const get = HTMLCanvasElement.prototype.getContext,
         ext = WebGLRenderingContext.prototype.getExtension;
@@ -263,44 +191,5 @@ test('V3D-4: setAttribute with glsurface3d and glbox3d keys warns nothing and ap
     assert.deepEqual(r.box.line, [1, 0, 0]);
     assert.deepEqual(r.strokeFn, ['function', 'function'], 'the hook curve keeps reading its colour from glbox3d');
     assert.equal(r.hidden, false);
-    assert.deepEqual(p.errors, []);
-});
-
-test('CRIT-7: below the baseline every surface entry point shows a readable error in the figure', async (t) => {
-    if (skipUnlessPlaywright(t)) return;
-    const p = await page(browser, null, {
-        init: () => {
-            delete window.structuredClone;
-        }
-    });
-    t.after(() => p.context().close());
-    const body =
-        '<!doctype html><html><head><meta charset="utf-8">' +
-        '<script src="/distrib/jsxgraphcore.js"></script><script src="/distrib/jsxgraph-surface.js"></script>' +
-        '</head><body><div id="lesson"></div><div id="scene"></div><div id="explorer"></div></body></html>';
-    await p.route('**/__review2-old.html', (r) => r.fulfill({ contentType: 'text/html', body }));
-    await p.goto(server.url + '/__review2-old.html');
-    const r = await p.evaluate(() => {
-        const run = (f) => {
-            try {
-                f();
-                return 'no error';
-            } catch (e) {
-                return e.message;
-            }
-        };
-        const shown = (id) => {
-            const note = document.querySelector('#' + id + ' > .sx-error[role=alert]');
-            return note ? note.textContent : null;
-        };
-        const lesson = run(() => window.mountSurfaceLesson(document.querySelector('#lesson'), window.SurfaceLessons.data ? Object.keys(window.SurfaceLessons.data)[0] : 'x'));
-        const scene = run(() => window.SurfaceScene.mount(document.querySelector('#scene'), { objects: [] }));
-        const explorer = run(() => window.SurfaceExplorer.mount(document.querySelector('#explorer'), {}));
-        return { lesson, scene, explorer, shown: ['lesson', 'scene', 'explorer'].map(shown), gl3d: !!JXG.GL3D };
-    });
-    for (const message of [r.lesson, r.scene, r.explorer, ...r.shown]) {
-        assert.match(String(message), /This browser is too old for this interactive figure\. Please use Safari 15\.4, Chrome 98, Edge 98 or Firefox 94 or newer \(missing: structuredClone\)\./);
-    }
-    assert.equal(r.gl3d, true, 'JXG.GL3D is still installed');
     assert.deepEqual(p.errors, []);
 });

@@ -1,4 +1,4 @@
-// geom3d.js (FEATURES §5.9): plane bases, line and plane clipping, fan maps, coordinates.
+// geom3d.js: plane bases, line and plane clipping, fan maps, coordinates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -102,7 +102,7 @@ test('clipPlaneToBox: horizontal, oblique, through a corner, edge-touching and m
     assert.equal(clipPlaneToBox([1, 1, 0], [1, 1, 0], cube), null);
     assert.equal(clipPlaneToBox([0, 0, 9], [0, 0, 1], BOX), null);
     assert.equal(clipPlaneToBox([0, 0, 0], [0, 0, 0], BOX), null);
-    // The U3 preset plane x + y + 2z = 4.
+    // The plane x + y + 2z = 4.
     const u3 = clipPlaneToBox([0, 0, 2], [1, 1, 2], BOX);
     assert.ok(u3.length >= 3 && u3.length <= 6);
     for (const p of u3) {

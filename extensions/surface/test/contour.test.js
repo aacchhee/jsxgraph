@@ -2,6 +2,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contourLines, contourLinesForLevels, toNaNSeparated, niceStep, levelsFor } from '../gl3d/contour.js';
+import { sampleParametric } from '../gl3d/mesh.js';
+
+test('single and batched contours include a circle lying along a torus seam', () => {
+    const range = [0, 2 * Math.PI],
+        mesh = sampleParametric(
+            (u, v) => (1.5 + 0.6 * Math.cos(v)) * Math.cos(u),
+            (u, v) => (1.5 + 0.6 * Math.cos(v)) * Math.sin(u),
+            (u, v) => 0.6 * Math.sin(v), range, range
+        ),
+        original = mesh.positions.slice();
+    for (const lines of [contourLines(mesh, 0), contourLinesForLevels(mesh, [-0.2, 0, 0.2])[1]]) {
+        assert.equal(lines.length, 2);
+        assert.ok(lines.every((line) => line.closed));
+        const radii = lines.map(({ points: [[x, y]] }) => Math.hypot(x, y)).sort((a, b) => a - b);
+        assert.ok(Math.abs(radii[0] - 0.9) < 1e-3 && Math.abs(radii[1] - 2.1) < 1e-3);
+    }
+    assert.deepEqual(mesh.positions, original);
+});
 
 // A math.sample-style grid as a Float64 mesh: (n+1)² vertices row by row, two triangles per
 // cell (p, p+1, p+n+1) and (p+1, p+n+2, p+n+1). `keep(i, j, k)` can drop triangles.

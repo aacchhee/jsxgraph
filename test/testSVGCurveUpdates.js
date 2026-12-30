@@ -47,6 +47,44 @@ describe("SVG curve updates", function () {
         box.remove();
     });
 
+    it("draws nothing for a single sample that is far away, until it comes back", function () {
+        var curve = board.create("curve", [[1e6], [0]]),
+            node = curve.rendNode;
+
+        expect(node.getAttribute("d")).toBe("M 0 0");
+        curve.dataX = [1];
+        board.update();
+        expect(node.getAttribute("d")).toBe(" M 400 200");
+        curve.dataX = [-1e6];
+        board.update();
+        expect(node.getAttribute("d")).toBe("M 0 0");
+    });
+
+    it("creates arcs and sectors on boards that are far away from the origin", function () {
+        function paths(center, unit) {
+            board.setBoundingBox([center - 3 * unit, center + 2 * unit, center + 3 * unit, center - 2 * unit]);
+            return ["arc", "sector", "angle", "semicircle"].map(function (type) {
+                var points = [[0, 0], [1, 0], [0, 1]].map(function (c) {
+                        return [center + c[0] * unit, center + c[1] * unit];
+                    }),
+                    el = board.create(type, type === "semicircle" ? points.slice(1) : points);
+
+                return el.rendNode.getAttribute("d").match(/-?[0-9.]+(e-?[0-9]+)?/g).map(Number);
+            });
+        }
+
+        var expected = paths(0, 1);
+
+        [[1e6, 1], [1, 1e-6]].forEach(function (b) {
+            paths(b[0], b[1]).forEach(function (path, k) {
+                expect(path.length).toBe(expected[k].length);
+                path.forEach(function (x, i) {
+                    expect(x).toBeCloseTo(expected[k][i], 2);
+                });
+            });
+        });
+    });
+
     it("leaves a sampled path alone while another point moves but still runs its data callback", function () {
         var x = 0,
             calls = 0,
@@ -69,6 +107,32 @@ describe("SVG curve updates", function () {
         expect(observer.takeRecords().length).toBe(1);
         expect(node.getAttribute("d")).not.toBe(initial);
         observer.disconnect();
+    });
+
+    it("draws traces with arrowheads without dispatching events on their copies", function () {
+        ["line", "curve", "arrow"].forEach(function (kind) {
+            var element = board.create(kind, [[-2, 0], [2, 1]], {lastArrow: true, trace: true});
+            board.update();
+            expect(element.numTraces).toBeGreaterThan(0);
+        });
+    });
+
+    it("reports the final marker width on highlight and on leaving the curve", function () {
+        var curve = board.create("curve", [[-2, 2], [0, 1]], {
+                lastArrow: {type: 1}, strokeWidth: 2, highlightStrokeWidth: 4, highlight: true
+            }),
+            widths = [];
+
+        curve.on("arrowsized", function () {
+            widths.push(Number(this.rendNodeTriangleEnd.getAttribute("markerWidth")));
+        });
+        board.update();
+        curve.highlight(true);
+        curve.noHighlight();
+        expect(widths.length).toBe(3);
+        expect(widths[0]).toBeGreaterThan(0);
+        expect(widths[1]).toBe(2 * widths[0]);
+        expect(widths[2]).toBe(widths[0]);
     });
 
     it("uses current positions after gaps, resizes, and external path edits", function () {
@@ -139,5 +203,71 @@ describe("SVG curve updates", function () {
         renderer.updatePathPrim(node, "");
         expect(node.getAttribute("d")).toBe("M 0 0");
         observer.disconnect();
+    });
+
+    it("draws both halves of a parabola in each direction", function () {
+        // [focus, [first and second point of the directrix]]
+        [
+            [[1, 0], [[0, -1], [0, 1]]],
+            [[-1, 0], [[0, -1], [0, 1]]],
+            [[0, 1], [[1, 0], [-1, 0]]],
+            [[0, -1], [[1, 0], [-1, 0]]]
+        ].forEach(function (parents) {
+            var focus = parents[0],
+                curve = board.create("parabola", parents),
+                rect;
+
+            expect(curve.rendNode.getAttribute("d")).not.toContain("NaN");
+
+            // The parabola is symmetric to the axis through its focus.
+            rect = curve.rendNode.getBBox();
+            if (focus[1] === 0) {
+                expect(rect.y + rect.height * 0.5).toBeCloseTo(200, 0);
+            } else {
+                expect(rect.x + rect.width * 0.5).toBeCloseTo(300, 0);
+            }
+            board.removeObject(curve);
+        });
+    });
+
+    it("evaluates inherited and custom curve types before reading the samples", function () {
+        var data = board.create("curve", [[0, 1], [1, 0]]),
+            parent = board.create("curve", [[0, 1], [2, 3]]),
+            calls = 0;
+
+        parent.addChild(data);
+        parent.inherits.push(data);
+        parent.setAttribute({curveType: function () {
+            data.dataY[1] = ++calls;
+            return "plot";
+        }});
+        data.setAttribute({curveType: "inherit"});
+        calls = 0;
+        data.dataY[1] = 0;
+        data.updateCurve();
+        expect(calls).toBe(2);
+        expect(data.points[1].usrCoords[2]).toBe(2);
+
+        data.visProp.curvetype = "plot";
+        spyOn(data, "evalVisProp").and.callThrough();
+        data.updateCurve();
+        expect(data.evalVisProp).toHaveBeenCalledWith("curvetype");
+    });
+
+    it("skips the default interval on a data plot but preserves custom bounds", function () {
+        var data = board.create("curve", [[0, 1, 2], [1, 0, 1]]),
+            graph = board.create("functiongraph", [Math.sin, -1, 1]);
+
+        spyOn(JXG.Coords.prototype, "screen2usr").and.callThrough();
+        spyOn(graph, "minX").and.callThrough();
+        data.updateCurve();
+        expect(JXG.Coords.prototype.screen2usr).not.toHaveBeenCalled();
+        expect(data.points[2].usrCoords).toEqual([1, 2, 1]);
+        spyOn(data, "minX").and.callThrough();
+        spyOn(data, "maxX").and.callThrough();
+        board.fullUpdate();
+        expect(graph.minX).toHaveBeenCalled();
+        expect(data.minX).toHaveBeenCalled();
+        expect(data.maxX).toHaveBeenCalled();
     });
 });

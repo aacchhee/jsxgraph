@@ -27,6 +27,17 @@ JXG.extend(Options, {
          */
         axesPosition: "center", // Possible values: 'center', 'border', 'none'
 
+        /**
+         * Draw the six box planes and create the axes on them. Set to false
+         * at construction for a view with only the main axes. The geometric
+         * planes remain available for intersections.
+         * @type Boolean
+         * @name View3D#drawAxisPlanes
+         * @attribute
+         * @default true
+         */
+        drawAxisPlanes: true,
+
         // Main axes
         /**
          * Attributes of the centered 3D x-axis.
@@ -657,6 +668,11 @@ JXG.extend(Options, {
          * By default (i.e. type:'angle'), the angle between the camera axis and the normal of the
          * face determines the lightness value of the HSL color. Otherwise, the
          * zIndex of the face determines the lightness value of the HSL color.
+         *
+         * With `type:'angle'` and `light.dir` equal to -1 or 1, faces which are turned away from the light
+         * are darker than `minLightness`. Which side of a face this is depends on the order of its vertices.
+         * With `light.dir:0` both sides are treated equally, and the lightness of
+         * all faces is between `minLightness` and `maxLightness`.
          *
          * Note that shading needs a lot of computing resources, in particular for
          * SVG rendering. Setting `renderer:'canvas'` will allow to rotate the viewport
@@ -1401,8 +1417,7 @@ JXG.extend(Options, {
          *         min: [-3.5, 240],
          *         max: [3.5, 0],
          *         s: 0.5,
-         *         v: 0.9,
-         *         map: function(x, y, z) { return x + z; }
+         *         v: 0.9
          *     },
          *     polyhedron: {
          *         strokeWidth: 0.3,
@@ -1440,8 +1455,7 @@ JXG.extend(Options, {
          *           min: [-3.5, 240],
          *           max: [3.5, 0],
          *           s: 0.5,
-         *           v: 0.9,
-         *           map: function(x, y, z) { return x + z; }
+         *           v: 0.9
          *       },
          *       polyhedron: {
          *           strokeWidth: 0.3,
@@ -1739,6 +1753,47 @@ JXG.extend(Options, {
          * @visprop
          */
 
+        /**
+         * Relative side lengths [x, y, z] of the box before rotation. For
+         * example, [1, 1, 1] displays a cube if the two sides of the
+         * viewport are equal. The x scale and box centre
+         * stay fixed. World coordinates and axis values are unchanged.
+         * Ticks and their labels are placed in world units. Their length
+         * and distance from the axis therefore change with the axis scale.
+         * Use three finite positive numbers or a function returning them.
+         * False or an unusable ratio keeps the original proportions.
+         * This setting applies to projected coordinates. Sphere3D assumes
+         * uniform scaling and its outline can be inaccurate when the axis
+         * scales differ. In parallel projection it remains a circle.
+         *
+         * @name View3D#boxAspect
+         * @attribute
+         * @type Array|Boolean|Function
+         * @default false
+         * @see JXG.View3D#getDisplayScale
+         * @see View3D#fitIsotropic
+         */
+        boxAspect: false,
+
+        /**
+         * Keep the viewport width and centre. In parallel projection the
+         * height becomes width times the ratio of the displayed y and x
+         * side lengths. In central projection the viewport becomes square.
+         * This equalises the two scales in board units. For equal pixel
+         * scales use a board with keepAspectRatio enabled.
+         *
+         * @name View3D#fitIsotropic
+         * @attribute
+         * @type Boolean|Function
+         * @default false
+         * @example
+         * var view = board.create('view3d', [[-3, -3], [6, 6],
+         *     [[-2, 2], [-2, 2], [-10, 10]]], {
+         *     boxAspect: [1, 1, 0.5], fitIsotropic: true
+         * });
+         */
+        fitIsotropic: false,
+
         needsRegularUpdate: true,
 
         /**
@@ -1757,7 +1812,7 @@ JXG.extend(Options, {
          * @attribute
          * @type Object
          * @default {
-         *   enabled: false,
+         *   enabled: true,
          *   layers: [12, 13]
          * }
          */

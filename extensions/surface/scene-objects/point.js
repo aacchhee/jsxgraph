@@ -70,7 +70,7 @@ export default {
         const el = ctx.view.create('point3d', surface ? [...xyz, surface] : xyz, {
             name: o.name,
             withLabel: !!o.name,
-            label: { display: 'internal', fontSize: 14, strokeColor: '#1d2733', offset: [8, 8] },
+            label: { display: 'internal', parse: false, fontSize: 14, strokeColor: '#1d2733', offset: [8, 8] },
             size: 4,
             face: 'o',
             gradient: null,
@@ -79,9 +79,9 @@ export default {
             strokeWidth: 2,
             highlight: false,
             fixed: !surface,
-            layer: 9,
-            occlusion: { hiddenFill: 'none', hiddenStroke: o.color, hiddenStrokeWidth: 1.5, tag: o.id }
+            layer: 9
         });
+        ctx.G.occlude(el, { hiddenFill: 'none', hiddenStroke: o.color, hiddenStrokeWidth: 1.5, tag: o.id });
         if (surface) place(el, uv, xyz);
         return el;
     },

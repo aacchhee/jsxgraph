@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, sample } from '../math.js';
+import { parse, sample } from '../explorer-math.js';
 import { sampleGraph, sampleParametric } from '../gl3d/mesh.js';
 
 test('a smooth grid samples each lattice point and each edge midpoint just once', () => {

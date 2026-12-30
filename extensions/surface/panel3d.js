@@ -7,7 +7,8 @@
 // orbitKeys drive view.setView(π − azimuth, elevation) (F2); `camera.trackball` hands the pointer
 // to View3D's own navigation instead. Picking and hidden-line tests read the GL layer's depth
 // buffer through view.pick / view.isOccluded, so a tap selects exactly what the GPU drew (B11).
-import { board as makeBoard, batched } from './boards.js';
+import { board as makeBoard } from './boards.js';
+import { batched } from './batched.js';
 import { BOX_ASPECT } from './scene-shared.js';
 import { EL_MIN, EL_MAX, TAP, orbitKeys, quietDefaultAxes, touchOrbit } from './navigation.js';
 export { orbitKeys, quietDefaultAxes, touchOrbit };
@@ -105,7 +106,12 @@ export function createSurfacePanel(
     view.create('glbox3d', [], { fillColor: 'none' });
     // The box edges come from glbox3d's depth-tested grid, as in the legacy panel; the SVG
     // front edges of createBoxAxes would cross the surface.
-    const axes = G.createBoxAxes(view, { fmt: (v) => fmt(v), fmtZ: (v) => fmt(v, 1), edgeColor: 'none' });
+    // Read the current span at draw time. Plotting a formula reuses these axes.
+    const axes = G.createBoxAxes(view, {
+        fmt: (v) => fmt(v),
+        fmtZ: (v) => fmt(v, Math.max(1, 3 - Math.floor(Math.log10(view.bbox3D[2][1] - view.bbox3D[2][0])))),
+        edgeColor: 'none'
+    });
     const layer = view.glLayer();
 
     // ------------------------------------------------------------------ geometry helpers
@@ -204,15 +210,7 @@ export function createSurfacePanel(
         fillColor: '#db285d',
         strokeColor: '#ffffff',
         strokeWidth: 2.5,
-        layer: 9,
-        occlusion: {
-            opacity: 1,
-            uv: () => (data.point ? [data.point[0], data.point[1]] : null),
-            hiddenFill: 'none',
-            hiddenStroke: '#650728',
-            hiddenStrokeWidth: 2,
-            tag: 'P'
-        }
+        layer: 9
     });
     // A thin, hollow ring distinguishes hidden P, with white on either side of its
     // dark stroke so it reads against both dark and light parts of the surface.
@@ -246,13 +244,13 @@ export function createSurfacePanel(
             layer: 8,
             fillColor: () => marks[i]?.color ?? '#54697d',
             strokeColor: () => (marks[i]?.face === 'x' ? marks[i].color : '#ffffff'),
-            visible: () => !!marks[i],
-            occlusion: {
-                opacity: 0.35,
-                on: surface,
-                uv: () => (marks[i] ? [marks[i].xyz[0], marks[i].xyz[1]] : null),
-                tag: 'mark'
-            }
+            visible: () => !!marks[i]
+        });
+        G.occlude(mark, {
+            opacity: 0.35,
+            on: surface,
+            uv: () => (marks[i] ? [marks[i].xyz[0], marks[i].xyz[1]] : null),
+            tag: 'mark'
         });
         markPool[i] = mark;
         return mark;
@@ -442,18 +440,26 @@ export function createSurfacePanel(
     const listen = (type, fn) => el.addEventListener(type, fn, { signal });
     // Mouse, touch and pen may each have a primary pointer at the same time.
     const ownsPointer = (e) => start && start.id === e.pointerId;
+    // The next press, wherever it lands, ends a rotation whose release never came.
+    el.ownerDocument.addEventListener('pointerdown', (e) => { if (ownsPointer(e)) end(); }, { capture: true, signal });
     listen('pointerdown', (e) => {
         // touchOrbit ends one-finger rotation on a pinch, restoring its scales (EXPL-6).
         if (!e.isPrimary || (start && !ownsPointer(e))) return;
-        if (e.button !== 0) {
-            if (start) end();
-            return;
-        }
+        if (e.button !== 0) return;
         if (own) el.setPointerCapture?.(e.pointerId);
-        start = { id: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, ...current() };
+        start = {
+            id: e.pointerId, touch: e.pointerType === 'touch', buttons: e.buttons,
+            x: e.clientX, y: e.clientY, ...current()
+        };
     });
     listen('pointermove', (e) => {
         if (!ownsPointer(e) || !e.isPrimary) return;
+        // A dialog can take the release. The next move then comes without a button.
+        if (start.buttons && !e.buttons) {
+            end();
+            onCamera?.(current());
+            return;
+        }
         const dx = e.clientX - start.x,
             dy = e.clientY - start.y;
         if (Math.hypot(dx, dy) > TAP && !start.drag) {
@@ -495,8 +501,11 @@ export function createSurfacePanel(
         // Before View3D's document listener clears the flag: a full update for the selection (A3.2).
         board._change3DView = false;
         if (!tap || !movable || !grid || !surface) return;
-        const r = el.getBoundingClientRect(),
-            hit = view.pick([e.clientX - r.left, e.clientY - r.top], { element: surface });
+        // The page may scale the figure (a slide, CSS zoom), but pick() counts the board's own pixels.
+        const r = (board.renderer.svgRoot ?? el).getBoundingClientRect(),
+            sx = ((e.clientX - r.left) / r.width) * board.canvasWidth,
+            sy = ((e.clientY - r.top) / r.height) * board.canvasHeight,
+            hit = view.pick([sx, sy], { element: surface });
         if (hit?.uv) select?.([hit.uv[0], hit.uv[1]]);
     });
 
@@ -525,7 +534,15 @@ export function createSurfacePanel(
         if (!surface) {
             surface = view.create('glsurface3d', [grid], {});
             // P and the on-surface lines test against this surface by uv identity.
-            P.visProp.occlusion.on = surface;
+            G.occlude(P, {
+                on: surface,
+                opacity: 1,
+                uv: () => (data.point ? [data.point[0], data.point[1]] : null),
+                hiddenFill: 'none',
+                hiddenStroke: '#650728',
+                hiddenStrokeWidth: 2,
+                tag: 'P'
+            });
             for (const line of onSurfaceLines) line.occlusion.on = surface;
         } else surface.setData([grid]);
         // Keep any plane until overlay supplies its new corners and visibility.

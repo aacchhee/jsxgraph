@@ -80,14 +80,6 @@ JXG.View3D = function (board, parents, attributes) {
     this.depthOrdered = {};
 
     /**
-     * TODO: why deleted?
-     * An array containing all geometric objects in this view in the order of construction.
-     * @type Array
-     * @private
-     */
-    // this.objectsList = [];
-
-    /**
      * An associative array / dictionary to store the objects of the board by name. The name of the object is the key and value is a reference to the object.
      * @type Object
      * @private
@@ -148,7 +140,8 @@ JXG.View3D = function (board, parents, attributes) {
      * - __World coordinates.__ The coordinates used to specify object
      * positions in a JSXGraph scene.
      * - __Box coordinates.__ The world coordinates translated to put the
-     * center of the view box at the origin.
+     * center of the view box at the origin and scaled according to
+     * {@link View3D#boxAspect}.
      * - __Camera coordinates.__ The coordinate system where the
      * `x`, `y` plane is the screen, the origin is the
      * center of the screen, and the `z` axis points out of the
@@ -265,6 +258,25 @@ JXG.extend(
         return el;
     },
 
+    // Connect the faces to their owner before the polyhedron's first redraw.
+    _createSurfacePolyhedron: function (owner, mesh, attributes) {
+        var suspended = this.board.isSuspendedUpdate;
+
+        if (!suspended) {
+            this.board.suspendUpdate();
+        }
+        try {
+            owner.polyhedron = this.create('polyhedron3d', mesh, attributes);
+            owner.addChild(owner.polyhedron);
+            owner.inherits.push(owner.polyhedron);
+            owner.polyhedron.setParents(owner);
+        } finally {
+            if (!suspended) {
+                this.board.unsuspendUpdate();
+            }
+        }
+    },
+
     /**
      * Select a single or multiple elements at once.
      * @param {String|Object|function} str The name, id or a reference to a JSXGraph 3D element in the 3D view. An object will
@@ -324,7 +336,7 @@ JXG.extend(
             (Type.isFunction(s) || (Type.isObject(s) && !Type.isFunction(s.setAttribute)))
         ) {
             // It's a function or an object, but not an element
-            flist = Type.filterElements(this.objectsList, s);
+            flist = Type.filterElements(Object.values(this.objects), s);
 
             olist = {};
             l = flist.length;
@@ -614,6 +626,12 @@ JXG.extend(
             el_equiv_loss, el_flip_equiv_loss, el_interval_loss,
             bank_smax, bank_smin;
 
+        // Changing bounds restores the sliders from the angles. Pick up edits
+        // made while board updates were suspended before resetting the sliders.
+        if (!Type.exists(this._trackball) && this.anglesHaveMoved()) {
+            this.getAnglesFromSliders();
+        }
+
         // update stored trackball toggle
         this.trackballEnabled = this.evalVisProp('trackball.enabled');
 
@@ -694,13 +712,69 @@ JXG.extend(
             // wrap and clamp the azimuth and bank angle into the slider range
             this.angles.az = Mat.wrapAndClamp(this.angles.az, az_smin, az_smax, 2 * Math.PI);
             this.angles.bank = Mat.wrapAndClamp(this.angles.bank, bank_smin, bank_smax, 2 * Math.PI);
-
-            // since we're using `clamp`, angles may have changed
-            this.matrix3DRot = this.getRotationFromAngles();
         }
 
+        this.matrix3DRot = this.getRotationFromAngles();
         // restore slider positions
         this.setSlidersFromAngles();
+    },
+
+    /**
+     * Return a copy of the per-axis factors applied before rotation in the
+     * last projection. The x factor is always one. Before the first projection,
+     * or without a usable box aspect, return [1, 1, 1].
+     * @returns {Array} Three positive numbers, in x, y, z order.
+     * @see View3D#boxAspect
+     */
+    getDisplayScale: function () {
+        var shift = this.shift;
+        return shift ? [1, shift[2][2], shift[3][3]] : [1, 1, 1];
+    },
+
+    /**
+     * Scale about the box centre and fit the viewport before rotation.
+     * @private
+     */
+    _updateBox: function (shift) {
+        var box = this.bbox3D,
+            dx = Math.abs(box[0][1] - box[0][0]),
+            dy = Math.abs(box[1][1] - box[1][0]),
+            a = this.evalVisProp('boxaspect'),
+            size, corner, h, dz, sy, sz;
+
+        if (Array.isArray(a) && a.length === 3 && a.every(function (v) {
+            return Number.isFinite(v) && v > 0;
+        })) {
+            dz = Math.abs(box[2][1] - box[2][0]);
+            sy = (a[1] / a[0]) * (dx / dy);
+            sz = (a[2] / a[0]) * (dx / dz);
+            if (sy > 0 && sz > 0 && Number.isFinite(sy * dy) && Number.isFinite(sz * dz) &&
+                Number.isFinite(shift[2][0] * sy) && Number.isFinite(shift[3][0] * sz)) {
+                shift[2][0] *= sy;
+                shift[2][2] = sy;
+                shift[3][0] *= sz;
+                shift[3][3] = sz;
+            }
+        }
+
+        if (this.evalVisProp('fitisotropic')) {
+            // Always fit from the original rectangle, even after a projection change.
+            if (!this._viewport) {
+                this._viewport = [this.llftCorner, this.size];
+            }
+            corner = this._viewport[0];
+            size = this._viewport[1];
+            h = this.projectionType === 'central' ? size[0] : size[0] * dy * shift[2][2] / dx;
+            if (!Number.isFinite(h) || h <= 0) {
+                h = size[1];
+            }
+            this.size = [size[0], h];
+            this.llftCorner = [corner[0], corner[1] + (size[1] - h) / 2];
+        } else if (this._viewport) {
+            this.llftCorner = this._viewport[0];
+            this.size = this._viewport[1];
+            this._viewport = null;
+        }
     },
 
     /**
@@ -713,7 +787,7 @@ JXG.extend(
      * @private
      * @see View3D#r
      */
-    getCameraDistance: function() {
+    getCameraDistance: function(shift) {
         var rs, r, rr, diam;
 
         rr = Type.evaluate(this.r);
@@ -732,10 +806,11 @@ JXG.extend(
         }
 
         if (this.projectionType === 'central') {
+            shift = shift || this.shift;
             diam = Mat.hypot(
                 this.bbox3D[0][0] - this.bbox3D[0][1],
-                this.bbox3D[1][0] - this.bbox3D[1][1],
-                this.bbox3D[2][0] - this.bbox3D[2][1]
+                (shift ? shift[2][2] : 1) * (this.bbox3D[1][0] - this.bbox3D[1][1]),
+                (shift ? shift[3][3] : 1) * (this.bbox3D[2][0] - this.bbox3D[2][1])
             );
             r = diam * r;
         }
@@ -747,7 +822,7 @@ JXG.extend(
      * @private
      * @returns {Array}
      */
-    _updateCentralProjection: function () {
+    _updateCentralProjection: function (shift) {
         var zf = 20, // near clip plane
             zn = 8,  // far clip plane
 
@@ -758,7 +833,7 @@ JXG.extend(
             r, A;
 
         // Set distance from view box center to camera
-        r = this.getCameraDistance();
+        r = this.getCameraDistance(shift);
 
         // Compute camera transformation
         // this.boxToCam = this.matrix3DRot.map((row) => row.slice());
@@ -780,9 +855,9 @@ JXG.extend(
     // Update 3D-to-2D transformation matrix with the actual azimuth and elevation angles.
     // Called in board.updateElements()
     update: function () {
-        var r, stretch,
+        var r, stretch, shift,
             mat2D, objectToClip, size,
-            dx, dy;
+            dx, dy, hidden;
             // objectsList;
 
         if (
@@ -794,6 +869,13 @@ JXG.extend(
             this.needsUpdate = false;
             return this;
         }
+
+        // The sliders are elements of the board. Whatever their own attribute
+        // 'visible' says, they are hidden together with the view.
+        hidden = this.evalVisProp('visible') === false;
+        this.az_slide.hiddenByParent = hidden;
+        this.el_slide.hiddenByParent = hidden;
+        this.bank_slide.hiddenByParent = hidden;
 
         mat2D = [
             [1, 0, 0],
@@ -822,12 +904,15 @@ JXG.extend(
         /**
          * The translation that moves the center of the view box to the origin.
          */
-        this.shift = [
+        shift = [
             [1, 0, 0, 0],
             [-0.5 * (this.bbox3D[0][0] + this.bbox3D[0][1]), 1, 0, 0],
             [-0.5 * (this.bbox3D[1][0] + this.bbox3D[1][1]), 0, 1, 0],
             [-0.5 * (this.bbox3D[2][0] + this.bbox3D[2][1]), 0, 0, 1]
         ];
+        if (this.visProp.boxaspect || this.visProp.fitisotropic || this._viewport) {
+            this._updateBox(shift);
+        }
 
         switch (this.projectionType) {
             case 'central': // Central projection
@@ -841,10 +926,10 @@ JXG.extend(
                 mat2D[2][0] = this.llftCorner[1] + mat2D[2][2] * 0.5 * size; // llft_y
                 // The transformations this.matrix3D and mat2D can not be combined at this point,
                 // since the projected vectors have to be normalized in between in project3DTo2D
+                objectToClip = this._updateCentralProjection(shift);
                 this.viewPortTransform = mat2D;
-                objectToClip = this._updateCentralProjection();
                 // this.matrix3D is a 4x4 matrix
-                this.matrix3D = Mat.matMatMult(objectToClip, this.shift);
+                this.matrix3D = Mat.matMatMult(objectToClip, shift);
                 break;
 
             case 'parallel': // Parallel projection
@@ -860,7 +945,7 @@ JXG.extend(
                 // Add a final transformation to scale and shift the projection
                 // on the board, usually called viewport.
                 dx = this.bbox3D[0][1] - this.bbox3D[0][0];
-                dy = this.bbox3D[1][1] - this.bbox3D[1][0];
+                dy = shift[2][2] * (this.bbox3D[1][1] - this.bbox3D[1][0]);
                 mat2D[1][1] = this.size[0] / dx; // w / d_x
                 mat2D[2][2] = this.size[1] / dy; // h / d_y
                 mat2D[1][0] = this.llftCorner[0] + mat2D[1][1] * 0.5 * dx; // llft_x
@@ -869,13 +954,14 @@ JXG.extend(
                 // Combine all transformations, this.matrix3D is a 3x4 matrix
                 this.matrix3D = Mat.matMatMult(
                     mat2D,
-                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), this.shift).slice(0, 3)
+                    Mat.matMatMult(Mat.matMatMult(this.matrix3DRot, stretch), shift).slice(0, 3)
                 );
         }
 
         // Used for zIndex in dept ordering in subsequent update methods of the
         // 3D elements and in view3d.updateRenderer
-        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, this.shift);
+        this.matrix3DRotShift = Mat.matMatMult(this.matrix3DRot, shift);
+        this.shift = shift;
 
         return this;
     },
@@ -908,6 +994,10 @@ JXG.extend(
 
     updateZIndices: function() {
         var id, el;
+
+        // Determine the entire current range before shading the first face.
+        this.zIndexMin = Infinity;
+        this.zIndexMax = -Infinity;
         for (id in this.objects) {
             if (this.objects.hasOwnProperty(id)) {
                 el = this.objects[id];
@@ -921,30 +1011,24 @@ JXG.extend(
                     el.element2D.evalVisProp('visible')
                 ) {
                     el.updateZIndex();
+                } else if (el.type === Const.OBJECT_TYPE_FACE3D &&
+                    el.visPropCalc.visible && Number.isFinite(el.zIndex) && el.evalVisProp('shader.enabled')) {
+                    this.zIndexMin = Math.min(this.zIndexMin, el.zIndex);
+                    this.zIndexMax = Math.max(this.zIndexMax, el.zIndex);
                 }
             }
         }
     },
 
     updateShaders: function() {
-        var id, el, v;
+        var id, el;
         for (id in this.objects) {
             if (this.objects.hasOwnProperty(id)) {
                 el = this.objects[id];
 
-                if (el.visPropCalc.visible && Type.exists(el.shader)) {
-                    if (this.board._change3DView && el.evalVisProp('shader.fixed')) {
-                        // In case, 3D view is rotated and the shader is fixed
-                        // we can avoid the call of shader()
-                        v = el.zIndex;
-                    } else {
-                        v = el.shader();
-                    }
-                    if (v < this.zIndexMin) {
-                        this.zIndexMin = v;
-                    } else if (v > this.zIndexMax) {
-                        this.zIndexMax = v;
-                    }
+                if (el.visPropCalc.visible && Type.exists(el.shader) &&
+                    !(this.board._change3DView && el.evalVisProp('shader.fixed'))) {
+                    el.shader();
                 }
             }
         }
@@ -1052,6 +1136,7 @@ JXG.extend(
 
     // Documented in GeometryElement.
     remove: function () {
+        this.stopAzimuth();
         this.pointerUpHandler();
         Env.removeEvent(this.board.containerObj, 'pointerdown', this.pointerDownHandler, this);
         return GeometryElement.prototype.remove.call(this);
@@ -1068,7 +1153,16 @@ JXG.extend(
             return this;
         }
 
-        object = this.select(object);
+        // Meshes and ticks are board curves owned by this view.
+        o = this.board.objects[Type.isString(object) ? object : object && object.id];
+        if (o && o.view === this && !o.is3D) {
+            if (o.visProp.element3d && o.visProp.element3d.is3D) {
+                return this;
+            }
+            object = o;
+        } else {
+            object = this.select(object);
+        }
 
         // If the object which is about to be removed unknown or a string, do nothing.
         // it is a string if a string was given and could not be resolved to an element.
@@ -1151,6 +1245,49 @@ JXG.extend(
     },
 
     /**
+     * A copy of the last computed projection, for extensions which draw on their own.
+     * For both projections, `matrix` maps `[1, x, y, z]` to `[w, w * u, w * v, depth]`,
+     * where `[u, v]` are the board coordinates of {@link JXG.View3D#project3DTo2D} and depth
+     * increases towards the viewer. The pixel position, measured from the top left corner
+     * of the drawing area inside border and padding, is
+     * `[originX + unitX * u, originY - unitY * v]`.
+     *
+     * @returns {Object|null} Object with the entries projection, matrix, box and pixels,
+     * or null before the first projection.
+     */
+    camera: function () {
+        var board = this.board,
+            central = this.matrix3D.length === 4,
+            matrix;
+
+        function copy(row) {
+            return row.slice();
+        }
+
+        if (!this.shift) {
+            return null;
+        }
+        matrix = central ?
+            Mat.matMatMult(this.viewPortTransform, this.matrix3D.slice(0, 3)) :
+            this.matrix3D.map(copy);
+        matrix.push(this.matrix3DRotShift[3].slice());
+
+        return {
+            projection: central ? 'central' : 'parallel',
+            matrix: matrix,
+            box: this.bbox3D.map(copy),
+            pixels: {
+                width: board.canvasWidth,
+                height: board.canvasHeight,
+                originX: board.origin.scrCoords[1],
+                originY: board.origin.scrCoords[2],
+                unitX: board.unitX,
+                unitY: board.unitY
+            }
+        };
+    },
+
+    /**
      * Map world coordinates to focal coordinates. These coordinate systems
      * are explained in the {@link JXG.View3D#boxToCam} matrix
      * documentation.
@@ -1216,25 +1353,29 @@ JXG.extend(
     },
 
     /**
-     * We know that v2d * w0 = mat * (1, x, y, d)^T where v2d = (1, b, c, h)^T with unknowns w0, h, x, y.
+     * We know that v2d * w0 = mat * (1, x, y, z)^T where v2d = (1, b, c, h)^T with unknowns w0, h, x, y, z
+     * and (x, y, z) * n = d.
      * Setting R = mat^(-1) gives
-     *   1/ w0 * (1, x, y, d)^T = R * v2d.
-     * The first and the last row of this equation allows to determine 1/w0 and h.
+     *   1/ w0 * (1, x, y, z)^T = R * v2d.
+     * The first row of this equation and the inner product of the other rows with n
+     * allow to determine 1/w0 and h.
      *
      * @param {Array} mat
      * @param {Array} v2d
      * @param {Number} d
+     * @param {Array} n Normal of the plane, array of length 3
      * @returns Array
      * @private
      */
-    _getW0: function (mat, v2d, d) {
+    _getW0: function (mat, v2d, d, n) {
         var R = Mat.inverse(mat),
+            Rn = Mat.vecMatMult(n, R.slice(1)),
             R1 = R[0][0] + v2d[1] * R[0][1] + v2d[2] * R[0][2],
-            R2 = R[3][0] + v2d[1] * R[3][1] + v2d[2] * R[3][2],
+            R2 = Rn[0] + v2d[1] * Rn[1] + v2d[2] * Rn[2],
             w, h, det;
 
-        det = d * R[0][3] - R[3][3];
-        w = (R2 * R[0][3] - R1 * R[3][3]) / det;
+        det = d * R[0][3] - Rn[3];
+        w = (R2 * R[0][3] - R1 * Rn[3]) / det;
         h = (R2 - R1 * d) / det;
         return [1 / w, h];
     },
@@ -1244,8 +1385,9 @@ JXG.extend(
      * and the normal vector `normal`.
      *
      * @param  {Point} point2d
-     * @param  {Array} normal Normal of plane
-     * @param  {Array} foot Foot point of plane
+     * @param  {Array} normal Normal of plane, array of length 4 (the first entry is ignored).
+     * It does not have to be a unit vector.
+     * @param  {Array} foot Foot point of plane, array of length 4
      * @returns {Array} of length 4 containing the projected
      * point in homogeneous coordinates.
      */
@@ -1256,7 +1398,8 @@ JXG.extend(
             v2d, w0, res;
 
         le = Mat.norm(n, 3);
-        d = Mat.innerProduct(f, n, 3) / le;
+        n = [n[0] / le, n[1] / le, n[2] / le];
+        d = Mat.innerProduct(f, n, 3);
 
         if (this.projectionType === 'parallel') {
             mat = this.matrix3D.slice(0, 3);     // Copy each row by reference
@@ -1281,7 +1424,7 @@ JXG.extend(
             rhs = point2d.coords.usrCoords.slice();
 
             v2d = Mat.Numerics.Gauss(this.viewPortTransform, rhs);
-            res = this._getW0(mat, v2d, d);
+            res = this._getW0(mat, v2d, d, n);
             w0 = res[0];
             rhs = [
                 v2d[0] * w0,
@@ -1473,12 +1616,12 @@ JXG.extend(
      * @returns Boolean
      */
     isInCube: function (p, polyhedron) {
-        var q;
+        var q = p;
         if (p.length === 4) {
             if (p[0] === 0) {
                 return false;
             }
-            q = p.slice(1);
+            q = [p[1] / p[0], p[2] / p[0], p[3] / p[0]];
         }
         return (
             q[0] > this.bbox3D[0][0] - Mat.eps &&
@@ -1494,7 +1637,7 @@ JXG.extend(
      *
      * @param {Plane3D} plane1
      * @param {Plane3D} plane2
-     * @param {Number} d Right hand side of Hesse normal for plane2 (it can be adjusted)
+     * @param {Number} [d=plane2.d] Right hand side of Hesse normal for plane2 (it can be adjusted)
      * @returns {Array} of length 2 containing the coordinates of the defining points of
      * of the intersection segment, or false if there is no intersection
      */
@@ -1503,7 +1646,7 @@ JXG.extend(
             p, q, r, w,
             dir;
 
-        d = d || plane2.d;
+        d = Type.exists(d) ? d : plane2.d;
 
         // Get one point of the intersection of the two planes
         w = Mat.crossProduct(plane1.normal.slice(1), plane2.normal.slice(1));
@@ -1740,8 +1883,8 @@ JXG.extend(
             dataX = [],
             dataY = [];
 
-        delta_u = (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
-        delta_v = (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
+        delta_u = steps_u === 0 ? 0 : (Type.evaluate(interval_u[1]) - Type.evaluate(interval_u[0])) / steps_u;
+        delta_v = steps_v === 0 ? 0 : (Type.evaluate(interval_v[1]) - Type.evaluate(interval_v[0])) / steps_v;
 
         for (i_u = 0; i_u <= steps_u; i_u++) {
             u = interval_u[0] + delta_u * i_u;
@@ -1797,9 +1940,13 @@ JXG.extend(
         this.board.update();
         this.board._change3DView = false;
 
-        this.timeoutAzimuth = setTimeout(function () {
-            this.animateAzimuth();
-        }.bind(this), 200);
+        // A restart must not leave a second chain of timeouts behind.
+        this.stopAzimuth();
+        if (this.board.objects[this.id] === this) {
+            this.timeoutAzimuth = setTimeout(function () {
+                this.animateAzimuth();
+            }.bind(this), 200);
+        }
     },
 
     /**
@@ -1860,6 +2007,10 @@ JXG.extend(
         }
         r = this.getCameraDistance();
 
+        // setValue clamps to the current bounds, even during suspendUpdate.
+        if (this.trackballEnabled !== this.evalVisProp('trackball.enabled')) {
+            this.updateAngleSliderBounds();
+        }
         this.az_slide.setValue(az);
         this.el_slide.setValue(el);
         this.board.update();
@@ -2204,11 +2355,21 @@ JXG.extend(
             view = this,
             board = this.board,
             pointerId = evt.pointerId,
+            mousePressed = evt.pointerType === 'mouse' && evt.buttons > 0,
             listeners = [],
             listen = function (node, type, handler, options) {
                     // Keep the original targets even if 'outside' changes during the drag.
                     var listener = function (event) {
                         if (type === 'wheel' || event.pointerId === pointerId) {
+                            if (type === 'pointermove' && mousePressed &&
+                                event.pointerType === 'mouse' && event.buttons === 0) {
+                                view.pointerUpHandler();
+                                // An outside move can bypass the board's own listener.
+                                if (!board._view3DPointer && board.hasPointerUp) {
+                                    board.pointerUpListener(event);
+                                }
+                                return;
+                            }
                             handler.call(view, event);
                         }
                     };
@@ -2924,6 +3085,18 @@ JXG.createView3D = function (board, parents, attributes) {
     attr_bank = Type.copyAttributes(attr, board.options, 'view3d', 'bank', 'slider');
     attr_bank.name = 'bank';
 
+    // An omitted view visibility starts with hidden controls. Showing the
+    // view later should restore that choice, not turn the controls on.
+    [attr_az, attr_el, attr_bank].forEach(function (slider) {
+        if (!Type.exists(attr.visible) && slider.visible === 'inherit') {
+            slider.visible = false;
+        } else if (slider.visible === true) {
+            slider.visible = function () {
+                return view.evalVisProp('visible') !== false;
+            };
+        }
+    });
+
     v = Type.evaluate(attr_az.point1.pos);
     if (!Type.isArray(v)) {
         // 'auto'
@@ -2957,6 +3130,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_az
     );
     view.inherits.push(view.az_slide);
+    view.addChild(view.az_slide);
     view.az_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_el.point1.pos);
@@ -2992,6 +3166,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_el
     );
     view.inherits.push(view.el_slide);
+    view.addChild(view.el_slide);
     view.el_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     v = Type.evaluate(attr_bank.point1.pos);
@@ -3028,6 +3203,7 @@ JXG.createView3D = function (board, parents, attributes) {
         attr_bank
     );
     view.inherits.push(view.bank_slide);
+    view.addChild(view.bank_slide);
     view.bank_slide.elType = 'view3d_slider'; // Used in board.prepareUpdate()
 
     // Set special infobox attributes of view3d.infobox
@@ -3042,16 +3218,8 @@ JXG.createView3D = function (board, parents, attributes) {
             pre = '',
             brd = el.board,
             arr, infobox,
+            view,
             p = null;
-
-        if (this.mode === this.BOARD_MODE_DRAG) {
-            // Drag direction is only shown during dragging
-            if (view.isVerticalDrag()) {
-                pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
-            } else {
-                pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
-            }
-        }
 
         // Search 3D parent
         for (i = 0; i < el.parents.length; i++) {
@@ -3062,6 +3230,18 @@ JXG.createView3D = function (board, parents, attributes) {
         }
 
         if (p && Type.exists(p.element2D)) {
+            // There may be several views on the board
+            view = p.view;
+
+            if (this.mode === this.BOARD_MODE_DRAG) {
+                // Drag direction is only shown during dragging
+                if (view.isVerticalDrag()) {
+                    pre = '<span style="color:black; font-size:200%">\u21C5 &nbsp;</span>';
+                } else {
+                    pre = '<span style="color:black; font-size:200%">\u21C4 &nbsp;</span>';
+                }
+            }
+
             foot = [1, 0, 0, p.coords[3]];
             view._w0 = Mat.innerProduct(view.matrix3D[0], foot, 4);
 
@@ -3088,7 +3268,7 @@ JXG.createView3D = function (board, parents, attributes) {
             }
             view.board.highlightCustomInfobox(arr.join(''), p);
         } else {
-            view.board.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
+            brd.highlightCustomInfobox('(' + x + ', ' + y + ')', el);
         }
     };
 

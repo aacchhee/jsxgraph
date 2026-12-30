@@ -18,7 +18,7 @@ after(async () => {
 });
 
 // The board helper replaces the container ids (linked-jxg-N), so the page marks
-// its containers with data-test. A page that loads core as a classic script and map.js/math.js as modules.
+// its containers with data-test. A page that loads core as a classic script and map.js/explorer-math.js as modules.
 const HTML = `<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <link rel="stylesheet" href="/distrib/jsxgraph.css"><link rel="stylesheet" href="/extensions/surface/explorer.css">
 <style>body{margin:0;padding:20px;font-family:system-ui} .sx{width:900px}</style>
@@ -30,7 +30,7 @@ const HTML = `<!DOCTYPE html><html lang="en"><meta charset="utf-8">
 <script src="/distrib/jsxgraphcore.js"></script>
 <script type="module">
 import { createContourMap, createProfile } from '/extensions/surface/map.js';
-import { sample, parse, at, unit, section } from '/extensions/surface/math.js';
+import { sample, parse, at, unit, section } from '/extensions/surface/explorer-math.js';
 const domain = [[-2, 2], [-2, 2]];
 const fmt = (n, k = 3) => String(+n.toFixed(k) || 0);
 const log = (window.log = { select: [], turn: [], frames: 0 });
@@ -468,4 +468,17 @@ test('explorer bundle: a burst of map moves notifies exactly once after flush', 
     );
     assert.deepEqual(p.errors, []);
     await p.context().close();
+});
+
+test('the movable map point announces its current coordinates', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await mapPage();
+    t.after(() => p.context().close());
+    const point = p.locator('[data-sx=map-P]');
+    assert.equal(await point.getAttribute('role'), 'application');
+    assert.equal(await point.getAttribute('aria-roledescription'), 'movable point');
+    assert.equal(await point.getAttribute('aria-label'), 'Point P (1, 1)');
+    await point.press('ArrowRight');
+    await nextFrame(p);
+    assert.equal(await point.getAttribute('aria-label'), 'Point P (1.1, 1)');
 });

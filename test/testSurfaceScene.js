@@ -19,7 +19,9 @@ describe("SurfaceScene", function () {
                 import { install } from '/base/extensions/surface/gl3d/index.js';
                 import { mount } from '/base/extensions/surface/scene.js';
                 install(window.JXG);
-                window.sceneReady = import('/base/extensions/surface/index-surface.js');
+                // The module URL of an inline script in an iframe can be about:srcdoc.
+                const url = new URL('/base/extensions/surface/index-scene.js', document.baseURI);
+                window.sceneReady = import(url.href);
                 window.mountScene = mount;
             </script>`;
         document.body.appendChild(frame);
@@ -63,44 +65,20 @@ describe("SurfaceScene", function () {
         slider.dispatchEvent(new win.Event("input", { bubbles: true }));
     }
 
-    it("moves the camera without measuring its hidden slider labels", function () {
-        scene = mount(root, { ...spec(), camera: { trackball: false } });
-        const view = scene.view;
-        let measurements = 0;
-        for (const slider of [view.az_slide, view.el_slide, view.bank_slide]) {
-            if (!slider.label) continue;
-            const measure = slider.label.updateSize;
-            slider.label.updateSize = function () {
-                measurements++;
-                return measure.apply(this, arguments);
-            };
-        }
-        scene.setCamera({ azimuth: 0.21, elevation: 0.25 });
-        scene.setCamera({ azimuth: 0.65, elevation: 0.5 });
-        expect(scene.camera().azimuth).toBeCloseTo(0.65, 8);
-        expect(scene.camera().elevation).toBeCloseTo(0.5, 8);
-        expect(measurements).toBe(0);
+    it("mounts again after the page has freed the board", function () {
+        scene = mount(root, spec());
+        jxg.JSXGraph.freeBoard(scene.board);
+        scene = mount(root, spec());
+        expect(Object.keys(jxg.boards)).toEqual([scene.board.id]);
+        expect(root.querySelectorAll(".sx-view").length).toBe(1);
     });
 
-    it("applies a whole camera in one full update and respects an outer suspension", function () {
-        scene = mount(root, { ...spec(), camera: { trackball: false } });
-        const board = scene.view.board, updates = [];
-        board.on("update", () => updates.push(board.needsFullUpdate));
-        const next = { zoom: 1.3, projection: "central", trackball: true, azimuth: 0.8, elevation: -0.2, bank: 0.3 };
-        scene.setCamera(next);
-        expect(scene.camera().azimuth).toBeCloseTo(next.azimuth, 8);
-        expect(scene.camera().elevation).toBeCloseTo(next.elevation, 8);
-        expect(scene.camera().bank).toBeCloseTo(next.bank, 8);
-        expect(updates).toEqual([true]);
-        board.suspendUpdate();
-        scene.setCamera({ trackball: false, azimuth: 0.4, zoom: 1.5, elevation: 0.6, bank: -0.2 });
-        expect(board.isSuspendedUpdate).toBeTrue();
-        expect(updates).toEqual([true]);
-        board.unsuspendUpdate();
-        expect(scene.camera().azimuth).toBeCloseTo(0.4, 8);
-        expect(scene.camera().elevation).toBeCloseTo(0.6, 8);
-        expect(scene.camera().bank).toBeCloseTo(-0.2, 8);
-        expect(updates).toEqual([true, true]);
+    it("frees its board even after its registry entry was removed", function () {
+        scene = mount(root, spec());
+        const board = scene.board;
+        delete jxg.boards[board.id];
+        scene.destroy();
+        expect(board.renderer).toBeFalsy();
     });
 
     it("keeps negative elevations when orbiting without a trackball and restoring a camera", function () {
@@ -140,6 +118,40 @@ describe("SurfaceScene", function () {
         pointer("up", 160);
         await Promise.resolve();
         expect(layer.motion).toBe(false);
+    });
+
+    it("stops turning when a second finger lands, wherever the first one goes", function () {
+        for (const trackball of [false, true]) {
+            scene = mount(root, { ...spec(), camera: { trackball } });
+            const el = scene.board.containerObj,
+                pose = () => JSON.stringify(scene.view.matrix3DRot),
+                touch = (target, type, x, id = 1) => target.dispatchEvent(new win.PointerEvent("pointer" + type, {
+                    pointerId: id, pointerType: "touch", isPrimary: id === 1, button: type === "move" ? -1 : 0,
+                    buttons: type === "up" ? 0 : 1, screenX: x, screenY: 130, clientX: x, clientY: 130,
+                    bubbles: true, cancelable: true
+                })),
+                turn = () => {
+                    touch(el, "down", 100);
+                    touch(el, "move", 120);
+                    touch(el, "move", 140);
+                    return pose();
+                },
+                start = pose(),
+                turned = turn();
+            expect(turned).not.toEqual(start);
+            touch(el, "down", 200, 2);
+            touch(el, "move", 160);
+            touch(win.document.body, "move", 180);
+            touch(win.document.body, "move", 200);
+            expect(pose()).toEqual(turned);
+            touch(win.document.body, "up", 200);
+            touch(el, "up", 200, 2);
+            // The next finger turns the scene again.
+            expect(turn()).not.toEqual(turned);
+            touch(el, "up", 140);
+            scene.destroy();
+        }
+        scene = null;
     });
 
     it("shares unused playback parameters without lowering or repainting the scene", function () {
@@ -403,7 +415,7 @@ describe("SurfaceScene", function () {
     });
 
     it("keeps a saved scene API on its own core for boards and keyboard input", async function () {
-        const saved = win.SurfaceScene.mount,
+        const saved = jxg.SurfaceScene.mount,
             script = win.document.createElement("script");
         script.src = "/base/distrib/jsxgraphsrc.js";
         try {

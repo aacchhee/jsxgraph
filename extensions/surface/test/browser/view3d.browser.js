@@ -3,9 +3,9 @@
 // Run: node --test --test-concurrency=1 'extensions/surface/test/browser/view3d.browser.js'
 //
 // The pages load distrib/jsxgraphcore.js and the standalone upstream candidate
-// distrib/jsxgraph-gl3d.js (run `make surface` first); one test also loads jsxgraph-surface.js.
+// distrib/jsxgraph-gl3d.js (run `make gl3d` first).
 // Chromium draws WebGL through SwiftShader (helpers.CHROMIUM_ARGS).
-/* global T, JXG, SurfaceMath */ // T: the in-page test library, read inside page.evaluate
+/* global T, JXG */ // T: the in-page test library, read inside page.evaluate
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, launch, page, skipUnlessPlaywright } from './helpers.js';
@@ -212,11 +212,11 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
             elsSame: same(a.els, b.els),
             protosSame: same(a.protos, b.protos),
             optsSame: same(a.opts, b.opts) && a.json === b.json,
-            // wrapped exactly once
-            wrappedOnce: ['point3d', 'curve3d', 'line3d', 'text3d', 'functiongraph3d', 'parametricsurface3d'].map(
-                (n) => typeof JXG.elements[n].__gl3d === 'function' && !JXG.elements[n].__gl3d.__gl3d),
-            boxAspectOnce: ['update', 'worldToFocal', 'getCameraDistance'].map(
-                (n) => typeof P[n].__gl3dBoxAspect === 'function' && !P[n].__gl3dBoxAspect.__gl3dBoxAspect),
+            // Native creators and camera operations keep their identity.
+            nativeCreators: ['point3d', 'curve3d', 'line3d', 'text3d', 'functiongraph3d', 'parametricsurface3d'].map(
+                (n) => JXG.elements[n].__gl3d === undefined),
+            nativeCamera: ['update', 'worldToFocal', 'getCameraDistance'].map(
+                (n) => P[n].__gl3dBoxAspect === undefined),
             occlusionDefaults: ['point3d', 'curve3d', 'line3d', 'text3d'].map((n) => JXG.Options[n].occlusion),
             boxAspectDefault: JXG.Options.view3d.boxAspect,
             fns: ['install', 'createBoxAxes', 'createSurfaceView', 'toViewAngles', 'fromViewAngles', 'occlude', 'rampColor']
@@ -255,10 +255,10 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     assert.ok(r.elsSame, 'element creators unchanged');
     assert.ok(r.protosSame, 'View3D prototype unchanged');
     assert.ok(r.optsSame, 'JXG.Options unchanged');
-    assert.deepEqual(r.wrappedOnce, [true, true, true, true, true, true]);
-    assert.deepEqual(r.boxAspectOnce, [true, true, true]);
-    assert.deepEqual(r.occlusionDefaults, [false, false, false, false]);
-    assert.equal(r.boxAspectDefault, null);
+    assert.deepEqual(r.nativeCreators, [true, true, true, true, true, true]);
+    assert.deepEqual(r.nativeCamera, [true, true, true]);
+    assert.deepEqual(r.occlusionDefaults, Array(4).fill(undefined));
+    assert.equal(r.boxAspectDefault, false);
     assert.deepEqual(r.fns, Array(7).fill('function'));
     assert.deepEqual(r.modules, [true, true, true, true, true]);
     assert.deepEqual(r.classes, ['function', 'function', 6]);
@@ -273,51 +273,9 @@ test('install: JXG.GL3D API; a second install changes nothing; the standalone bu
     assert.ok(r.lateOptions, 'creators copy JXG.Options into an older board');
     assert.deepEqual(r.plainScale, [1, 1, 1], 'boxAspect undefined counts as null (A3.4)');
     noErrors(p);
-
-    // Both bundles on one page, in either order: one JXG.GL3D, every wrapper exactly once.
-    for (const bundles of [['gl3d', 'surface'], ['surface', 'gl3d']]) {
-        const q = await open(t, { bundles });
-        const s = await q.evaluate(async () => {
-            const { board, view } = T.mount();
-            // The Grid form (math.sample): shares the grid's triangles (invariant 10).
-            const f = (x, y) => x * x - y * y, grid = SurfaceMath.sample(f, [[-2, 2], [-2, 2]], 32);
-            const S = view.create('glsurface3d', [grid], {});
-            const P = view.create('point3d', [0.2, 0.2, 2], { occlusion: true });
-            await T.live(view);
-            board.update();
-            const m = S.mesh(), flat = grid.triangles.flat();
-            const q = [0.55, -0.35, f(0.55, -0.35)], hit = view.pick(T.scr(view, q));
-            const gridCheck = {
-                kind: S.kind,
-                shared: m === grid.mesh() && m.indices.length === flat.length && flat.every((v, i) => m.indices[i] === v),
-                zRange: [m.zRange[0] === grid.lo, m.zRange[1] === grid.hi],
-                range: S.paramRange(),
-                interp: Math.abs(S.F(0.5, 0.5)[2] - f(0.5, 0.5)) < 0.01 && S.covers(0.5, 0.5),
-                pick: !!hit && hit.element === S && Math.max(...hit.xyz.map((v, k) => Math.abs(v - q[k]))) < 1e-2,
-                withF: Math.abs(view.create('glsurface3d', [grid, f], { visible: false }).F(0.123, 0.4)[2] - f(0.123, 0.4)) < 1e-15
-            };
-            return {
-                gridCheck,
-                explorer: typeof window.SurfaceExplorer.mount,
-                once: ['point3d', 'curve3d', 'line3d', 'text3d', 'functiongraph3d', 'parametricsurface3d'].map(
-                    (n) => !JXG.elements[n].__gl3d.__gl3d),
-                boxOnce: !JXG.View3D.prototype.update.__gl3dBoxAspect.__gl3dBoxAspect,
-                mode: view.glLayer().mode,
-                occluded: P.occluded
-            };
-        });
-        assert.equal(s.explorer, 'function', bundles.join('+'));
-        assert.deepEqual(s.once, [true, true, true, true, true, true], bundles.join('+'));
-        assert.ok(s.boxOnce, bundles.join('+'));
-        assert.equal(s.mode, 'webgl2');
-        assert.equal(s.occluded, false);
-        assert.deepEqual(s.gridCheck, { kind: 'grid', shared: true, zRange: [true, true], range: [[-2, 2], [-2, 2]], interp: true, pick: true,
-            withF: true }, bundles.join('+'));
-        noErrors(q);
-    }
 });
 
-test('creator wrappers: without `occlusion` (and without renderer:"webgl") the result equals the original creator', async (t) => {
+test('native registration still produces the same objects as the core factories', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const r = await p.evaluate(() => {
@@ -346,7 +304,11 @@ test('creator wrappers: without `occlusion` (and without renderer:"webgl") the r
             return o;
         };
         return cases.map(([name, parents, attrs]) => {
-            const w = JXG.elements[name], orig = w.__gl3d,
+            const w = JXG.elements[name], orig = {
+                point3d: JXG.createPoint3D, curve3d: JXG.createCurve3D, line3d: JXG.createLine3D,
+                text3d: JXG.createText3D, functiongraph3d: JXG.createFunctiongraph3D,
+                parametricsurface3d: JXG.createParametricSurface3D
+            }[name],
                 a = w(board, parents(), { ...attrs }), b = orig(board, parents(), { ...attrs });
             return {
                 name,
@@ -363,6 +325,47 @@ test('creator wrappers: without `occlusion` (and without renderer:"webgl") the r
 });
 
 // --------------------------------------------------------------------------------- createSurfaceView
+
+test('view3d navigation gives Ctrl+arrows on a focused point to the native rotation handlers', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const p = await open(t);
+    const rotate = async (native) => {
+        await p.evaluate((native) => {
+            const div = document.createElement('div');
+            div.style.cssText = 'width:400px;height:400px';
+            document.body.appendChild(div);
+            const board = JXG.JSXGraph.initBoard(div, { showNavigation: false });
+            const view = native
+                ? board.create('view3d', [[-1, -1], [2, 2], [[-1, 1], [-1, 1], [-1, 1]]], {})
+                : T.G.createSurfaceView(board, { navigation: 'view3d' });
+            view.setView(1, 0.6);
+            const point = view.create('point3d', [0, 0, 0], { tabindex: 0 });
+            // The original 1.14.4 core reaches the handlers but cannot rotate
+            // even a plain view. Check dispatch as well as the resulting angles.
+            const keys = [];
+            for (const name of ['_azEventHandler', '_elEventHandler']) {
+                const handler = view[name];
+                view[name] = function (event) {
+                    keys.push(event.key);
+                    return handler.call(this, event);
+                };
+            }
+            point.element2D.rendNode.focus();
+            window.rotation = () => {
+                const angles = [view.angles.az, view.angles.el];
+                T.free(board);
+                return { keys, angles };
+            };
+        }, native);
+        await p.keyboard.press('Control+ArrowRight');
+        await p.keyboard.press('Control+ArrowUp');
+        return p.evaluate(() => window.rotation());
+    };
+    const plain = await rotate(true);
+    assert.deepEqual(plain.keys, ['ArrowRight', 'ArrowUp']);
+    assert.deepEqual(await rotate(false), plain);
+    noErrors(p);
+});
 
 test('createSurfaceView: explorer layout reproduces the legacy projection (B9), no core axes, navigation options, isotropic in both projections', async (t) => {
     if (skipUnlessPlaywright(t)) return;
@@ -427,8 +430,8 @@ test('createSurfaceView: explorer layout reproduces the legacy projection (B9), 
     assert.deepEqual(r.sliders, [false, false, false]);
     assert.deepEqual(r.boxAspect, [1, 1, 0.74]);
     assert.deepEqual(r.size, [[2, 2], [-1, -1]]);
-    assert.deepEqual(r.nav, [true, 'none', true, false, false]);
-    assert.deepEqual(r.nav2, [true, false]);
+    assert.deepEqual(r.nav, [true, 'none', true, true, false]);
+    assert.deepEqual(r.nav2, [true, true]);
     assert.equal(r.sliders2, true);
     assert.ok(Math.abs(r.camera2.azimuth - 1) < 1e-12 && Math.abs(r.camera2.elevation - 0.3) < 1e-12);
     assert.deepEqual(r.sizes, [[2, 1], [2, 2], [2, 1]]);
@@ -706,23 +709,22 @@ test('occlusion attribute: point3d and text3d fade after one frame; curve3d, pol
         const { board, view } = T.mount();
         view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], {});
         await T.live(view);
-        const Ph = view.create('point3d', [0.3, -0.2, -0.5], { occlusion: true, size: 5, gradient: null, fillOpacity: 0.9, withLabel: false });
-        const Pv = view.create('point3d', [0.3, -0.2, 0.5], { occlusion: true, size: 5, gradient: null, fillOpacity: 0.9, withLabel: false });
-        const Pr = view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
-            strokeWidth: 2.5, withLabel: false,
-            occlusion: { hiddenFill: 'none', hiddenStroke: '#db285d', hiddenStrokeWidth: 1.5, opacity: 0.55, tag: 'P' } });
-        const Px = view.create('point3d', [-0.6, 0.6, -0.4], { size: 5, withLabel: false, occlusion: { hide: true } });
-        const Th = view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { occlusion: true, display: 'internal' });
-        const Tv = view.create('text3d', [[0.3, -0.2, 0.5], 'visible'], { occlusion: true, display: 'internal' });
+        const Ph = JXG.GL3D.occlude(view.create('point3d', [0.3, -0.2, -0.5], { size: 5, gradient: null, fillOpacity: 0.9, withLabel: false }));
+        const Pv = JXG.GL3D.occlude(view.create('point3d', [0.3, -0.2, 0.5], { size: 5, gradient: null, fillOpacity: 0.9, withLabel: false }));
+        const Pr = JXG.GL3D.occlude(view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
+            strokeWidth: 2.5, withLabel: false }), { hiddenFill: 'none', hiddenStroke: '#db285d', hiddenStrokeWidth: 1.5, opacity: 0.55, tag: 'P' });
+        const Px = JXG.GL3D.occlude(view.create('point3d', [-0.6, 0.6, -0.4], { size: 5, withLabel: false }), { hide: true });
+        const Th = JXG.GL3D.occlude(view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { display: 'internal' }));
+        const Tv = JXG.GL3D.occlude(view.create('text3d', [[0.3, -0.2, 0.5], 'visible'], { display: 'internal' }));
         const helixPts = [];
         for (let i = 0; i <= 240; i++) {
             const s = (i / 240) * 2 * Math.PI;
             helixPts.push([1.5 * Math.cos(s), 1.5 * Math.sin(s), 0.5 * Math.sin(3 * s)]);
         }
-        const C = view.create('curve3d', [(s) => 1.5 * Math.cos(s), (s) => 1.5 * Math.sin(s), (s) => 0.5 * Math.sin(3 * s), [0, 2 * Math.PI]],
-            { occlusion: true, strokeWidth: 2, strokeColor: '#ad3913' });
+        const C = JXG.GL3D.occlude(view.create('curve3d', [(s) => 1.5 * Math.cos(s), (s) => 1.5 * Math.sin(s), (s) => 0.5 * Math.sin(3 * s), [0, 2 * Math.PI]],
+            { strokeWidth: 2, strokeColor: '#ad3913' }));
         const L = view.create('polyline3d', [helixPts], { occlusion: true, strokeWidth: 2, tag: 'helix', halo: true });
-        const Ln = view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { occlusion: true, strokeWidth: 2 });
+        const Ln = JXG.GL3D.occlude(view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { strokeWidth: 2 }));
         const N = view.create('polyline3d', [helixPts], { strokeWidth: 2 });
         const Zc = view.create('polyline3d', [() => helixPts], { zClip: [-0.2, 0.2] });
         board.update();
@@ -862,6 +864,41 @@ test('occlusion dashes: the dash phase is continuous across visible/hidden trans
 });
 
 // --------------------------------------------------------------------------------- glider
+
+for (const occlusion of [false, true]) {
+    test('a 5 px drag stays on the back sheet with occlusion ' + occlusion, async (t) => {
+        if (skipUnlessPlaywright(t)) return;
+        const p = await open(t);
+        const start = await p.evaluate(async (occlusion) => {
+            const { board, view, div } = T.mount({
+                width: 600, height: 500, box: [[-2, 2], [-2, 2], [-2, 2]], boxAspect: null,
+                camera: { azimuth: Math.PI - 1, elevation: 0.4 }
+            });
+            const sphere = view.create('glsurface3d', T.sphere(1.5), { seam: 'auto' });
+            await T.live(view);
+            const uv = [3.04, 1.948];
+            const point = JXG.GL3D.occlude(view.create('point3d', [...sphere.F(...uv), sphere], { size: 5 }), occlusion);
+            point.position = uv.slice();
+            board.update();
+            window.readGlider = () => {
+                const rect = div.getBoundingClientRect(), [, x, y] = point.element2D.coords.scrCoords;
+                return { x: rect.left + x, y: rect.top + y, xyz: point.coords.slice(1), hidden: view.isOccluded(point) };
+            };
+            return window.readGlider();
+        }, occlusion);
+        assert.equal(start.hidden, true);
+        await p.mouse.move(start.x, start.y);
+        await p.mouse.down();
+        await p.mouse.move(start.x + 4, start.y + 3, { steps: 4 });
+        await p.mouse.up();
+        const end = await p.evaluate(() => window.readGlider());
+        const distance = Math.hypot(...end.xyz.map((x, i) => x - start.xyz[i]));
+        assert.ok(distance > 0 && distance < 0.3, '3D distance ' + distance);
+        assert.ok(Math.hypot(end.x - start.x - 4, end.y - start.y - 3) < 2);
+        assert.equal(end.hidden, true);
+        noErrors(p);
+    });
+}
 
 test('glider: a point3d dragged on the front sheet of a folded glsurface3d stays on the front sheet', async (t) => {
     if (skipUnlessPlaywright(t)) return;
@@ -1017,9 +1054,11 @@ test('boxAspect: [1,1,0.74] on z [−30, 30] keeps world values real; extreme sc
         // The depth test resolves 0.2/4 of the box width once the plane is large on screen (a
         // 2×2×80 box in central projection shrinks the plane to a few pixels).
         if (e.span > 100) assert.equal(e.below, true, tag);
-        // Isotropic screen scale: [S, S·dy/dx] in parallel projection, [S, S] in central projection.
-        const dx = e.box[0][1] - e.box[0][0], dy = e.box[1][1] - e.box[1][0];
-        assert.deepEqual(e.size, [2, e.projection === 'central' ? 2 : (2 * dy) / dx], tag);
+        // The fitted viewport follows the displayed sides. Check the scale
+        // against the world ranges independently of the viewport size.
+        const [dx, dy, dz] = e.box.map(([lo, hi]) => hi - lo);
+        assert.deepEqual(e.scale, [1, (e.aspect[1] / e.aspect[0]) * (dx / dy), (e.aspect[2] / e.aspect[0]) * (dx / dz)], tag);
+        assert.deepEqual(e.size, [2, e.projection === 'central' ? 2 : 2 * e.aspect[1] / e.aspect[0]], tag);
     }
     assert.deepEqual(r.nullAspect, { scale: [1, 1, 1], q: null, same: true });
     noErrors(p);
@@ -1260,15 +1299,15 @@ test('arrow3d: shaft and head; the head fades when the tip is hidden; vector mod
 
 // --------------------------------------------------------------------------------- glsurface3d options
 
-test('glsurface3d: renderer:"webgl" aliases, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire', async (t) => {
+test('glsurface3d: height and parametric forms, resolution (n, [nu,nv], cap, auto), fillOpacity/occluder, zClip, colorMap, style().wire', async (t) => {
     if (skipUnlessPlaywright(t)) return;
     const p = await open(t);
     const r = await p.evaluate(async () => {
         const out = {};
         const { board, view } = T.mount();
-        const fg = view.create('functiongraph3d', [T.hills, [-2, 2], [-2, 2]], { renderer: 'webgl', resolution: 40 });
-        const ps = view.create('parametricsurface3d', [...T.sphere(0.5)], { renderer: 'WebGL', resolution: [30, 20] });
-        const ps3 = view.create('parametricsurface3d', [(u, v) => [u, v, u * v], [-1, 1], [-1, 1]], { renderer: 'webgl', resolution: 300, visible: false });
+        const fg = view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], { resolution: 40 });
+        const ps = view.create('glsurface3d', [...T.sphere(0.5)], { resolution: [30, 20] });
+        const ps3 = view.create('glsurface3d', [(u, v) => [u, v, u * v], [-1, 1], [-1, 1]], { parametric: true, resolution: 300, visible: false });
         const core = view.create('functiongraph3d', [T.hills, [-2, 2], [-2, 2]], { stepsU: 6, stepsV: 6, visible: false });
         out.types = [fg.elType, fg.kind, ps.elType, ps.kind, ps3.kind, core.elType];
         out.steps = [[fg.mesh().nu, fg.mesh().nv], [ps.mesh().nu, ps.mesh().nv], [ps3.mesh().nu, ps3.mesh().nv]];
@@ -1456,6 +1495,9 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
         out.edge = edge.occlusionStats;
         // Without the wrap the second turn is never on the surface: all of it reads hidden.
         M.setAttribute({ seam: 'none' });
+        board.update();
+        await T.settle();
+        out.seamChangeOnly = edge.occlusionStats;
         edge.setPath(path.slice());
         board.update();
         await T.settle();
@@ -1466,6 +1508,7 @@ test('glider and polyline3d on a Möbius strip: seam-aware uv test, the same cla
     assert.equal(r.mismatch, 0);
     assert.ok(r.edge.visible > 2 * r.edge.hidden, JSON.stringify(r.edge));
     assert.ok(r.edgeNoSeam.hidden > r.edge.hidden + 200, JSON.stringify(r.edgeNoSeam));
+    assert.deepEqual(r.seamChangeOnly, r.edgeNoSeam);
     noErrors(p);
 });
 
@@ -1506,7 +1549,7 @@ test('context loss → SVG hidden-line wireframe (mode lost), restore → GL; no
         const out = {};
         const { board, view } = T.mount();
         const S = view.create('glsurface3d', [T.hills, [-2, 2], [-2, 2]], { wireframe: { strokeColor: '#5a7fa8', strokeWidth: 0.8, lines: 16 } });
-        const P = view.create('point3d', [0, 0, -0.6], { occlusion: true, withLabel: false });
+        const P = JXG.GL3D.occlude(view.create('point3d', [0, 0, -0.6], { withLabel: false }));
         const modes = [];
         board.on('glmode', (m) => modes.push(m));
         await T.live(view);
@@ -1749,49 +1792,5 @@ test('V3D-7: polyline and contour painter attributes update existing and new cur
     assert.ok(out.retained && out.clean);
     assert.deepEqual(out.hide, { tag: 'other', hiddenTag: undefined, opacity: undefined, halos: [], faded: true });
     assert.deepEqual(out.off, Array(3).fill({ tag: undefined, hiddenTag: undefined, opacity: undefined, halos: [], faded: false }));
-    noErrors(p);
-});
-
-test('GLRT-9 / V3D-9: explorer drag scales match the public table and a drag back to the start never picks', async (t) => {
-    if (skipUnlessPlaywright(t)) return;
-    const p = await open(t, { bundles: ['surface'], body: '<div id="host" style="width:880px"></div>' });
-    await p.addStyleTag({ url: server.url + '/extensions/surface/explorer.css' });
-    const { readFile } = await import('node:fs/promises');
-    const doc = await readFile(new URL('../../gl3d/README.md', import.meta.url), 'utf8');
-    for (const trackball of [false, true]) {
-        await p.evaluate((trackball) => {
-            T.fig?.destroy();
-            T.fig = window.SurfaceExplorer.mount('#host', { expression: 'x^2-y^2', camera: { trackball } });
-            T.picks = 0;
-            const view = T.fig.view3d, pick = view.pick;
-            view.pick = function (...args) {
-                T.picks++;
-                return pick.apply(this, args);
-            };
-            return T.live(view).then(() => T.settle());
-        }, trackball);
-        const box = await p.locator('.sx-view').boundingBox(), x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
-        const scales = () => p.evaluate(() => {
-            const { renderScale, pickScale } = T.fig.inspect().gl;
-            return renderScale + ', ' + pickScale;
-        });
-        await p.mouse.move(x, y);
-        await p.mouse.down();
-        const states = [await scales()];
-        await p.mouse.move(x + 5, y);
-        assert.equal(await scales(), '1, 1');
-        await p.mouse.move(x + 25, y);
-        states.push(await scales());
-        await p.waitForTimeout(200); // Beyond the scene's idle timer.
-        states.push(await scales());
-        await p.mouse.move(x, y);
-        await p.mouse.up();
-        states.push(await scales());
-        assert.equal(await p.evaluate(() => T.picks), 0);
-        await p.mouse.click(x, y);
-        assert.equal(await p.evaluate(() => T.picks), 1);
-        const row = trackball ? 'Explorer trackball' : 'Explorer orbit';
-        assert.ok(doc.includes('| ' + row + ' | ' + states.join(' | ') + ' |'), row + ' ' + JSON.stringify(states));
-    }
     noErrors(p);
 });

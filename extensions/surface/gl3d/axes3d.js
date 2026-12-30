@@ -1,3 +1,4 @@
+import { rotation, projectionLink } from './port.js';
 // createBoxAxes (C8): SVG tick labels, axis names and front edges of a View3D box with
 // function-valued positions and texts, so they follow the camera and bbox3D changes without a
 // rebuild. Back walls and grids are glbox3d's job. Owner WP3.
@@ -9,7 +10,7 @@
 // the side of the canvas the edge is on. `grid` (8) is the number of grid intervals per axis
 // (glbox3d's grid) and `ticks` (4) the label step in grid intervals: labels at 0, ½ and 1 of
 // each range by default, as in the legacy explorer. `ticks` may instead be [xs, ys, zs], explicit
-// label values per axis (SurfaceScene's nice ticks, FEATURES §7a); null keeps the fractions. `fmt` formats the x and y labels, `fmtZ`
+// label values for all three axes. `fmt` formats the x and y labels, `fmtZ`
 // (default `fmt`) the z labels.
 import { viewContext, screenOf, userOf } from './view-ext.js';
 
@@ -34,8 +35,8 @@ const LABEL_EDGE = 8;
 
 /** The near/far edge indices of a view for the current camera. */
 export function axesEdges(view) {
-    const R = view.matrix3DRot && view.matrix3DRot[3] ? view.matrix3DRot[3] : [0, 1, 1, 1],
-        right = view.matrix3DRot && view.matrix3DRot[1] ? view.matrix3DRot[1] : [0, 1, 0, 0],
+    const R = rotation(view)?.[3] || [0, 1, 1, 1],
+        right = rotation(view)?.[1] || [0, 1, 0, 0],
         b = view.bbox3D,
         ix = R[1] > 0 ? 1 : 0,
         iy = R[2] > 0 ? 1 : 0;
@@ -116,6 +117,11 @@ export function createBoxAxes(view, opts = {}) {
         const e = axesEdges(view),
             zEdge = screenOf(ctx, [e.farX, e.nearY, (e.lo + e.hi) / 2]);
         e.zLeft = zEdge[0] < ctx.W / 2;
+        // On narrow panels leave room for three digits and a decimal separator
+        // before spending the available space on the gap beside the axis.
+        const room = e.zLeft ? zEdge[0] : ctx.W - zEdge[0],
+            width = 2.2 * (Number(labelStyle.fontSize) || 11);
+        e.zOffset = (e.zLeft ? -1 : 1) * Math.max(1, Math.min(13, room - width));
         // Label strides: every label where they fit on screen, else every 2nd, 3rd, … one.
         e.stride = [0, 1, 2].map((k) => labelStride(values[k].map((value) => screenOf(ctx, labelAt(k, value(), e))), k, labelStyle));
         memo = { ctx, bbox: JSON.stringify(view.bbox3D), value: e };
@@ -152,12 +158,13 @@ export function createBoxAxes(view, opts = {}) {
         };
         const t = view.create('text', [() => pos()[0], () => pos()[1], txt], {
             display: 'internal',
+            parse: false,
             anchorX: 'middle',
             anchorY: 'middle',
             fixed: true,
             highlight: false,
             withLabel: false,
-            element3d: view,
+            ...projectionLink(view),
             name: '',
             ...style,
             ...extra
@@ -210,7 +217,7 @@ export function createBoxAxes(view, opts = {}) {
                     const e = state();
                     return [e.farX, e.nearY, value()];
                 },
-                () => [state().zLeft ? -13 : 13, 3],
+                () => [state().zOffset, 3],
                 () => fmtZ(value()),
                 labelStyle,
                 { anchorX: () => (state().zLeft ? 'right' : 'left'), visible: () => strided(2, i) }
@@ -263,7 +270,7 @@ export function createBoxAxes(view, opts = {}) {
         fixed: true,
         highlight: false,
         withLabel: false,
-        element3d: view,
+        ...projectionLink(view),
         name: ''
     });
     edges.dump = false;

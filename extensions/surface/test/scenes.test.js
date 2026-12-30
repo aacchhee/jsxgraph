@@ -170,7 +170,7 @@ test('labels.nb and i18n.nb cover the time scenes', () => {
 });
 
 test('every horizontal label key is a literal of the explorer sources', () => {
-    const sources = ['explorer.js', 'state.js', 'panel3d.js', 'surface.js']
+    const sources = ['explorer.js', 'state.js', 'panel3d.js', 'surface.js', 'map.js']
         .filter((file) => existsSync(here(file)))
         .map((file) => readFileSync(here(file), 'utf8'))
         .join('\n');
@@ -365,4 +365,18 @@ test('wave: fixed level heights, and the description says the floor curves move'
     assert.match(en, /they move as a changes/);
     assert.doesNotMatch(nb, /ligger fast/);
     assert.match(nb, /flytter seg/);
+});
+
+test('gallery scenes illustrating perpendicular vectors use the same scale on all axes', () => {
+    const normalScenes = specNames.filter((name) => {
+        const { objects } = lessonOptions(name).options;
+        const planes = objects.filter((o) => o.type === 'plane' && o.normal);
+        return objects.some((o) => o.type === 'normal' || (o.type === 'line' &&
+            planes.some((plane) => plane.normal.every((v, i) => v === o.direction?.[i]))));
+    });
+    assert.ok(normalScenes.includes('vectors') && normalScenes.includes('planes'));
+    for (const name of normalScenes) assert.equal(lessonOptions(name).options.boxAspect, 'equal', name);
+    const corner = lessonOptions('vectors').options.objects.filter((o) => o.type === 'vector');
+    assert.equal(corner.length, 3);
+    for (const arrow of corner) assert.deepEqual(arrow.at, [-1.5, -1.5, 1]);
 });

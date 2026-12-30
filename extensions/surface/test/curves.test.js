@@ -1,4 +1,4 @@
-// curves.js (FEATURES §5.8): stencils, Frenet frame, curvature, torsion and the osculating circle.
+// curves.js: stencils, Frenet frame, curvature, torsion and the osculating circle.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { derivatives, frenetFrame, osculatingCircle } from '../curves.js';

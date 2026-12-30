@@ -76,14 +76,36 @@ test('fromGrid accepts the full Uint16 lattice and rejects mismatched dimensions
     assert.throws(() => fromGrid({ ...g, n: 254 }), /vertices/);
 });
 
-test('fromGrid round trip with math.sample (EM invariant 10)', async () => {
-    const { sample } = await import('../math.js');
-    const g = sample(hills, [[-2, 2], [-2, 2]]);
+test('fromGrid round trip with sampled data', () => {
+    const g = grid(hills, [[-2, 2], [-2, 2]], 96);
     const m = fromGrid(g);
     assert.deepEqual(Array.from(m.indices), g.triangles.flat());
     assert.deepEqual(m.zRange, [g.lo, g.hi]);
     for (const k of new Set(g.triangles.flat()))
         for (let c = 0; c < 3; c++) assert.equal(m.positions[3 * k + c], Math.fround(g.vertices[k][c]));
+});
+
+test('midpoint refinement keeps smooth graphs intact and cuts steps and poles', () => {
+    const r = [-5, 5], n = 96;
+    for (const f of [(x, y) => Math.sin(x * x + y * y), (x) => Math.sin(20 * x)]) {
+        assert.equal(sampleGraph(f, r, r, { nu: n }).indices.length, 6 * n * n);
+    }
+    for (const f of [Math.sign, (x) => 1 / x, (x) => 1 / (x * x)]) {
+        const m = sampleGraph((x) => f(x - 0.013), r, r, { nu: n });
+        assert.equal(m.indices.length, 6 * (n - 1) * n);
+        for (let t = 0; t < m.indices.length; t += 3) {
+            const sides = [0, 1, 2].map((k) => m.positions[3 * m.indices[t + k]] < 0.013);
+            assert.ok(sides.every((side) => side === sides[0]));
+        }
+    }
+});
+
+test('a large height change can conceal a step or pole at an apparently linear midpoint', () => {
+    const r = [-2, 2];
+    for (const f of [(x) => Math.sign(x - 0.5), (x) => 1 / (x - 0.2) ** 2]) {
+        assert.equal(sampleGraph(f, r, r, { nu: 4 }).indices.length, 6 * 3 * 4);
+    }
+    assert.equal(sampleGraph((x) => x, r, r, { nu: 1 }).indices.length, 6);
 });
 
 test('sampleGraph uses the math.sample layout and drops jumps', () => {

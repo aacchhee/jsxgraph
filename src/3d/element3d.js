@@ -139,8 +139,39 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
                             changed3D = true;
                         }
                         break;
-                    default:
+                    case "name":
+                        // As in element.js, null is not a name. The 2D element has the same name.
+                        if (value !== null) {
+                            if (this.view.elementsByName[this.name] === this) {
+                                delete this.view.elementsByName[this.name];
+                            }
+                            this.name = value;
+                            this.view.elementsByName[this.name] = this;
+                        }
                         this._set(key, value);
+                        attr2D[i] = value;
+                        break;
+                    default:
+                        if (value !== null && Type.isObject(value) && !Type.exists(value.board)) {
+                            // Subobjects like shader: {...}: overwrite only the supplied values, see element.js
+                            if (!Type.exists(this.visProp[key]) || !Type.isObject(this.visProp[key])) {
+                                this.visProp[key] = {};
+                            }
+                            Type.mergeAttr(this.visProp[key], value);
+
+                            if (key !== 'center' && Type.exists(this[key]) && Type.isFunction(this[key].setAttribute)) {
+                                // Attributes of a subelement like polyhedron: {...} or point1: {...}.
+                                // The option center of a sphere belongs to the 2D ellipse.
+                                this[key].setAttribute(value);
+                                if (Type.exists(this.element2D) && Type.isObject(this.element2D.visProp[key])) {
+                                    // These are the values returned by getAttribute()
+                                    Type.mergeAttr(this.element2D.visProp[key], value);
+                                }
+                                break;
+                            }
+                        } else {
+                            this._set(key, value);
+                        }
                         // Keep the original spelling for 2D shortcuts such as strokeWidth.
                         attr2D[i] = value;
                 }
@@ -242,6 +273,10 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     },
 
     clearTransforms: function () {
+        return this.clearTransformsGeneric();
+    },
+
+    clearTransformsGeneric: function () {
         this.transformations = [];
         this.baseElement = null;
 
@@ -261,28 +296,31 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     },
 
     /**
-     * Project a 3D point to this element and update point.position. This function computes the
-     * preimage (u,v) of a 3D position \\((1, X, Y, Z)\\)
-     * @param {Array} p 3D position of the point (array of length 4, homogeneous coordinates)
-     * @param {Array} params Changed in place to the new parameters of the point in terms of the elements functions X, Y, Z.
-     * For example for a surface, params will contain values (u,v) such that the new 3D position is
-     * `p = [X(u, v), Z(u, v), Z(u, v)]`.
-     * @returns {Array} 3D coordinates of the projected point with homogeneous coordinates of the form [1, x, y, z].
+     * Project a 3D point onto this element. Override this stub to host a Point3D glider.
+     * A point already on the host should keep its position.
+     * @param {Array} p Homogeneous coordinates [1, x, y, z].
+     * @param {Array} params The glider's position array. Update it in place, for example
+     * with the parameters [u, v] of a point on a surface.
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array. The point keeps
+     * this array and may change it.
      * @memberof JXG.GeometryElement3D
-     * @private
      */
     projectCoords: function(p, params) {
         /* stub */
     },
 
     /**
-     * Computes the screen coordinates (e.g. of of the mouse pointer) to a position on a 3D object.
-     * @param {Array} pScr 2D screen coordinates (in pixel)
-     * @param {Array} params See {@link JXG.Math.Geometry.projectScreenCoordsToParametric}
-     * @returns Array of length 4 containing the coordinates of the nearest point on the curve or surface.
+     * Project the dragged 2D point onto this element. Parametric hosts can use
+     * the default implementation if they supply X, Y, Z and range (one parameter)
+     * or range_u and range_v (two parameters), and if projectCoords stores the
+     * parameters in the position array. The length of this array selects the case,
+     * see {@link JXG.Math.Geometry.projectScreenCoordsToParametric}.
+     * @param {Array} pScr Coordinates [x, y] in board user units.
+     * @param {Array} params The same position array as in {@link JXG.GeometryElement3D.projectCoords}.
+     * @param {Boolean} cyclic The current value of the glider's cyclic attribute.
+     * @returns {Array} Projected coordinates [1, x, y, z] in a new array.
      * @memberof JXG.GeometryElement3D
      */
-    // TODO check if Geometry.projectScreenCoordsToParametric has range or (range_u and range_v) - depending on the dimension given in params
     projectScreenCoords: function (pScr, params, cyclic) {
         return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
     },
@@ -291,69 +329,5 @@ JXG.extend(JXG.GeometryElement3D.prototype, {
     remove: function() {}
 
 });
-
-/**
- * Fill function for the faces of a tiled plane or surface.
- * @private
- */
-export function createFaceColorMap(el) {
-    var maxZ, maxHue, minZ, minHue, s, v, dynamic, hsl, suffix,
-        hues = [],
-        colors = [];
-
-    function readRange() {
-        var endpoint = el.evalVisProp('colormap.max');
-        maxZ = endpoint[0];
-        maxHue = endpoint[1];
-        endpoint = el.evalVisProp('colormap.min');
-        minZ = endpoint[0];
-        minHue = endpoint[1];
-    }
-
-    readRange();
-    s = el.evalVisProp('colormap.s');
-    v = el.evalVisProp('colormap.v');
-    dynamic = Object.keys(el.visProp.colormap).some(function (key) {
-        return Type.isFunction(el.visProp.colormap[key]);
-    });
-
-    // HSV to HSL preserves the hue. The other two components depend only on S and V.
-    if (!dynamic) {
-        hsl = JXG.hsv2hsl(0, s, v);
-        suffix = `${hsl[1] * 100}% ${hsl[2] * 100}%`;
-    }
-
-    return function (self) {
-        var i = self.faceNumber,
-            p = self.polyhedron,
-            face = p.faces[i],
-            n = face.length,
-            z = 0,
-            j, hue;
-
-        if (dynamic) {
-            readRange();
-        }
-        // A fixed palette can still have moving vertices.
-        for (j = 0; j < n; j++) {
-            z += p.coords[face[j]][3];
-        }
-        if (n !== 0) {
-            z /= n;
-        }
-        hue = minHue + (z - minZ) * (maxHue - minHue) / (maxZ - minZ);
-
-        if (dynamic) {
-            hsl = JXG.hsv2hsl(hue, el.evalVisProp('colormap.s'), el.evalVisProp('colormap.v'));
-            return `hsl(${hue} ${hsl[1] * 100}% ${hsl[2] * 100}%)`;
-        }
-        // Keep only the last color per face, even on an animated surface.
-        if (hues[i] !== hue) {
-            hues[i] = hue;
-            colors[i] = `hsl(${hue} ${suffix})`;
-        }
-        return colors[i];
-    };
-}
 
 export default JXG.GeometryElement3D;

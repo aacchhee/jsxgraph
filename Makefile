@@ -1,4 +1,4 @@
-.PHONY: test docs core core-min prettier release lint eslint readers
+.PHONY: surface scene gl3d test docs core core-min prettier release lint eslint readers
 
 # Build tools
 WEBPACK=./node_modules/.bin/webpack
@@ -202,10 +202,14 @@ compressor: core
 	$(WEBPACK) --config config/webpack.config.compressor.js
 	$(CP) $(OUTPUT)/jsxgraph.css    JSXCompressor/jsxgraph.css
 
-surface:
-	# Linked surface extension: distrib/jsxgraph-surface.js, jsxgraph-time.js
-	# and jsxgraph-gl3d.js. Needs no core rebuild; `make core surface` builds both.
+gl3d:
+	$(WEBPACK) --config config/webpack.config.gl3d.js
+
+surface: gl3d
 	$(WEBPACK) --config config/webpack.config.surface.js
+
+scene: gl3d
+	$(WEBPACK) --config config/webpack.config.scene.js
 
 plot:
 	$(MKDIR) $(MKDIRFLAGS) $(BUILDBIN)

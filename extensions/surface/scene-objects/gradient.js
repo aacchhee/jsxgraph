@@ -57,7 +57,7 @@ export default {
                 floor = surface ? null : boxOf(ctx)?.[2]?.[0] ?? 0,
                 key = x + '|' + y + '|' + floor;
             if (state.value && state.key === key && state.lastO === state.o && state.spec === spec) return state.value;
-            const g = Number.isFinite(x) && Number.isFinite(y) ? gradientAt(f, [x, y]).gradient : null,
+            const g = Number.isFinite(x) && Number.isFinite(y) ? gradientAt(f, [x, y], [spec.x, spec.y]).gradient : null,
                 z0 = surface ? f(x, y) : floor;
             Object.assign(state, { key, lastO: state.o, spec });
             state.value = { x, y, z0, g: g && Number.isFinite(z0) ? g : null };

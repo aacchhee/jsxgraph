@@ -1,3 +1,4 @@
+import { isSvg, headData, onArrowSize, projected, suspended as isSuspended, projectRuns, samplesOf, hasData, endsOf, setValue } from './port.js';
 // The `occlusion` attribute (C8): hidden parts of points, texts and curves fade, dash or
 // disappear according to what the GL layer drew. Owner WP3.
 //
@@ -9,8 +10,7 @@
 //   with a continuous phase (runs.dashify) and writes the visible runs into one curve and the
 //   hidden runs into a sibling curve. After each update `el.occlusionStats =
 //   {visible: px, hidden: px, anyHidden}`.
-// The creators of point3d, curve3d, line3d and text3d are wrapped once; without `occlusion`
-// the wrapper returns exactly what the original creator returns.
+// Native elements opt in individually through occlude().
 import { splitRuns, dashify, toNaN } from './runs.js';
 import { viewContext, classify, screenOf, userOf, isGLSurface, setTag, updateTick, child2D, xyzOf } from './view-ext.js';
 
@@ -109,7 +109,8 @@ function piecesOf(samples, project, skipDegenerate = false) {
     // Without occlusion every unbroken piece is one visible run.
     const runs = [];
     let run = null,
-        length = 0, total = 0;
+        length = 0,
+        total = 0;
     const finish = () => {
         if (run && run.points.length > 1 && (!skipDegenerate || length > 0)) runs.push(run);
         run = null;
@@ -162,12 +163,10 @@ function simplifyRun(points) {
 export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenDash = null } = {}) {
     const ctx = viewContext(view),
         motion = !!ctx.layer?.motion,
-        project = (p) => screenOf(ctx, p);
+        project = (p) => screenOf(ctx, p),
+        hasOcclusion = !!(occlusion && ctx.layer);
     let res;
-    // Keep sampling custom tests and UV callbacks even with an empty depth
-    // pass. Ordinary trails only need projection, breaks and dash placement.
-    const split = occlusion && ctx.layer;
-    if (split && (ctx.hasOccluders || typeof occlusion.test === 'function' || typeof occlusion.uv === 'function'))
+    if (hasOcclusion && (ctx.hasOccluders || typeof occlusion.test === 'function' || typeof occlusion.uv === 'function'))
         res = splitRuns(samples, {
             project,
             clipW: ctx.clipW,
@@ -179,7 +178,7 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
             W: ctx.W,
             H: ctx.H
         });
-    else res = piecesOf(samples, project, !!split);
+    else res = piecesOf(samples, project, hasOcclusion);
     let visible = res.runs.filter((r) => !r.hidden),
         hidden = res.runs.filter((r) => r.hidden);
     const hd = hiddenDash ?? (occlusion && isPattern(occlusion.dash) ? occlusion.dash : null) ?? dash;
@@ -192,6 +191,10 @@ export function computeRuns(view, samples, { occlusion = null, dash = 0, hiddenD
     return {
         visible,
         hidden,
+        source: res.runs,
+        pattern: hd,
+        firstHidden: res.runs[0]?.hidden,
+        lastHidden: res.runs[res.runs.length - 1]?.hidden,
         stats: { visible: res.lengths.visible, hidden: res.lengths.hidden, anyHidden: res.anyHidden },
         ctx
     };
@@ -219,7 +222,7 @@ const asVisible = (runs) => runs.map((r) => ({ ...r, hidden: false }));
 // Creating or removing auxiliary curves triggers board updates. Batch the whole change, and
 // leave an existing suspension to its owner (e.g. all curves of a contour).
 export function batchCurves(board, change) {
-    const suspended = board.isSuspendedUpdate;
+    const suspended = isSuspended(board);
     if (!suspended) board.suspendUpdate();
     try {
         change();
@@ -228,14 +231,23 @@ export function batchCurves(board, change) {
     }
 }
 
+// Built-in sample producers return fresh point arrays or immutable cached paths.
+function sameSamples(a, b) {
+    return a === b || (a && a.length === b.length && a.every((s, i) => {
+        const t = b[i];
+        return s === t || (s && t && s.t === t.t &&
+            s.p.every((v, j) => v === t.p[j]) && s.uv?.[0] === t.uv?.[0] && s.uv?.[1] === t.uv?.[1]);
+    }));
+}
+
 // --------------------------------------------------------------------------- run painter
 
 /**
  * Attaches visible/hidden (and halo) curves to a 3D element whose samples come from
  * `samples()`. Paint order (DOM order in the layer): hidden halo, hidden, visible halo,
- * visible. `visibleCurve` reuses an existing curve (curve3d's element2D). `dash` is a px
+ * visible. `visibleCurve` reuses an existing curve. `dash` is a px
  * pattern [on, off], 0, or a function returning one (read on every compute).
- * @returns {{visible, hidden, halos: object[], runs: () => object}}
+ * @returns {{visible, hidden, path, halos: object[], runs: () => object}}
  */
 export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo = null, tag = null, base = {}, visibleCurve = null }) {
     const board = view.board,
@@ -258,7 +270,20 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
             return state.value;
         let r;
         try {
-            r = computeRuns(view, samples(), { occlusion: occl, dash: typeof dash === 'function' ? dash() : dash });
+            const list = samples(), pattern = typeof dash === 'function' ? dash() : dash,
+                cacheable = typeof occl?.test !== 'function' && typeof occl?.uv !== 'function',
+                wrap = occl?.on?.uvWrap?.(),
+                signature = [pattern, occl?.dash, occl?.step, occl?.refine, occl?.bias,
+                    occl?.on?.drawable?.id, wrap?.u, wrap?.v].join('|');
+            if (cacheable && state.value?.ctx === ctx && !state.value.error &&
+                state.signature === signature && sameSamples(state.samples, list)) {
+                state.key[0] = tick;
+                state.key[2] = version;
+                return state.value;
+            }
+            state.samples = cacheable ? list : null;
+            state.signature = signature;
+            r = computeRuns(view, list, { occlusion: occl, dash: pattern });
         } catch (e) {
             r = { visible: [], hidden: [], stats: { visible: 0, hidden: 0, anyHidden: false }, ctx, error: e };
         }
@@ -332,15 +357,18 @@ export function attachRuns(view, el, { samples, occlusion = null, dash = 0, halo
                 'visible'
             ))
         );
+    // The native projection already owns a sampler. Use its curve settings
+    // for a separate path while keeping events, tags and markers on the element.
+    const path = visible && el.elType === 'curve3d' ? Object.create(visible) : null;
     if (!visible) visible = make(curveBase, 'visible');
-    else visible.updateDataArray = writer('visible');
+    else (path || visible).updateDataArray = writer('visible');
     setTag(visible, tag);
     if (tag !== null && tag !== undefined && tag !== '') {
         if (hidden) setTag(hidden, tag + '-hidden');
         if (visibleHalo) setTag(visibleHalo, tag + '-halo');
         if (hiddenHalo) setTag(hiddenHalo, tag + '-halo-hidden');
     }
-    return { visible, hidden, halos, runs };
+    return { visible, hidden, path, halos, runs };
 }
 
 // --------------------------------------------------------------------------- point3d / text3d
@@ -351,7 +379,7 @@ function memoOccluded(el, view, opts) {
     const on = () => (opts.on && isGLSurface(opts.on) ? opts.on : el.slide && isGLSurface(el.slide) ? el.slide : null);
     return () => {
         const ctx = viewContext(view);
-        if (!ctx.layer) return false;
+        if (!ctx.hasOccluders) return false;
         const xyz = xyzOf(el.coords),
             surface = on(),
             uv = typeof opts.uv === 'function' ? opts.uv(el) : surface && surface === el.slide ? el.position : null,
@@ -365,58 +393,33 @@ function memoOccluded(el, view, opts) {
 
 const evaluate = (v, el) => (typeof v === 'function' ? v(el) : v);
 
-// Shortcut keys that stand only for other keys (JXG.Options.shortcuts); resolveShortcuts adds
-// the keys they stand for, so the shortcut itself is dropped before forwarding.
-const PURE_SHORTCUTS = new Set(['color', 'opacity', 'highlightcolor', 'highlightopacity']);
-
-/** '#rrggbbaa' → ['#rrggbb', a] (as JXG.rgba2rgbo); anything else → null. */
-function splitRgba(v) {
-    if (typeof v !== 'string' || !/^#[0-9a-f]{8}$/i.test(v)) return null;
-    return [v.slice(0, 7), parseInt(v.slice(7), 16) / 255];
-}
-
-/**
- * Keeps the function-valued visProps that occlusion (or a derived 2D child) installed on `e2`
- * through later setAttribute calls, which GeometryElement3D.setAttribute forwards to
- * element2D. Each key in `managed` (lower case → handler(value)) goes to its handler instead
- * of replacing the function, and is set on `e2` as well only if the handler returns true;
- * '#rrggbbaa' on a colour key whose opacity key is managed is split first. Everything else is
- * set as before, and the call still ends with the board update.
- */
+// The attribute event carries the expanded shortcuts. It runs after the native
+// setter and before the redraw, including for edits forwarded by the 3D owner.
 export function guardAttributes(e2, managed) {
-    if (!e2 || typeof e2.setAttribute !== 'function' || e2.__gl3dGuarded) return;
-    const orig = e2.setAttribute;
-    e2.__gl3dGuarded = true;
-    e2.setAttribute = function (...args) {
-        let attrs = {};
-        for (const a of args) {
-            if (typeof a === 'string') {
-                const i = a.indexOf(':');
-                if (i > 0) attrs[a.slice(0, i).trim()] = a.slice(i + 1).trim();
-            } else if (Array.isArray(a)) attrs[a[0]] = a[1];
-            else if (a && typeof a === 'object') Object.assign(attrs, a);
-        }
-        if (typeof this.resolveShortcuts === 'function') attrs = this.resolveShortcuts(attrs);
-        const rest = {};
-        for (const [k, v0] of Object.entries(attrs)) {
-            const key = k.replace(/\s+/g, '').toLowerCase();
-            if (PURE_SHORTCUTS.has(key)) continue;
-            let v = v0;
-            const rgba = key.endsWith('color') ? splitRgba(v) : null,
-                op = key.replace('color', 'opacity');
-            if (rgba && managed[op]) {
-                v = rgba[0];
-                managed[op](rgba[1]);
+    const handlers = Object.create(null);
+    for (const [key, change] of Object.entries(managed)) {
+        const derived = e2.visProp[key];
+        handlers[key] = (value) => {
+            if (change(value) !== true) e2.visProp[key] = derived;
+        };
+    }
+    e2.on('attribute', (attrs) => {
+        for (const [name, raw] of Object.entries(attrs)) {
+            const key = name.replace(/\s+/g, '').toLowerCase();
+            // A packed colour also sets opacity, without a separate event.
+            if (key.endsWith('color') && typeof raw === 'string' && /^#[0-9a-f]{8}$/i.test(raw)) {
+                handlers[key.replace('color', 'opacity')]?.(parseInt(raw.slice(7), 16) / 255);
+                handlers[key]?.(raw.slice(0, 7));
+            } else {
+                handlers[key]?.(key === 'visible' ? e2.visProp.visible : raw);
             }
-            if (!managed[key] || managed[key](v) === true) rest[k] = v;
         }
-        return orig.call(this, rest);
-    };
+    });
 }
 
 function occludePoint(el, opts, text) {
     const view = el.view,
-        e2 = el.element2D,
+        e2 = projected(el),
         vp = e2.visProp,
         test = memoOccluded(el, view, opts),
         base = {
@@ -467,7 +470,7 @@ function occludePoint(el, opts, text) {
 // --------------------------------------------------------------------------- curve3d / line3d
 
 function curveSamples(el) {
-    const pts = el.points || [],
+    const pts = samplesOf(el),
         out = new Array(pts.length);
     let t0 = NaN,
         dt = NaN;
@@ -477,7 +480,14 @@ function curveSamples(el) {
             const s = evaluate(r[0]),
                 e = evaluate(r[1]);
             t0 = Number(s);
-            dt = (Number(e) - t0) / (pts.length - 1);
+            // Core accumulates the parameter step. Rounding can skip the
+            // last sample when that sum is just above the upper bound.
+            if (el.evalVisProp('lastarrow') && !hasData(el) &&
+                pts.length + 1 === el.evalVisProp('numberpointshigh')) {
+                const tip = sampleOf(el.F(Number(e)));
+                if (tip) out.push({ ...tip, t: Number(e) });
+            }
+            dt = (Number(e) - t0) / (out.length - 1);
         }
     } catch (e) {
         t0 = NaN;
@@ -491,26 +501,110 @@ function curveSamples(el) {
 }
 
 function lineSamples(el) {
-    const e = el.endpoints;
-    if (e && e[0] && e[1]) return [sampleOf(xyzOf(e[0].coords)), sampleOf(xyzOf(e[1].coords))];
-    if (typeof el.getPointCoords === 'function') {
-        try {
-            return [sampleOf(el.getPointCoords(0)), sampleOf(el.getPointCoords(1))];
-        } catch (err) {
-            return [];
+    return endsOf(el).map((p) => sampleOf(xyzOf(p)));
+}
+
+// Cut the shaft in screen coordinates, before applying its dash pattern.
+// Keep the original tip for the SVG marker, even on a short or curved run.
+function shorten(points, distance) {
+    const tip = points[0];
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i],
+            segment = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (length + segment < distance && i < points.length - 1) {
+            length += segment;
+            continue;
         }
+        // Leave a nonempty segment for the marker on very short runs.
+        const t = segment ? Math.min(0.999, (distance - length) / segment) : 0;
+        const base = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+        points.splice(0, i, base);
+        return { tip, base, length: length + segment * t };
     }
-    return [];
+}
+
+function anchorHead(marker, cut, start, tip = 10) {
+    if (!marker || !cut) return;
+    const dx = cut.tip[0] - cut.base[0], dy = cut.tip[1] - cut.base[1],
+        size = Number(marker.getAttribute('markerWidth'));
+    if (!size) return;
+    // The core defines SVG heads in a ten-unit coordinate system. The bar of type 3 ends at 3.33.
+    const offset = 10 * Math.hypot(dx, dy) / size;
+    marker.setAttribute('refX', start ? offset : tip - offset);
+    if (offset) marker.setAttribute('orient', Math.atan2(dy, dx) * 180 / Math.PI + (start ? 180 : 0));
+    else marker.setAttribute('orient', 'auto');
+}
+
+function arrowShaft(curve, painter, hidden) {
+    const path = hidden ? curve : painter.path || curve,
+        write = path.updateDataArray;
+    let first, last;
+    onArrowSize(curve, align);
+    path.updateDataArray = function () {
+        first = last = null;
+        if (!this.evalVisProp('firstarrow') && !this.evalVisProp('lastarrow')) return write.call(this);
+        const data = painter.runs();
+        if (!data.source) return write.call(this);
+        const arrow = headData(this);
+        const paths = [];
+        for (const run of data.source) {
+            if (run.hidden !== hidden) continue;
+            const start = arrow.evFirst && run === data.source[0],
+                end = arrow.evLast && run === data.source[data.source.length - 1],
+                points = run.points.slice();
+            if (start) first = shorten(points, arrow.offFirst);
+            if (end) {
+                last = shorten(points.reverse(), arrow.offLast);
+                points.reverse();
+            }
+            const shaft = { hidden: false, points, start: run.start + (start ? first.length : 0) };
+            const parts = hidden && isPattern(data.pattern) ? dashify([shaft], data.pattern) : [shaft];
+            // If the marker falls in a dash gap, extend the adjacent dash up to its base.
+            if (!parts.length && (start || end)) parts.push(shaft);
+            if (start && parts[0] !== shaft) parts[0].points.unshift(points[0]);
+            if (end && parts[0] !== shaft) parts[parts.length - 1].points.push(points[points.length - 1]);
+            paths.push(...parts);
+        }
+        const { X, Y } = runsToUser(data.ctx, paths);
+        this.dataX = X;
+        this.dataY = Y;
+    };
+    function align() {
+        anchorHead(curve.rendNodeTriangleStart, first, true);
+        anchorHead(curve.rendNodeTriangleEnd, last, false, curve.visPropCalc.typeLast === 3 ? 3.33 : 10);
+    }
+}
+
+// SVG markers belong to the ends of the original path. Crossing a surface
+// splits that path into two curves, either of which may own each endpoint.
+function routeArrows(el, painter) {
+    for (const [curve, hidden] of [[painter.visible, false], [painter.hidden, true]]) {
+        if (!curve) continue;
+        const marker = (key, end) => () => {
+            const arrow = el.evalVisProp(key);
+            if (!arrow || painter.runs()[end] !== hidden) return false;
+            // A filled marker remains legible on a thinner, faded run. Honour
+            // any explicit marker style, including its size and shape.
+            return arrow === true ? { type: 1 } : arrow;
+        };
+        curve.visProp.firstarrow = marker('firstarrow', 'firstHidden');
+        curve.visProp.lastarrow = marker('lastarrow', 'lastHidden');
+        if (isSvg(curve.board)) arrowShaft(curve, painter, hidden);
+    }
 }
 
 function occludeCurve(el, opts) {
-    const view = el.view;
+    const view = el.view, curve = projected(el);
     const painter = attachRuns(view, el, {
         samples: () => curveSamples(el),
         occlusion: opts,
         tag: opts.tag,
-        visibleCurve: el.element2D
+        visibleCurve: curve
     });
+    routeArrows(el, painter);
+    projectRuns(el, painter.path, painter.hidden);
+    guardAttributes(curve, { firstarrow: () => {}, lastarrow: () => {} });
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     return el;
@@ -518,7 +612,7 @@ function occludeCurve(el, opts) {
 
 function occludeLine(el, opts) {
     const view = el.view,
-        seg = el.element2D,
+        seg = projected(el),
         vp = seg.visProp;
     const base = {
         strokeColor: vp.strokecolor,
@@ -530,6 +624,7 @@ function occludeLine(el, opts) {
         visible: vp.visible
     };
     // The segment stays for hit tests and dragging; the runs are drawn by curves.
+    vp.firstarrow = vp.lastarrow = false;
     vp.strokeopacity = 0;
     vp.highlightstrokeopacity = 0;
     const painter = attachRuns(view, el, {
@@ -539,16 +634,17 @@ function occludeLine(el, opts) {
         base
     });
     el.runCurve = painter.visible;
+    routeArrows(el, painter);
     el.hiddenCurve = painter.hidden;
     el.runs = painter.runs;
     // Later style changes go to the run curves (the hidden one reads the visible one); the
     // segment keeps strokeOpacity 0, or it would draw the whole line over the runs.
     const run = painter.visible,
         runOnly = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
         },
         both = (key) => (v) => {
-            run._set(key, v);
+            setValue(run, key, v);
             return true;
         };
     guardAttributes(seg, {
@@ -582,23 +678,7 @@ export function occlude(el, opts = true) {
         case 'line3d':
             return occludeLine(el, o);
         default:
-            if (el.element2D && el.element2D.elementClass === 1) return occludePoint(el, o, false);
+            if (projected(el) && projected(el).elementClass === 1) return occludePoint(el, o, false);
             return el;
-    }
-}
-
-/** Wraps the point3d, curve3d, line3d and text3d creators once (marker wrapper.__gl3d = orig). */
-export function wrapOcclusionCreators(JXG) {
-    for (const name of ['point3d', 'curve3d', 'line3d', 'text3d']) {
-        const orig = JXG.elements[name];
-        if (typeof orig !== 'function' || orig.__gl3d) continue;
-        const wrapper = function (board, parents, attributes) {
-            const o = attrValue(attributes, 'occlusion');
-            if (!o) return orig(board, parents, attributes);
-            const el = orig(board, parents, withoutKeys(attributes, ['occlusion']));
-            return el ? occlude(el, o) : el;
-        };
-        wrapper.__gl3d = orig;
-        JXG.registerElement(name, wrapper);
     }
 }

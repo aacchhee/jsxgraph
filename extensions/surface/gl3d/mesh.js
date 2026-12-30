@@ -1,7 +1,7 @@
 // Typed-array triangle meshes for graphs and parametric surfaces (C2). Pure. Owner WP1.
 //
 // Mesh = { kind: 'graph'|'parametric', nu, nv,
-//          positions: Float32Array(3·(nu+1)(nv+1))  world xyz, NaN for vertices no triangle uses,
+//          positions: Float32Array(3·(nu+1)(nv+1))  xyz relative to origin (default zero), NaN for vertices no triangle uses,
 //          params:    Float32Array(2·(nu+1)(nv+1))  u, v normalised to [0, 1],
 //          indices:   Uint16Array                   triangles,
 //          uRange, vRange, zRange }
@@ -33,7 +33,7 @@ export function gridSize(grid) {
  * (x, y), indices = `grid.triangles`, zRange = [grid.lo, grid.hi] (the clipped colour range).
  * @returns {object} Mesh
  */
-export function fromGrid(grid) {
+export function fromGrid(grid, origin = null) {
     const n = grid.n,
         N = gridSize(grid);
     const [[a, b], [c, d]] = grid.domain,
@@ -51,19 +51,37 @@ export function fromGrid(grid) {
         const p = grid.vertices[k];
         params[2 * k] = (p[0] - a) / (b - a);
         params[2 * k + 1] = (p[1] - c) / (d - c);
-        if (used[k]) positions.set(p, 3 * k);
+        if (used[k]) {
+            for (let j = 0; j < 3; j++) positions[3 * k + j] = p[j] - (origin?.[j] ?? 0);
+        }
+    }
+    let { lo, hi } = grid;
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
+        [lo, hi] = [Infinity, -Infinity];
+        for (let k = 0; k < N; k++) {
+            const z = used[k] ? grid.vertices[k][2] : NaN;
+            if (Number.isFinite(z)) [lo, hi] = [Math.min(lo, z), Math.max(hi, z)];
+        }
+        if (lo > hi) [lo, hi] = [0, 1];
     }
     return {
         kind: 'graph',
         nu: n,
         nv: n,
+        origin,
         positions,
         params,
         indices,
         uRange: [a, b],
         vRange: [c, d],
-        zRange: [grid.lo, grid.hi]
+        zRange: [lo, hi]
     };
+}
+
+// Contours and user callbacks operate in world coordinates.
+export function worldPositions(mesh) {
+    const { positions, origin } = mesh;
+    return origin ? Float64Array.from(positions, (x, i) => x + origin[i % 3]) : positions;
 }
 
 // Only the graph sampler guarantees a regular XY lattice. A pre-sampled
@@ -100,6 +118,7 @@ function preserveHoles({ nu, nv, indices }, cols, rows, remaining) {
 // both passes without re-evaluating the function, changing its colour range or
 // invalidating the full mesh. Each reduced vertex keeps its original number
 // in sourceIndices so per-vertex colours can use exactly the same samples.
+// `whole`: the full mesh.
 const previews = new WeakMap();
 export function motionMesh(mesh) {
     if (previews.has(mesh)) return previews.get(mesh);
@@ -157,16 +176,20 @@ export function motionMesh(mesh) {
             }
         }
     }
-    const preview = { ...mesh, nu, nv, positions, params, indices, sourceIndices };
+    const preview = { ...mesh, nu, nv, positions, params, indices, sourceIndices, whole: mesh };
     previews.set(mesh, preview);
     return preview;
 }
 
-// Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice.
-function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
+// Shared sampler: X, Y, Z of (u, v) on a regular (nu+1)×(nv+1) lattice. `last`: the mesh before. With as many steps the
+// new one has the same parameters and, if the holes stay the same, the same triangles. Then it has the arrays of the mesh
+// before (`reuses`: it may have), and the renderer does not send them again.
+function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind, origin, last) {
     const N = (nu + 1) * (nv + 1),
+        // Only a mesh of this function has `reuses`. The triangles of a supplied grid may be others.
+        same = last?.reuses !== undefined && last.kind === kind && last.nu === nu && last.nv === nv ? last : null,
         xyz = new Float64Array(3 * N),
-        params = new Float32Array(2 * N),
+        params = same ? same.params : new Float32Array(2 * N),
         at = (u, v, out, o) => {
             out[o] = X(u, v);
             out[o + 1] = Y(u, v);
@@ -174,73 +197,118 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
         };
     const lo = [Infinity, Infinity, Infinity],
         hi = [-Infinity, -Infinity, -Infinity];
+    let missing;
     for (let j = 0; j <= nv; j++)
         for (let i = 0; i <= nu; i++) {
             const k = j * (nu + 1) + i;
             at(u0 + ((u1 - u0) * i) / nu, v0 + ((v1 - v0) * j) / nv, xyz, 3 * k);
-            params[2 * k] = i / nu;
-            params[2 * k + 1] = j / nv;
+            if (!same) {
+                params[2 * k] = i / nu;
+                params[2 * k + 1] = j / nv;
+            }
             for (let c = 0; c < 3; c++) {
                 const val = xyz[3 * k + c];
                 if (Number.isFinite(val)) {
                     if (val < lo[c]) lo[c] = val;
                     if (val > hi[c]) hi[c] = val;
-                } else xyz[3 * k + c] = NaN;
+                } else {
+                    xyz[3 * k + c] = NaN;
+                    (missing ??= new Uint8Array(N))[k] = 1;
+                }
             }
         }
-    const finite = (k) => xyz[3 * k] === xyz[3 * k] && xyz[3 * k + 1] === xyz[3 * k + 1] && xyz[3 * k + 2] === xyz[3 * k + 2];
+    // Edge centres use just 2n+1 coordinates along each axis. Keep the order of
+    // arithmetic, even at the even indices, to get exactly the same samples.
+    const axis = (a, b, n) => {
+        const values = new Float64Array(2 * n + 1);
+        for (let i = 0; i <= 2 * n; i++) values[i] = a + ((b - a) * i) / (2 * n);
+        return values;
+    };
+    const u = jumps && axis(u0, u1, nu),
+        v = jumps && axis(v0, v1, nv);
     const span = [0, 1, 2].map((c) => (hi[c] >= lo[c] ? hi[c] - lo[c] : 0)),
         mid = new Float64Array(3);
-    // math.js jump rule, per coordinate: the value at the edge midpoint must be finite and
-    // within 10 % of that coordinate's range of the average of the end points. For graphs
-    // only z can deviate, so this is exactly the math.js rule on the finite z range.
-    function connected(p, q) {
-        if (!finite(p) || !finite(q)) return false;
+    // Curvature can fail the midpoint test too. Check both halves: near
+    // an even-order pole the steeper half can lie entirely on one side.
+    function shrinks(f, i, j, i2, j2, a, b, m) {
+        const initial = Math.max(Math.abs(m - a), Math.abs(b - m));
+        // Bound the work even for noise or unresolved oscillations.
+        let probes = 256;
+        function refine(left, right, x, y, peak, depth) {
+            if (depth === 0 || probes === 0) return false;
+            probes--;
+            const t = (left + right) / 2,
+                u = u0 + ((u1 - u0) * (i + (i2 - i) * t)) / nu,
+                v = v0 + ((v1 - v0) * (j + (j2 - j) * t)) / nv,
+                z = f(u, v);
+            if (!Number.isFinite(z)) return false;
+            const change = Math.max(Math.abs(z - x), Math.abs(y - z));
+            if (change < peak / 8) return true;
+            const next = Math.max(peak, change);
+            return refine(left, t, x, z, next, depth - 1) && refine(t, right, z, y, next, depth - 1);
+        }
+        return refine(0, 0.5, a, m, initial, 16) && refine(0.5, 1, m, b, initial, 16);
+    }
+    const coordinates = [X, Y, Z];
+    function connected(p, q, i, j, i2, j2) {
+        if (missing && (missing[p] || missing[q])) return false;
         if (!jumps) return true;
-        const i = p % (nu + 1),
-            j = (p - i) / (nu + 1),
-            i2 = q % (nu + 1),
-            j2 = (q - i2) / (nu + 1);
-        at(u0 + ((u1 - u0) * (i + i2)) / (2 * nu), v0 + ((v1 - v0) * (j + j2)) / (2 * nv), mid, 0);
+        at(u[i + i2], v[j + j2], mid, 0);
         for (let c = 0; c < 3; c++) {
-            const dev = Math.abs(mid[c] - (xyz[3 * p + c] + xyz[3 * q + c]) / 2);
-            if (!(dev < 0.1 * span[c] || dev === 0)) return false;
+            if (!Number.isFinite(mid[c])) return false;
+            const a = xyz[3 * p + c], b = xyz[3 * q + c],
+                dev = Math.abs(mid[c] - (a + b) / 2);
+            // A centred step can hit the mean exactly. Check graph edges
+            // spanning nearly the entire height range even in that case.
+            const steep = kind === 'graph' && c === 2 && Math.abs(a - b) > 0.8 * span[c];
+            if ((steep || (dev > 0 && dev >= 0.1 * span[c])) && !shrinks(coordinates[c], i, j, i2, j2, a, b, mid[c])) return false;
         }
         return true;
     }
-    // Every edge is tested once: horizontal (p, p+1), vertical (p, p+nu+1), diagonal (p+1, p+nu+1).
+    // Store only failures. Bits 1, 2 and 4 mark a broken horizontal, vertical
+    // and diagonal edge, respectively. A complete mesh needs no such array.
     const W = nu + 1,
-        horizontal = new Uint8Array(N),
-        vertical = new Uint8Array(N),
-        diagonal = new Uint8Array(N);
+        full = 6 * nu * nv;
+    let broken;
     for (let j = 0; j <= nv; j++)
         for (let i = 0; i <= nu; i++) {
             const p = j * W + i;
-            if (i < nu) horizontal[p] = connected(p, p + 1) ? 1 : 0;
-            if (j < nv) vertical[p] = connected(p, p + W) ? 1 : 0;
-            if (i < nu && j < nv) diagonal[p] = connected(p + 1, p + W) ? 1 : 0;
+            let mask = 0;
+            if (i < nu && !connected(p, p + 1, i, j, i + 1, j)) mask |= 1;
+            if (j < nv && !connected(p, p + W, i, j, i, j + 1)) mask |= 2;
+            if (i < nu && j < nv && !connected(p + 1, p + W, i + 1, j, i, j + 1)) mask |= 4;
+            if (mask) (broken ??= new Uint8Array(N))[p] = mask;
         }
-    // Two triangles per full cell. Write straight into the WebGL index type
-    // to avoid growing and then converting a large intermediate JS array.
-    const indices = new Uint16Array(6 * nu * nv),
-        used = new Uint8Array(N);
-    let count = 0;
+    const kept = same && same.indices.length === full && !broken,
+        used = broken && new Uint8Array(N);
+    let count = kept ? full : 0,
+        indices = same ? null : new Uint16Array(full);
     function emit(a, b, c) {
-        indices[count++] = a;
-        indices[count++] = b;
-        indices[count++] = c;
-        used[a] = used[b] = used[c] = 1;
+        // With holes too, reuse the index buffer until a triangle differs.
+        if (!indices && (same.indices[count] !== a || same.indices[count + 1] !== b || same.indices[count + 2] !== c)) {
+            indices = new Uint16Array(full);
+            indices.set(same.indices.subarray(0, count));
+        }
+        if (indices) {
+            indices[count] = a;
+            indices[count + 1] = b;
+            indices[count + 2] = c;
+        }
+        count += 3;
+        if (used) used[a] = used[b] = used[c] = 1;
     }
-    for (let j = 0; j < nv; j++)
+    for (let j = 0; j < nv && !kept; j++)
         for (let i = 0; i < nu; i++) {
             const p = j * W + i;
-            // (p, p+1, p+W): edges p–p+1, p+1–p+W (diagonal), p+W–p
-            if (horizontal[p] && diagonal[p] && vertical[p]) emit(p, p + 1, p + W);
-            // (p+1, p+W+1, p+W): edges p+1–p+W+1, p+W+1–p+W, p+W–p+1 (diagonal)
-            if (vertical[p + 1] && horizontal[p + W] && diagonal[p]) emit(p + 1, p + W + 1, p + W);
+            if (!broken || !broken[p]) emit(p, p + 1, p + W);
+            if (!broken || !(broken[p + 1] & 2 || broken[p + W] & 1 || broken[p] & 4)) emit(p + 1, p + W + 1, p + W);
         }
+    indices ??= same.indices;
+    if (origin) {
+        for (let k = 0; k < xyz.length; k++) xyz[k] -= origin[k % 3];
+    }
     const positions = new Float32Array(xyz);
-    if (count < indices.length) {
+    if (count < full) {
         for (let k = 0; k < N; k++)
             if (!used[k]) positions[3 * k] = positions[3 * k + 1] = positions[3 * k + 2] = NaN;
     }
@@ -250,9 +318,11 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
         kind,
         nu,
         nv,
+        origin,
         positions,
         params,
         indices: count === indices.length ? indices : indices.slice(0, count),
+        reuses: !!same,
         uRange: [u0, u1],
         vRange: [v0, v1],
         zRange: [zlo, zhi],
@@ -263,27 +333,27 @@ function sampleLattice(X, Y, Z, [u0, u1], [v0, v1], nu, nv, jumps, kind) {
 
 /**
  * Samples z = F(x, y) on a regular grid. `jumps` drops triangles across discontinuities
- * (math.js midpoint rule on the finite z range). lo/hi are the finite min/max of z (NaN when
- * there is none; the mesh is then empty).
+ * (midpoint rule followed by bisection). lo/hi are the finite min/max of z (NaN when
+ * there is none; the mesh is then empty). `last`: the mesh of the surface before its data changed, if there is one.
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true } = {}) {
+export function sampleGraph(F, xRange, yRange, { nu = 96, nv = nu, jumps = true, origin = null, last = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a),
-        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph');
+        mesh = sampleLattice((u) => u, (u, v) => v, F, xRange, yRange, a, b, jumps, 'graph', origin, last);
     if (mesh.indices.length < 6 * a * b) sampledGraphs.add(mesh);
     return mesh;
 }
 
 /**
  * Samples the parametric surface (X, Y, Z)(u, v). `jumps` applies the midpoint rule to each
- * coordinate against its own finite range. lo/hi are the finite min/max of Z.
+ * coordinate against its own finite range. lo/hi are the finite min/max of Z. `last` as in sampleGraph.
  * @returns {object} Mesh & {lo, hi}
  */
-export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true } = {}) {
+export function sampleParametric(X, Y, Z, uRange, vRange, { nu = 96, nv = nu, jumps = true, origin = null, last = null } = {}) {
     const a = steps(nu, 96),
         b = steps(nv, a);
-    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric');
+    return sampleLattice(X, Y, Z, uRange, vRange, a, b, jumps, 'parametric', origin, last);
 }
 
 /**

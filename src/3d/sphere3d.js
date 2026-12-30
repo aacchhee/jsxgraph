@@ -160,7 +160,7 @@ JXG.extend(
          */
         X: function(u, v) {
             var r = this.Radius();
-            return r * Math.sin(u) * Math.cos(v);
+            return this.center.X() + r * Math.sin(u) * Math.cos(v);
         },
 
         /**
@@ -171,7 +171,7 @@ JXG.extend(
          */
         Y: function(u, v) {
             var r = this.Radius();
-            return r * Math.sin(u) * Math.sin(v);
+            return this.center.Y() + r * Math.sin(u) * Math.sin(v);
         },
 
         /**
@@ -182,7 +182,7 @@ JXG.extend(
          */
         Z: function(u, v) {
             var r = this.Radius();
-            return r * Math.cos(u);
+            return this.center.Z() + r * Math.cos(u);
         },
 
         /**
@@ -265,27 +265,50 @@ JXG.extend(
          * for this projection, too. The two focii now coincide with the center of
          * the sphere. The 2D radius point is defined by the projection of the center
          * and the projected radius.
+         *
+         * If the scales of the view in x- and y-direction differ, the ellipse is stretched and the images
+         * p and q of the front and back points are not its foci. Multiplying y by the ratio k of the scales
+         * undoes this. Let a and b be the semi-axes there and m = (p + q) / 2. Then, the foci are m - f and
+         * m + f, where f^2 = (q - m)^2 + b^2 * (1 - 1 / k^2) if the vectors are read as complex numbers.
          * @param {Number} sgn Expecst -1 or 1 for the two focus points
          * @returns {Array} 2D coordinates of the projected focus point
          *
          */
         focusFn: function (sgn) {
-            var that = this;
+            var that = this,
+                vertex = this.innerVertexFn(),
+                // Image of the center, shifted by s along the axis of the camera
+                image = function (s) {
+                    return that.view.project3DTo2D(
+                        Mat.axpy(s, that.view.matrix3DRot[3], [1, that.center.X(), that.center.Y(), that.center.Z()])
+                    );
+                };
 
             return function () {
-                var camDir,
-                    v = (that.view.projectionType === 'central') ? 1 : 0,
-                    r = that.Radius();
+                var view = that.view,
+                    box = view.bbox3D,
+                    isCentral = view.projectionType === 'central',
+                    // Parallel projection: r === 0, both images coincide with the image of the center
+                    r = isCentral ? that.Radius() : 0,
+                    p = image(-r),
+                    q = image(r),
+                    v = vertex(),
+                    x = (q[1] - p[1]) * 0.5,
+                    y = (q[2] - p[2]) * 0.5,
+                    k = view.size[0] / view.size[1] *
+                        (isCentral ? 1 : (box[1][1] - box[1][0]) / (box[0][1] - box[0][0])),
+                    a = (Mat.hypot(v[1] - p[1], k * (v[2] - p[2])) + Mat.hypot(v[1] - q[1], k * (v[2] - q[2]))) * 0.5,
+                    e = (a * a - x * x - k * k * y * y) * (1 - 1 / (k * k)),
+                    re = x * x - y * y + e,
+                    im = 2 * x * y,
+                    phi = Math.atan2(im, re) * 0.5,
+                    // f is one of two square roots. It points from m to q in round views and if p and q are far apart.
+                    // Otherwise, that would swap the foci while the view is turned. So, f points to the right (k > 1)
+                    // or upwards (k < 1), along the long axis.
+                    swap = x * x + y * y > Math.abs(e) ? x < 0 : k < 1 && phi < 0,
+                    f = (swap ? -sgn : sgn) * Math.sqrt(Mat.hypot(re, im));
 
-                // Parallel projection: v === 0, the two focii coincide with the center
-                // Central projection: v === 1
-                camDir = (v === 0) ? [0, 0, 0, 0] : that.view.boxToCam[3];
-
-                return that.view.project3DTo2D([
-                    that.center.X() + v * sgn * r * camDir[1],
-                    that.center.Y() + v * sgn * r * camDir[2],
-                    that.center.Z() + v * sgn * r * camDir[3]
-                ]).slice(1, 3);
+                return [p[1] + x + f * Math.cos(phi), p[2] + y + f * Math.sin(phi)];
             };
         },
 
@@ -368,6 +391,9 @@ JXG.extend(
                 innerVertex = view.create('point', this.innerVertexFn(view), auxStyle);
 
             this.aux2D = [frontFocus, backFocus, innerVertex];
+            this.addChild(frontFocus);
+            this.addChild(backFocus);
+            this.addChild(innerVertex);
             this.element2D = view.create('ellipse', this.aux2D, attr === undefined ? this.visProp : attr);
 
             // attach the new 2D representation to the scene tree
@@ -380,16 +406,16 @@ JXG.extend(
         // Already documented in element3d.js
         projectCoords: function(p, params) {
             var r = this.Radius(),
-                pp = [1].concat(p),
                 c = this.center.coords,
-                d = Geometry.distance(c, pp, 4),
-                v = Stat.subtract(pp, c);
+                d = Geometry.distance(c, p, 4),
+                v = Stat.subtract(p, c),
+                sign;
 
             if (d === 0) {
                 // p is at the center, take an arbitrary point on sphere
-                params[0] = 0;
+                params[0] = Math.PI / 2;
                 params[1] = 0;
-                return [1, r, 0, 0];
+                return [1, c[1] + r, c[2], c[3]];
             }
             if (r === 0) {
                 params[0] = 0;
@@ -398,33 +424,53 @@ JXG.extend(
             }
 
             d = r / d;
-            v[0] = 1;
             v[1] *= d;
             v[2] *= d;
             v[3] *= d;
 
-            // Preimage of the new position
-            params[1] = Math.atan2(v[2], v[1]);
-            params[1] += (params[1] < 0) ? Math.PI : 0;
-            if (params[1] !== 0) {
-                params[0] = Math.atan2(v[2], v[3] * Math.sin(params[1]));
-            } else {
-                params[0] = Math.atan2(v[1], v[3] * Math.cos(params[1]));
-            }
+            // Keep the azimuth in [0, pi) by giving the xy radius a sign.
+            sign = (v[2] < 0 || (v[2] === 0 && v[1] < 0)) ? -1 : 1;
+            params[1] = Math.atan2(sign * v[2], sign * v[1]);
+            params[0] = Math.atan2(sign * Mat.hypot(v[1], v[2]), v[3]);
             params[0] += (params[0] < 0) ? 2 * Math.PI : 0;
 
-            return v;
-        }
+            return [1, c[1] + v[1], c[2] + v[2], c[3] + v[3]];
+        },
 
-        // projectScreenCoords: function (pScr, params, cyclic) {
-        //     if (params.length === 0) {
-        //         params.unshift(
-        //             0.5 * (this.range_u[0] + this.range_u[1]),
-        //             0.5 * (this.range_v[0] + this.range_v[1])
-        //         );
-        //     }
-        //     return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
-        // }
+        // Already documented in element3d.js
+        projectScreenCoords: function (pScr, params, cyclic) {
+            var m = this.view.matrix3D,
+                c = this.center.coords,
+                r = this.Radius(),
+                x, y, dir, depth, foot, offset, h2, t, previous;
+
+            // The two screen coordinates define planes whose intersection is the viewing ray.
+            if (this.view.projectionType === 'central') {
+                m = Mat.matMatMult(this.view.viewPortTransform, m.slice(0, 3));
+            }
+            x = Mat.axpy(-pScr[0], m[0], m[1]);
+            y = Mat.axpy(-pScr[1], m[0], m[2]);
+            dir = Mat.crossProduct(x.slice(1), y.slice(1));
+            dir.unshift(0);
+
+            // Intersect the ray with the perpendicular plane through the sphere center.
+            depth = Mat.innerProduct(dir, c);
+            foot = Geometry.meet3Planes(x, -x[0], y, -y[0], dir, depth);
+            offset = Stat.subtract(foot, c);
+            h2 = r * r - Mat.innerProduct(offset, offset);
+            if (!(h2 >= 0)) {
+                // Outside the silhouette, minimize the distance on screen as before.
+                return Geometry.projectScreenCoordsToParametric(pScr, this, params, cyclic);
+            }
+
+            // Pick the intersection closest to the previous glider position.
+            previous = [1, this.X.apply(this, params), this.Y.apply(this, params), this.Z.apply(this, params)];
+            t = Math.sqrt(h2 / Mat.innerProduct(dir, dir));
+            if (Mat.innerProduct(dir, previous) < depth) {
+                t = -t;
+            }
+            return this.projectCoords(Mat.axpy(t, dir, foot), params);
+        }
     }
 );
 

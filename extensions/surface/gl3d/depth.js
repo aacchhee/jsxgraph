@@ -478,12 +478,12 @@ function onDomainEdge([u, v], wrap) {
 }
 const wrapped = (w) => w === 'periodic' || w === 'flip';
 
-// On a full, unwrapped 3×3 patch, bound the five medians before sorting.
+// On a full 3×3 patch away from seams, bound the five medians before sorting.
 // Replacing each median by a minimum can only shrink tau, so a centre match
 // is sufficient. The largest joint rate bounds both tolerances from above
 // (including the 16-bit floor). If no pixel can match even at that tolerance,
 // the point is hidden. All other cases still use the full neighbourhood rule.
-function matchPatch(buf, ci, cj, id, uv) {
+function matchPatch(buf, ci, cj, id, uv, hasSeam) {
     const { width, height, u, v } = buf;
     if (ci < 1 || cj < 1 || ci >= width - 1 || cj >= height - 1) return null;
     const centre = cj * width + ci;
@@ -512,10 +512,14 @@ function matchPatch(buf, ci, cj, id, uv) {
             }
         }
     }
+    // A jump across a glued edge is excluded from the median. Only
+    // accept the bound when every pair contributed. A miss can still
+    // match an identified copy on the opposite side of a seam.
+    if (hasSeam && maxJoint > 0.5) return null;
     const tu = 3 * Math.min(minJoint, Math.max(uHorizontal, uVertical)),
         tv = 3 * Math.min(minJoint, Math.max(vHorizontal, vVertical));
     if (Math.abs(u[centre] - uv[0]) <= tu && Math.abs(v[centre] - uv[1]) <= tv) return true;
-    if (nearest > Math.max(3 * maxJoint, 1 / UV_MAX)) return false;
+    if (!hasSeam && nearest > Math.max(3 * maxJoint, 1 / UV_MAX)) return false;
     return null;
 }
 
@@ -585,8 +589,10 @@ export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
     const at = bufferPos(buf, m, p);
     if (!at) return null;
     const ci = Math.floor(at[0]), cj = Math.floor(at[1]);
-    if (id && !wrapped(wrap?.u) && !wrapped(wrap?.v)) {
-        const result = matchPatch(buf, ci, cj, id, uv);
+    const hasSeam = wrapped(wrap?.u) || wrapped(wrap?.v),
+        point = hasSeam ? reduceUV(uv, wrap) : uv;
+    if (id) {
+        const result = matchPatch(buf, ci, cj, id, point, hasSeam);
         if (result !== null) return result;
     }
     const N = neighbours(buf, ci, cj);
@@ -594,9 +600,9 @@ export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
     const mine = N.filter((k) => (id == null ? buf.id[k] !== 0 : buf.id[k] === id));
     // The surface is drawn here without params (an item with params: null): no uv identity.
     if (mine.length && mine.every((k) => Number.isNaN(buf.u[k]))) return null;
-    const reduced = reduceUV(uv, wrap),
-        // A point on the edge of the parameter domain at the edge of what the surface covers on
-        // screen: the rim rule of tau.
+    // A point on the edge of the parameter domain at the edge of what the surface covers on
+    // screen: the rim rule of tau.
+    const reduced = hasSeam ? point : reduceUV(uv, wrap),
         rim = mine.length < N.length && onDomainEdge(reduced, wrap),
         [tu, tv] = cachedTau(buf, ci, cj, id, wrap, rim),
         copies = uvCopies(reduced, wrap);
@@ -611,7 +617,7 @@ export function onSurfaceAt(buf, m, p, { id = null, uv, wrap = null } = {}) {
  * the position (A4); otherwise they are those of the pixel itself or, if it is empty, of the
  * nearest non-empty pixel of its 3×3 neighbourhood. u, v are normalised (null without params).
  */
-export function pickAt(buf, sx, sy) {
+export function pickAt(buf, sx, sy, wrapOf = null) {
     const { width, height } = buf,
         fx = buf.W ? width / buf.W : buf.scale,
         fy = buf.H ? height / buf.H : buf.scale,
@@ -649,7 +655,11 @@ export function pickAt(buf, sx, sy) {
         if (i0 >= 0 && j0 >= 0 && i0 + 1 < width && j0 + 1 < height) {
             const ks = [j0 * width + i0, j0 * width + i0 + 1, (j0 + 1) * width + i0, (j0 + 1) * width + i0 + 1];
             if (ks.every((k) => buf.id[k] === id)) {
-                const [tu, tv] = tau(buf, ci, cj, id);
+                // A seam jump cannot estimate the local rate of change.
+                const wrap = wrapOf?.(id),
+                    [du, dv] = tau(buf, ci, cj, id, wrap),
+                    tu = wrapped(wrap?.u) ? Math.min(du, 0.5) : du,
+                    tv = wrapped(wrap?.v) ? Math.min(dv, 0.5) : dv;
                 let smooth = true;
                 for (let a = 0; a < 4 && smooth; a++)
                     for (let b = a + 1; b < 4; b++)

@@ -140,7 +140,19 @@ function byPosition(tol) {
  * roots, prioritizing isolated non-degenerate points when the list reaches 32.
  * @returns {{points: {x, y, z, type, D}[], complete: boolean}}
  */
-export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
+export function criticalPoints(f, domain, options) {
+    // The steps and tolerances suit lengths near 1 and an origin near the domain.
+    const L = domain.map(([a, b]) => (b - a) / 4),
+        m = domain.map(([a, b]) => (a + b) / 2);
+    const r = search((u, v) => f(m[0] + u * L[0], m[1] + v * L[1]), [[-2, 2], [-2, 2]], options);
+    for (const p of r.points) {
+        p.x = m[0] + p.x * L[0];
+        p.y = m[1] + p.y * L[1];
+        p.D /= (L[0] * L[1]) ** 2;
+    }
+    return r;
+}
+function search(f, domain, { seeds = 24, maxIter = 100, budget = Infinity } = {}) {
     const B = box(domain),
         roots = [],
         expired = timeLimit(budget);
@@ -327,8 +339,8 @@ export function criticalPoints(f, domain, { seeds = 24, maxIter = 100, budget = 
  * ∇f, ∇g and the least-squares multiplier λ = ∇f·∇g / |∇g|² at p. residual = |∇f − λ∇g| /
  * (|∇f| + 1e-12); parallel iff residual ≤ 1e-3. With |∇g| < 1e-12 (or no derivative) λ is null.
  */
-export function lagrangeAt(f, g, p) {
-    const gradF = gradient(f, p),
+export function lagrangeAt(f, g, p, known = null) {
+    const gradF = known ?? gradient(f, p),
         gradG = gradient(g, p);
     if (!gradF || !gradG || hyp(gradG) < 1e-12)
         return { gradF, gradG, lambda: null, residual: null, parallel: false };
@@ -409,7 +421,7 @@ function constraintSeeds(g, c, domain, count) {
             if (len > 0) pieces.push({ p, q, from: total, len });
             total += len;
         }
-    if (!pieces.length) return { seeds: [], singular };
+    if (!pieces.length) return { seeds: [], singular, lines };
     const seeds = [];
     let k = 0;
     for (let s = 0; s < count; s++) {
@@ -419,7 +431,7 @@ function constraintSeeds(g, c, domain, count) {
             t = Math.min(1, Math.max(0, (at - from) / len));
         seeds.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
     }
-    return { seeds, singular };
+    return { seeds, singular, lines };
 }
 
 /**
@@ -477,7 +489,7 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
         }
         return e && accepted(e) ? { x, y, lambda, e } : null;
     }
-    const { seeds: starts, singular } = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
+    const { seeds: starts, singular, lines } = constraintSeeds(g, c, domain, Math.max(1, Math.round(seeds)));
     if (singular.length) complete = false;
     // f constant on g = c (a radial f on a circle): every point satisfies ∇f = λ∇g, the Newton
     // system is singular and the seeds fail at random. Report it instead of a partial list.
@@ -517,12 +529,44 @@ export function constrainedExtrema(f, g, c, domain, { seeds = 48, maxIter = 60, 
             det = -gx * (gx * Lyy - Lxy * gy) + gy * (gx * Lxy - Lxx * gy),
             scale = (1 + gx * gx + gy * gy) * (1 + Math.max(Math.abs(Lxx), Math.abs(Lxy), Math.abs(Lyy)));
         const type = Math.abs(det) <= 1e-6 * scale ? 'degenerate' : det > 0 ? 'max' : 'min';
+        // A nearly singular Newton root can have a small but nonzero determinant.
+        // Discard inflections only when the two sides clearly straddle the value.
+        const z = f(r.x, r.y), step = 1e-3 * B.diag / hyp(r.e.gg);
+        const sides = [-step, step].map((t) => {
+            const p = projectToConstraint(g, c, [r.x - t * gy, r.y + t * gx]);
+            return p ? f(...p) - z : NaN;
+        });
+        const noise = 32 * Number.EPSILON * (1 + Math.abs(z));
+        if (Math.min(...sides) < -noise && Math.max(...sides) > noise) continue;
         // λ is 0 where ∇f vanishes (|λ∇g| at the acceptance level); round-off would print 8E-11.
         const lambda = Math.abs(r.lambda) * hyp(r.e.gg) <= 1e-8 * (1 + hyp(r.e.gg)) ? 0 : r.lambda;
-        found.push({ x: r.x, y: r.y, z: f(r.x, r.y), lambda, type });
+        found.push({ x: r.x, y: r.y, z, lambda, type });
         if (found.length > MAX_POINTS) {
             complete = false;
             break;
+        }
+    }
+    // Newton's equations can miss a turn at a cusp or a corner. Check the
+    // sampled constraint independently, ignoring the ends of open curves.
+    if (complete && maxIter > 0) {
+        const cell = Math.max(B.b - B.a, B.d - B.c) / 64;
+        for (const line of lines) {
+            const samples = [];
+            for (const point of line.points) {
+                const p = projectToConstraint(g, c, point) ?? point;
+                const z = f(p[0], p[1]);
+                if (B.inside(p) && Number.isFinite(z)) samples.push({ p, z });
+            }
+            const heights = samples.map((q) => q.z);
+            const eps = 1e-9 * (Math.max(...heights) - Math.min(...heights));
+            const turns = samples.filter((q, i) => !i || Math.abs(q.z - samples[i - 1].z) > eps);
+            if (line.closed && turns.length > 1 && Math.abs(turns[0].z - turns.at(-1).z) <= eps) turns.pop();
+            const n = turns.length;
+            for (let i = line.closed ? 0 : 1; i < (line.closed ? n : n - 1); i++) {
+                const { p, z } = turns[i];
+                if ((z - turns[(i + n - 1) % n].z) * (z - turns[(i + 1) % n].z) <= 0) continue;
+                if (!found.some((q) => Math.hypot(q.x - p[0], q.y - p[1]) <= 3 * cell)) complete = false;
+            }
         }
     }
     const snap = snapper(B);

@@ -1,6 +1,6 @@
 /* global describe, it, beforeAll, afterAll, beforeEach, afterEach, expect */
 // Exercise the upstream View3D extension using Karma's core build. Keep the
-// element registrations and prototype wrappers out of the other Jasmine suites.
+// element registrations and additional view methods out of the other Jasmine suites.
 describe("GL3D in View3D", function () {
     let frame, jxg, gl3d, board, view;
 
@@ -76,18 +76,6 @@ describe("GL3D in View3D", function () {
         board = null;
     });
 
-    it("retains hidden slider labels unless the camera opts out of them", function () {
-        const hidden = gl3d.createSurfaceView(board, { sliders: false }),
-            shown = gl3d.createSurfaceView(board, { sliders: true }),
-            privateView = gl3d.createSurfaceView(board, { sliderLabels: false });
-
-        for (const key of ["az_slide", "el_slide", "bank_slide"]) {
-            expect(hidden[key].label).toBeTruthy();
-            expect(shown[key].label).toBeTruthy();
-            expect(privateView[key].label).toBeFalsy();
-        }
-    });
-
     function surface(z, resolution) {
         view ??= gl3d.createSurfaceView(board);
         return view.create("glsurface3d", [z, [-1, 1], [-1, 1]], { resolution: resolution });
@@ -112,6 +100,149 @@ describe("GL3D in View3D", function () {
         board.update();
         return layer.depth();
     }
+
+    it("requires a camera before registering types", function () {
+        return withSecondCore(function (core) {
+            core.View3D.prototype.camera = undefined;
+            expect(() => gl3d.install(core)).toThrowError(/View3D.*camera/);
+            expect(core.elements.glsurface3d).toBeUndefined();
+        });
+    });
+
+    it("uses an ordinary picture element without replacing any registered factory or board method", function () {
+        return withSecondCore(function (core) {
+            const stock = createBoard(core, "stock"),
+                methods = Object.entries(core.elements),
+                update = stock.updateRenderer,
+                dump = stock.renderer.dumpToDataURI;
+            try {
+                gl3d.install(core);
+                const owner = core.GL3D.createSurfaceView(stock);
+                owner.glLayer();
+                for (const [key, f] of methods) expect(core.elements[key]).toBe(f);
+                expect(stock.updateRenderer).toBe(update);
+                expect(stock.renderer.dumpToDataURI).toBe(dump);
+                const picture = owner.glLayer().picture;
+                expect(stock.objects[picture.id]).toBe(picture);
+                expect(picture.dump).toBeFalse();
+                expect(picture.elType).toBe("glpicture3d");
+                expect(owner.extension).toBeUndefined();
+            } finally {
+                core.JSXGraph.freeBoard(stock);
+            }
+        });
+    });
+
+    it("keeps the drawing and highlighting methods of an occluded native curve", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, t, t], [-1, 1]], { lastArrow: true }),
+            child = curve.element2D,
+            draw = child.updateRenderer,
+            light = child.highlight,
+            dim = child.noHighlight;
+        gl3d.occlude(curve);
+        board.update();
+        expect(child.updateRenderer).toBe(draw);
+        expect(child.highlight).toBe(light);
+        expect(child.noHighlight).toBe(dim);
+    });
+
+    it("keeps native setters and the projected curve sampler during explicit occlusion", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, t, t], [-1, 1]], { lastArrow: true }),
+            marks = [
+                view.create("point3d", [0, 0, -0.5]),
+                view.create("text3d", [[0, 0, -0.5], "T"], { display: "internal" }),
+                view.create("line3d", [[-0.5, 0, -0.5], [0.5, 0, 0.5]]),
+                curve
+            ],
+            sample = spyOn(curve.element2D, "updateDataArray").and.callThrough();
+
+        for (const mark of marks) {
+            const child = mark.element2D, set = child.setAttribute;
+            gl3d.occlude(mark);
+            expect(mark.element2D).toBe(child);
+            expect(child.setAttribute).withContext(mark.elType).toBe(set);
+        }
+        sample.calls.reset();
+        board.update();
+        expect(curve.element2D.updateDataArray).toBe(sample);
+        expect(sample).toHaveBeenCalled();
+        expect(curve.occlusionStats.visible).toBeGreaterThan(0);
+        expect(curve.occlusionStats.hidden).toBeGreaterThan(0);
+    });
+
+    it("updates the same native projection when hidden parts have no stroke", function () {
+        surface(() => 0, 8);
+        const curve = view.create("curve3d", [(t) => [t, 0, 0], [-0.5, 0.5]]),
+            child = curve.element2D, sample = child.updateDataArray;
+
+        gl3d.occlude(curve, { hide: true, test: () => true });
+        board.update();
+        expect(child.updateDataArray).toBe(sample);
+        expect(child.numberPoints).toBe(0);
+        expect(curve.hiddenCurve).toBeNull();
+        const helpers = Object.keys(curve.childElements);
+        view.removeObject(curve);
+        for (const id of helpers) expect(board.objects[id]).toBeUndefined();
+    });
+
+    it("keeps the latest opacity and colour through occlusion and subsequent edits", function () {
+        const plane = surface(() => 0, 8),
+            point = gl3d.occlude(view.create("point3d", [0, 0, -0.4]), { opacity: 0.25 }),
+            child = point.element2D,
+            calls = [];
+
+        child.on("attribute:fillopacity", (old, value) => calls.push(value));
+        point.setAttribute({ fillColor: "#22446680" });
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.25 * 128 / 255, 6);
+        child.setAttribute(["opacity", 0.8]);
+        expect(calls).toEqual([0.8]);
+        expect(child.evalVisProp("strokeopacity")).toBeCloseTo(0.2, 6);
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.2, 6);
+        plane.setAttribute({ occluder: false });
+        expect(child.evalVisProp("fillopacity")).toBeCloseTo(0.8, 6);
+        expect(child.evalVisProp("fillcolor")).toBe("#224466");
+    });
+
+    it("warns once if a height function returns vectors instead of numbers", function () {
+        spyOn(jxg, "warn");
+        const s = surface((u, v) => [u, v, 1], 4);
+        board.update();
+        expect(s.mesh().indices.length).toBe(0);
+        expect(jxg.warn.calls.count()).toBe(1);
+        expect(jxg.warn.calls.first().args[0]).toContain("parametric");
+    });
+
+    it("drops its context and shows the SVG wireframe after a drawing fault", async function () {
+        const s = surface(() => 0, 8), layer = view.glLayer();
+        await waitForMode(layer);
+        spyOn(jxg, "warn");
+        layer._update = () => { throw new Error("broken frame"); };
+        board.update();
+        await Promise.resolve();
+        board.update();
+        expect(jxg.warn.calls.count()).toBe(1);
+        expect(layer.gl).toBeNull();
+        expect(layer.canvas.isConnected).toBe(false);
+        expect(s.element2D.rendNode.getTotalLength()).toBeGreaterThan(0);
+    });
+
+    it("cleans up the old view when its board container is reused", async function () {
+        surface(() => 0, 8);
+        const old = view.glLayer();
+        await waitForMode(old);
+        const next = createBoard(jxg, "board");
+        try {
+            // Container replacement is delivered by the DOM mutation observer.
+            await Promise.resolve();
+            expect(old.destroyed).toBe(true);
+            expect(old.gl).toBeNull();
+            expect(old.canvas.isConnected).toBe(false);
+        } finally {
+            jxg.JSXGraph.freeBoard(next);
+        }
+    });
 
     it("installs once and leaves Karma's other JSXGraph namespace untouched", function () {
         const update = jxg.View3D.prototype.update,
@@ -199,6 +330,7 @@ describe("GL3D in View3D", function () {
             groups = board.renderer.layer,
             native = board.create("view3d", [[-1, -1], [2, 2], [r, r, r]], { webglLayer: 3 }),
             layer = native.glLayer(),
+            picture = layer.picture,
             canvas = layer.canvas,
             host = canvas.parentNode;
         expect(host.localName).toBe("foreignObject");
@@ -210,6 +342,9 @@ describe("GL3D in View3D", function () {
         expect(layer.canvas === canvas && canvas.parentNode === host).toBeTrue();
         layer.destroy();
         expect(host.isConnected).toBeFalse();
+        expect(board.objects[picture.id]).toBeUndefined();
+        expect(native.glLayer().picture).not.toBe(picture);
+        expect(native.glLayer().canvas.isConnected).toBeTrue();
     });
 
     it("keeps the default behind SVG elements and bounds a dynamic layer to the board", function () {
@@ -247,19 +382,162 @@ describe("GL3D in View3D", function () {
         expect(board.renderer.layer[2].firstChild === layer.canvas.parentNode).toBeTrue();
     });
 
-    it("restores all WebGL hosts if SVG serialization fails", function () {
+    it("updates the picture when only projected elements follow the view slider", function () {
+        view = gl3d.createSurfaceView(board);
+        const layer = view.glLayer(), before = view.camera().matrix;
+        let frame;
+        layer._update = (camera) => { frame = camera.matrix; };
+        view.az_slide.setValue(view.az_slide.Value() + 0.15);
+        board.update(view.az_slide);
+        expect(view.camera().matrix).not.toEqual(before);
+        expect(frame).toEqual(view.camera().matrix);
+    });
+
+    it("allows a drawing to remove itself while another view is still due", function () {
+        const first = gl3d.createSurfaceView(board).glLayer(),
+            second = gl3d.createSurfaceView(board).glLayer();
+        let draws = 0;
+        first._update = () => board.removeObject(first.picture);
+        second._update = () => { draws++; };
+        board.update();
+        expect(first.destroyed).toBeTrue();
+        expect(draws).toBe(1);
+    });
+
+    it("unwinds a layer cancelled during initial selection", function () {
+        let cancel = true;
+        view = gl3d.createSurfaceView(board, {
+            webglLayer(v) {
+                if (cancel) v.glLayer(false)?.destroy();
+                return 1;
+            }
+        });
+        expect(() => view.glLayer()).toThrowError(/cancelled/);
+        expect(board.objectsList.some((el) => el.elType === "glpicture3d")).toBeFalse();
+        cancel = false;
+        expect(view.glLayer().picture.rendNode.isConnected).toBeTrue();
+    });
+
+    it("contains a broken layer selector and leaves other drawings usable", async function () {
+        let fail = false;
+        view = gl3d.createSurfaceView(board, {
+            webglLayer() {
+                if (fail) throw Error("selector");
+                return 0;
+            }
+        });
+        const layer = view.glLayer(), other = gl3d.createSurfaceView(board).glLayer();
+        spyOn(jxg, "warn");
+        fail = true;
+        board.update();
+        await Promise.resolve();
+        expect(layer.destroyed).toBeTrue();
+        expect(layer.error.message).toBe("selector");
+        expect(jxg.warn.calls.count()).toBe(1);
+        expect(other.canvas.isConnected).toBeTrue();
+    });
+
+    it("prepares offscreen frames for explicit export and restores them after an error", function () {
+        const plane = surface(() => 0, 8), layer = plane.layer;
+        expect(layer.mode).toBe("pending");
+        const uri = gl3d.GLLayer.withExportFrames(board, (renderer) => renderer.dumpToDataURI());
+        if (layer.live) {
+            expect(atob(uri.split(",")[1])).toContain(layer.img.src);
+            expect(layer.img.hidden).toBeTrue();
+        }
+        expect(layer.mode).not.toBe("pending");
+        const error = new Error("serialization");
+        expect(() => gl3d.GLLayer.withExportFrames(board, () => {
+            expect(layer._printing).toBeTrue();
+            gl3d.GLLayer.withExportFrames(board, () => {});
+            expect(layer._printing).toBeTrue();
+            throw error;
+        })).toThrow(error);
+        expect(layer._printing).toBeFalse();
+        if (layer.live) expect(layer.img.hidden).toBeTrue();
+    });
+
+    it("keeps true proportions on switching projection for a nonsquare footprint", function () {
+        view = gl3d.createSurfaceView(board, { box3D: [[-1, 1], [-2, 2], [-1, 1]] });
+        for (const projection of ["central", "parallel"]) {
+            view.setAttribute({ projection });
+            const [, x, y] = view.camera().matrix;
+            expect(Math.hypot(...x.slice(1))).toBeCloseTo(Math.hypot(...y.slice(1)), 9);
+        }
+    });
+
+    for (const suspended of [false, true]) {
+        it("contains a first-frame error exactly once, suspended=" + suspended, async function () {
+            const plane = surface(() => 0, 8), layer = plane.layer;
+            await waitForMode(layer);
+            if (!layer.live) return;
+            spyOn(jxg, "warn");
+            const error = new Error("first frame");
+            let attempts = 0;
+            layer.render = function () {
+                attempts++;
+                throw error;
+            };
+            layer._dirty = true;
+            if (suspended) board.suspendUpdate();
+            try {
+                layer._firstFrame();
+                await Promise.resolve();
+            } finally {
+                if (suspended) board.unsuspendUpdate();
+            }
+            expect(attempts).toBe(1);
+            expect(layer.error).toBe(error);
+            expect(layer.destroyed).toBeTrue();
+            expect(jxg.warn.calls.count()).toBe(1);
+        });
+    }
+
+    it("unwinds a selector that fails during the picture's first update", function () {
+        let calls = 0;
+        const error = new Error("initial update");
+        view = gl3d.createSurfaceView(board, {
+            webglLayer() {
+                if (++calls === 2) throw error;
+                return 1;
+            }
+        });
+        spyOn(jxg, "warn");
+        expect(() => view.glLayer()).toThrow(error);
+        expect(view.glLayer(false) === null).toBeTrue();
+        expect(board.objectsList.some((el) => el.elType === "glpicture3d")).toBeFalse();
+    });
+
+    it("omits hidden pictures and releases their exporters when removed", function () {
+        const layer = gl3d.createSurfaceView(board).glLayer(),
+            renderer = board.renderer;
+        expect(renderer.svgExporters.size).toBe(1);
+        layer.picture.setAttribute({visible: false});
+        const xml = atob(renderer.dumpToDataURI().split(",")[1]);
+        expect(xml).not.toContain("jxg-gl-layer");
+        expect(xml).not.toContain("data:image/png");
+        expect(layer.mode).toBe("pending");
+        board.removeObject(layer.picture);
+        expect(renderer.svgExporters.size).toBe(0);
+    });
+
+    it("keeps live hosts mounted if serialization of the SVG copy fails", function () {
         const renderer = board.renderer,
             first = gl3d.createSurfaceView(board).glLayer(),
             second = gl3d.createSurfaceView(board, { webglLayer: 4 }).glLayer(),
-            getImages = renderer._getImgDataURL;
-        renderer._getImgDataURL = function (svg) {
+            serializer = frame.contentWindow.XMLSerializer.prototype,
+            serialize = serializer.serializeToString;
+        serializer.serializeToString = function (svg) {
+            expect(svg).not.toBe(renderer.svgRoot);
             expect(svg.querySelector("canvas.jxg-gl")).toBeNull();
+            expect(first.canvas.parentNode.parentNode).toBe(renderer.layer[0]);
+            expect(second.canvas.parentNode.parentNode).toBe(renderer.layer[4]);
             throw new Error("export failed");
         };
         try {
             expect(() => renderer.dumpToDataURI()).toThrowError("export failed");
         } finally {
-            renderer._getImgDataURL = getImages;
+            serializer.serializeToString = serialize;
         }
         expect(first.canvas.parentNode.parentNode === renderer.layer[0]).toBeTrue();
         expect(second.canvas.parentNode.parentNode === renderer.layer[4]).toBeTrue();
@@ -300,6 +578,89 @@ describe("GL3D in View3D", function () {
             expect(atob(uri.split(",")[1]).includes("<canvas")).toBeFalse();
         }
         expect(renderer.svgRoot.querySelectorAll("canvas.jxg-gl").length).toBe(1);
+    });
+
+    for (const duringUpdate of [false, true]) {
+        it("exports a visible first CPU wireframe, duringUpdate=" + duringUpdate, function () {
+            const max = gl3d.GLBudget.max;
+            gl3d.GLBudget.max = 0;
+            try {
+                const plane = surface((x, y) => x * y, 8);
+                let svg;
+                function capture() {
+                    board.off("update", capture);
+                    svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+                }
+                if (duringUpdate) {
+                    board.on("update", capture);
+                    board.update();
+                } else capture();
+                const copy = new DOMParser().parseFromString(svg, "image/svg+xml");
+                const path = copy.getElementById(plane.element2D.rendNode.id);
+                expect(path.getAttribute("stroke-opacity")).toBe("1");
+                expect(path.getAttribute("d").length).toBeGreaterThan(100);
+            } finally {
+                gl3d.GLBudget.max = max;
+            }
+        });
+    }
+
+    it("captures the first view after a second view changes its camera", function () {
+        const first = surface((x, y) => x * y, 8);
+        const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+        board.on("glmode", (mode, layer) => {
+            if (layer === second) view.setView(1.1, 0.35);
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        if (first.layer.live) expect(svg).toContain(first.layer.snapshot());
+    });
+
+    it("captures a view revealed while preparing another picture", function () {
+        const first = surface((x, y) => x * y, 8);
+        const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+        first.layer.picture.setAttribute({ visible: false });
+        board.on("glmode", (mode, layer) => {
+            if (layer === second) first.layer.picture.setAttribute({ visible: true });
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        expect(first.layer.mode).not.toBe("pending");
+        if (first.layer.live) expect(svg).toContain(first.layer.snapshot());
+    });
+
+    it("refreshes an evicted view rotated by a second view with one slot", function () {
+        const max = gl3d.GLBudget.max;
+        gl3d.GLBudget.max = 1;
+        try {
+            const first = surface((x, y) => x * y, 8);
+            const second = gl3d.createSurfaceView(board, { webglLayer: 3 }).glLayer();
+            let changed = false;
+            board.on("glmode", (mode, layer) => {
+                if (layer === second && !changed) {
+                    changed = true;
+                    view.setView(1.1, 0.35);
+                }
+            });
+            const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+            expect(changed).toBeTrue();
+            expect(gl3d.GLBudget.live()).toBeLessThanOrEqual(1);
+            if (first.layer.mode !== "cpu") {
+                const next = atob(board.renderer.dumpToDataURI().split(",")[1]);
+                expect(svg.match(/data:image\/png[^"]+/g)).toEqual(next.match(/data:image\/png[^"]+/g));
+            }
+        } finally {
+            gl3d.GLBudget.max = max;
+        }
+    });
+
+    it("respects a mode listener hiding the picture during export", function () {
+        const first = gl3d.createSurfaceView(board).glLayer();
+        board.on("glmode", function (mode, layer) {
+            if (layer === first) first.picture.setAttribute({visible: false});
+        });
+        const svg = atob(board.renderer.dumpToDataURI().split(",")[1]);
+        expect(first.picture.visPropCalc.visible).toBeFalse();
+        expect(svg).not.toContain("data:image/png");
+        expect(svg).not.toContain("jxg-gl-layer");
     });
 
     it("includes views added by a mode listener while exporting a pending layer", function () {
@@ -423,13 +784,13 @@ describe("GL3D in View3D", function () {
         let end = 1, s;
         const before = registrations(),
             id = board.numObjects,
-            attrs = { renderer: "webgl", resolution: 2 };
+            attrs = { resolution: 2 };
         for (const r of [null, [0], [0, NaN], [1, 1], () => [0, Infinity]]) {
-            expect(() => view.create("functiongraph3d", [() => 0, r, [0, 1]], attrs)).toThrow();
+            expect(() => view.create("glsurface3d", [() => 0, r, [0, 1]], attrs)).toThrow();
         }
         expect(registrations()).toEqual(before);
         expect(board.numObjects).toBe(id);
-        s = view.create("functiongraph3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
+        s = view.create("glsurface3d", [() => 0, [0, () => end], () => [-end, 0]], attrs);
         end = 2;
         board.update();
         expect(s.mesh().uRange).toEqual([0, 2]);
@@ -656,8 +1017,8 @@ describe("GL3D in View3D", function () {
     it("keeps vector-valued parametric parents when replacing surface data", function () {
         view = gl3d.createSurfaceView(board);
         const r = [-1, 1],
-            s = view.create("parametricsurface3d", [(u, v) => [u, v, 0], r, r], {
-                renderer: "webgl",
+            s = view.create("glsurface3d", [(u, v) => [u, v, 0], r, r], {
+                parametric: true,
                 resolution: 4
             }),
             replacement = [(u, v) => [v, -u, 0.5], r, r],
@@ -683,11 +1044,10 @@ describe("GL3D in View3D", function () {
         });
         const plane = surface(() => 0, 8),
             occlusion = { hide: true },
-            point = view.create("point3d", [[0, 0, -0.2]], { occlusion, withLabel: false }),
-            text = view.create("text3d", [[0, 0, -0.2], "label"], {
-                occlusion,
+            point = gl3d.occlude(view.create("point3d", [[0, 0, -0.2]], { withLabel: false }), occlusion),
+            text = gl3d.occlude(view.create("text3d", [[0, 0, -0.2], "label"], {
                 display: "internal"
-            }),
+            }), occlusion),
             drawn = (el) =>
                 frame.contentWindow.getComputedStyle(el.element2D.rendNode).display !== "none";
         board.update();
@@ -768,17 +1128,42 @@ describe("GL3D in View3D", function () {
         }
     });
 
+    it("moves an explicitly occluded line with its native counterpart during rotation", async function () {
+        surface(() => 0, 8);
+        const create = () => view.create("line3d", [[-0.6, 0, 0.7], [0.7, 0.5, 0.7]], {
+                straightFirst: false, straightLast: false
+            }),
+            line = gl3d.occlude(create()),
+            reference = create().element2D;
+        await waitForMode(view.glLayer());
+        function check() {
+            const x = line.runCurve.dataX.filter(Number.isFinite),
+                y = line.runCurve.dataY.filter(Number.isFinite);
+            expect(x.length).toBeGreaterThan(1);
+            expect(x[0]).toBeCloseTo(reference.point1.X(), 5);
+            expect(y[0]).toBeCloseTo(reference.point1.Y(), 5);
+            expect(x[x.length - 1]).toBeCloseTo(reference.point2.X(), 5);
+            expect(y[y.length - 1]).toBeCloseTo(reference.point2.Y(), 5);
+        }
+        board.update();
+        check();
+        const first = reference.point1.X();
+        view.az_slide.setValue(view.az_slide.Value() + 0.8);
+        board._change3DView = true;
+        try {
+            board.update();
+            expect(reference.point1.X()).not.toBeCloseTo(first, 4);
+            check();
+        } finally {
+            board._change3DView = false;
+        }
+        board.fullUpdate();
+        check();
+    });
+
     it("swaps solid and dashed halves of a line when viewed from below", function () {
         const plane = surface(() => 0, 8),
-            attrs = { occlusion: { dash: [4, 3] } },
-            line = view.create(
-                "line3d",
-                [
-                    [0, 0, -0.5],
-                    [0, 0, 0.5]
-                ],
-                attrs
-            ),
+            line = gl3d.occlude(view.create("line3d", [[0, 0, -0.5], [0, 0, 0.5]]), { dash: [4, 3] }),
             solid = line.runCurve.rendNode,
             dashed = line.hiddenCurve.rendNode;
         // The same vertical segment projects to the same place from either elevation.
@@ -996,8 +1381,7 @@ describe("GL3D in View3D", function () {
         gl3d.GLBudget.max = 0;
         try {
             view = gl3d.createSurfaceView(board);
-            const s = view.create("functiongraph3d", [() => 0, [-1, 1], [-1, 1]], {
-                    renderer: "webgl",
+            const s = view.create("glsurface3d", [() => 0, [-1, 1], [-1, 1]], {
                     resolution: 8,
                     wireframe: { lines: 4 }
                 }),

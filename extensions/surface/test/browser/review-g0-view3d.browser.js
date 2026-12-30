@@ -74,11 +74,11 @@ test('V3D-5: setAttribute keeps the occlusion fade of points, the line3d runs an
         const { board, view } = T.mount();
         view.create('glsurface3d', [() => 0, [-2, 2], [-2, 2]], {});
         await T.live(view);
-        const P = view.create('point3d', [0.3, -0.2, -0.5], { occlusion: true, size: 5, gradient: null, fillOpacity: 0.9, withLabel: false });
-        const R = view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
-            withLabel: false, occlusion: { hiddenFill: 'none', hiddenStroke: '#db285d', opacity: 0.55 } });
-        const Tx = view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { occlusion: true, display: 'internal' });
-        const L = view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { occlusion: true, strokeWidth: 2 });
+        const P = JXG.GL3D.occlude(view.create('point3d', [0.3, -0.2, -0.5], { size: 5, gradient: null, fillOpacity: 0.9, withLabel: false }));
+        const R = JXG.GL3D.occlude(view.create('point3d', [-0.3, 0.4, -0.4], { size: 5, gradient: null, fillColor: '#db285d', strokeColor: '#ffffff',
+            withLabel: false }), { hiddenFill: 'none', hiddenStroke: '#db285d', opacity: 0.55 });
+        const Tx = JXG.GL3D.occlude(view.create('text3d', [[0.3, -0.2, -0.5], 'hidden'], { display: 'internal' }));
+        const L = JXG.GL3D.occlude(view.create('line3d', [[-1, -1, 0.6], [1, 1, -0.6]], { strokeWidth: 2 }));
         const A = view.create('arrow3d', [[-0.5, -0.5, 0.8], [-0.5, -0.5, -0.6]], { occlusion: true, strokeColor: '#a10e48' });
         board.update();
         await T.settle();

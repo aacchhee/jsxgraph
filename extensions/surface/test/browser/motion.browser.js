@@ -24,13 +24,11 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
         if (!explorer) await p.selectOption('#preset', 'wave');
         await p.waitForFunction((exp) => (exp ? figure : current.handle).inspect().mode === 'webgl2', explorer);
         // A loaded renderer can take longer than the 150 ms idle timeout between
-        // two real animation frames. Keep pointer moves one browser frame apart.
-        // Playback and the separate interaction benchmark still run in real time.
-        if (interaction !== 'play') {
-            await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-            await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
-            await p.exposeFunction('advanceDrag', (ms) => p.clock.runFor(ms));
-        }
+        // two real animation frames. Drive the three continuous gestures at 16 ms intervals.
+        // The slider idle test exercises the 149 and 150 ms boundary separately.
+        await p.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+        await p.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+        await p.exposeFunction('advanceDrag', (ms) => p.clock.runFor(ms));
         const result = await p.evaluate(async (action) => {
             const h = action === 'orbit' ? figure : current.handle,
                 layer = (h.view3d || h.view)._glLayer,
@@ -39,7 +37,7 @@ for (const interaction of ['orbit', 'trackball', 'play']) {
                 read = gl.readPixels.bind(gl),
                 el = layer.board.containerObj,
                 rect = el.getBoundingClientRect(),
-                next = action === 'play' ? () => new Promise(requestAnimationFrame) : () => window.advanceDrag(16);
+                next = () => window.advanceDrag(16);
             let reads = 0;
             gl.readPixels = (...args) => {
                 reads++;

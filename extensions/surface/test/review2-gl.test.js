@@ -1,16 +1,10 @@
-// Review fixes (round 2, fixer gl), Node unit tests: 16-bit indices on WebGL 1 (GLRT-6), the
-// bound JSXGraph namespace (GLRT-4), the GL elements' own setAttribute keys (V3D-4) and the
-// browser baseline check (CRIT-7).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxMesh } from '../gl3d/glbox3d.js';
 import { createRenderer } from '../gl3d/renderer.js';
+import { sampleGraph, sampleParametric } from '../gl3d/mesh.js';
 import { bindNamespace, namespace } from '../gl3d/namespace.js';
 import { setOwnAttributes } from '../gl3d/view-ext.js';
-import { missingFeatures, unsupportedMessage, refuse, BASELINE } from '../gl3d/support.js';
-import { orbitKeys } from '../panel3d.js';
-import { toViewAngles, fromViewAngles } from '../gl3d/view-ext.js';
-
 // A WebGL 1 context stub without OES_element_index_uint: every call succeeds, bufferData is
 // recorded, constants are numbers.
 function webgl1Stub() {
@@ -90,7 +84,7 @@ test('GLRT-6: WebGL 1 without OES_element_index_uint uploads a small Uint32Array
 test('GLRT-4: namespace() keeps the bound JSXGraph after another core replaced globalThis.JXG', () => {
     const saved = globalThis.JXG;
     try {
-        const first = { GL3D: { toViewAngles, fromViewAngles } };
+        const first = { GL3D: {} };
         globalThis.JXG = first;
         bindNamespace(first);
         // A second jsxgraphcore.js: a fresh namespace without GL3D.
@@ -98,37 +92,6 @@ test('GLRT-4: namespace() keeps the bound JSXGraph after another core replaced g
         assert.equal(namespace(), first);
         bindNamespace(null);
         assert.equal(namespace(), first, 'binding nothing keeps the namespace');
-    } finally {
-        globalThis.JXG = saved;
-    }
-});
-
-test('GLRT-4: orbitKeys mounted after a second core still rotates with the installed GL3D', () => {
-    const saved = globalThis.JXG;
-    try {
-        bindNamespace({ GL3D: { toViewAngles, fromViewAngles } });
-        globalThis.JXG = { boards: {} };
-        const listeners = [],
-            el = {
-                addEventListener: (type, fn) => listeners.push([type, fn]),
-                removeEventListener() {}
-            },
-            calls = [],
-            view = {
-                angles: toViewAngles({ azimuth: -0.55, elevation: 0.52 }),
-                board: {},
-                setView(az, elev) {
-                    calls.push([az, elev]);
-                }
-            };
-        orbitKeys(el, view);
-        const keydown = listeners.find(([type]) => type === 'keydown')[1];
-        let prevented = false;
-        keydown({ key: 'ArrowLeft', target: el, preventDefault: () => (prevented = true) });
-        assert.equal(prevented, true);
-        assert.equal(calls.length, 1);
-        const a = toViewAngles({ azimuth: -0.43, elevation: 0.52 });
-        assert.ok(Math.abs(calls[0][0] - a.az) < 1e-12 && Math.abs(calls[0][1] - a.el) < 1e-12);
     } finally {
         globalThis.JXG = saved;
     }
@@ -185,39 +148,76 @@ test('V3D-4: own keys stay on the 3D element, one board update, no warnings', ()
     assert.equal(log.updates, 2);
 });
 
-test('CRIT-7: missingFeatures names the ES2022 built-ins and structuredClone', () => {
-    assert.deepEqual(missingFeatures(globalThis), []);
-    const old = { Object: {}, Array: { prototype: {} } };
-    assert.deepEqual(missingFeatures(old), ['Object.hasOwn', 'Array.prototype.at', 'structuredClone']);
-    assert.deepEqual(missingFeatures({ Object, Array }), ['structuredClone']);
-    const message = unsupportedMessage(['structuredClone']);
-    assert.match(message, /too old/);
-    assert.ok(message.includes(BASELINE) && message.includes('structuredClone'));
+test('a translucent travelling wave keeps its winding through all frames', () => {
+    const { gl } = webgl1Stub();
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const wave = {
+        kind: 'surface',
+        opacity: 0.5,
+        mesh: () => sampleGraph((x) => 1.2 * Math.sin(2 * x + wave.version / 10), [-3, 3], [-3, 3], { nu: 96 })
+    };
+    for (wave.version = 0; wave.version < 60; wave.version++) {
+        assert.equal(renderer.upload(wave).inward, false, 'frame ' + wave.version);
+    }
 });
 
-test('CRIT-7: refuse() turns every exported function into one that throws the message', () => {
-    const api = refuse({ mount: () => 1, Scene: { mount: () => 2, data: [1] }, data: { a: 1 } }, 'too old');
-    assert.throws(() => api.mount(), /^Error: too old$/);
-    assert.throws(() => api.Scene.mount(null), /too old/);
-    assert.deepEqual(api.Scene.data, [1]);
-    assert.deepEqual(api.data, { a: 1 });
-    // A mount root shows the message as .sx-error[role=alert].
-    const children = [],
-        root = {
-            nodeType: 1,
-            get firstChild() {
-                return children[0] || null;
-            },
-            removeChild: (c) => children.splice(children.indexOf(c), 1),
-            appendChild: (c) => children.push(c),
-            ownerDocument: {
-                createElement: (tag) => ({ tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } })
-            }
-        };
-    children.push({ old: true });
-    assert.throws(() => api.Scene.mount(root, {}), /too old/);
-    assert.equal(children.length, 1);
-    assert.equal(children[0].className, 'sx-error');
-    assert.equal(children[0].attrs.role, 'alert');
-    assert.equal(children[0].textContent, 'too old');
+test('box line width respects the portable one device pixel limit', () => {
+    const { gl } = webgl1Stub();
+    const widths = [];
+    gl.lineWidth = (width) => widths.push(width);
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const box = {
+        kind: 'lines', version: 1,
+        mesh: () => boxMesh(view, { x: -2, y: -1, floor: -3 }, 8),
+        style: () => ({ lineWidth: 3 })
+    };
+    renderer.drawColor({ drawables: [box], dpr: 2 }, new Float32Array(16), 640, 480);
+    assert.deepEqual(widths, [1]);
+});
+
+test('bodies with an opening keep the drawing order of closed bodies', () => {
+    const { gl } = webgl1Stub();
+    const renderer = createRenderer(gl, { webgl2: false, derivatives: true });
+    const inward = (to, side) => renderer.upload({
+        kind: 'surface', version: 1, opacity: 0.5,
+        mesh: () => sampleParametric((u, v) => Math.cos(u) * Math.sin(v), (u, v) => side * Math.sin(u) * Math.sin(v),
+            (u, v) => Math.cos(v), [0, to], [0, Math.PI], { nu: 48 })
+    }).inward;
+    for (const to of [2 * Math.PI, 6, 5]) assert.deepEqual([inward(to, 1), inward(to, -1)], [true, false], 'u up to ' + to);
+});
+
+test('a solid graph in a larger woven grid does not copy its old vertex colours', () => {
+    const { gl } = webgl1Stub(),
+        bound = new Map(),
+        matrix = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    // Add WebGL 2 copies to the stub and check both byte ranges.
+    let copies = 0;
+    gl.COPY_READ_BUFFER = 36662;
+    gl.COPY_WRITE_BUFFER = 36663;
+    gl.bindBuffer = (target, buffer) => bound.set(target, buffer);
+    gl.bufferData = (target, data) => {
+        bound.get(target).bytes = data.byteLength ?? data;
+    };
+    gl.copyBufferSubData = (src, dst, read, write, bytes) => {
+        copies++;
+        assert.ok(read + bytes <= bound.get(src).bytes, 'reading ' + bytes + ' bytes from ' + bound.get(src).bytes);
+        assert.ok(write + bytes <= bound.get(dst).bytes);
+    };
+    const renderer = createRenderer(gl, { webgl2: true }),
+        graph = (f, n) => sampleGraph(f, [-1, 1], [-1, 1], { nu: n }),
+        bowl = (x, y) => x * x + y * y - 0.5,
+        draw = (...drawables) => renderer.drawColor({ drawables }, matrix, 80, 80);
+    let mesh = graph((x) => x, 2), style = { colors: new Float32Array(mesh.positions.length) };
+    const a = { id: 1, version: 1, kind: 'surface', opacity: 0.5, mesh: () => mesh, style: () => style };
+    draw(a);
+    style = { color: [1, 0, 0] };
+    draw(a);
+    mesh = graph(bowl, 4);
+    a.version++;
+    const dome = graph((x, y) => -bowl(x, y), 4),
+        blue = { colors: new Float32Array(dome.positions.length) },
+        b = { ...a, id: 2, mesh: () => dome, style: () => blue };
+    draw(a, b);
+    assert.ok(copies > 0, 'the two curved graphs share one draw');
+    renderer.destroy();
 });

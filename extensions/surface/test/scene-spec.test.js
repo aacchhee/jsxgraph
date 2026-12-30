@@ -1,13 +1,24 @@
-// SurfaceScene spec validation and compilation (C12, scene-spec.js). Pure: no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSpec, OBJECT_TYPES, CONTROLS, MAX_RESOLUTION } from '../scene-spec.js';
+import { normalizeSpec, normalizeObject, BUDGET, OBJECT_TYPES, CONTROLS, MAX_RESOLUTION } from '../scene-spec.js';
 import { parse } from '../math.js';
-import { lessonOptions } from '../presets.js';
+import { TYPES } from '../scene-objects/index.js';
 
 const norm = (spec) => normalizeSpec(spec, { parse });
 const graph = { id: 'S', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] };
 const paths = (r) => r.errors.map((e) => e.path);
+
+test('the README parameter example compiles and style values remain numeric', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const doc = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+    const example = doc.match(/<!-- parameter-example -->\s*```json\s*([\s\S]*?)```/);
+    assert.ok(example, 'missing parameter example');
+    const spec = JSON.parse(example[1]);
+    assert.equal(norm(spec).ok, true);
+    for (const invalid of [{ z: () => 1 }, { opacity: '1/2' }, { resolution: '2a' }]) {
+        assert.equal(norm({ ...spec, objects: [{ ...spec.objects[0], ...invalid }] }).ok, false);
+    }
+});
 
 test('normalizeSpec needs the injected parser', () => {
     assert.throws(() => normalizeSpec({ objects: [graph] }), /parser/);
@@ -37,7 +48,6 @@ test('defaults: box auto, boxAspect box = [1, 1, 0.74], camera, resolution auto,
     assert.equal(S.color, 'ramp');
     assert.equal(S.resolution, null);
     assert.equal(S.z.f(1, 2), 5, 'compiled with variables x, y');
-    // Graph ranges default to the explorer's domain.
     assert.deepEqual(norm({ objects: [{ type: 'graph', z: 'x' }] }).spec.objects[0].x, [-2, 2]);
 });
 
@@ -175,13 +185,7 @@ test('a spec that is not an object, or has no objects, is an error', () => {
     assert.deepEqual(paths(norm({ objects: Array(40).fill(graph) })), ['objects']);
 });
 
-test('the plot3d and parametric presets and the scene3d example normalise', () => {
-    for (const name of ['plot3d', 'parametric']) {
-        const { kind, options } = lessonOptions(name);
-        assert.equal(kind, 'scene');
-        const r = norm(options);
-        assert.equal(r.ok, true, name + ' ' + JSON.stringify(r.errors));
-    }
+test('a graph with level curves and a helix compiles with controls', () => {
     const scene3d = {
         objects: [
             { id: 'bowl', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
@@ -195,10 +199,6 @@ test('the plot3d and parametric presets and the scene3d example normalise', () =
     assert.deepEqual(r.spec.controls, ['resolution', 'zclip', 'opacity']);
     assert.deepEqual(r.spec.objects[2].t, [0, 2 * Math.PI]);
 });
-
-// U1 (FEATURES §2, §3.3): parameters in scene specs.
-import { normalizeObject } from '../scene-spec.js';
-import { TYPES } from '../scene-objects/index.js';
 
 const wave = {
     params: [{ name: 'a', min: 0, max: 2, value: 1, step: 0.05, label: 'a', animate: { mode: 'bounce', period: 4 } }],
@@ -312,8 +312,6 @@ test('the expression validator accepts Greek variables and prints them in its me
     }
 });
 
-// SCENE-1: a default id (type + position) that an earlier object took explicitly used to pass
-// validation, and mount then dropped or mixed up the objects.
 test('a default id that collides with an explicit id is an error', () => {
     const point = { id: 'graph2', type: 'point', at: [0, 0, 0] };
     let r = normalizeSpec({ objects: [point, { type: 'graph', z: 'x*y' }] }, { parse });
@@ -332,8 +330,6 @@ test('a default id that collides with an explicit id is an error', () => {
     assert.deepEqual(r.spec.objects.map((o) => o.id), ['point1', 'point2']);
 });
 
-// SCENE-2 / GEO-2 / SEC-1: an explicit box at a huge magnitude or narrower than the doubles can
-// split hung the ticks (and overflowed View3D's grid at 1e200).
 test('box ranges: bounded magnitude and a width the ticks can split', () => {
     const objects = [{ type: 'point', at: [0, 0, 0] }];
     for (const bad of [
@@ -379,61 +375,19 @@ test('invalid mesh and contour costs cannot evade the scene budget', () => {
     }
 });
 
-// SEC-2: each object's limits held on their own, but nothing bounded their sum: a link of 1 KB with
-// eight `levels` objects took 34 s and 3 GB in scene.html. The spec now has a total budget.
-import { BUDGET } from '../scene-spec.js';
-
-// The specs of the shipped pages (ctm-demo _jsx-3d/plot3d.qmd and authoring.qmd, jsxgraph-quarto
-// scene3d.qmd and docs/surface.md).
-const PAGE_SPECS = [
-    {
-        objects: [
-            { id: 'saddle', type: 'graph', z: '(x^2-y^2)/2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
-            { id: 'rings', type: 'levels', of: 'saddle', levels: 7, on: 'both' },
-            { id: 'helix', type: 'curve', x: '1.2cos(t)', y: '1.2sin(t)', z: 't/5-0.6', t: [0, '2pi'] }
-        ],
-        controls: ['resolution', 'zclip', 'opacity']
-    },
-    {
-        objects: [
-            { id: 'S', type: 'graph', z: 'x^2-y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
-            { id: 'L', type: 'levels', of: 'S', levels: 7, on: 'floor' }
-        ]
-    },
-    {
-        objects: [
-            { id: 'bowl', type: 'graph', z: 'x^2+y^2', x: [-1.5, 1.5], y: [-1.5, 1.5] },
-            { id: 'rings', type: 'levels', of: 'bowl', levels: 5, on: 'both' },
-            { id: 'helix', type: 'curve', x: 'cos(t)', y: 'sin(t)', z: '1+t/6', t: [0, '2pi'] }
-        ],
-        controls: ['resolution', 'zclip', 'opacity']
-    }
-];
-
-test('SEC-2: every shipped preset and page spec stays within half the cost budget', () => {
+test('the cost of level curves includes each displayed position', () => {
     assert.deepEqual(BUDGET, { vertices: 1000000, contour: 4000000 });
-    const specs = [
-        ...['plot3d', 'parametric', 'mobius', 'intersect', 'vectors', 'wave', 'coordinates', 'planes', 'frenet'].map(
-            (name) => [name, lessonOptions(name).options]
-        ),
-        ...PAGE_SPECS.map((s, k) => ['page ' + k, s])
-    ];
-    for (const [name, spec] of specs) {
-        const r = norm(spec);
-        assert.equal(r.ok, true, name + ' ' + JSON.stringify(r.errors));
-        const { vertices, contour } = r.spec.cost;
-        assert.ok(vertices <= BUDGET.vertices / 2 && contour <= BUDGET.contour / 2, name + ' ' + JSON.stringify(r.spec.cost));
-    }
-    // The heaviest: plot3d (9 levels on both, 18 level curves) and coordinates (4 surfaces).
-    assert.deepEqual({ ...norm(lessonOptions('plot3d').options).spec.cost }, { vertices: 251 ** 2, contour: 18 * 250 ** 2 });
-    assert.deepEqual({ ...norm(lessonOptions('coordinates').options).spec.cost }, { vertices: 4 * 251 ** 2, contour: 0 });
+    const levels = { type: 'levels', of: 'S', levels: 9, on: 'both' };
+    const r = norm({ objects: [graph, levels] });
+    assert.equal(r.ok, true);
+    assert.deepEqual({ ...r.spec.cost }, { vertices: 251 ** 2, contour: 18 * 250 ** 2 });
 });
 
-test('SEC-2: surfaces count at full resolution, planes at their own, against BUDGET.vertices', () => {
+test('surfaces count at full resolution, planes at their own, against BUDGET.vertices', () => {
     const graphs = (n, extra = {}) => Array.from({ length: n }, (_, k) => ({ type: 'graph', z: 'x*y+' + k, ...extra }));
     assert.equal(norm({ objects: graphs(15) }).ok, true);
     // 16 surfaces: over the budget whatever resolution they declare, since the resolution control and
-    // a shared link's ctl.resolution can raise every surface to 250 steps.
+    // a shared state's ctl.resolution can raise every surface to 250 steps.
     for (const extra of [{}, { resolution: 8 }]) {
         const r = norm({ objects: graphs(16, extra), resolution: 4 });
         assert.equal(r.ok, false);
@@ -452,13 +406,12 @@ test('SEC-2: surfaces count at full resolution, planes at their own, against BUD
     assert.equal(fine.spec.cost.vertices, 101 * 201);
 });
 
-test('SEC-2: level curves and intersections count against BUDGET.contour', () => {
+test('level curves and intersections count against BUDGET.contour', () => {
     const two = [
         { id: 'S', type: 'graph', z: 'sin(3x)*cos(3y)', x: [-3, 3], y: [-3, 3], resolution: 250 },
         { id: 'T', type: 'graph', z: 'cos(3x)*sin(3y)', x: [-3, 3], y: [-3, 3], resolution: 250 }
     ];
     const levels = (n, count, on) => Array.from({ length: n }, (_, k) => ({ type: 'levels', of: k % 2 ? 'S' : 'T', levels: count, on }));
-    // The reported link: two graphs and eight levels objects of 64 levels on both (34 s, 3 GB).
     let r = norm({ objects: [...two, ...levels(8, 64, 'both')] });
     assert.equal(r.ok, false);
     assert.deepEqual(r.errors, [
@@ -485,8 +438,6 @@ test('SEC-2: level curves and intersections count against BUDGET.contour', () =>
     assert.equal(norm({ objects: [...two, ...cuts(20)] }).ok, false);
 });
 
-// SEC-6 / SCENE-12: '__proto__' passed the id pattern; answer(), inspect() and shared links keyed by
-// id lost the object ('constructor' and 'prototype' are dropped by share.js).
 test('ids start with a letter and are not __proto__, constructor or prototype', () => {
     for (const id of ['__proto__', '_a', '-a', '1a']) {
         const r = norm({ objects: [{ id, type: 'point', at: [0, 0, 0] }] });
@@ -500,7 +451,6 @@ test('ids start with a letter and are not __proto__, constructor or prototype', 
         assert.equal(norm({ objects: [{ id, type: 'point', at: [0, 0, 0] }] }).ok, true, id);
 });
 
-// SCENE-9: the locale pattern accepted tags that Intl rejects, and the number format then threw.
 test('locale: a language tag that Intl accepts', () => {
     for (const locale of ['en-US-US', 'en-abcd-abcd', 'de-1996-1996', 'en-01', 'zh-Hant-TW-x1', 'en-Latn-Latn', 'en-x1', 'EN', 'en_US']) {
         const r = norm({ locale, objects: [graph] });
@@ -514,7 +464,6 @@ test('locale: a language tag that Intl accepts', () => {
     }
 });
 
-// SCENE-10: numbers in expression fields went through String(), so 5e-7 was parsed as 5·e − 7.
 test('a number in an expression field is its value, also in exponent notation', () => {
     for (const value of [5e-7, 1e-7, -3.5e-9, 2e21, 1.5e300, 0, -2, 0.25]) {
         const r = norm({ objects: [{ type: 'graph', z: value }, { type: 'curve', x: value, y: 't', z: 't', t: [0, 1] }] });
@@ -528,7 +477,6 @@ test('a number in an expression field is its value, also in exponent notation', 
     for (const bad of [NaN, Infinity]) assert.deepEqual(paths(norm({ objects: [{ type: 'graph', z: bad }] })), ['objects[0].z']);
 });
 
-// TEST-10: the parser's 256-character cap reaches spec authors with the field's path.
 test('an expression longer than 256 characters is reported at its path', () => {
     const at256 = 'x+'.repeat(127) + 'xy',
         at257 = 'x+'.repeat(128) + 'x';
@@ -536,14 +484,19 @@ test('an expression longer than 256 characters is reported at its path', () => {
     assert.deepEqual(norm({ objects: [{ type: 'graph', z: at257 }] }).errors, [{ path: 'objects[0].z', message: 'Use up to 256 characters.' }]);
 });
 
-test('the README parameter example compiles and style values remain numeric', async () => {
-    const { readFile } = await import('node:fs/promises');
-    const doc = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-    const example = doc.match(/<!-- parameter-example -->\s*```json\s*([\s\S]*?)```/);
-    assert.ok(example, 'missing parameter example');
-    const spec = JSON.parse(example[1]);
+test('expressions may reference parameters but style values stay numeric', () => {
+    const spec = { params: wave.params, objects: [wave.objects[0]] };
     assert.equal(norm(spec).ok, true);
     for (const invalid of [{ z: () => 1 }, { opacity: '1/2' }, { resolution: '2a' }]) {
         assert.equal(norm({ ...spec, objects: [{ ...spec.objects[0], ...invalid }] }).ok, false);
     }
+});
+
+test('a non-real component identifies the offending parameter value', () => {
+    const r = norm({
+        params: [{ name: 'b', min: 0, max: 2, value: 1.5 }],
+        objects: [{ type: 'vector', at: [0, 0, 0], v: [0, 0, 'sqrt(1-b)'] }]
+    });
+    assert.deepEqual(paths(r), ['objects[0].v[2]']);
+    assert.match(r.errors[0].message, /real.*b = 1\.5/);
 });

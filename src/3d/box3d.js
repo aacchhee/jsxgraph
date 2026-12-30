@@ -68,7 +68,7 @@ JXG.createAxes3D = function (board, parents, attributes) {
     dir, dir1, len,
     from, to, vec1, vec2,
     range1, range2,
-    na, na_parent,
+    na, na_parent, drawPlanes,
     ticks_attr,
     axes = {};
 
@@ -89,6 +89,7 @@ JXG.createAxes3D = function (board, parents, attributes) {
 
     // Position of the main axes can not be changed during run time
     pos = attr.axesposition;
+    drawPlanes = attr.drawaxisplanes !== false;
 
     for (i = 0; i < directions.length; i++) {
         // Run through ['x', 'y', 'z']
@@ -181,9 +182,19 @@ JXG.createAxes3D = function (board, parents, attributes) {
             range2 = [rear[i2], front[i2]];
 
             attr = Type.copyAttributes(attributes, board.options, "axes3d", na);
+            // Plane3D uses the rear plane equations to clip infinite planes.
+            // Keep the geometry even when there is no box to draw.
+            if (!drawPlanes) {
+                attr.visible = false;
+                attr.type = 'none';
+            }
             axes[na] = view.create('plane3d', [from, vec1, vec2, range1, range2], attr);
             axes[na].elType = 'axisplane3d';
         }
+    }
+
+    if (!drawPlanes) {
+        return axes;
     }
 
     // Axes on front and rear planes
@@ -337,12 +348,23 @@ JXG.createMesh3D = function (board, parents, attributes) {
     attr = Type.copyAttributes(attributes, board.options, 'mesh3d');
     attr.element3d = true;  // Needed to avoid update during change of view
     el = view.create("curve", [[], []], attr);
+    el.view = view;
 
     el.point = parents[1];
     el.direction1 = parents[2];
     el.direction2 = parents[3];
     el.range1 = parents[4];
     el.range2 = parents[5];
+
+    // Count the intervals between multiples of the requested width.
+    function gridRange(start, end, step) {
+        var lo = start / step,
+            hi = end / step,
+            first = Math.ceil(lo - Number.EPSILON * Math.abs(lo)),
+            last = Math.floor(hi + Number.EPSILON * Math.abs(hi));
+
+        return [first * step, last * step, last - first];
+    }
 
     /**
      * @ignore
@@ -363,6 +385,9 @@ JXG.createMesh3D = function (board, parents, attributes) {
 
         this.dataX = [];
         this.dataY = [];
+        if (!(step_u > 0 && step_v > 0)) {
+            return;
+        }
 
         if (Type.isFunction(this.point)) {
             q = this.point();
@@ -426,8 +451,8 @@ JXG.createMesh3D = function (board, parents, attributes) {
                     return q[2] + u * v1[2] + v * v2[2];
                 }
             ],
-            [Math.ceil(s1), Math.floor(e1), (Math.ceil(e1) - Math.floor(s1)) / step_u],
-            [Math.ceil(s2), Math.floor(e2), (Math.ceil(e2) - Math.floor(s2)) / step_v]
+            gridRange(s1, e1, step_u),
+            gridRange(s2, e2, step_v)
         );
         this.dataX = res[0];
         this.dataY = res[1];

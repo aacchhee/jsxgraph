@@ -3708,6 +3708,12 @@ declare namespace JXG {
 
     export interface View3DAttributes extends GeometryElementAttributes {
         axesPosition?: "center";
+        /** Relative side lengths before rotation. The x scale stays fixed. */
+        boxAspect?: false | [number, number, number] | ((view: View3D) => false | [number, number, number]);
+        /** Fit the height in board coordinates, preserving width and centre. */
+        fitIsotropic?: boolean | ((view: View3D) => boolean);
+        /** Construct the box artwork and the axes on its planes. Fixed at creation. */
+        drawAxisPlanes?: boolean;
         /** Presets for PageUp and PageDown. An empty list disables these shortcuts. */
         values?: [number, number, number?][];
 
@@ -3736,6 +3742,21 @@ declare namespace JXG {
         zPlaneRearYAxis?: Plane3DAttributes;
     }
 
+    export interface View3DCamera {
+        projection: "parallel" | "central";
+        /** Maps [1, x, y, z] to [w, w*u, w*v, depth] in board coordinates. */
+        matrix: number[][];
+        box: [[number, number], [number, number], [number, number]];
+        pixels: {
+            width: number;
+            height: number;
+            originX: number;
+            originY: number;
+            unitX: number;
+            unitY: number;
+        };
+    }
+
     export class View3D extends GeometryElement {
         /**
          * Constructs a new View3D object.
@@ -3744,11 +3765,23 @@ declare namespace JXG {
          * @param attributes
          */
         constructor(board: Board, parents: unknown[], attributes: View3DAttributes);
+        /** Per-axis factors from the last projection, copied in x, y, z order. */
+        getDisplayScale(): [number, number, number];
         create(
             elementType: "circle3d",
             parents: unknown[],
             attributes?: Circle3DAttributes
         ): Circle3D;
+        create(
+            elementType: "axes3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): { [name: string]: GeometryElement };
+        create(
+            elementType: "axis3d",
+            parents: unknown[],
+            attributes?: Line3DAttributes
+        ): Line3D;
         create(
             elementType: "curve3d",
             parents: unknown[],
@@ -3775,10 +3808,25 @@ declare namespace JXG {
             attributes?: Line3DAttributes | Circle3DAttributes
         ): Line3D | Circle3D;
         create(
+            elementType: "intersectioncircle3d",
+            parents: unknown[],
+            attributes?: Circle3DAttributes
+        ): Circle3D;
+        create(
+            elementType: "intersectionline3d",
+            parents: unknown[],
+            attributes?: Line3DAttributes
+        ): Line3D;
+        create(
             elementType: "line3d",
             parents: unknown[],
             attributes?: Line3DAttributes
         ): Line3D;
+        create(
+            elementType: "mesh3d" | "polyhedron3d" | "text3d" | "ticks3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): GeometryElement;
         create(
             elementType: "parametricsurface3d",
             parents: unknown[],
@@ -3804,9 +3852,38 @@ declare namespace JXG {
             parents: unknown[],
             attributes?: Sphere3DAttributes
         ): Sphere3D;
+        create(
+            elementType: "transform3d",
+            parents: unknown[],
+            attributes: {
+                type: "translate" | "scale" | "rotate" | "rotateX" | "rotateY" | "rotateZ"
+                    | "affine" | "affinematrix" | "generic" | "matrix"
+            }
+        ): Transformation;
+        create(
+            elementType: "vectorfield3d",
+            parents: unknown[],
+            attributes?: unknown
+        ): Curve3D;
+        /**
+         * Removes one element or an array of elements from the view.
+         */
+        removeObject(object: unknown, saveMethod?: boolean): this;
+        /**
+         * Sets azimuth and elevation, and optionally the distance r of the camera.
+         */
+        setView(az: number, el: number, r?: number): this;
+        /** Changes to the next view of the attribute `values`. */
+        nextView(): this;
+        /** Changes to the previous view of the attribute `values`. */
+        previousView(): this;
+        /** Changes to view number n of the attribute `values`. */
+        setCurrentView(n: number): this;
         add(el: unknown): void;
         update(): this;
         updateRenderer(): this;
+        /** A copy of the projection and pixel mapping, or null before the first projection. */
+        camera(): View3DCamera | null;
         project3DTo2D(x: number, y: number, z: number): [number, number, number];
         project3DToCube(c3d: number[]): number[];
         intersectionLineCube(p: number[], d: number[], r: number): number;
@@ -4262,6 +4339,14 @@ declare namespace JXG {
              * Only available on SVGRenderer.
              */
             dumpToDataURI(): string;
+            /**
+             * Functions which are called before the board is exported. Each may return a function
+             * which changes the copy of the SVG. Only available on SVGRenderer.
+             */
+            svgExporters?: {
+                add(prepare: () => void | ((copy: SVGSVGElement) => void)): unknown;
+                delete(prepare: () => void | ((copy: SVGSVGElement) => void)): boolean;
+            };
         };
         /**
          * A bounding box for the selection.
@@ -5534,10 +5619,7 @@ declare namespace JXG {
 
         /**
          * Title string for the board.
-         * Primarily used in an invisible text element which is adressed by
-         * the attribute 'aria-labelledby' from the JSXGraph container.
-         * JSXGraph creates a new div-element with id "{containerid}_ARIAlabel"
-         * containing this string.
+         * Sets the aria-label attribute on the board container.
          */
         title: string;
 

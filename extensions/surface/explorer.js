@@ -1,7 +1,7 @@
 import { RAMP } from './gl3d/colors.js';
 import { createSurfacePanel } from './panel3d.js';
 import { createContourMap, createProfile } from './map.js';
-import { parse, freeParameters } from './math.js';
+import { parse, freeParameters } from './explorer-math.js';
 import { formulaLabel } from './formula-label.js';
 import { normalizeParams, createParams } from './params.js';
 import { createParamControls } from './param-controls.js';
@@ -33,9 +33,12 @@ const SHARE_THROTTLE = 250;
 const ANNOUNCE_MS = 400;
 const MARK_VARS = { max: '--max', min: '--min', saddle: '--saddle', degenerate: '--flat', extremum: '--star' };
 
+// The key of scene.js: a scene from another script on the same host is found only by it.
+const OWNER = Symbol.for('JSXGraph.SurfaceScene.owner.v1');
+
 export function mount(root, options = {}) {
     if (typeof root === 'string') root = document.querySelector(root);
-    root.explorer?.destroy();
+    root[OWNER]?.destroy();
     const opts = S.resolveOptions(options);
     const { domain, editable, movable, controls, slider, profile, constraint } = opts;
     const tr = S.translator(opts.labels);
@@ -87,12 +90,12 @@ export function mount(root, options = {}) {
       <div class="sx-error" role="alert"></div>
       ${editable ? '<div class="sx-interpreted">' + label('Interpreted as') + ' <span></span></div>' : ''}
       <div class="sx-pair">
-        <section><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
+        <div class="sx-panel"><h3>${icon('surface')}${label('Surface')}<small class="sx-rotate"></small></h3>
           <div class="sx-view" role="img" tabindex="0"></div>
-        </section>
-        <section><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
+        </div>
+        <div class="sx-panel"><h3>${icon('contour')}${label(profile ? 'Height profile' : 'Contour map')}<small class="sx-tip"></small></h3>
           <div class="sx-map"></div>
-        </section>
+        </div>
       </div>
       <div class="sx-scale">${label('Height')}<span></span><i></i><span></span></div>
       <div class="sx-controls">
@@ -206,19 +209,50 @@ export function mount(root, options = {}) {
                   else announceLater();
               }
           });
+    // Firefox can lay out a static print copy at a narrower width after
+    // the boards have refitted. Scale the complete SVG, including its labels.
+    on(root.ownerDocument.defaultView?.matchMedia?.('print'), 'change', ({ matches }) => {
+        for (const svg of root.querySelectorAll('.sx-view > svg, .sx-map > svg')) {
+            if (matches) svg.setAttribute('viewBox', `0 0 ${svg.width.baseVal.value} ${svg.height.baseVal.value}`);
+            else svg.removeAttribute('viewBox');
+        }
+    });
     const coords = $('.sx-coords'),
         input = $('[name=formula]'),
         angleInput = $('[name=angle]');
     angleInput.ariaLabel = tr('Angle in degrees');
     const answer = () => S.answer(state);
+    function notifyEach(observers, invoke) {
+        for (const fn of [...observers]) {
+            try {
+                invoke(fn);
+            } catch (error) {
+                console.error('SurfaceExplorer listener failed', error);
+            }
+        }
+    }
     function notify() {
-        for (const fn of listeners) fn(answer());
+        notifyEach(listeners, (fn) => fn(answer()));
+    }
+    // Keep the offending token in messages with a translated template.
+    function errorText(message) {
+        const translated = tr(message);
+        if (translated !== message) return translated;
+        for (const [pattern, template] of [
+            [/^Unknown symbol “(.+)”. Use /, 'Unknown symbol “{token}”. Check the formula.'],
+            [/^Use ([a-z]+)\(…\)\.$/, 'Use {token}(…).'],
+            [/^Insert an operator before (.+)\.$/, 'Insert an operator before {token}.']
+        ]) {
+            const match = message.match(pattern);
+            if (match && tr(template) !== template) return tr(template).replace('{token}', () => match[1]);
+        }
+        return message;
     }
     // Store a reducer result and mirror the error line (sticky formula errors).
     function commit(next) {
         state = next;
         if (errorEl.dataset.kind !== state.error.kind) errorEl.dataset.kind = state.error.kind;
-        const text = tr(state.error.text);
+        const text = errorText(state.error.text);
         if (errorEl.textContent !== text) errorEl.textContent = text;
     }
 
@@ -378,7 +412,12 @@ export function mount(root, options = {}) {
         // A constraint that snaps moves P onto g = c; when that fails, P stays (FEATURES §6.3).
         if (p && !draft && !snapped) {
             const q = S.snapToConstraint(state, opts, p);
-            if (!q) return false;
+            if (!q) {
+                if (state.grid) commit({ ...state, error: {
+                    kind: state.error.kind, text: 'Cannot project this point onto the constraint. Try another point.'
+                } });
+                return false;
+            }
             p = q;
         }
         const result = S.selectPoint(state, opts, p, { draft });
@@ -389,9 +428,12 @@ export function mount(root, options = {}) {
         if (result.changed) shareChanged();
         return true;
     }
-    function turn(value) {
+    function turn(value, { typing = false } = {}) {
         state = S.setAngle(state, value);
         render();
+        // A map drag can leave the text field focused. Only typing owns a draft.
+        if (!typing && document.activeElement === angleInput)
+            angleInput.value = S.decimalText(scene.angleValue, fmt);
         shareChanged();
     }
     function load(preview = false) {
@@ -456,6 +498,7 @@ export function mount(root, options = {}) {
     function announceLater() {
         clearTimeout(announceTimer);
         announceTimer = 0;
+        if (!scene) return;
         const text = [scene.zAria, scene.live, scene.readout].filter(Boolean).join('. ');
         if (announced === null) announced = text;
         if (previewing || mapPressed || text === announced) return;
@@ -528,8 +571,8 @@ export function mount(root, options = {}) {
         for (const [name, f] of Object.entries(opts.examples)) picker.add(new Option(tr(name), f));
         on(picker, 'change', () => {
             if (picker.value) plot(picker.value);
-            picker.selectedIndex = 0;
         });
+        on(input, 'input', () => { picker.selectedIndex = 0; });
         action($('.sx-form'), () => plot(input.value));
     }
     // An in-progress edit is unanswered. Keep both fields intact until
@@ -570,7 +613,7 @@ export function mount(root, options = {}) {
     }
     on(angleInput, 'input', () => {
         const v = S.parseDecimal(angleInput.value);
-        if (Number.isFinite(v)) turn(v);
+        if (Number.isFinite(v)) turn(v, { typing: true });
     });
     on(angleInput, 'blur', () => {
         if (!Number.isFinite(S.parseDecimal(angleInput.value))) angleInput.value = S.decimalText(+state.angle.toFixed(2), fmt);
@@ -609,7 +652,7 @@ export function mount(root, options = {}) {
             clearTimeout(shareTimer);
             shareTimer = 0;
             shareLast = performance.now();
-            for (const fn of [...shareListeners]) fn();
+            notifyEach(shareListeners, (fn) => fn());
         });
     }
     function shareState() {
@@ -673,6 +716,8 @@ export function mount(root, options = {}) {
             }
             render();
             analyze();
+            // A shared state replaces a typed angle too. render() leaves the field alone while it has focus.
+            if (scene) angleInput.value = S.decimalText(scene.angleValue, fmt);
         } finally {
             applying = false;
         }
@@ -760,10 +805,13 @@ export function mount(root, options = {}) {
             shareListeners.clear();
             panel.destroy();
             map.destroy();
+            if (root[OWNER] !== api) return;
             root.replaceChildren();
-            delete root.explorer;
+            delete root[OWNER];
+            if (Object.getOwnPropertyDescriptor(root, 'explorer')?.value === api) delete root.explorer;
         }
     };
-    root.explorer = api;
+    if (!('explorer' in root)) root.explorer = api;
+    Object.defineProperty(root, OWNER, { value: api, configurable: true });
     return api;
 }

@@ -31,11 +31,12 @@ test('glsurface3d dataKey keeps the mesh, contours and picks in sync with a slid
             const parents = [(x) => x / 2 + slider.Value(), [-1, 1], [-1, 1]];
             const native = view.create('functiongraph3d', parents, { type: 'wireframe', stepsU: 2, stepsV: 2 });
             // The board updates in creation order. Both lines need the new depth on the same frame.
-            const line = (v) => v.create('line3d', [[-0.3, 0, 0], [0.3, 0, 0]], { occlusion: { dash: [4, 3] } });
+            const line = (v) => JXG.GL3D.occlude(v.create('line3d', [[-0.3, 0, 0], [0.3, 0, 0]]), { dash: [4, 3] });
             const early = line(view);
             let reads = 0;
-            const surface = view.create('functiongraph3d', parents, {
-                renderer: 'webgl', resolution: 8, wireframe: { lines: 3 },
+            const canvas = renderer === 'canvas';
+            const surface = view.create('glsurface3d', parents, {
+                resolution: 8, wireframe: { lines: 3 },
                 dataKey: () => { reads++; return slider.Value(); }
             });
             const late = line(view);
@@ -88,9 +89,14 @@ test('glsurface3d dataKey keeps the mesh, contours and picks in sync with a slid
             // The single-function parametric overload shares one evaluation across
             // XYZ during sampling. Its last point might be the next mesh's first.
             let calls = 0;
-            const parametric = view.create('parametricsurface3d', [
-                (u, v) => { calls++; return [u, v, slider.Value()]; }, [-1, 1], [-1, 1]
-            ], { renderer: 'webgl', visible: false, resolution: 4 });
+            const vector = (u, v) => { calls++; return [u, v, slider.Value()]; };
+            const parametric = canvas
+                ? view.create('glsurface3d', [
+                    (u) => u, (u, v) => v, (u, v) => vector(u, v)[2], [-1, 1], [-1, 1]
+                ], { visible: false, resolution: 4 })
+                : view.create('glsurface3d', [vector, [-1, 1], [-1, 1]], {
+                    parametric: true, visible: false, resolution: 4
+                });
             calls = 0;
             board.update();
             const staticCalls = calls;

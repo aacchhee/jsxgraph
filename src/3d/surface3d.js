@@ -33,7 +33,6 @@ import Const from "../base/constants.js";
 import Mat from "../math/math.js";
 import Geometry from "../math/geometry.js";
 import Tiling from "../math/tiling.js";
-import { createFaceColorMap } from "./element3d.js";
 import Type from "../utils/type.js";
 
 /**
@@ -193,7 +192,8 @@ JXG.extend(
             for (i_u = 0, u = s_u; i_u <= steps_u; i_u++, u += delta_u) {
                 this.points.push([]);
                 for (i_v = 0, v = s_v; i_v <= steps_v; i_v++, v += delta_v) {
-                    c3d = this.F(u, v);
+                    // Accumulating the step can take the last sample outside the domain.
+                    c3d = this.F(i_u === steps_u ? e_u : u, i_v === steps_v ? e_v : v);
                     // c3d.unshift(1);
                     this.points[i_u].push(c3d);
                 }
@@ -211,12 +211,10 @@ JXG.extend(
          * @see JXG.Surface3D#updateTransform
          */
         updateCoords: function () {
-            if (this._F !== null) {
-                this.updateWireframe();
-            } else {
-                this.updateTransform();
+            if (this.baseElement && this.baseElement !== this) {
+                return this.updateTransform();
             }
-            return this;
+            return this.updateWireframe();
         },
 
         /**
@@ -231,9 +229,7 @@ JXG.extend(
                 c3d = [0, 0, 0, 0];
 
             if (this.transformations.length === 0 || !Type.exists(this.baseElement)) {
-                c3d = this._F(u, v); // Affine coordinates
-                c3d.unshift(1);      // Homogeneous coordinates
-                return c3d;
+                return [1].concat(this._F(u, v));
             }
 
             t = this.transformations;
@@ -242,8 +238,7 @@ JXG.extend(
             }
 
             if (this === this.baseElement) {
-                c3d = this._F(u, v);   // Affine coordinates
-                c3d.unshift(1);
+                c3d = [1].concat(this._F(u, v));
             } else {
                 c3d = this.baseElement.evalF(u, v); // Homogeneous coordinates
             }
@@ -303,10 +298,11 @@ JXG.extend(
          * @ignore
          */
         updateDataArray2D: function () {
-            var i, j, k, len_u, len_v,
+            var i, j, len_u, len_v,
                 dataX = [],
                 dataY = [],
-                c2d,
+                c2d, points2D,
+                view = this.view,
                 steps_u = this.evalVisProp('stepsu'),
                 steps_v = this.evalVisProp('stepsv');
 
@@ -314,10 +310,17 @@ JXG.extend(
             if (len_u !== 0) {
                 len_v = this.points[0].length;
 
+                // Every vertex is on a line in both directions, but has to be projected only once.
+                points2D = this.points.map(function (row) {
+                    return row.map(function (p) {
+                        return view.project3DTo2D(p);
+                    });
+                });
+
                 for (i = 0; i < len_u; i++) {
                     if (steps_u > 0) { // If steps_u == 0: create 1 dimensional wireframe
                         for (j = 0; j < len_v; j++) {
-                            c2d = this.view.project3DTo2D(this.points[i][j]);
+                            c2d = points2D[i][j];
                             dataX.push(c2d[1]);
                             dataY.push(c2d[2]);
                         }
@@ -329,16 +332,9 @@ JXG.extend(
                 for (j = 0; j < len_v; j++) {
                     if (steps_v > 0) { // If steps_v == 0: create 1 dimensional wireframe
                         for (i = 0; i < len_u; i++) {
-                            if (steps_u > 0) {
-                                // Reuse the projected rows. Each ends with a NaN separator.
-                                k = i * (len_v + 1) + j;
-                                dataX.push(dataX[k]);
-                                dataY.push(dataY[k]);
-                            } else {
-                                c2d = this.view.project3DTo2D(this.points[i][j]);
-                                dataX.push(c2d[1]);
-                                dataY.push(c2d[2]);
-                            }
+                            c2d = points2D[i][j];
+                            dataX.push(c2d[1]);
+                            dataY.push(c2d[2]);
                         }
                     }
                     dataX.push(NaN);
@@ -362,54 +358,32 @@ JXG.extend(
         },
 
         // Already documented in GeometryElement
-        clearTransforms: function () {
-            this.clearTransformsGeneric();
-            return this;
-        },
-
-        // Already documented in GeometryElement
         updateTransform: function () {
-            var t, c, i, j, k,
-                len_u, len_v;
+            var t = this.transformations,
+                base = this.baseElement,
+                c, i, j, k;
 
-            if (this.transformations.length === 0 || this.baseElement === null ||
-                Type.exists(this._F) // Transformations have only to be applied here
-                                     // if the curve is defined by arrays
-            ) {
+            if (t.length === 0 || !base || base === this || this.evalVisProp('type') !== 'wireframe') {
                 return this;
             }
 
-            t = this.transformations;
+            // A shaded base has no wireframe grid to reuse. Sample its surface instead.
+            if (base.points.length === 0) {
+                return this.updateWireframe();
+            }
+
             for (i = 0; i < t.length; i++) {
                 t[i].update();
             }
-            if (this !== this.baseElement) {
-                this.points = [];
-            }
-
-            len_u = this.baseElement.points.length;
-            if (len_u > 0) {
-                len_v = this.baseElement.points[0].length;
-                for (i = 0; i < len_u; i++) {
-                    if (this !== this.baseElement) {
-                        this.points.push([]);
+            this.points = [];
+            for (i = 0; i < base.points.length; i++) {
+                this.points.push([]);
+                for (j = 0; j < base.points[i].length; j++) {
+                    c = base.points[i][j];
+                    for (k = 0; k < t.length; k++) {
+                        c = Mat.matVecMult(t[k].matrix, c);
                     }
-                    for (j = 0; j < len_v; j++) {
-                        if (this === this.baseElement) {
-                            c = this.points[i][j];
-                        } else {
-                            c = this.baseElement.points[i][j];
-                        }
-                        for (k = 0; k < t.length; k++) {
-                            c = Mat.matVecMult(t[k].matrix, c);
-                        }
-
-                        if (this === this.baseElement) {
-                            this.points[i][j] = c;
-                        } else {
-                            this.points[i].push(c);
-                        }
-                    }
+                    this.points[i].push(c);
                 }
             }
 
@@ -533,13 +507,21 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         base = null,
         transform = null,
         surface,
-        tiling, type, el;
+        tiling, type,
+        // colormap:
+        m, ma, mi, ma_a, mi_a, s, v,
+        staticColorMap, e, el;
 
     if (parents.length === 3) {
         // [view, base_el, transform]
         base = parents[1];
         transform = parents[2];
-        F = null;
+        range_u = base.range_u;
+        range_v = base.range_v;
+        // Keep sampling the immediate base even after the last transform is removed.
+        F = function (u, v) {
+            return base.F(u, v).slice(1);
+        };
         X = null;
         Y = null;
         Z = null;
@@ -622,8 +604,69 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
 
         if (type === 'colormap') {
             attr.polyhedron.shader.enabled = false;
+
+            m = el.evalVisProp('colormap.max');
+            ma = m[0];
+            ma_a = m[1];
+            m = el.evalVisProp('colormap.min');
+            mi = m[0];
+            mi_a = m[1];
+            s = el.evalVisProp('colormap.s');
+            v = el.evalVisProp('colormap.v');
+
+            // Check if the colormap is static, i.e.
+            // no sub-property in colormap is a function
+            staticColorMap = true;
+            for (e in el.visProp.colormap) {
+                if (el.visProp.colormap.hasOwnProperty(e)) {
+                    if (Type.isFunction(el.visProp.colormap[e])) {
+                        staticColorMap = false;
+                        break;
+                    }
+                }
+            }
+
+            // setAttribute() may change the colormap later.
+            el.element2D.on('attribute:colormap', function () {
+                staticColorMap = false;
+            });
+
             attr.polyhedron.fillcolorarray = [];
-            attr.polyhedron.fillcolor = createFaceColorMap(el);
+            attr.polyhedron.fillcolor = (self) => {
+                var j, hsl,
+                    z = 0,
+                    p = self.polyhedron,
+                    face = p.faces[self.faceNumber],
+                    le = face.length;
+
+                // Dynamic version
+                if (!staticColorMap) {
+                    m = el.evalVisProp('colormap.max');
+                    ma = m[0];
+                    ma_a = m[1];
+                    m = el.evalVisProp('colormap.min');
+                    mi = m[0];
+                    mi_a = m[1];
+                }
+
+                // Determine the z-coordinate of the face's centroid
+                if (le !== 0) {
+                    for (j = 0; j < le; j++) {
+                        z += p.coords[face[j]][3];
+                    }
+                    z /= le;
+                }
+                // Map z to the color interval
+                z = mi_a + (z - mi) * (ma_a - mi_a) / (ma - mi);
+
+                if (staticColorMap) {
+                    hsl = JXG.hsv2hsl(z, s, v);
+                } else {
+                    // Dynamic version - slower
+                    hsl = JXG.hsv2hsl(z, el.evalVisProp('colormap.s'), el.evalVisProp('colormap.v'));
+                }
+                return `hsl(${z} ${hsl[1] * 100}% ${hsl[2] * 100}%)`;
+            };
         } else if (type === 'shader') {
             attr.polyhedron.shader.enabled = true;
         } else {
@@ -632,12 +675,10 @@ JXG.createParametricSurface3D = function (board, parents, attributes) {
         }
 
         // Create the polyhedron representing the parametricsurface3d
-        el.polyhedron = view.create('polyhedron3d', surface, attr.polyhedron);
-        el.addChild(el.polyhedron);
-        el.inherits.push(el.polyhedron);
-        el.polyhedron.setParents(el);
+        view._createSurfacePolyhedron(el, surface, attr.polyhedron);
+    } else if (!board.isSuspendedUpdate) {
+        el.prepareUpdate().update();
     }
-    // Wireframe
     el.element2D.prepareUpdate().update();
     if (!board.isSuspendedUpdate) {
         el.element2D.updateVisibility().updateRenderer();

@@ -1,3 +1,6 @@
+import { clearLines, depthLines } from './line-depth.js';
+import { registerPicture } from './picture.js';
+import { readCamera, active, isSvg, layerIndex, restoreBackdrop, syncBackdrop } from './port.js';
 // One WebGL canvas per View3D (C7). Owner WP2.
 //
 // GLLayer.of(view) mounts a canvas in the board's SVG layer selected by
@@ -8,19 +11,19 @@
 //   webgl2    WebGL2 context
 //   webgl1    WebGL1 (+ OES_standard_derivatives when present, else per-vertex normals)
 //   cpu       no WebGL or waiting for a slot; depth() rasterises on the CPU
-//   lost      the browser took the context (board event 'glcontextlost'); waits for
-//             'webglcontextrestored', then rebuilds from the drawables ('glcontextrestored')
+//   lost      wait for 'webglcontextrestored' and rebuild from the drawables. On screen,
+//             try a fresh context once if the browser does not restore the original.
 //   released  the layer gave its context back (budget, 30 s offscreen) and shows
 //             img.jxg-gl-snapshot; it reacquires when it scrolls back into view
 // depth() answers in every mode: GPU readback when a context with highp exists,
 // else the CPU rasteriser of depth.js, in the same DepthBuffer format.
-import { viewState, glMatrix, cameraKey } from './projection.js';
+import { viewState, glMatrix, meshOrigin, cameraKey } from './projection.js';
 import { unpackGPU, rasterize } from './depth.js';
 import { createRenderer, isOccluder } from './renderer.js';
 
-const SVGNS = 'http://www.w3.org/2000/svg',
-    CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, alpha: true },
-    FILL = 'width:100%;height:100%;pointer-events:none;',
+const CONTEXT = { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, alpha: true },
+    // Also undoes what page styles often give every canvas or img.
+    FILL = 'width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;pointer-events:none;',
     IN_SVG = 'position:static;display:block;' + FILL,
     OVERLAY = 'position:absolute;left:0;top:0;' + FILL,
     MAX_ID = 254;
@@ -39,18 +42,42 @@ function syncDprTimer() {
     } else {
         dprTimer ??= setInterval(() => {
             for (const layer of layers) {
-                if (layer.live && layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
+                if (!layer.live) continue;
+                if (layer._watchedDpr !== layer.window.devicePixelRatio) layer._onDpr();
+                // CSS transforms (including fullscreen) do not fire resize events.
+                else if (layer.dpr !== layer._dpr(true)) layer._update();
             }
         }, 500);
     }
 }
 
-// A lost context keeps its slot: the browser may restore it at any time.
+// Count lost contexts too. The browser may restore them at any time.
 const holders = () => Array.from(layers).filter((layer) => layer.gl);
 
+// A canvas board keeps the WebGL drawing outside the DOM. Compare board
+// containers and preserve registration order for views on the same board.
+function priority(a, b) {
+    if (a._visible !== b._visible) return a._visible ? -1 : 1;
+    if (!a._visible) return b._lastVisible - a._lastVisible;
+    if (a._onScreen !== b._onScreen) return a._onScreen ? -1 : 1;
+    const order = a.board.containerObj.compareDocumentPosition(b.board.containerObj);
+    if (!order || order & Node.DOCUMENT_POSITION_DISCONNECTED) return 0;
+    return order & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+}
+
+// Collect the whole batch of observer notifications before opening
+// any contexts, so a reversed delivery does not open and discard a full set.
+let slotTimer = null;
+function scheduleSlots() {
+    if (slotTimer === null) slotTimer = setTimeout(resumeWaiting, 0);
+}
+
 function resumeWaiting() {
-    for (const layer of layers) {
-        if (layer._waiting && layer._visible) layer._acquire();
+    clearTimeout(slotTimer);
+    slotTimer = null;
+    const visible = Array.from(layers).filter((layer) => layer._visible);
+    for (const layer of visible.sort(priority)) {
+        if (layer._waiting || layer.mode === 'pending' || layer.mode === 'released') layer._acquire();
     }
 }
 
@@ -63,9 +90,8 @@ export const GLBudget = {
         if (!(value >= 0)) return;
         maxContexts = Math.floor(value);
         // Frames can return slots to a parent synchronously, including the last one.
-        const active = holders();
-        active.sort((a, b) => Number(a._visible) - Number(b._visible) || a._lastVisible - b._lastVisible);
-        for (const layer of active.slice(0, Math.max(0, active.length - maxContexts))) {
+        const active = holders().sort(priority);
+        for (const layer of active.slice(maxContexts)) {
             if (layer.live && !layer._visible && !layer._printing) layer._release();
             else layer._waitForSlot();
         }
@@ -83,62 +109,6 @@ function now() {
     return globalThis.performance ? performance.now() : Date.now();
 }
 
-// A board can host several View3Ds. Share one export wrapper per renderer so
-// removing views out of creation order never restores a destroyed layer's wrapper.
-const exportHooks = new WeakMap();
-
-function exportHook(renderer) {
-    if (typeof renderer?.dumpToDataURI !== 'function') return null;
-    const existing = exportHooks.get(renderer);
-    if (existing) return existing;
-
-    const members = new Set(),
-        original = renderer.dumpToDataURI,
-        own = Object.prototype.hasOwnProperty.call(renderer, 'dumpToDataURI');
-    const wrapper = function () {
-        if (!members.size) return original.apply(this, arguments);
-        // Taking a snapshot may wake a view and update the board. Finish that
-        // work before touching the tree. A canvas cannot be serialized, even
-        // when the view is using its SVG wireframe instead of a GL context.
-        const frames = [], swaps = [];
-        // A glmode listener can add another view as a pending layer wakes.
-        // Iterate the live set so the new canvas is exported as well.
-        for (const layer of members) {
-            if (layer._host?.parentNode) frames.push([layer, layer._exportImage()]);
-        }
-        try {
-            for (const [layer, image] of frames) {
-                if (!layer._host?.parentNode) continue;
-                const node = image || layer.document.createTextNode('');
-                layer._host.replaceWith(node);
-                swaps.push([layer, node]);
-            }
-            return original.apply(this, arguments);
-        } finally {
-            // A nested export must only restore hosts it replaced itself.
-            for (const [layer, node] of swaps) {
-                if (layer.destroyed) node.remove();
-                else node.replaceWith(layer._host);
-            }
-        }
-    };
-    const hook = {
-        members,
-        remove(layer) {
-            members.delete(layer);
-            if (members.size) return;
-            exportHooks.delete(renderer);
-            // Preserve any later third-party wrapper. Ours is now a pass-through.
-            if (renderer.dumpToDataURI !== wrapper) return;
-            if (own) renderer.dumpToDataURI = original;
-            else delete renderer.dumpToDataURI;
-        }
-    };
-    renderer.dumpToDataURI = wrapper;
-    exportHooks.set(renderer, hook);
-    return hook;
-}
-
 export class GLLayer {
     /** The layer of `view` (view._glLayer); created unless `create` is false. */
     static of(view, { create = true } = {}) {
@@ -146,6 +116,24 @@ export class GLLayer {
         const layer = view._glLayer;
         if (layer && !layer.destroyed) return layer;
         return create ? new GLLayer(view) : null;
+    }
+
+    /**
+     * Prepare current frames for a synchronous SVG capture, including views
+     * which have not yet entered the viewport. The image may decode later.
+     */
+    static withExportFrames(board, capture) {
+        const prepared = [];
+        try {
+            for (const layer of layers) {
+                if (layer.board !== board || !layer._host || layer._printing) continue;
+                prepared.push(layer);
+                layer._beforePrint();
+            }
+            return capture(board.renderer);
+        } finally {
+            for (const layer of prepared) if (!layer.destroyed) layer._afterPrint();
+        }
     }
 
     constructor(view) {
@@ -174,10 +162,12 @@ export class GLLayer {
         this._epoch = 0;
         this._dirty = true;
         this._depth = this._previewDepth = null;
-        this._visible = false;
+        this._onScreen = false;
+        this._inMargin = false;
         this._waiting = false;
         this._lastVisible = -Infinity;
         this._timer = null;
+        this._retried = false;
         this._canvasUsed = false;
         this._printing = false;
         this._deferOutputDraw = false;
@@ -193,15 +183,14 @@ export class GLLayer {
         // before evaluating it, but allow a retry if the selector throws.
         view._glLayer = this;
         try {
-            this._mount(this.canvas);
+            this._mount();
         } catch (error) {
-            delete view._glLayer;
+            if (view._glLayer === this) delete view._glLayer;
+            if (this.picture) this.board.removeObject(this.picture);
             throw error;
         }
         this.img = null;
 
-        this._onUpdate = () => this._update();
-        this.board.on('update', this._onUpdate);
         // Moving between displays can change the backing size without resizing the board.
         this._onDpr = () => {
             if (this.destroyed) return;
@@ -209,20 +198,17 @@ export class GLLayer {
             this._update();
         };
         this._watchDpr();
-        this._exportHook = exportHook(this.board.renderer);
-        this._exportHook?.members.add(this);
-        // Print shows a fresh frame as an <img>: a canvas without preserveDrawingBuffer may
-        // print blank.
+        // Print shows a fresh frame as an <img>: printing a composited canvas can give a blank page.
         this._beforePrint = () => {
             this._printing = true;
-            const url = this._outputSnapshot();
-            if (url) this._showSnapshot(url);
-            else this._hideSnapshot();
+            this._printFrame();
         };
         this._afterPrint = () => {
             this._printing = false;
             if (this.mode !== 'released') this._hideSnapshot();
-            if (this.live && !this._visible) this._scheduleRelease();
+            this._scheduleContextTimer();
+            // A visible board may have been waiting for a printing layer.
+            if (this._waiting && this._visible) scheduleSlots();
         };
         this.window.addEventListener('beforeprint', this._beforePrint);
         this.window.addEventListener('afterprint', this._afterPrint);
@@ -230,25 +216,20 @@ export class GLLayer {
         this._onRestored = () => this._restored();
         layers.add(this);
 
-        // JXG.JSXGraph.freeBoard empties the container: give the context back right away.
-        const MO = this.window.MutationObserver;
-        if (MO) {
-            this._mutations = new MO(() => {
-                if (!this.destroyed && !this._boardAlive()) this.destroy();
-            });
-            this._mutations.observe(container, { childList: true });
-        }
-
+        // Preload within 200 px, but give the viewport first choice of slots.
+        // Crossing the screen edge does not trigger the margin observer.
         const IO = this.window.IntersectionObserver;
         if (IO) {
-            this._observer = new IO((entries) => this._intersect(entries[entries.length - 1]), {
+            this._viewport = new IO((entries) => this._intersect(entries[entries.length - 1], true));
+            this._margin = new IO((entries) => this._intersect(entries[entries.length - 1], false), {
                 rootMargin: '200px'
             });
-            this._observer.observe(container);
+            this._viewport.observe(container);
+            this._margin.observe(container);
         } else {
-            this._visible = true;
+            this._onScreen = true;
             this._lastVisible = Infinity;
-            this._acquire();
+            scheduleSlots();
         }
     }
 
@@ -300,7 +281,7 @@ export class GLLayer {
         return this.drawables.filter(isOccluder);
     }
 
-    /** Marks the colour frame stale; it is redrawn on the next board 'update'. */
+    /** Marks the colour frame stale; the next updateRenderer pass redraws it. */
     invalidate() {
         this._dirty = true;
     }
@@ -335,7 +316,7 @@ export class GLLayer {
 
     /** The GL matrix of the current camera (column-major Float32Array(16)). */
     matrix(state = this.viewState()) {
-        return glMatrix(state);
+        return glMatrix(state, { origin: meshOrigin(state.bbox3D) });
     }
 
     /** cameraKey(viewState(view), dataVersion): changes with the camera, the data and the occluder set. */
@@ -345,6 +326,9 @@ export class GLLayer {
 
     /** Short-lived navigation/animation preview. The full frame is due on the next update after release. */
     setMotion(active, { overlayOnly = false } = {}) {
+        if (active && !this.previewDepth) {
+            this._savedScales = { renderScale: this.renderScale, pickScale: this.pickScale };
+        }
         if (this.motion && (!active || overlayOnly)) {
             // The newest draw may not even have been submitted yet. Check a
             // draw two frames back, once, without waiting for the GL queue.
@@ -355,9 +339,13 @@ export class GLLayer {
         }
         this.motion = active && !overlayOnly;
         this.previewDepth = active;
-        this.renderScale = this.motion ? 0.5 : 1;
-        this.pickScale = active ? 0.25 : 1;
-        if (!active) this._previewDepth = null;
+        if (active) {
+            this.renderScale = this.motion ? 0.5 : this._savedScales.renderScale;
+            this.pickScale = 0.25;
+        } else if (this._savedScales) {
+            Object.assign(this, this._savedScales);
+            this._savedScales = this._previewDepth = null;
+        }
     }
 
     _clearFences() {
@@ -368,13 +356,12 @@ export class GLLayer {
     }
 
     /** Synchronous colour draw (no-op unless the mode is webgl2 or webgl1). */
-    render() {
+    render(state, dpr) {
         if (!this.live || this.gl.isContextLost()) return;
-        const state = this.viewState();
+        state ??= this.viewState();
         this.state = state;
-        this.dpr = this._dpr();
-        const W = this.board.canvasWidth,
-            H = this.board.canvasHeight,
+        this.dpr = dpr ?? this._dpr();
+        const { W, H } = state,
             w = Math.round(W * this.dpr),
             h = Math.round(H * this.dpr);
         if (this.canvas.width !== w) this.canvas.width = w;
@@ -402,14 +389,14 @@ export class GLLayer {
     depth() {
         const state = this.viewState(),
             key = this.key(state),
-            // Keep the stationary full-resolution buffer across an overlay drag.
+            // Keep the stationary full-resolution buffer across a preview.
             // The key still invalidates it on camera, geometry and mode changes.
             cache = this.previewDepth ? '_previewDepth' : '_depth';
         if (this[cache]?.key === key) return this[cache];
         const m = this.matrix(state),
             scale = this.pickScale,
-            W = state.W ?? this.board.canvasWidth,
-            H = state.H ?? this.board.canvasHeight;
+            W = state.W,
+            H = state.H;
         let buf = null;
         // readPixels waits for all previous GL work. At preview size the CPU twin
         // can classify the current frame without a fence or one-frame picking lag.
@@ -427,6 +414,11 @@ export class GLLayer {
                 // An unusable framebuffer: stay on the CPU from now on.
                 this.caps.readback = false;
                 this.error = e;
+            }
+            // Firefox with resistFingerprinting answers with random bytes: ids that no drawable has.
+            if (raw?.rgbaDepthId.subarray(0, 1024).some((id, i) => i % 4 === 3 && id && !this._ids.has(id))) {
+                this.caps.readback = false;
+                raw = null;
             }
             if (raw && !this.gl.isContextLost()) buf = unpackGPU(raw.rgbaDepthId, raw.rgbaUV, w, h, scale, key, { W, H });
         }
@@ -453,26 +445,18 @@ export class GLLayer {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
-        if (this._observer) this._observer.disconnect();
-        if (this._mutations) this._mutations.disconnect();
+        this._disconnectObservers();
         this._resolution?.removeEventListener('change', this._onDpr);
-        clearTimeout(this._timer);
-        try {
-            if (this._onUpdate) this.board.off('update', this._onUpdate);
-        } catch (e) {
-            // a freed board
-        }
         this.window.removeEventListener('beforeprint', this._beforePrint);
         this.window.removeEventListener('afterprint', this._afterPrint);
-        this._exportHook?.remove(this);
-        this._exportHook = null;
         this._dropContext();
         this.canvas.remove();
         if (this.img) this.img.remove();
-        this._host?.remove();
+        this._restoreBackdrop();
         layers.delete(this);
         syncDprTimer();
         if (this.view._glLayer === this) delete this.view._glLayer;
+        if (this.picture && !this.board._isFreeing) this.board.removeObject(this.picture);
         this.drawables = [];
         this._ids.clear();
         this._depth = this._previewDepth = null;
@@ -486,13 +470,29 @@ export class GLLayer {
         const canvas = this.document.createElement('canvas');
         canvas.className = 'jxg-gl';
         canvas.setAttribute('aria-hidden', 'true');
-        canvas.style.cssText = this.board.renderer?.svgRoot ? IN_SVG : OVERLAY;
+        canvas.style.cssText = isSvg(this.board) ? IN_SVG : OVERLAY;
         return canvas;
     }
 
-    _dpr() {
+    // The size on the page is read when the board changes its size, and by the timer: a reading in
+    // every frame would force a layout after the overlay has been written.
+    _dpr(fresh = false, pixels = readCamera(this.view).pixels) {
+        // WebKit applies zoom twice to percentage heights inside foreignObject.
+        // Measure the new height, or a shrinking board looks like a CSS zoom.
+        const shown = this._presentation?.canvas || this.canvas, height = pixels.height + 'px';
+        if (shown.style.height !== height) shown.style.height = height;
         const r = this.renderScale > 0 && this.renderScale <= 1 ? this.renderScale : 1;
-        return Math.min(2, this.window.devicePixelRatio || 1) * r;
+        const { width: w, height: h } = pixels,
+            size = w + 'x' + h,
+            rect = (fresh || this._zoomSize !== size) && (this.board.renderer.canvasRoot || shown).getBoundingClientRect(),
+            // The board temporarily detaches the SVG during a minimized reflow.
+            zoom = w && h && rect?.width ? Math.max(1, rect.width / w, rect.height / h) : this._cssZoom || 1,
+            ratio = Math.min(2, this.window.devicePixelRatio || 1);
+        this._cssZoom = zoom;
+        if (rect?.width) this._zoomSize = size;
+        // Keep one scale for both axes, including the depth offset calculation.
+        // Limit enlargement to a 4096 px edge without reducing the unscaled frame.
+        return r * Math.max(ratio, Math.min(ratio * zoom, 4096 / Math.max(w, h)));
     }
 
     _watchDpr() {
@@ -561,7 +561,7 @@ export class GLLayer {
     // a second jsxgraphcore.js loaded later replaces globalThis.JXG with an empty boards map,
     // and every layer would destroy itself on its next mutation or scroll (GLRT-4).
     _boardAlive() {
-        return !this.destroyed && !!this.board.renderer;
+        return !this.destroyed && active(this.board);
     }
 
     // Redraws dependants (glsurface3d switches between GL and its CPU wireframe on mode changes).
@@ -574,47 +574,73 @@ export class GLLayer {
         }
     }
 
-    _update() {
+    _update(camera = readCamera(this.view)) {
         this._settling = false;
         if (this.destroyed) return;
-        if (this._host?.parentNode) this._placeHost();
+        if (this._host?.parentNode) {
+            this._syncBackdrop(camera, depthLines(this, camera));
+        }
         if (!this.live || this._deferOutputDraw) return;
-        const w = Math.round(this.board.canvasWidth * this._dpr()),
-            h = Math.round(this.board.canvasHeight * this._dpr());
-        if (this._dirty || this._rendered !== cameraKey(this.viewState(), this._dataVersion(false)) + '|' + w + 'x' + h) this.render();
+        const state = viewState(this.view, camera),
+            dpr = this._dpr(false, camera.pixels),
+            w = Math.round(camera.pixels.width * dpr),
+            h = Math.round(camera.pixels.height * dpr);
+        const key = cameraKey(state, this._dataVersion(false)) + '|' + w + 'x' + h;
+        if (this._printing) {
+            // Core can resize the board for paper after beforeprint. Refresh the
+            // visible PNG even if the hidden canvas has already been redrawn.
+            if (this._dirty || this._printKey !== key) this._printFrame();
+        } else if (this._dirty || this._rendered !== key) this.render(state, dpr);
     }
 
-    _intersect(entry) {
+    _disconnectObservers() {
+        this._viewport?.disconnect();
+        this._margin?.disconnect();
+    }
+
+    // Either observer can report first.
+    get _visible() {
+        return this._onScreen || this._inMargin;
+    }
+
+    _intersect(entry, onScreen) {
         if (this.destroyed || !entry) return;
         if (!this._boardAlive()) {
             this.destroy();
             return;
         }
-        this._visible = entry.isIntersecting;
+        if (onScreen) this._onScreen = entry.isIntersecting;
+        else this._inMargin = entry.isIntersecting;
         this._lastVisible = now();
-        clearTimeout(this._timer);
-        this._timer = null;
-        if (this._visible) {
-            if (this.mode === 'pending' || this.mode === 'released' || this._waiting) this._acquire();
-        } else if (this.live || this.mode === 'lost') {
-            this._scheduleRelease();
-            resumeWaiting();
-        }
+        this._scheduleContextTimer();
+        scheduleSlots();
     }
 
-    // Offscreen for GLBudget.offscreenMs: a live layer gives its context back; a lost one whose
-    // context never came back (Chrome does not restore a context it evicted for the per-process
-    // limit, GLRT-1) drops it and becomes 'released', so it acquires a fresh canvas and context
-    // when it is visible again.
-    _scheduleRelease() {
+    // A lost context may never get a restore event. Give the browser a second
+    // before replacing it. If the replacement is evicted too, keep the wireframe
+    // until a native restore or a normal release, avoiding a loop of evictions.
+    _scheduleContextTimer() {
         clearTimeout(this._timer);
-        this._timer = setTimeout(() => {
-            this._timer = null;
-            if (this._visible || this._printing) return;
-            if (this.mode === 'lost') this._abandonLost();
-            else this._release();
-            resumeWaiting();
-        }, GLBudget.offscreenMs);
+        this._timer = null;
+        if (!this.gl || this.destroyed || this._printing) return;
+        if (!this._visible) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._visible || this._printing) return;
+                if (this.mode === 'lost') this._abandonLost();
+                else this._release();
+                resumeWaiting();
+            }, GLBudget.offscreenMs);
+        } else if (this._onScreen && this.mode === 'lost' && !this._retried) {
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                if (this._printing || !this._boardAlive() || !this.gl?.isContextLost()) return;
+                this._dropContext();
+                this._retried = true;
+                this._acquire();
+                if (!this.live) resumeWaiting();
+            }, 1000);
+        }
     }
 
     _abandonLost() {
@@ -624,37 +650,33 @@ export class GLLayer {
         this._refresh();
     }
 
-    _mount(canvas) {
-        const { renderer, containerObj } = this.board;
-        if (!renderer?.svgRoot || !renderer.layer?.length) {
-            // Non-SVG boards have no layer groups.
-            containerObj.insertBefore(canvas, containerObj.firstChild);
-            return;
-        }
-        if (!this._host) {
-            const host = this.document.createElementNS(SVGNS, 'foreignObject');
-            host.setAttribute('class', 'jxg-gl-layer');
-            host.setAttribute('width', '100%');
-            host.setAttribute('height', '100%');
-            host.setAttribute('aria-hidden', 'true');
-            host.style.pointerEvents = 'none';
-            this._host = host;
-        }
-        this._host.appendChild(canvas);
-        this._placeHost();
+    _mount() {
+        // A layer can also be imported without installing the bundle.
+        const core = this.window.JXG;
+        if (core?.View3D && this.view instanceof core.View3D) registerPicture(core);
+        const { board, view } = this, layer = this.layerIndex();
+        const check = () => {
+            if (this.failed) throw this.error;
+            if (!this._boardAlive() || view._glLayer !== this || board.objects[view.id] !== view)
+                throw Error('GL3D mount cancelled');
+        };
+        check();
+        view.create('glpicture3d', [this], { layer, element3d: view });
+        check();
     }
 
-    _placeHost() {
-        const groups = this.board.renderer.layer,
-            level = Number(this.view.evalVisProp?.('webgllayer')),
-            index = Number.isFinite(level) ? Math.max(0, Math.min(groups.length - 1, Math.floor(level))) : 0,
-            group = groups[index];
-        if (this._host.parentNode === group) return;
-        // Keep same-layer SVG elements above GL, including ones drawn first.
-        // Views in a group paint in the order in which they entered it.
-        let next = group.firstChild;
-        while (next?.classList?.contains('jxg-gl-layer')) next = next.nextSibling;
-        group.insertBefore(this._host, next);
+    // Before the surfaces are drawn only the walls are put in order.
+    _syncBackdrop(camera, lines = !!this._lineClips) {
+        syncBackdrop(this, camera, lines);
+    }
+
+    _restoreBackdrop() {
+        clearLines(this);
+        restoreBackdrop(this);
+    }
+
+    layerIndex() {
+        return this.picture?.level ?? this._lastLevel ?? layerIndex(this.view);
     }
 
     // WebKit composites an accelerated canvas over later SVG siblings even
@@ -679,7 +701,7 @@ export class GLLayer {
     }
 
     // Keep drawing and picking in CPU mode while the slots are occupied. Unlike a
-    // permanent WebGL failure, this leaves the intersection observer connected.
+    // permanent WebGL failure, this leaves the observers connected.
     _waitForSlot() {
         if (this._waiting) return;
         this._waiting = true;
@@ -693,20 +715,19 @@ export class GLLayer {
         if (this.destroyed || this.gl || (this.mode === 'cpu' && !this._waiting)) return;
         const active = holders();
         if (active.length >= GLBudget.max) {
-            let victim = null;
-            for (const layer of active) {
-                if (layer.live && !layer._visible && !layer._printing) {
-                    if (!victim || layer._lastVisible < victim._lastVisible) victim = layer;
-                }
-            }
-            if (victim) victim._release();
+            // Preserve a lost context for native restoration unless an on-screen
+            // view needs the slot of a board outside the viewport.
+            const victim = active.filter((layer) =>
+                !layer._printing && (layer.live || (this._onScreen && !layer._onScreen))
+            ).sort(priority).pop();
+            if (victim?.live && !victim._visible) victim._release();
+            else if (victim && priority(this, victim) < 0) victim._waitForSlot();
             if (holders().length >= GLBudget.max) return this._waitForSlot();
         }
         this._waiting = false;
         if (this._canvasUsed) {
             const fresh = this._makeCanvas();
-            if (this.canvas.parentNode) this.canvas.replaceWith(fresh);
-            else this._mount(fresh);
+            if (this._host && this.canvas.parentNode) this.canvas.replaceWith(fresh);
             this.canvas = fresh;
             this._canvasUsed = false;
         }
@@ -761,7 +782,7 @@ export class GLLayer {
             this.caps = null;
             this.renderer = null;
             this._hideSnapshot();
-            if (this._observer) this._observer.disconnect();
+            this._disconnectObservers();
         }
         this._dirty = true;
         this._setMode(mode);
@@ -769,18 +790,21 @@ export class GLLayer {
         this._firstFrame();
     }
 
-    // Let overlays read depth before queuing colour work. The board's update
-    // event draws colour last. A suspended board still needs its first frame.
+    // A suspended board may not have drawn yet. Never retry a failed
+    // picture while its removal is queued.
     _firstFrame() {
         this._refresh();
-        if (this.live && this._dirty && !this._deferOutputDraw) this.render();
+        if (!this.live || this.failed || !this._dirty || this._deferOutputDraw) return;
+        try {
+            this.render();
+        } catch (error) {
+            this.picture?.fail(error);
+        }
     }
 
     // Gives the context back (budget or offscreen timeout), showing the last frame instead.
     _release() {
         if (!this.live) return;
-        clearTimeout(this._timer);
-        this._timer = null;
         const url = this.snapshot() || this.snapshotURL;
         this._dropContext();
         this._setMode('released');
@@ -788,6 +812,9 @@ export class GLLayer {
     }
 
     _dropContext() {
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._retried = false;
         const gl = this.gl;
         if (!gl) return;
         this._stopPresentation();
@@ -815,12 +842,12 @@ export class GLLayer {
         this._setMode('lost');
         this._emit('glcontextlost', [this]);
         this._refresh();
-        // Waits for 'webglcontextrestored'; offscreen, it gives up after offscreenMs (see above).
-        if (!this._visible) this._scheduleRelease();
+        this._scheduleContextTimer();
     }
 
     _restored() {
         if (this.destroyed || !this.gl) return;
+        this._retried = false;
         let mode = this.caps && this.caps.webgl2 ? 'webgl2' : 'webgl1';
         // A restored context has no extensions enabled: WebGL 1 asks for the derivatives again
         // (the shaders' #extension line would not compile, GLRT-2).
@@ -844,8 +871,16 @@ export class GLLayer {
         this._setMode(mode);
         this._emit('glcontextrestored', [this]);
         this._firstFrame();
-        if (!this.live) resumeWaiting();
-        if (this.live && !this._visible) this._scheduleRelease();
+        resumeWaiting();
+        this._scheduleContextTimer();
+    }
+
+    _printFrame() {
+        this._prepareOutput();
+        const url = this.snapshot();
+        this._printKey = url ? this._rendered : null;
+        if (url) this._showSnapshot(url);
+        else this._hideSnapshot();
     }
 
     _showSnapshot(url) {
@@ -862,6 +897,7 @@ export class GLLayer {
         }
         // A translucent surface must only be composited once, also in print.
         (this._presentation?.canvas || this.canvas).style.display = 'none';
+        this.img.style.height = readCamera(this.view).pixels.height + 'px';
         this.img.src = url;
         this.img.hidden = false;
         this.img.style.display = 'block';
@@ -874,9 +910,21 @@ export class GLLayer {
         this.img.style.display = 'none';
     }
 
+    _staleRelease() {
+        return this.mode === 'released' && (this._dirty || !this.state ||
+            cameraKey(this.state) !== cameraKey(this.viewState()));
+    }
+
+    // A later acquisition can change this camera or reclaim this slot.
+    // Read live pixels only after all views on the board are ready.
+    _exportFrame() {
+        if (this._printing || this.mode === 'released') return this.img && !this.img.hidden && this.img.src;
+        return this.snapshot();
+    }
+
     // A released layer's snapshot predates offscreen camera, data and style changes.
     // Acquire for a fresh draw, or use the SVG wireframe when there is no slot.
-    _outputSnapshot() {
+    _prepareOutput() {
         if (this.mode === 'pending' || this.mode === 'released' || this._waiting) {
             // Rebuild the overlays now, but let snapshot() draw once after all
             // board update handlers have had a chance to change the surface.
@@ -887,22 +935,13 @@ export class GLLayer {
                 this._deferOutputDraw = false;
             }
         }
-        if (this.live && !this._visible && !this._printing) this._scheduleRelease();
-        return this.snapshot();
+        // The browser reports a lost context in a later task. Show the wireframe already now.
+        if (this.live && this.gl.isContextLost()) {
+            this._stopPresentation();
+            this._setMode('lost');
+            this._refresh();
+        }
+        if (this.live && !this._visible && !this._printing) this._scheduleContextTimer();
     }
 
-    // Board export (dumpToDataURI, dumpToCanvas and screenshot) keeps the GL frame in its SVG layer.
-    _exportImage() {
-        const url = this._outputSnapshot();
-        if (!url) return null;
-        const image = this.document.createElementNS(SVGNS, 'image');
-        image.setAttribute('x', '0');
-        image.setAttribute('y', '0');
-        image.setAttribute('width', String(this.board.canvasWidth));
-        image.setAttribute('height', String(this.board.canvasHeight));
-        image.setAttribute('preserveAspectRatio', 'none');
-        // SVG 2 href only: the data URL is large and core's _getImgDataURL reads `href` first.
-        image.setAttribute('href', url);
-        return image;
-    }
 }

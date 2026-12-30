@@ -318,3 +318,18 @@ test('only a matching parent can supply a frame URL or restore frame state, unti
     assert.equal(s.link(), before);
     assert.equal(h.applied.length, 1);
 });
+
+test('the authored scene keeps its exact numbers when shared', () => {
+    const spec = { box: [[1000000, 1000001], [-Math.PI, Math.PI], [-1, 1]] };
+    const saved = decodeState(encodeState({ v: 1, k: 'scene', spec, par: { a: Math.PI } }));
+    assert.deepEqual(saved.spec, spec);
+    assert.equal(saved.par.a, 3.14159);
+});
+
+test('decodeState rejects oversized payloads even when the encoded JSON is valid', () => {
+    const payload = (n) => Buffer.from(JSON.stringify({ v: 1, k: 'scene', spec: { note: 'x'.repeat(n) } })).toString('base64url');
+    assert.ok(payload(2900).length <= MAX_PAYLOAD);
+    assert.ok(decodeState(payload(2900)));
+    assert.ok(payload(3000).length > MAX_PAYLOAD);
+    assert.equal(decodeState(payload(3000)), null);
+});

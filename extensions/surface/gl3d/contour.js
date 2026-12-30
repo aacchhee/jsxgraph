@@ -9,6 +9,46 @@
 // per-triangle segments chain through those keys into polylines. Every crossing point has
 // z = level exactly.
 
+// Opposite edges of a periodic or flipped lattice may differ by roundoff.
+// Give coincident vertices the same side of every level before marching,
+// retaining both parameter charts and leaving the rendering mesh intact.
+function alignSeams(mesh) {
+    const { nu, nv, positions } = mesh;
+    if (mesh.kind !== 'parametric' || !(nu > 0 && nv > 0) || positions.length !== 3 * (nu + 1) * (nv + 1)) return mesh;
+    let copy;
+    const align = (n, first, last) => {
+        for (const flip of [false, true]) {
+            let k = 0;
+            for (; k <= n; k++) {
+                const a = 3 * first(flip ? n - k : k), b = 3 * last(k);
+                if (![0, 1, 2].every((c) => Math.abs(positions[a + c] - positions[b + c]) <= tol)) break;
+            }
+            if (k <= n) continue;
+            copy ??= positions.slice();
+            for (k = 0; k <= n; k++) {
+                const a = 3 * first(flip ? n - k : k);
+                copy.copyWithin(3 * last(k), a, a + 3);
+            }
+            return;
+        }
+    };
+    // Scale to the mesh itself, independent of its distance from the origin.
+    let extent = 0;
+    for (let c = 0; c < 3; c++) {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = c; i < positions.length; i += 3) {
+            if (!Number.isFinite(positions[i])) continue;
+            lo = Math.min(lo, positions[i]);
+            hi = Math.max(hi, positions[i]);
+        }
+        extent = Math.max(extent, hi - lo);
+    }
+    const tol = 1e-9 * extent, w = nu + 1;
+    align(nv, (j) => j * w, (j) => j * w + nu);
+    align(nu, (i) => i, (i) => nv * w + i);
+    return copy ? { ...mesh, positions: copy } : mesh;
+}
+
 /**
  * @param {{positions: ArrayLike<number>, indices: ArrayLike<number>, params?: ArrayLike<number>|null,
  *          kind?: string, uRange?: number[], vRange?: number[]}} mesh
@@ -19,6 +59,7 @@
  */
 export function contourLines(mesh, level, { z = null } = {}) {
     if (!Number.isFinite(level)) return [];
+    mesh = alignSeams(mesh);
     const { positions: P, indices: I } = mesh,
         builder = contourBuilder(mesh, level, z);
     for (let t = 0; t + 2 < I.length; t += 3) {
@@ -41,6 +82,7 @@ export function contourLines(mesh, level, { z = null } = {}) {
 /** Traces multiple levels in one pass through the triangles, returning line arrays in input order. */
 export function contourLinesForLevels(mesh, levels) {
     if (levels.length === 1) return [contourLines(mesh, levels[0])];
+    mesh = alignSeams(mesh);
     const result = Array.from(levels, () => []),
         ordered = [];
     for (let i = 0; i < levels.length; i++) {
