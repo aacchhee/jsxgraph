@@ -7,6 +7,8 @@
 <style>
     body { font: 1rem/1.5 system-ui, sans-serif; margin: 1rem auto; width: min(90%, 36rem); color: #18304a }
     #board { width: 100%; aspect-ratio: 1; position: relative }
+    /* Show the frame of the focused element for the keyboard only, not after a click. */
+    #board :focus:not(:focus-visible) { outline: none }
     #board :focus-visible { outline: 3px solid #15579c; outline-offset: 4px }
 </style>
 <h1>A moving saddle</h1>
