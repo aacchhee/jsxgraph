@@ -2,7 +2,8 @@ import { fitBox, readCamera, projectionRows } from './port.js';
 // View queries, setup and construction helpers for the extension’s own types.
 import { GLLayer } from './layer.js';
 import { viewState, cameraKey, glMatrix, meshOrigin, toScreen } from './projection.js';
-import { occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
+import { bufferPos, occludedAt, onSurfaceAt, pickAt, reduceUV } from './depth.js';
+import { depthPixels, hiddenAtOutline } from './outline.js';
 import { isOccluder } from './renderer.js';
 
 const TAU = 2 * Math.PI;
@@ -79,6 +80,9 @@ export function viewContext(view, screenOnly = false) {
         get buf() {
             if (this._buf === undefined) this._buf = this.layer && !this.layer.destroyed ? this.layer.depth() : null;
             return this._buf;
+        },
+        get depthPx() {
+            return (this._depthPx ??= depthPixels(this.state, this.m64, this.buf.width));
         }
     };
     view.__gl3dCtx = c;
@@ -127,6 +131,7 @@ export function normalizedUV(on, uv, range = on.paramRange()) {
  * Hidden test of one world point against the context's buffer (C8 isOccluded rule):
  * `on` (an occluding glsurface3d) + world params → uv identity (onSurfaceAt); a null answer,
  * or no `on`, → depth test (occludedAt). Graph surfaces take uv = (x, y) when none is given.
+ * Next to an outline of `on`, its shape tells the two sheets that meet there apart (outline.js).
  * @returns {{occluded: boolean, test: 'uv'|'depth'}}
  */
 export function classify(ctx, p, { on = null, uv = null, bias, params } = {}) {
@@ -141,8 +146,13 @@ export function classify(ctx, p, { on = null, uv = null, bias, params } = {}) {
             // `wrap`: how the surface glues its parameter edges (periodic / flipped seams), if it
             // says so; onSurfaceAt then compares params modulo those identifications.
             const wrap = params ? params.wrap : on.uvWrap?.();
-            const r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: normalizedUV(on, w, params?.range), wrap });
-            if (r !== null) return { occluded: !r, test: 'uv' };
+            const nuv = normalizedUV(on, w, params?.range),
+                r = onSurfaceAt(buf, ctx.m32, p, { id: on.drawable.id, uv: nuv, wrap });
+            if (r !== null)
+                return {
+                    occluded: hiddenAtOutline(ctx, on, nuv, bufferPos(buf, ctx.m32, p), r, { wrap, bias: bias ?? undefined }) ?? !r,
+                    test: 'uv'
+                };
         }
     }
     return { occluded: occludedAt(buf, ctx.m32, p, bias === undefined || bias === null ? {} : { bias }), test: 'depth' };

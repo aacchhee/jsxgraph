@@ -150,7 +150,8 @@ triangles is painted where it is, above or below the surface.
 WebGL 1 orders the triangles of each surface in the same way, but whole surfaces by their centre.
 
 Near silhouettes and folds, neighbouring pixels can belong to different sheets. A short span within
-about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns.
+about two pick-buffer pixels of a grazing edge may switch between visible and hidden as the camera turns,
+unless `occlusion.on` names the surface of the curve.
 At `pickScale = 1` each buffer pixel spans one CSS pixel. At `pickScale = 0.25` it spans four.
 
 ### glbox3d
@@ -248,6 +249,13 @@ For custom curve visibility, `occlusion.test(context, sample, isOccluded)` retur
 hidden sample. Call `isOccluded(sample.p, { on: surface, uv: sample.uv })` inside the callback
 to query the current depth pass. For an intersection, return true only when both surfaces hide
 the point. The query is local to the pass, so do not cache it across updates.
+
+Name the surface of a curve that lies on it: `occlusion: {on: surface}` with samples `[x, y, z, u, v]`.
+Next to an outline of the surface, where its front and back share pixels, the shape of the surface then
+decides which side the curve is on. From the depth alone such a curve switches between solid and dashed there.
+The shape comes from the grid points of the surface, so turning the view does not evaluate the function.
+Along sharp creases and jumps, and where a point lies more than 1.5 pixels of the depth buffer off the
+surface, the depth and the parameters decide alone. While the view turns, such a pixel is larger.
 
 A curve along the open edge of a surface, such as the upper rim of a cylinder, can show short gaps where
 the far side of the same surface lies behind it. Hide a sample of such a curve only if both tests agree:
@@ -448,7 +456,7 @@ readback again. WebGL 1 uses the ordinary full-resolution readback on release.
 ## Files
 
 `projection.js` (camera matrices), `depth.js` (depth/uv buffer, picking, occlusion tests, seam-aware uv test),
-`mesh.js` (sampling, seam detection), `contour.js`, `runs.js` (visible/hidden runs, dashes, arrow heads),
+`mesh.js` (sampling, seam detection), `contour.js`, `outline.js` (sides of an outline), `runs.js` (visible/hidden runs, dashes, arrow heads),
 `colors.js` are pure and tested in Node.
 `programs.js`, `renderer.js`, `layer.js` are the WebGL runtime. `index.js` installs the elements and binds the
 namespace it was given (`namespace.js`): code that runs after load reads `JXG` from there, not from `globalThis.JXG`.

@@ -95,3 +95,56 @@ for (const mode of ['webgl2', 'webgl1']) {
         }
     });
 }
+
+async function windings() {
+    const T = 2 * Math.PI, board = JXG.JSXGraph.initBoard('board', {
+        renderer: 'svg', boundingbox: [-1.6, 1.6, 1.6, -1.6], axis: false,
+        showNavigation: false, showCopyright: false
+    });
+    try {
+        const view = JXG.GL3D.createSurfaceView(board, {
+            box3D: [[-3.2, 3.2], [-3.2, 3.2], [-1.2, 1.2]], boxAspect: [1, 1, 0.4], camera: { azimuth: 0.8, elevation: 0.58 }
+        });
+        let evaluations = 0;
+        const point = (u, v) => {
+            evaluations++;
+            const r = 2.2 + 0.8 * Math.cos(v);
+            return [r * Math.cos(u), r * Math.sin(u), 0.8 * Math.sin(v)];
+        };
+        const torus = view.create('glsurface3d', [0, 1, 2].map((i) => (u, v) => point(u, v)[i]).concat([[0, T], [0, T]]), {
+            resolution: [60, 36], seam: { u: 'periodic', v: 'periodic' }
+        });
+        const path = Array.from({ length: 401 }, (_, i) => {
+            const u = (2 * T * i) / 400, v = (3 * T * i) / 400;
+            return [...point(u, v), u, v];
+        });
+        const line = view.create('polyline3d', [path], { occlusion: { on: torus } });
+        for (let i = 0; i < 120 && view.glLayer().mode === 'pending'; i++) await new Promise(requestAnimationFrame);
+        const pieces = [];
+        board.update();
+        evaluations = 0;
+        for (const azimuth of [0.8, 1.6, 2.4, 3.2, 4, 4.8]) {
+            const { az, el } = JXG.GL3D.toViewAngles({ azimuth, elevation: 0.58 });
+            view.setView(az, el);
+            // NaN separates the solid pieces of the line.
+            pieces.push(line.element2D.dataX.filter((x, i, a) => Number.isFinite(x) && !Number.isFinite(a[i - 1])).length);
+        }
+        return { mode: view.glLayer().mode, pieces, evaluations };
+    } finally {
+        JXG.JSXGraph.freeBoard(board);
+    }
+}
+
+test('a line on a torus stays in a few solid pieces as it passes the outline from every side', async (t) => {
+    if (skipUnlessPlaywright(t)) return;
+    const browser = await launch();
+    t.after(() => browser.close());
+    const p = await page(browser, 'about:blank');
+    await p.setContent('<div id="board" style="width:400px;height:400px"></div>');
+    for (const file of ['jsxgraphcore.js', 'jsxgraph-gl3d.js']) await p.addScriptTag({ path: join(ROOT, 'distrib', file) });
+    const { mode, pieces, evaluations } = await p.evaluate(windings);
+    assert.match(mode, /^webgl/);
+    assert.ok(pieces.every((n) => n >= 1 && n <= 7), pieces.join(' '));
+    assert.equal(evaluations, 0, 'turning the view does not evaluate the surface');
+    assert.deepEqual(p.errors, []);
+});

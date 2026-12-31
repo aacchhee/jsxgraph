@@ -20,7 +20,7 @@
 //   vec2 hl = vec2(floor(k / 256.), mod(k, 256.)) / 255.;
 import { applyMat } from './projection.js';
 
-const DEPTH_MAX = 16777215; // 2^24 − 1
+export const DEPTH_MAX = 16777215; // 2^24 − 1
 const UV_MAX = 65535; // 2^16 − 1
 const SUB = 256; // sub-pixel steps of the CPU rasteriser (fixed point)
 const GUARD = 16; // clip-space guard band |x|, |y| ≤ GUARD·w
@@ -345,7 +345,7 @@ export function rasterize(items, matrix, W, H, scale, key) {
 // ------------------------------------------------------------------------------ queries
 
 // Buffer position of a world point, as the GPU maps NDC to the buffer: [bx, by, wz] or null.
-function bufferPos(buf, m, p) {
+export function bufferPos(buf, m, p) {
     const q = applyMat(m, p);
     if (!(q[3] > 0)) return null;
     const bx = ((q[0] + 1) / 2) * buf.width,
